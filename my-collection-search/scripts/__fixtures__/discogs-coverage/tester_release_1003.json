@@ -1,0 +1,14 @@
+{
+  "id": 1003,
+  "title": "Plain Notes",
+  "year": 1983,
+  "genres": ["Electronic"],
+  "artists": [
+    {
+      "id": 12,
+      "name": "Beta"
+    }
+  ],
+  "notes": "Just a plain note.",
+  "tracklist": []
+}

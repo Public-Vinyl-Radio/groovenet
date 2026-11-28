@@ -1,0 +1,20 @@
+{
+  "id": 1004,
+  "title": "First Pressing",
+  "year": 2001,
+  "master_id": 5002,
+  "genres": ["Electronic", "Funk / Soul"],
+  "artists": [
+    {
+      "id": 11,
+      "name": "Alpha Quartet"
+    }
+  ],
+  "formats": [
+    {
+      "name": "Vinyl",
+      "descriptions": ["LP"]
+    }
+  ],
+  "tracklist": []
+}

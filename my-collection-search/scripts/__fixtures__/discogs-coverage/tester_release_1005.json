@@ -1,0 +1,47 @@
+{
+  "id": 1005,
+  "title": "Various Nights",
+  "year": 1976,
+  "genres": ["Funk / Soul"],
+  "artists": [
+    {
+      "id": 194,
+      "name": "Various"
+    }
+  ],
+  "tracklist": [
+    {
+      "position": "1",
+      "title": "Medley",
+      "sub_tracks": [
+        {
+          "position": "1.1",
+          "title": "Part",
+          "extraartists": [
+            {
+              "id": 26,
+              "name": "Dee Drums",
+              "role": "Drums"
+            },
+            {
+              "id": 27,
+              "name": "Remy Mixer",
+              "role": "Remix"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "position": "2",
+      "title": "Song",
+      "extraartists": [
+        {
+          "id": 28,
+          "name": "Lyle Lyricist",
+          "role": "Written By"
+        }
+      ]
+    }
+  ]
+}
