@@ -1,0 +1,16 @@
+{
+  "id": 11,
+  "name": "Alpha Quartet",
+  "profile": "A quartet. See [a=Beta].",
+  "images": [
+    {
+      "uri": "a.jpg"
+    }
+  ],
+  "urls": [
+    "https://en.wikipedia.org/wiki/Alpha",
+    "https://alpha.bandcamp.com/",
+    "https://www.musicbrainz.org/artist/x",
+    "https://alphaquartet.example"
+  ]
+}

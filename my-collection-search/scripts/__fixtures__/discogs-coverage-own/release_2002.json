@@ -1,0 +1,13 @@
+{
+  "id": 2002,
+  "title": "Own Two",
+  "year": 1991,
+  "genres": ["Rock"],
+  "artists": [
+    {
+      "id": 31,
+      "name": "Gamma"
+    }
+  ],
+  "tracklist": []
+}

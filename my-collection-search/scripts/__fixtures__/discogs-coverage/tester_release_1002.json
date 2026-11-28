@@ -1,0 +1,18 @@
+{
+  "id": 1002,
+  "title": "Bare",
+  "year": 0,
+  "genres": [],
+  "artists": [
+    {
+      "id": 12,
+      "name": "Beta"
+    }
+  ],
+  "tracklist": [
+    {
+      "position": "A1",
+      "title": "Only"
+    }
+  ]
+}

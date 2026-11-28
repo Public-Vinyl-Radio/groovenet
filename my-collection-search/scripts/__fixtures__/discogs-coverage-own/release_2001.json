@@ -1,0 +1,14 @@
+{
+  "id": 2001,
+  "title": "Own One",
+  "year": 1990,
+  "genres": ["Rock"],
+  "artists": [
+    {
+      "id": 31,
+      "name": "Gamma"
+    }
+  ],
+  "notes": "Owner note.",
+  "tracklist": []
+}

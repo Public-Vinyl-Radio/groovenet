@@ -1,0 +1,91 @@
+{
+  "id": 1001,
+  "title": "Blue Hour",
+  "year": 1998,
+  "master_id": 5001,
+  "genres": ["Jazz"],
+  "styles": ["Modal"],
+  "artists": [
+    {
+      "id": 11,
+      "name": "Alpha Quartet"
+    }
+  ],
+  "notes": "Reissue of the [a=Alpha Quartet] LP. Recorded live, see [url=http://example.com]here[/url]. [b]Limited[/b].",
+  "extraartists": [
+    {
+      "id": 21,
+      "name": "Pat Producer",
+      "role": "Producer"
+    },
+    {
+      "id": 22,
+      "name": "Sam Sax",
+      "role": "Saxophone [Tenor], Flute"
+    },
+    {
+      "id": 23,
+      "name": "Vera Voice",
+      "role": "Vocals [Backing]"
+    },
+    {
+      "id": 24,
+      "name": "Wes Writer",
+      "role": "Written-By"
+    }
+  ],
+  "companies": [
+    {
+      "id": 1,
+      "name": "Studio A",
+      "entity_type_name": "Recorded At"
+    },
+    {
+      "id": 2,
+      "name": "Plant B",
+      "entity_type_name": "Pressed By"
+    }
+  ],
+  "identifiers": [
+    {
+      "type": "Barcode",
+      "value": "123"
+    },
+    {
+      "type": "Matrix / Runout",
+      "value": "X-1"
+    }
+  ],
+  "videos": [
+    {
+      "uri": "https://example.com/v1"
+    },
+    {
+      "uri": "https://example.com/v2"
+    }
+  ],
+  "images": [
+    {
+      "uri": "cover.jpg"
+    }
+  ],
+  "formats": [
+    {
+      "name": "Vinyl",
+      "descriptions": ["LP", "Reissue"]
+    }
+  ],
+  "tracklist": [
+    {
+      "position": "A1",
+      "title": "One",
+      "extraartists": [
+        {
+          "id": 25,
+          "name": "Gus Guitar",
+          "role": "Guitar"
+        }
+      ]
+    }
+  ]
+}
