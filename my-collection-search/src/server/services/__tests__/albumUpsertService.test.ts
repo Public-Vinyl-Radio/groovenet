@@ -17,6 +17,8 @@ vi.mock("@/server/repositories/artistImportRepository", () => ({
   artistImportRepository: { importAlbumCredits, importTrackCredits: vi.fn() },
 }));
 vi.mock("@/lib/serverDb", () => ({ withDbTransaction: transaction }));
+const factsRepo = vi.hoisted(() => ({ writeFacts: vi.fn() }));
+vi.mock("@/server/repositories/albumFactsRepository", () => ({ albumFactsRepository: factsRepo }));
 
 // ─── mocks ────────────────────────────────────────────────────────────────────
 
@@ -208,6 +210,44 @@ describe("discogsReleaseToAlbum", () => {
 // ─── upsertAlbum ─────────────────────────────────────────────────────────────
 
 describe("upsertAlbum()", () => {
+  it("writes the release's facts on the caller's connection when it came from Discogs (#1331)", async () => {
+    const db = { query: vi.fn() };
+    albumRepo.upsertAlbumRecord.mockResolvedValue(makeAlbum());
+    const album = discogsReleaseToAlbum(
+      {
+        id: 9,
+        title: "T",
+        year: 1970,
+        master_id: 5,
+        notes: "Pressed at [l1]",
+        tracklist: [],
+        date_added: "2024-01-01",
+        date_changed: "2024-01-01",
+      } as DiscogsRelease,
+      3,
+    );
+    expect(album.release_facts).toMatchObject({
+      master_id: 5,
+      release_year: 1970,
+      notes_text: "Pressed at label 1",
+    });
+    await upsertAlbum(db as any, album);
+    expect(factsRepo.writeFacts).toHaveBeenCalledWith(
+      db,
+      "9",
+      3,
+      album.release_facts,
+      expect.stringMatching(/^[0-9a-f]{64}$/),
+    );
+
+    factsRepo.writeFacts.mockClear();
+    await upsertAlbum(
+      db as any,
+      { release_id: "1", friend_id: 1, title: "M", artist: "A", track_count: 0 } as any,
+    );
+    expect(factsRepo.writeFacts).not.toHaveBeenCalled();
+  });
+
   it("delegates to albumRepository.upsertAlbumRecord and returns the result", async () => {
     const db = { query: vi.fn() };
     const input = {

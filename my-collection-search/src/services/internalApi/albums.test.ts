@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const httpMock = vi.hoisted(() => vi.fn());
 vi.mock("@/services/http", () => ({ http: httpMock }));
 
-import { searchAlbums } from "./albums";
+import { getAlbumAbout, searchAlbums } from "./albums";
 
 describe("searchAlbums", () => {
   beforeEach(() => httpMock.mockReset().mockResolvedValue({ hits: [] }));
@@ -77,5 +77,13 @@ it("transports empty selections and reset without converting them to omissions",
   expect(JSON.parse(form.get("album") as string)).toMatchObject({
     genre_override_ids: null,
     style_override_ids: [],
+  });
+});
+
+describe("getAlbumAbout (#1331)", () => {
+  it("reads one album's facts for a library", async () => {
+    httpMock.mockReset().mockResolvedValue({ parsed: true });
+    expect(await getAlbumAbout("1/2", 6)).toEqual({ parsed: true });
+    expect(httpMock).toHaveBeenCalledWith("/api/albums/1%2F2/about?friend_id=6", { method: "GET" });
   });
 });

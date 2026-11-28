@@ -24,6 +24,7 @@ import {
   TrackDebugModal,
   TrackLyricsDialog,
 } from "@/components/track-detail";
+import TrackAlbumAboutLink from "@/components/track-detail/TrackAlbumAboutLink";
 import { useTrackLyrics } from "@/hooks/useTrackLyrics";
 
 export default function TrackPage() {
@@ -159,6 +160,8 @@ export default function TrackPage() {
               />
 
               <TrackPlaylistsSection query={playlistsQuery} />
+
+              <TrackAlbumAboutLink releaseId={trackQuery.data.release_id} friendId={friendId} />
 
               {canEditLyrics && (
                 <TrackLyricsDialog

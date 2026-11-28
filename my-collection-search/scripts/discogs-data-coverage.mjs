@@ -6,8 +6,11 @@
  * writes nothing to the database or to `discogs_exports/`. Phase 0 of the
  * library history epic (#1335); its numbers size #1331 and #1333.
  *
- * Standalone: Node built-ins plus `pg` (only loaded for --friend-id), so it can
- * be `docker cp`'d into a running app container without a deploy.
+ * Standalone: Node built-ins, `pg` (only loaded for --friend-id) and the role
+ * helpers in `src/lib/discogs/credits.ts`, which Node runs with its built-in
+ * type stripping. To run it in an app container without a deploy, copy both,
+ * keeping the layout: `docker cp scripts/discogs-data-coverage.mjs app:/app/scripts/`
+ * and `docker cp src/lib/discogs/credits.ts app:/app/src/lib/discogs/`.
  *
  * Usage:
  *   node scripts/discogs-data-coverage.mjs --username NAME [options]
@@ -33,6 +36,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+// The role and markup helpers live in the app (#1331); Node strips the types.
+import {
+  baseRole,
+  classifyRole,
+  hasDiscogsMarkup,
+  hasReissueFormat,
+  splitRoles,
+} from "../src/lib/discogs/credits.ts";
+
+export { baseRole, classifyRole, hasDiscogsMarkup, hasReissueFormat, splitRoles };
 
 /** @typedef {Record<string, string | undefined>} Env */
 
@@ -42,79 +55,8 @@ const VARIOUS_ARTIST_ID = 194;
 const TOP_ROLES = 40;
 
 // ---------------------------------------------------------------------------
-// Role classification (reused by #1331)
-// ---------------------------------------------------------------------------
-
-const VOCAL = /\b(vocals?|voice|choir|chorus|singer|singing|rap|mc|whistling|spoken|narrator)\b/;
-const PRODUCTION =
-  /\b(produc\w*|mix\w*|master\w*|engineer\w*|record\w*|written|writer|composed|composer|lyrics|arrange\w*|remix\w*|edited|editor|conduct\w*|a&r|executive|programm\w*|sequenc\w*|lacquer|cut|supervis\w*|co-ordinator|coordinator|compil\w*|sampl\w*|technician|written-by|songwriter|music by|words by)\b/;
-const INSTRUMENT =
-  /\b(bass|guitar|drums?|piano|keyboards?|synth\w*|saxophone|sax|trumpet|trombone|horns?|percussion|violins?|viola|cello|flute|organ|strings|congas?|bongos?|harp|clarinet|oboe|bassoon|banjo|mandolin|ukulele|accordion|harmonica|tuba|sitar|vibraphone|marimba|xylophone|timpani|turntables?|scratches|theremin|electronics|woodwind|brass|tabla|oud|fiddle|cornet|flugelhorn|rhodes|clavinet|mellotron|bells|glockenspiel|cymbals?|tambourine|shaker)\b/;
-
-/**
- * Sort one Discogs role into instrument, vocal, production or other. `role` is
- * a single role: "Producer", "Vocals [Backing]", "Bass". A credit's role
- * string can hold several, comma separated; split it with `splitRoles` first.
- * Bracketed detail is ignored except where it decides the class.
- */
-export function classifyRole(role) {
-  const base = String(role ?? "")
-    .replace(/\[[^\]]*\]/g, " ")
-    .toLowerCase()
-    .trim();
-  if (!base) return "other";
-  // "Producer" and "Engineer" contain no instrument or vocal words, but
-  // "Drum Programming" and "Vocal Arranged By" do: production words win only
-  // after vocals and instruments were ruled out for the plain roles.
-  if (/\b(programm\w*|sequenc\w*|sampl\w*)\b/.test(base)) return "production";
-  if (VOCAL.test(base) && !/\b(arrange\w*|produc\w*|record\w*|mix\w*)\b/.test(base)) return "vocal";
-  if (PRODUCTION.test(base)) return "production";
-  if (INSTRUMENT.test(base)) return "instrument";
-  return "other";
-}
-
-/** "Bass, Guitar [Acoustic]" -> ["Bass", "Guitar [Acoustic]"]; commas inside brackets stay. */
-export function splitRoles(roleText) {
-  const roles = [];
-  let depth = 0;
-  let current = "";
-  for (const ch of String(roleText ?? "")) {
-    if (ch === "[") depth += 1;
-    if (ch === "]") depth = Math.max(0, depth - 1);
-    if (ch === "," && depth === 0) {
-      roles.push(current);
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  roles.push(current);
-  return roles.map((r) => r.trim()).filter(Boolean);
-}
-
-/**
- * A role without its bracketed detail, spelling-normalised for counting:
- * "Vocals [Backing]" -> "Vocals", "Written-By" and "Written By" -> "Written By".
- */
-export function baseRole(role) {
-  const cleaned = String(role ?? "")
-    .replace(/\[[^\]]*\]/g, "")
-    .replace(/[-_]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!cleaned) return "(none)";
-  return cleaned.toLowerCase().replace(/(^|\s)(\S)/g, (_m, sp, ch) => sp + ch.toUpperCase());
-}
-
-// ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------
-
-/** Discogs markup in free text: [a=Name], [a123], [l=Label], [m123], [url=...], [b]...[/b]. */
-const MARKUP = /\[(?:[almrgst]\d+|[almrgst]=[^\]]+|url=[^\]]+)\]|\[\/?(?:b|i|u|url)\]/i;
-export function hasDiscogsMarkup(text) {
-  return MARKUP.test(String(text ?? ""));
-}
 
 export function median(values) {
   if (values.length === 0) return 0;
@@ -153,13 +95,6 @@ export function strideSample(items, n) {
   const out = [];
   for (let i = 0; i < n; i += 1) out.push(items[Math.floor((i * items.length) / n)]);
   return out;
-}
-
-/** A free reissue signal: a format description naming Reissue, Repress or Remastered. */
-export function hasReissueFormat(release) {
-  return (release.formats ?? []).some((f) =>
-    (f.descriptions ?? []).some((d) => /reissue|repress|remaster/i.test(String(d))),
-  );
 }
 
 function trackCredits(release) {

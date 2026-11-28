@@ -24,7 +24,7 @@ README for acknowledgement keys, transfers and reconnect semantics.
 config              set | show
 tracks              search | show | update | missing-apple-music | deleted
                     restore | recommend | similar-identity | similar-vibe
-albums              list | show | update | download | delete
+albums              list | show | about | about-backfill | update | download | delete
 playlists           list | show | check | create [--private] | visibility | set-tracks
                     generate | log-spins
 friends             list | add

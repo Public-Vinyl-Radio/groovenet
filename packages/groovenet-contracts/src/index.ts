@@ -4,6 +4,7 @@ export * from "./playlists.js";
 export * from "./artistCredits.js";
 export * from "./tracks.js";
 export * from "./albums.js";
+export * from "./albumAbout.js";
 export * from "./friends.js";
 export * from "./discogsImports.js";
 export * from "./recordCare.js";

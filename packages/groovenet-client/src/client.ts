@@ -100,6 +100,9 @@ import type {
   TrackAudioFilesBackfillResponse,
   EmbeddedTagsBackfillRequest,
   EmbeddedTagsBackfillRun,
+  AlbumAbout,
+  AlbumAboutBackfillRequest,
+  AlbumAboutBackfillRun,
   TrackLyrics,
   TrackLyricsDeleteResponse,
   IsrcBackfillRequest,
@@ -444,6 +447,37 @@ export class GroovenetClient {
     return this.request<AlbumDetail>("GET", `/albums/${releaseId}`, undefined, {
       friend_id: friendId,
     });
+  }
+
+  /**
+   * "About this record" (#1331): credits by role, original year vs. this
+   * pressing, cleaned notes and companies, from the saved Discogs release.
+   */
+  async getAlbumAbout(releaseId: string, friendId: number): Promise<AlbumAbout> {
+    return this.request<AlbumAbout>(
+      "GET",
+      `/albums/${encodeURIComponent(releaseId)}/about`,
+      undefined,
+      { friend_id: friendId },
+    );
+  }
+
+  /**
+   * Parse every saved Discogs release into album facts, then fetch missing
+   * master years (rate limited). Returns at once; poll `getAlbumAboutBackfillRun`.
+   */
+  async startAlbumAboutBackfill(
+    request: AlbumAboutBackfillRequest = {},
+  ): Promise<AlbumAboutBackfillRun> {
+    return this.request<AlbumAboutBackfillRun>("POST", "/albums/about/backfill", request);
+  }
+
+  /** Counters for one album facts backfill. */
+  async getAlbumAboutBackfillRun(runId: string): Promise<AlbumAboutBackfillRun> {
+    return this.request<AlbumAboutBackfillRun>(
+      "GET",
+      `/albums/about/backfill/${encodeURIComponent(runId)}`,
+    );
   }
 
   async getAlbumPlayableStructure(

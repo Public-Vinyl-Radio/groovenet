@@ -1,0 +1,66 @@
+{
+  "id": 15639647,
+  "title": "Noche De Gala",
+  "year": 0,
+  "artists": [
+    {
+      "name": "Sonia López Y Su Conjunto",
+      "anv": "Sonia Lopez Y Su Conjunto Tropical",
+      "join": "",
+      "role": "",
+      "tracks": "",
+      "id": 3453643
+    }
+  ],
+  "artists_sort": "Sonia López Y Su Conjunto",
+  "labels": [
+    {
+      "name": "CBS",
+      "catno": "33.236",
+      "entity_type": "1",
+      "entity_type_name": "Label",
+      "id": 3072
+    }
+  ],
+  "formats": [
+    {
+      "name": "Vinyl",
+      "qty": "1",
+      "descriptions": [
+        "7\"",
+        "33 ⅓ RPM",
+        "EP",
+        "Promo"
+      ]
+    }
+  ],
+  "companies": [],
+  "tracklist": [
+    {
+      "position": "A1",
+      "type_": "track",
+      "title": "Amor En La Playa",
+      "duration": ""
+    },
+    {
+      "position": "A2",
+      "type_": "track",
+      "title": "Noche De Gala",
+      "duration": ""
+    },
+    {
+      "position": "B1",
+      "type_": "track",
+      "title": "El Elevador",
+      "duration": ""
+    },
+    {
+      "position": "B2",
+      "type_": "track",
+      "title": "Polvo",
+      "duration": ""
+    }
+  ],
+  "date_added": "2025-05-23T08:58:41-07:00",
+  "date_changed": "2020-07-17T14:46:51-07:00"
+}

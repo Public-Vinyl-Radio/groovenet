@@ -258,6 +258,22 @@ const tools = [
     },
   },
   {
+    name: "get_album_about",
+    description:
+      "About this record, from the saved Discogs release: credits grouped by role class " +
+      "(instrument, vocal, production, other) with who played what on which tracks, the " +
+      "original year vs. this pressing (reissue or not, and which signal decided), cleaned " +
+      "release notes, and the studios and plants that made it. Public Discogs data only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        release_id: { type: "string", description: "The Discogs release ID" },
+        friend_id: { type: "number", description: "Friend ID (owner of the album)" },
+      },
+      required: ["release_id", "friend_id"],
+    },
+  },
+  {
     name: "update_album",
     description:
       "Update album metadata (rating, notes, purchase price, condition, library identifier)",
@@ -1285,6 +1301,10 @@ ${track.soundcloud_url ? `- SoundCloud: ${track.soundcloud_url}` : ""}
           },
         ],
       };
+    }
+
+    case "get_album_about": {
+      return jsonResult(await client.getAlbumAbout(args.release_id!, args.friend_id!));
     }
 
     case "get_album": {

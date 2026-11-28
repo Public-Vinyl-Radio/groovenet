@@ -49,6 +49,21 @@ function retryAfterMs(headers: Headers | undefined): number | null {
   return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
 }
 
+/** GET a Discogs API URL, retrying a 429 like `getReleaseDetails` documents. */
+async function getWithRetry<T>(url: string, sleep: (ms: number) => Promise<void>): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await http<T>(url, {
+        headers: { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` },
+      });
+    } catch (error) {
+      const { status, headers } = error as { status?: number; headers?: Headers };
+      if (status !== 429 || attempt >= RELEASE_RETRY_BACKOFF_MS.length) throw error;
+      await sleep(retryAfterMs(headers) ?? RELEASE_RETRY_BACKOFF_MS[attempt]);
+    }
+  }
+}
+
 /**
  * One release's details. A 429 is retried up to
  * `RELEASE_RETRY_BACKOFF_MS.length` times, after Retry-After when Discogs sends
@@ -58,17 +73,36 @@ export async function getReleaseDetails(
   releaseId: string,
   { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<DiscogsReleaseDetails> {
-  const url = `https://api.discogs.com/releases/${releaseId}`;
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await http<DiscogsReleaseDetails>(url, {
-        headers: { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` },
-      });
-    } catch (error) {
-      const { status, headers } = error as { status?: number; headers?: Headers };
-      if (status !== 429 || attempt >= RELEASE_RETRY_BACKOFF_MS.length) throw error;
-      await sleep(retryAfterMs(headers) ?? RELEASE_RETRY_BACKOFF_MS[attempt]);
-    }
+  return getWithRetry<DiscogsReleaseDetails>(
+    `https://api.discogs.com/releases/${releaseId}`,
+    sleep,
+  );
+}
+
+/** Whether the server has a Discogs token: master years are only fetched with one. */
+export function hasDiscogsToken(): boolean {
+  return Boolean(process.env.DISCOGS_USER_TOKEN);
+}
+
+/**
+ * A master release's year (#1331), the one fact "About this record" needs that
+ * the saved release file lacks. `found: false` for a 404 (a deleted master);
+ * a year of 0 (Discogs' "unknown") is null. 429s retry as for releases.
+ */
+export async function getMasterYear(
+  masterId: number,
+  { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {},
+): Promise<{ found: true; year: number | null } | { found: false }> {
+  try {
+    const master = await getWithRetry<{ year?: unknown }>(
+      `https://api.discogs.com/masters/${encodeURIComponent(String(masterId))}`,
+      sleep,
+    );
+    const year = Number(master?.year);
+    return { found: true, year: Number.isInteger(year) && year > 0 ? year : null };
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return { found: false };
+    throw error;
   }
 }
 

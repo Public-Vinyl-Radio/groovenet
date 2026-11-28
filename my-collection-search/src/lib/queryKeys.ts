@@ -9,6 +9,9 @@ export const queryKeys = {
   householdTokens: () => ["household-tokens"] as const,
   albumsRoot: () => ["albums"] as const,
   albumDetail: (releaseId: string, friendId: number) => ["album", releaseId, friendId] as const,
+  /** "About this record" (#1331): public Discogs facts, not an entity, so React Query holds it. */
+  albumAbout: (releaseId: string, friendId: number) =>
+    ["album", releaseId, friendId, "about"] as const,
   playlistRoot: () => ["playlist"] as const,
   playlistTracksRoot: () => ["playlist-tracks"] as const,
   homeRoot: () => ["home"] as const,

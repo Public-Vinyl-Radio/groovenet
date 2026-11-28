@@ -41,6 +41,7 @@ import {
 import { playerContracts } from "./players";
 import { rankingProfileContracts } from "./rankingProfiles";
 import { discogsImportContracts } from "./discogsImports";
+import { albumAboutContracts } from "./albumAbout";
 import {
   artistReconcileRequestSchema,
   artistReconcileResponseSchema,
@@ -3954,6 +3955,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
   ...playerContracts,
   ...rankingProfileContracts,
   ...discogsImportContracts,
+  ...albumAboutContracts,
   ...genreMutationContracts,
   ...genreReconciliationContracts,
   {

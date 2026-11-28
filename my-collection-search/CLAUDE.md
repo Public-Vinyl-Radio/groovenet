@@ -1490,3 +1490,41 @@ private playlist is a 404, never a 403. Only the owner changes visibility
 scope enforcement is centralized in Next 16's Node proxy, and is off unless
 `AUTH_REQUIRE_TOKENS=true`. See [household profiles](../docs/configuration/household-profiles.md)
 for cookie/token storage, the ingest allowlist and client configuration.
+
+## About this record (#1331)
+
+Album facts parsed from the saved Discogs release (epic #1335): credits by role,
+original year vs. this pressing, cleaned notes and companies. Public release data;
+the owner's own `albums.album_notes` is separate and untouched.
+
+- **Parsing is pure and shared:** `src/lib/discogs/releaseFacts.ts` (credits, companies,
+  notes segments, `resolvePressing`, `groupCompanies`) on the role helpers in
+  `src/lib/discogs/credits.ts`. `scripts/discogs-data-coverage.mjs` imports that `.ts`
+  directly (Node strips the types), so keep `credits.ts` erasable TypeScript with no imports.
+  Bump `RELEASE_FACTS_VERSION` when parsing changes; the backfill then rewrites every album once.
+- **Storage** (`albumFactsRepository`): `album_release_facts`, `album_credits` (one row per
+  role; release-level `tracks` or a track's `track_position`) and `album_companies`, all keyed
+  by `albums.id`, so each library's copy has its own rows and they go with the album. Not
+  columns on `albums`: album reads select `a.*` into every list. `discogs_masters` holds the
+  one fact the release file lacks, the master's year, once per master for every library.
+- **Written at import** (`upsertAlbum`, when the album came from a release) and by the
+  backfill (`POST /api/albums/about/backfill`, `groovenet albums about-backfill`), which reads
+  every album's file through `getReleasePath` (never build a filename), skips an unchanged
+  parse by `source_hash`, and can be scoped by `friend_id`.
+- **Master years are the only Discogs call:** fetched per import batch and by the backfill's
+  second phase, one request per `MASTER_REQUEST_DELAY_MS`, only with `DISCOGS_USER_TOKEN`.
+  A 404 is stored as `not_found`; any other failure stores nothing, so the next run retries.
+  Never on a page view.
+- **Reissue rule** (`resolvePressing`): master year before release year is a reissue
+  whatever the format says; the same year is not, even if the format says "Repress";
+  without usable years the format descriptions decide; a master never fetched is unknown.
+- **Reading** (`GET /api/albums/{id}/about`, `albumAboutService`): credits grouped by class
+  (instrument, vocal, production, other), then person, then role with its tracks. A credit
+  links to `/artists/{slug}` only when its Discogs id maps to a reconciled, non-placeholder
+  artist (through merges) credited in that library. Notes keep their text; `[a123]`, `[l…]`,
+  `[r…]`, `[m…]` and `[url=…]` become links (an artist page or an album in the library, else
+  Discogs). Companies drop copyright and publishing; studios first, the rest collapsed.
+- **UI:** `AboutThisRecord` on the album page (`#about`), rendering only the parts that
+  exist and nothing at all for a release with none; `TrackAlbumAboutLink` on the track page
+  links to it instead of repeating it.
+- `just album-facts-test` runs the tables, the write and the master queue against Postgres.

@@ -15,7 +15,16 @@ const manifest = vi.hoisted(() => {
 const discogs = vi.hoisted(() => ({
   getCollectionPage: vi.fn(),
   getReleaseDetails: vi.fn(),
+  hasDiscogsToken: vi.fn(() => true),
 }));
+const factsRepo = vi.hoisted(() => ({
+  listMissingMasters: vi.fn(async (): Promise<number[]> => []),
+}));
+const factsService = vi.hoisted(() => ({
+  fillMasterYears: vi.fn(async () => ({ fetched: 0, not_found: 0, failed: 0 })),
+}));
+vi.mock("@/server/repositories/albumFactsRepository", () => ({ albumFactsRepository: factsRepo }));
+vi.mock("@/server/services/albumFactsService", () => factsService);
 const trackUpsert = vi.hoisted(() => ({ upsertTracks: vi.fn() }));
 const albumUpsert = vi.hoisted(() => ({
   getAlbumsFromManifestReleases: vi.fn(),
@@ -249,6 +258,68 @@ describe("runDiscogsImport — auto-ingest and streamed failures", () => {
     expect(body).toContain("🎉 All operations complete!");
     expect(body).not.toContain("track upsert failures");
     expect(analyticsEvents.events.at(-1)?.properties.error_count).toBe(0);
+  });
+});
+
+describe("runDiscogsImport — master years (#1331)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    manifest.getManifestReleaseIds.mockReturnValue([]);
+    manifest.getTracksFromManifestReleases.mockReturnValue([]);
+    discogs.getCollectionPage.mockResolvedValue(page([1, 2, 3]));
+    discogs.getReleaseDetails.mockImplementation(async (id: string) => ({ id: Number(id) }));
+    discogs.hasDiscogsToken.mockReturnValue(true);
+    factsRepo.listMissingMasters.mockResolvedValue([]);
+    trackUpsert.upsertTracks.mockResolvedValue({ upserted: [], errors: [] });
+    embeddingSync.syncIdentityEmbeddings.mockResolvedValue({ queued: 0 });
+    albumUpsert.getAlbumsFromManifestReleases.mockResolvedValue([
+      { release_id: "1", release_facts: { master_id: 10 } },
+      { release_id: "2", release_facts: { master_id: null } },
+      { release_id: "3" },
+    ]);
+    albumUpsert.upsertAlbums.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("fetches the batch's missing master years at the release pace, after the albums", async () => {
+    factsRepo.listMissingMasters.mockResolvedValue([10]);
+    factsService.fillMasterYears.mockResolvedValue({ fetched: 1, not_found: 0, failed: 0 });
+    const body = await runSync();
+    expect(factsRepo.listMissingMasters).toHaveBeenCalledWith({ masterIds: [10] });
+    expect(factsService.fillMasterYears).toHaveBeenCalledWith(
+      [10],
+      expect.objectContaining({ delayMs: 1200, ensureActive: expect.any(Function) }),
+    );
+    expect(body).toContain("Fetching 1 master release year(s)");
+    expect(body).toContain("Master years: 1 fetched, 0 not found, 0 failed");
+  });
+
+  it("asks Discogs nothing when every master is stored, or without a token", async () => {
+    await runSync();
+    expect(factsService.fillMasterYears).not.toHaveBeenCalled();
+
+    factsRepo.listMissingMasters.mockResolvedValue([10]);
+    discogs.hasDiscogsToken.mockReturnValue(false);
+    await runSync();
+    expect(factsService.fillMasterYears).not.toHaveBeenCalled();
+
+    albumUpsert.getAlbumsFromManifestReleases.mockResolvedValue([{ release_id: "3" }]);
+    factsRepo.listMissingMasters.mockClear();
+    await runSync();
+    expect(factsRepo.listMissingMasters).not.toHaveBeenCalled();
+  });
+
+  it("reports a master-year failure without failing the import", async () => {
+    factsRepo.listMissingMasters.mockRejectedValue(new Error("db down"));
+    const body = await runSync();
+    expect(body).toContain("Master year fetch error: db down");
+    expect(body).toContain("Auto-ingest complete");
   });
 });
 

@@ -13,6 +13,9 @@ const { importAlbumCredits, importTrackCredits, albumUpsert, trackUpsert } = vi.
 vi.mock("@/server/repositories/artistImportRepository", () => ({
   artistImportRepository: { importAlbumCredits, importTrackCredits },
 }));
+vi.mock("@/server/repositories/albumFactsRepository", () => ({
+  albumFactsRepository: { writeFacts: vi.fn() },
+}));
 vi.mock("@/server/repositories/albumRepository", () => ({
   albumRepository: { upsertAlbumRecord: albumUpsert },
 }));
