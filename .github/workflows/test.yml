@@ -36,6 +36,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Recipes in just/*.just run no CI job, so this parse check is what stops a
+      # broken import or recipe from merging unseen (#1046).
+      - uses: extractions/setup-just@v4
+      - name: Check the justfile parses
+        run: just --summary >/dev/null
+
       - uses: ./.github/actions/setup-npm
         with:
           cache-dependency-path: |

@@ -33,6 +33,10 @@ export function classify(files, { full = false, mainPush = false } = {}) {
       result[key] = true;
     });
   for (const file of files) {
+    // just/*.just hold recipes CI never runs, pulled in by `import` (#1046). They
+    // need only lint and the `just --summary` parse check in the lint job; the
+    // root justfile (shell settings, variables, bootstrap, brick) runs everything.
+    if (/^just\/[^/]+\.just$/.test(file)) enable("lint");
     if (
       /^(\.github\/(workflows\/(test|changes|ci-image)\.yml|actions\/|docker\/|scripts\/)|\.mise\.toml$|mise\.lock$|justfile$)/.test(
         file,
@@ -75,7 +79,7 @@ export function classify(files, { full = false, mainPush = false } = {}) {
     if (file.startsWith("my-collection-search/")) enable("web", "lint", "webapp");
     // API generation and integration jobs consume server code, not UI components.
     if (
-      /^my-collection-search\/(src\/(server\/|app\/api\/|api-contract\/|types\/)|scripts\/|migrations\/|config\/|[^/]+$)/.test(
+      /^my-collection-search\/(src\/(server\/|app\/api\/|api-contract\/|types\/)|scripts\/|migrations\/|config\/|(?![^/]+\.md$)[^/]+$)/.test(
         file,
       )
     ) {
