@@ -195,3 +195,23 @@ test("GitHub event input produces boolean outputs for Actions and falls back con
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a root justfile change still runs every test job and image build", () => {
+  const result = classify(["justfile"]);
+  for (const [key, value] of Object.entries(result)) assert.equal(value, true, key);
+});
+
+test("recipes under just/ need only lint and the parse check", () => {
+  assert.deepEqual(enabled(["just/integration-tests.just"]), ["lint"]);
+  // Only .just files directly under just/ count; anything else is not a recipe file.
+  assert.deepEqual(enabled(["just/notes/README.txt"]), []);
+});
+
+test("top-level app markdown skips the server-code jobs but still formats and lints", () => {
+  for (const file of ["my-collection-search/README.md", "my-collection-search/CLAUDE.md"]) {
+    assert.deepEqual(enabled([file]), ["ci_image", "lint", "web", "webapp"], file);
+  }
+  // Other top-level app files (config, Dockerfile) remain server code.
+  assert.equal(classify(["my-collection-search/Dockerfile"]).migrate, true);
+  assert.equal(classify(["my-collection-search/package.json"]).redis, true);
+});
