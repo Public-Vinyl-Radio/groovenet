@@ -266,6 +266,133 @@ assert_eq "Serve failure does not wait for a prompt" yes "$(printf '%s' "$serve_
 assert_eq "inactive UFW is warned about" yes "$(printf 'Status: inactive\n' >"$FAKE_STATE/ufw"; PATH="$fake/bin:$PATH" sh_run 'as_root() { "$@"; }; check_host_firewall' | grep -q 'UFW is inactive' && echo yes || echo no)"
 assert_eq "no Tailscale prints tunnel even without SSH_CONNECTION" yes "$(SSH_CONNECTION='' summary | grep -q 'ssh -L 3000:localhost:3000 user@host' && echo yes || echo no)"
 
+# --- Discogs credential check (#1326): stubbed curl, fake tokens only ----------
+dg="$tmp/discogs"
+mkdir -p "$dg/bin" "$dg/state" "$dg/dir"
+cat >"$dg/bin/curl" <<'STUB'
+#!/bin/sh
+# Records argv and the config read from stdin; answers as FAKE_DISCOGS_* says.
+printf '%s\n' "$@" >>"$DG_STATE/argv"
+cat >"$DG_STATE/stdin"
+echo call >>"$DG_STATE/calls"
+out=
+while [ $# -gt 0 ]; do
+  [ "$1" = -o ] && out=$2
+  shift
+done
+[ -z "${FAKE_CURL_EXIT:-}" ] || exit "$FAKE_CURL_EXIT"
+printf '%s' "${FAKE_DISCOGS_BODY:-{\"id\":1,\"username\":\"saegey\",\"resource_url\":\"x\"}}" >"$out"
+printf '%s' "${FAKE_DISCOGS_STATUS:-200}"
+STUB
+chmod +x "$dg/bin/curl"
+export DG_STATE="$dg/state"
+# dg_run SNIPPET: run it with the stubbed curl and a bare .env directory.
+dg_run() {
+  : >"$dg/state/calls"
+  : >"$dg/state/argv"
+  printf 'DISCOGS_USERNAME=\nDISCOGS_USER_TOKEN=\n' >"$dg/dir/.env"
+  PATH="$dg/bin:$PATH" sh_run "DIR='$dg/dir'; $1"
+}
+# dg_tty ANSWERS SNIPPET: as dg_run, interactive, with ask/ask_secret/confirm scripted.
+# ANSWERS is a space-separated list consumed one per prompt ("-" is Enter).
+dg_tty() {
+  dg_run "INTERACTIVE=1; ANSWERS='$1'
+    next_answer() { REPLY_VALUE=\${ANSWERS%% *}; case \$ANSWERS in *' '*) ANSWERS=\${ANSWERS#* } ;; *) ANSWERS= ;; esac; [ \"\$REPLY_VALUE\" != - ] || REPLY_VALUE=; echo \"prompt: \$1\"; }
+    ask() { next_answer \"\$1\"; }
+    ask_secret() { next_answer \"\$1\"; }
+    confirm() { next_answer \"\$1\"; case \$REPLY_VALUE in [Nn]*) return 1 ;; esac; return 0; }
+    $2"
+}
+dg_calls() { wc -l <"$dg/state/calls" | tr -d ' '; }
+good='IN_DISCOGS_USERNAME=saegey IN_DISCOGS_TOKEN=fake-token-abc123'
+
+out=$(dg_run "NONINTERACTIVE=1; INTERACTIVE=0; $good; verify_discogs_credentials; echo \"\$IN_DISCOGS_USERNAME\"")
+assert_eq "accepted token: install continues" yes "$(printf '%s' "$out" | grep -q 'Discogs accepted the token' && echo yes || echo no)"
+assert_eq "accepted token: exactly one request" 1 "$(dg_calls)"
+assert_eq "accepted token: no warning" 0 "$(printf '%s' "$out" | grep -c 'warning')"
+assert_eq "request goes to the identity endpoint" yes "$(grep -qx 'https://api.discogs.com/oauth/identity' "$dg/state/argv" && echo yes || echo no)"
+assert_eq "generic User-Agent is sent" yes "$(grep -qx 'GroovenetInstaller/dev' "$dg/state/argv" && echo yes || echo no)"
+assert_eq "the token reaches curl on stdin as a header" 'header = "Authorization: Discogs token=fake-token-abc123"' "$(cat "$dg/state/stdin")"
+assert_eq "the token is not in curl's argv" 0 "$(grep -c 'fake-token-abc123' "$dg/state/argv")"
+assert_eq "the token is never printed" 0 "$(printf '%s' "$out" | grep -c 'fake-token-abc123')"
+dg_run "NONINTERACTIVE=1; INTERACTIVE=0; IN_DISCOGS_USERNAME=u IN_DISCOGS_TOKEN='a\"b\\c'; verify_discogs_credentials" >/dev/null
+assert_eq "quotes and backslashes in a token are escaped in the config" 'header = "Authorization: Discogs token=a\"b\\c"' "$(cat "$dg/state/stdin")"
+
+# Parsing the username: key order, whitespace and pretty-printing do not matter.
+for body in '{"username":"saegey","id":1}' '{ "id" : 1 , "username" : "saegey" }' "$(printf '{\n  "id": 1,\n  "username":\n    "saegey"\n}')"; do
+  got=$(FAKE_DISCOGS_BODY="$body" dg_run "discogs_identity tok; echo \"\$DISCOGS_VERDICT:\$DISCOGS_OWNER\"")
+  assert_eq "username parsed from $(printf '%s' "$body" | tr -d '\n' | cut -c1-30)" valid:saegey "$got"
+done
+assert_eq "a 200 with no username is still valid" "valid:" "$(FAKE_DISCOGS_BODY='{}' dg_run "discogs_identity tok; echo \"\$DISCOGS_VERDICT:\$DISCOGS_OWNER\"")"
+
+# Rejected, non-interactive: dies, and writes nothing.
+out=$(FAKE_DISCOGS_STATUS=401 dg_run "NONINTERACTIVE=1; INTERACTIVE=0; $good; (verify_discogs_credentials; echo survived) || echo \"exit=\$?\"; cat '$dg/dir/.env'")
+assert_eq "rejected non-interactive: exits non-zero" yes "$(printf '%s' "$out" | grep -q 'exit=1' && echo yes || echo no)"
+assert_eq "rejected non-interactive: says so clearly" yes "$(printf '%s' "$out" | grep -q 'error: Discogs rejected the Discogs token' && echo yes || echo no)"
+assert_eq "rejected non-interactive: .env untouched" "DISCOGS_USERNAME= DISCOGS_USER_TOKEN=" "$(printf '%s' "$out" | grep '^DISCOGS' | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "rejected non-interactive: token not printed" 0 "$(printf '%s' "$out" | grep -c 'fake-token-abc123')"
+
+# Rejected, interactive: asks again; a good token then passes; Enter skips.
+out=$(FAKE_DISCOGS_STATUS=401 dg_tty "-" "$good; verify_discogs_credentials; echo \"token=[\$IN_DISCOGS_TOKEN]\"")
+assert_eq "rejected interactive: told the token was rejected" yes "$(printf '%s' "$out" | grep -q 'Discogs rejected that token' && echo yes || echo no)"
+assert_eq "rejected interactive: Enter skips and clears the token" "token=[]" "$(printf '%s' "$out" | grep '^token=')"
+assert_eq "rejected interactive: Enter does not re-check" 1 "$(dg_calls)"
+out=$(FAKE_DISCOGS_STATUS=401 dg_tty "still-bad another-bad -" "$good; verify_discogs_credentials; echo \"token=[\$IN_DISCOGS_TOKEN]\"")
+assert_eq "rejected interactive: keeps asking until Enter" "token=[]" "$(printf '%s' "$out" | grep '^token=')"
+assert_eq "rejected interactive: one request per attempt" 3 "$(dg_calls)"
+assert_eq "re-asked tokens are not in argv" 0 "$(grep -c 'bad' "$dg/state/argv")"
+# A second answer that works: stub flips to 200 once the replacement is sent.
+cp "$dg/bin/curl" "$dg/curl.orig"
+cat >"$dg/bin/curl" <<'STUB'
+#!/bin/sh
+cat >"$DG_STATE/stdin"
+out=
+while [ $# -gt 0 ]; do
+  [ "$1" = -o ] && out=$2
+  shift
+done
+echo '{"username":"saegey"}' >"$out"
+case $(cat "$DG_STATE/stdin") in *good-token*) printf 200 ;; *) printf 401 ;; esac
+STUB
+out=$(dg_tty "good-token" "$good; verify_discogs_credentials; echo \"token=[\$IN_DISCOGS_TOKEN]\"")
+assert_eq "rejected then corrected: the new token is kept" "token=[good-token]" "$(printf '%s' "$out" | grep '^token=')"
+cp "$dg/curl.orig" "$dg/bin/curl"
+
+# Username mismatch.
+mism='IN_DISCOGS_USERNAME=typo IN_DISCOGS_TOKEN=fake-token-abc123'
+out=$(dg_tty "y" "$mism; verify_discogs_credentials; echo \"user=[\$IN_DISCOGS_USERNAME]\"")
+assert_eq "mismatch: warns with both names" yes "$(printf '%s' "$out" | grep -q 'belongs to the Discogs user "saegey", not "typo"' && echo yes || echo no)"
+assert_eq "mismatch, accepted: the returned name is used" "user=[saegey]" "$(printf '%s' "$out" | grep '^user=')"
+out=$(dg_tty "n" "$mism; verify_discogs_credentials; echo \"user=[\$IN_DISCOGS_USERNAME]\"")
+assert_eq "mismatch, declined: the entered name is kept" "user=[typo]" "$(printf '%s' "$out" | grep '^user=')"
+out=$(dg_run "NONINTERACTIVE=1; INTERACTIVE=0; $mism; verify_discogs_credentials; echo \"user=[\$IN_DISCOGS_USERNAME]\"")
+assert_eq "mismatch non-interactive: warns, keeps the entered name" "user=[typo]" "$(printf '%s' "$out" | grep '^user=')"
+assert_eq "mismatch non-interactive: says which name is kept" yes "$(printf '%s' "$out" | grep -q 'keeping typo, as given' && echo yes || echo no)"
+out=$(dg_tty "" "IN_DISCOGS_USERNAME=SAEGEY IN_DISCOGS_TOKEN=fake-token-abc123; verify_discogs_credentials; echo \"user=[\$IN_DISCOGS_USERNAME]\"")
+assert_eq "a case-only difference is not a mismatch" "0 user=[SAEGEY]" "$(printf '%s' "$out" | grep -c 'belongs to') $(printf '%s' "$out" | grep '^user=')"
+assert_eq "no username entered: nothing to compare" 0 "$(dg_run "INTERACTIVE=0; IN_DISCOGS_TOKEN=fake-token-abc123; verify_discogs_credentials" | grep -c 'belongs to')"
+
+# Rate limits, outages and odd answers warn and continue, even non-interactive.
+for case_ in "429|rate limiting" "503|HTTP 503" "403|HTTP 403" "000|could not reach"; do
+  code=${case_%%|*}
+  want=${case_#*|}
+  out=$(FAKE_DISCOGS_STATUS=$code dg_run "NONINTERACTIVE=1; INTERACTIVE=0; $good; verify_discogs_credentials; echo survived")
+  assert_eq "HTTP $code warns and continues" yes "$(printf '%s' "$out" | grep -q "warning:.*$want" && printf '%s' "$out" | grep -q survived && echo yes || echo no)"
+done
+for ex in 6 28; do
+  out=$(FAKE_CURL_EXIT=$ex dg_run "NONINTERACTIVE=1; INTERACTIVE=0; $good; verify_discogs_credentials; echo survived")
+  assert_eq "curl exit $ex warns and continues" yes "$(printf '%s' "$out" | grep -q 'warning: could not reach Discogs' && printf '%s' "$out" | grep -q survived && echo yes || echo no)"
+done
+
+# What is and is not checked.
+assert_eq "no token: no request" 0 "$(dg_run "IN_DISCOGS_USERNAME=u; verify_discogs_credentials" >/dev/null; dg_calls)"
+dg_run "INTERACTIVE=0; $good; printf 'DISCOGS_USER_TOKEN=old-token\n' >'$dg/dir/.env'; verify_discogs_credentials" >/dev/null
+assert_eq "a token already in .env is not re-checked" 0 "$(dg_calls)"
+assert_eq "the check runs once per install" 1 "$(dg_run "INTERACTIVE=0; $good; verify_discogs_credentials; verify_discogs_credentials" >/dev/null; dg_calls)"
+out=$(FAKE_DISCOGS_STATUS=401 dg_run "INTERACTIVE=0; $good; printf 'DISCOGS_USERNAME=mine\nDISCOGS_USER_TOKEN=old\n' >'$dg/dir/.env'; verify_discogs_credentials; echo survived")
+assert_eq "a rerun with a stored token survives a 401 answer it never asked for" yes "$(printf '%s' "$out" | grep -q survived && echo yes || echo no)"
+
+
 echo
 if ((fails > 0)); then
   echo "$fails failure(s)"

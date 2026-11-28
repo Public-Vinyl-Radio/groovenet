@@ -70,7 +70,9 @@ Private server access
 
 Credentials (all optional; leave out what you do not use)
   --discogs-username NAME   or env DISCOGS_USERNAME
-  --discogs-token TOKEN     or env DISCOGS_USER_TOKEN
+  --discogs-token TOKEN     or env DISCOGS_USER_TOKEN. A new token is checked
+                            against Discogs; a rejected one stops a
+                            --non-interactive install before it writes anything.
   --openai-key KEY          or env OPENAI_API_KEY
   --youtube-key KEY         or env YOUTUBE_API_KEY
   --apple-music-team-id ID  or env APPLE_MUSIC_TEAM_ID
@@ -224,6 +226,7 @@ NONINTERACTIVE=0
 ASSUME_YES=0
 IN_DISCOGS_USERNAME=${DISCOGS_USERNAME:-}
 IN_DISCOGS_TOKEN=${DISCOGS_USER_TOKEN:-}
+DISCOGS_CHECKED=0
 IN_OPENAI_KEY=${OPENAI_API_KEY:-}
 IN_YOUTUBE_KEY=${YOUTUBE_API_KEY:-}
 IN_APPLE_TEAM_ID=${APPLE_MUSIC_TEAM_ID:-}
@@ -809,6 +812,7 @@ install_files() {
   fi
 
   collect_credentials
+  verify_discogs_credentials
   env_fill "$DIR/.env" DISCOGS_USERNAME "$IN_DISCOGS_USERNAME"
   env_fill "$DIR/.env" DISCOGS_USER_TOKEN "$IN_DISCOGS_TOKEN"
   env_fill "$DIR/.env" OPENAI_API_KEY "$IN_OPENAI_KEY"
@@ -856,6 +860,90 @@ collect_credentials() {
       IN_YOUTUBE_KEY=$REPLY_VALUE
     fi
   fi
+}
+
+# Ask Discogs who a token belongs to. DISCOGS_VERDICT becomes valid, rejected
+# (401) or unknown (anything else, including no answer); DISCOGS_OWNER is the
+# username Discogs reports. The token goes to curl as a config file on stdin
+# (-K -): printf is a shell builtin, so it never appears in any argv that `ps`
+# can see, and no temporary file holds it.
+discogs_identity() {
+  DISCOGS_VERDICT=unknown
+  DISCOGS_OWNER=
+  DISCOGS_CODE=000
+  _body=$(mktemp) || return 0
+  _esc=$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')
+  DISCOGS_CODE=$(printf 'header = "Authorization: Discogs token=%s"\n' "$_esc" \
+    | curl -sS -K - --connect-timeout 10 --max-time 15 -A "GroovenetInstaller/${RESOLVED_VERSION:-dev}" \
+      -o "$_body" -w '%{http_code}' https://api.discogs.com/oauth/identity 2>/dev/null) || DISCOGS_CODE=000
+  case $DISCOGS_CODE in
+    200)
+      DISCOGS_VERDICT=valid
+      DISCOGS_OWNER=$(tr -d '\r\n' <"$_body" | sed -n 's/.*"username"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+      ;;
+    401) DISCOGS_VERDICT=rejected ;;
+  esac
+  rm -f "$_body"
+}
+
+# The token belongs to DISCOGS_OWNER. Discogs usernames ignore case, so only a
+# different name is worth mentioning. A name already in .env is never replaced.
+check_discogs_username() {
+  [ -n "$DISCOGS_OWNER" ] || return 0
+  _envuser=
+  [ ! -f "$DIR/.env" ] || _envuser=$(env_get "$DIR/.env" DISCOGS_USERNAME)
+  _entered=${_envuser:-$IN_DISCOGS_USERNAME}
+  [ -n "$_entered" ] || return 0
+  [ "$(printf '%s' "$_entered" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$DISCOGS_OWNER" | tr '[:upper:]' '[:lower:]')" ] || return 0
+  warn "that token belongs to the Discogs user \"$DISCOGS_OWNER\", not \"$_entered\"."
+  if [ -n "$_envuser" ]; then
+    warn "keeping $_entered, which is already in $DIR/.env; edit DISCOGS_USERNAME there if that is wrong."
+  elif [ "$INTERACTIVE" = 1 ]; then
+    if confirm "Use $DISCOGS_OWNER instead?" y; then
+      IN_DISCOGS_USERNAME=$DISCOGS_OWNER
+    fi
+  else
+    warn "keeping $_entered, as given. Pass --discogs-username $DISCOGS_OWNER to use the token's owner."
+  fi
+}
+
+# Check a token that is about to be written to .env. A token already there from
+# an earlier install is left alone, so a rerun or upgrade never depends on
+# Discogs. Only a 401 counts as a bad token; an outage, a rate limit or any
+# other answer warns and the install carries on.
+verify_discogs_credentials() {
+  [ "$DISCOGS_CHECKED" = 0 ] || return 0
+  DISCOGS_CHECKED=1
+  [ -n "$IN_DISCOGS_TOKEN" ] || return 0
+  [ -f "$DIR/.env" ] && [ -n "$(env_get "$DIR/.env" DISCOGS_USER_TOKEN)" ] && return 0
+  while :; do
+    discogs_identity "$IN_DISCOGS_TOKEN"
+    case $DISCOGS_VERDICT in
+      valid)
+        say "Discogs accepted the token."
+        check_discogs_username
+        return 0
+        ;;
+      rejected)
+        [ "$INTERACTIVE" = 1 ] || die "Discogs rejected the Discogs token (HTTP 401). Create a personal access token at https://www.discogs.com/settings/developers and pass it again, or leave --discogs-token out and add it to $DIR/.env later. Nothing was installed."
+        warn "Discogs rejected that token (HTTP 401). Check it at https://www.discogs.com/settings/developers."
+        ask_secret "Discogs token (hidden, Enter to skip): "
+        IN_DISCOGS_TOKEN=$REPLY_VALUE
+        if [ -z "$IN_DISCOGS_TOKEN" ]; then
+          say "Skipped the Discogs token; add DISCOGS_USER_TOKEN to $DIR/.env later."
+          return 0
+        fi
+        ;;
+      *)
+        case $DISCOGS_CODE in
+          000) warn "could not reach Discogs to check the token; continuing without checking it." ;;
+          429) warn "Discogs is rate limiting requests (HTTP 429), so the token was not checked; continuing." ;;
+          *) warn "Discogs answered HTTP $DISCOGS_CODE, so the token was not checked; continuing." ;;
+        esac
+        return 0
+        ;;
+    esac
+  done
 }
 
 check_downgrade() {
@@ -971,6 +1059,8 @@ main() {
   isolate_environment
   resolve_install_target
   check_downgrade
+  # Unattended, a rejected token must stop the install before any file is written.
+  [ "$INTERACTIVE" = 1 ] || verify_discogs_credentials
   info "Installing Groovenet $RESOLVED_VERSION into $DIR (project $PROJECT)"
   make_dir
   install_files
