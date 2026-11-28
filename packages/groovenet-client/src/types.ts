@@ -344,6 +344,16 @@ export type {
 } from "@groovenet/contracts";
 export type { EmbeddedTagsBackfillRequest, EmbeddedTagsBackfillRun } from "@groovenet/contracts";
 export type {
+  AlbumAbout,
+  AlbumAboutBackfillRequest,
+  AlbumAboutBackfillRun,
+  AlbumCompanyGroup,
+  AlbumCreditGroup,
+  AlbumCreditPerson,
+  AlbumNoteSegment,
+  AlbumPressing,
+} from "@groovenet/contracts";
+export type {
   TrackLyrics,
   TrackLyricsDeleteResponse,
   TrackLyricsSource,

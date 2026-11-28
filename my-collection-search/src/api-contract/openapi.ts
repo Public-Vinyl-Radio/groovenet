@@ -2,6 +2,7 @@ import { apiContractRoutes } from "@/api-contract/routes";
 import {
   homeJsonSchemas,
   albumJsonSchemas,
+  albumAboutJsonSchemas,
   friendJsonSchemas,
   settingsJsonSchemas,
   genreJsonSchemas,
@@ -239,6 +240,7 @@ function buildOpenApiDocumentInternal(): OpenApiDocument {
     ...playlistJsonSchemas,
     ...trackJsonSchemas,
     ...albumJsonSchemas,
+    ...albumAboutJsonSchemas,
     ...friendJsonSchemas,
     ...settingsJsonSchemas,
     ...genreJsonSchemas,

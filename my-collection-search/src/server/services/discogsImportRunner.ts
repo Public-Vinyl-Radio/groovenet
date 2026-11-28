@@ -14,7 +14,13 @@ import fs from "fs";
 import { analytics } from "@/lib/analytics/server";
 import { dbPool } from "@/lib/serverDb";
 import type { DiscogsImportProgress } from "@/server/repositories/discogsImportRepository";
-import { getCollectionPage, getReleaseDetails } from "@/server/services/discogsApiClient";
+import {
+  getCollectionPage,
+  getReleaseDetails,
+  hasDiscogsToken,
+} from "@/server/services/discogsApiClient";
+import { albumFactsRepository } from "@/server/repositories/albumFactsRepository";
+import { fillMasterYears } from "@/server/services/albumFactsService";
 import { cleanupDiscogsReleases } from "@/server/services/discogsCleanupService";
 import { repairDiscogsCollectionFields } from "@/server/services/discogsCollectionRepairService";
 import {
@@ -293,6 +299,32 @@ export async function runDiscogsImport(
           send(`Upserted ${upsertedAlbums.length} albums to Postgres\n\n`);
 
           send(`✅ Album ingest complete!\n\n`);
+
+          // Master years for "About this record" (#1331): the one fact the
+          // release file lacks. Fetched here, once per master and rate
+          // limited, never on a page view; a failure never fails the import.
+          try {
+            const masterIds = batchAlbums.flatMap((a) =>
+              a.release_facts?.master_id ? [a.release_facts.master_id] : [],
+            );
+            const missing = masterIds.length
+              ? await albumFactsRepository.listMissingMasters({ masterIds })
+              : [];
+            if (missing.length > 0 && hasDiscogsToken()) {
+              send(`Fetching ${missing.length} master release year(s)...\n\n`);
+              const counts = await fillMasterYears(missing, {
+                delayMs: releaseDelayMs,
+                ensureActive,
+              });
+              send(
+                `Master years: ${counts.fetched} fetched, ${counts.not_found} not found, ${counts.failed} failed\n\n`,
+              );
+            }
+          } catch (masterError) {
+            // A lost lease stops the fetch here; the import's next
+            // `ensureActive` between releases ends the run.
+            send(`⚠️  Master year fetch error: ${message(masterError)}\n\n`);
+          }
         } catch (albumError) {
           send(`⚠️  Album ingest error: ${message(albumError)}\n\n`);
           console.error("[Album Ingest Error]", albumError);

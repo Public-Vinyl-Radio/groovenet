@@ -6,6 +6,7 @@ import chalk from "chalk";
 import { printJson, printSuccess, printError, printTracks } from "../output.js";
 import { collectOption, intOption } from "../options.js";
 import { readlineAsk, type Ask } from "./setsReview.js";
+import { runAlbumAbout, runAlbumAboutBackfill } from "./albumsAbout.js";
 
 function makeClient(): GroovenetClient {
   const cfg = loadConfig();
@@ -183,6 +184,55 @@ export function addAlbumsCommands(program: Command): void {
         process.exit(1);
       }
     });
+
+  albums
+    .command("about <release-id>")
+    .description(
+      "About this record: credits by role, original year vs. this pressing, notes and companies",
+    )
+    .option("--friend-id <n>", "Friend ID", intOption)
+    .option("--json", "Output as JSON")
+    .action(async (releaseId: string, opts: { friendId?: number; json?: boolean }) => {
+      try {
+        await runAlbumAbout(makeClient(), releaseId, {
+          friendId: opts.friendId ?? defaultFriendId(),
+          json: opts.json,
+        });
+      } catch (err: unknown) {
+        printError(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+      }
+    });
+
+  albums
+    .command("about-backfill")
+    .description(
+      "Parse every saved Discogs release into album facts, then fetch missing master years " +
+        "(about one Discogs request a second; skipped without a server token)",
+    )
+    .option("--friend-id <n>", "Only this library", intOption)
+    .option("--force", "Rewrite albums whose facts are unchanged")
+    .option("--no-masters", "Skip the master-year step (no Discogs calls at all)")
+    .option("--master-limit <n>", "Fetch at most this many master years", intOption)
+    .option("--no-wait", "Start the run and return its id")
+    .option("--json", "Output as JSON")
+    .action(
+      async (opts: {
+        friendId?: number;
+        force?: boolean;
+        masters?: boolean;
+        masterLimit?: number;
+        wait?: boolean;
+        json?: boolean;
+      }) => {
+        try {
+          process.exitCode = await runAlbumAboutBackfill(makeClient(), opts);
+        } catch (err: unknown) {
+          printError(err instanceof Error ? err.message : String(err));
+          process.exit(1);
+        }
+      },
+    );
 
   albums
     .command("update <release-id>")

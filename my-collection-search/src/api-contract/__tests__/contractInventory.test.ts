@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   homeJsonSchemas,
   albumJsonSchemas,
+  albumAboutJsonSchemas,
   friendJsonSchemas,
   settingsJsonSchemas,
   genreJsonSchemas,
@@ -78,6 +79,7 @@ const SHARED_COMPONENTS = new Set(
     ...playlistJsonSchemas,
     ...trackJsonSchemas,
     ...albumJsonSchemas,
+    ...albumAboutJsonSchemas,
     ...friendJsonSchemas,
     ...settingsJsonSchemas,
     ...genreJsonSchemas,

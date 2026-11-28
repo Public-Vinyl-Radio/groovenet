@@ -47,6 +47,7 @@ is closed; #606 owns them (its album half is migrated).
 | PATCH | `/api/albums` | albums | contracts |  |
 | DELETE | `/api/albums/{releaseId}` | albums | contracts |  |
 | GET | `/api/albums/{releaseId}` | albums | contracts |  |
+| GET | `/api/albums/{releaseId}/about` | albumAbout | contracts |  |
 | GET | `/api/albums/{releaseId}/artwork` | albums | contracts |  |
 | PUT | `/api/albums/{releaseId}/artwork` | albums | contracts |  |
 | POST | `/api/albums/{releaseId}/artwork/match` | albums | contracts |  |
@@ -55,6 +56,8 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/albums/{releaseId}/discogs-raw` | albums | contracts |  |
 | POST | `/api/albums/{releaseId}/download` | albums | contracts |  |
 | GET | `/api/albums/{releaseId}/playable-structure` | albums | contracts |  |
+| POST | `/api/albums/about/backfill` | albumAbout | contracts |  |
+| GET | `/api/albums/about/backfill/{runId}` | albumAbout | contracts |  |
 | POST | `/api/albums/artwork/backfill` | albums | contracts |  |
 | GET | `/api/albums/artwork/review` | albums | contracts |  |
 | POST | `/api/albums/create` | albums | contracts |  |

@@ -11,10 +11,20 @@ import {
   type ImportArtistCredit,
 } from "@/lib/artists/importCredits";
 import { artistImportRepository } from "@/server/repositories/artistImportRepository";
+import { albumFactsRepository } from "@/server/repositories/albumFactsRepository";
+import {
+  parseReleaseFacts,
+  releaseFactsHash,
+  type ParsedReleaseFacts,
+} from "@/lib/discogs/releaseFacts";
 
 type Queryable = Pick<PoolClient, "query">;
 
-export type AlbumToUpsert = AlbumUpsertInput & { artist_credits?: ImportArtistCredit[] };
+export type AlbumToUpsert = AlbumUpsertInput & {
+  artist_credits?: ImportArtistCredit[];
+  /** "About this record" facts (#1331), present only when the album came from a Discogs release. */
+  release_facts?: ParsedReleaseFacts;
+};
 
 /**
  * Get or create friend_id for a username
@@ -49,6 +59,7 @@ export function discogsReleaseToAlbum(release: DiscogsRelease, friendId: number)
     catalog_number: release.labels?.[0]?.catno,
     country: release.country,
     format: Array.isArray(release.formats) ? (release.formats?.[0]?.name ?? undefined) : undefined,
+    release_facts: parseReleaseFacts(release),
   };
 }
 
@@ -68,6 +79,15 @@ export async function upsertAlbum(
     album.artist_credits ?? importArtistCredits(undefined, album.artist),
     db,
   );
+  if (album.release_facts) {
+    await albumFactsRepository.writeFacts(
+      db,
+      album.release_id,
+      album.friend_id,
+      album.release_facts,
+      releaseFactsHash(album.release_facts),
+    );
+  }
   return row;
 }
 

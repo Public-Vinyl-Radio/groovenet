@@ -1,0 +1,333 @@
+{
+  "id": 1065960,
+  "title": "Abraxas",
+  "year": 1970,
+  "master_id": 31598,
+  "artists": [
+    {
+      "name": "Santana",
+      "anv": "",
+      "join": "",
+      "role": "",
+      "tracks": "",
+      "id": 30724
+    }
+  ],
+  "artists_sort": "Santana",
+  "labels": [
+    {
+      "name": "Columbia",
+      "catno": "KC 30130",
+      "entity_type": "1",
+      "entity_type_name": "Label",
+      "id": 1866
+    }
+  ],
+  "formats": [
+    {
+      "name": "Vinyl",
+      "qty": "1",
+      "descriptions": [
+        "LP",
+        "Album",
+        "Stereo"
+      ],
+      "text": "Santa Maria Pressing"
+    }
+  ],
+  "notes": "[l376197] pressing, as indicated by the \"S\" in the runouts. Sleeve variation with \"All tunes Petra Music - BMI, except ...\" on back of sleeve. Similar to [r18302275], but that release indicates \"All tunes Petra Music - Ascap ...\" on back of sleeve.\n\nMatte gatefold sleeve.\n\nOriginal copies include a poster.\n\nSome copies may have a 'hype sticker', with a Time Magazine quote, applied directly to the front cover (see images), obscuring the exposed breasts of the [a365399] cover art (presumably to appease some retailers).\n\nRecorded at: Wally Heider Recording Studio, San Francisco. Track A4 recorded at Pacific Recording, San Mateo.\n\nAll tunes Petra Music - BMI except Black Magic Woman - Murbo Music Publ., Inc. BMI Gypsy Queen - Pab Music Corp. BMI;\nOye Somo Va - Planetary Music Pub. Corp. ASCAP\n\nRunouts are etched, except the Customatrix 'o' symbol is stamped.\nVariant 6, 8 & 11, side A strings",
+  "extraartists": [
+    {
+      "name": "Santana",
+      "anv": "",
+      "join": "",
+      "role": "Arranged By",
+      "tracks": "A1 to A4, B2, B4",
+      "id": 30724
+    },
+    {
+      "name": "Mati Klarwein",
+      "anv": "MATI",
+      "join": "",
+      "role": "Artwork [Cover Art]",
+      "tracks": "",
+      "id": 365399
+    },
+    {
+      "name": "David Brown (5)",
+      "anv": "Dave Brown",
+      "join": "",
+      "role": "Bass Guitar",
+      "tracks": "",
+      "id": 253469
+    },
+    {
+      "name": "Michael Carabello",
+      "anv": "Mike Carabello",
+      "join": "",
+      "role": "Congas",
+      "tracks": "",
+      "id": 359099
+    },
+    {
+      "name": "Michael Shrieve",
+      "anv": "Mike Shrieve",
+      "join": "",
+      "role": "Drums",
+      "tracks": "",
+      "id": 227461
+    },
+    {
+      "name": "David Brown (14)",
+      "anv": "",
+      "join": "",
+      "role": "Engineer",
+      "tracks": "",
+      "id": 652309
+    },
+    {
+      "name": "John Fiore",
+      "anv": "",
+      "join": "",
+      "role": "Engineer",
+      "tracks": "",
+      "id": 288101
+    },
+    {
+      "name": "Bob Venosa",
+      "anv": "",
+      "join": "",
+      "role": "Graphics",
+      "tracks": "",
+      "id": 1887850
+    },
+    {
+      "name": "Gregg Rolie",
+      "anv": "",
+      "join": "",
+      "role": "Keyboards, Vocals",
+      "tracks": "",
+      "id": 253441
+    },
+    {
+      "name": "Carlos Santana",
+      "anv": "",
+      "join": "",
+      "role": "Lead Guitar, Vocals",
+      "tracks": "",
+      "id": 79340
+    },
+    {
+      "name": "Stan Marcum",
+      "anv": "Stan Moon Marcum",
+      "join": "",
+      "role": "Management [Personal]",
+      "tracks": "",
+      "id": 1744314
+    },
+    {
+      "name": "Marian Schmidt (2)",
+      "anv": "",
+      "join": "",
+      "role": "Photography By [Cover]",
+      "tracks": "",
+      "id": 2261826
+    }
+  ],
+  "companies": [
+    {
+      "name": "Petra Music",
+      "catno": "",
+      "entity_type": "21",
+      "entity_type_name": "Published By",
+      "id": 268656
+    },
+    {
+      "name": "Murbo Music Publishers Inc.",
+      "catno": "",
+      "entity_type": "21",
+      "entity_type_name": "Published By",
+      "id": 606082
+    },
+    {
+      "name": "Pab Music Corp.",
+      "catno": "",
+      "entity_type": "21",
+      "entity_type_name": "Published By",
+      "id": 549144
+    },
+    {
+      "name": "Columbia Records",
+      "catno": "",
+      "entity_type": "10",
+      "entity_type_name": "Manufactured By",
+      "id": 93330
+    },
+    {
+      "name": "Planetary Music Publ. Corp.",
+      "catno": "",
+      "entity_type": "21",
+      "entity_type_name": "Published By",
+      "id": 280152
+    },
+    {
+      "name": "CBS Inc.",
+      "catno": "",
+      "entity_type": "10",
+      "entity_type_name": "Manufactured By",
+      "id": 211334
+    },
+    {
+      "name": "Wally Heider Studios",
+      "catno": "",
+      "entity_type": "23",
+      "entity_type_name": "Recorded At",
+      "id": 271592
+    },
+    {
+      "name": "Pacific Recording Studios",
+      "catno": "",
+      "entity_type": "23",
+      "entity_type_name": "Recorded At",
+      "id": 277132
+    },
+    {
+      "name": "Customatrix",
+      "catno": "",
+      "entity_type": "44",
+      "entity_type_name": "Plated At",
+      "id": 586613
+    },
+    {
+      "name": "Columbia Records Pressing Plant, Santa Maria",
+      "catno": "",
+      "entity_type": "17",
+      "entity_type_name": "Pressed By",
+      "id": 376197
+    }
+  ],
+  "tracklist": [
+    {
+      "position": "A1",
+      "type_": "track",
+      "title": "Singing Winds, Crying Beasts",
+      "duration": "4:48",
+      "extraartists": [
+        {
+          "name": "Michael Carabello",
+          "anv": "",
+          "join": "",
+          "role": "Written-By",
+          "tracks": "",
+          "id": 359099
+        }
+      ]
+    },
+    {
+      "position": "A2",
+      "type_": "track",
+      "title": "Black Magic Woman / Gypsy Queen",
+      "duration": "5:17",
+      "extraartists": [
+        {
+          "name": "Gabor Szabo",
+          "anv": "",
+          "join": "",
+          "role": "Written-By",
+          "tracks": "",
+          "id": 22851
+        },
+        {
+          "name": "Peter Green (2)",
+          "anv": "",
+          "join": "",
+          "role": "Written-By",
+          "tracks": "",
+          "id": 76045
+        }
+      ]
+    },
+    {
+      "position": "A3",
+      "type_": "track",
+      "title": "Oye Como Va",
+      "duration": "4:17",
+      "extraartists": [
+        {
+          "name": "Rico Reyes",
+          "anv": "",
+          "join": "",
+          "role": "Vocals",
+          "tracks": "",
+          "id": 253440
+        },
+        {
+          "name": "Tito Puente",
+          "anv": "",
+          "join": "",
+          "role": "Written-By",
+          "tracks": "",
+          "id": 19594
+        }
+      ]
+    },
+    {
+      "position": "A4",
+      "type_": "track",
+      "title": "Incident At Neshabur",
+      "duration": "4:58",
+      "extraartists": [
+        {
+          "name": "Alberto Gianquinto",
+          "anv": "",
+          "join": "",
+          "role": "Piano",
+          "tracks": "",
+          "id": 253438
+        },
+        {
+          "name": "Alberto Gianquinto",
+          "anv": "",
+          "join": "",
+          "role": "Written-By",
+          "tracks": "",
+          "id": 253438
+        },
+        {
+          "name": "Carlos Santana",
+          "anv": "",
+          "join": "",
+          "role": "Written-By",
+          "tracks": "",
+          "id": 79340
+        }
+      ]
+    },
+    {
+      "position": "B1",
+      "type_": "track",
+      "title": "Se A Cabo",
+      "duration": "2:49",
+      "extraartists": [
+        {
+          "name": "José \"Chepito\" Areas",
+          "anv": "C. Areas",
+          "join": "",
+          "role": "Arranged By",
+          "tracks": "",
+          "id": 3636177
+        },
+        {
+          "name": "José \"Chepito\" Areas",
+          "anv": "Chepito Areas",
+          "join": "",
+          "role": "Written-By",
+          "tracks": "",
+          "id": 3636177
+        }
+      ]
+    }
+  ],
+  "date_added": "2024-10-17T18:37:41-07:00",
+  "date_changed": "2026-05-06T07:46:01-07:00"
+}

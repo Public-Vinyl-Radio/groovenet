@@ -1,0 +1,274 @@
+{
+  "id": 1182277,
+  "title": "Brazilia",
+  "year": 1979,
+  "master_id": 112697,
+  "artists": [
+    {
+      "name": "John Klemmer",
+      "anv": "",
+      "join": "",
+      "role": "",
+      "tracks": "",
+      "id": 50123
+    }
+  ],
+  "artists_sort": "John Klemmer",
+  "labels": [
+    {
+      "name": "ABC Records",
+      "catno": "AA-1116",
+      "entity_type": "1",
+      "entity_type_name": "Label",
+      "id": 12220
+    }
+  ],
+  "formats": [
+    {
+      "name": "Vinyl",
+      "qty": "1",
+      "descriptions": [
+        "LP",
+        "Album"
+      ],
+      "text": "Pickneyville Pressing"
+    }
+  ],
+  "notes": "This version differs from [r11155960] in that the rim text has Distributed by MCA Distributing.\n\nRecorded at A&M Recording Studio, Hollywood, CA\nRecorded at Sunset Sound Recorders, Hollywood, CA\nRecorded at Cherokee Recording Studios, Hollywood, CA\nRemixed at Cherokee Recording Studios, Hollywood, CA\nMastered at the Mastering Lab, Los Angeles, CA\n\n℗ ©1979 ABC Records, Inc.\nAll publishing except \"Summertime\" is Remohj Music (BMI)\n\"Summertime\" published by Chappell Music (ASCAP)\n\n[url=https://www.discogs.com/artist/46163-Paulinho-Da-Costa]Paulhino da Costa[/url] - [url=https://www.discogs.com/label/33121-Pablo-Records]Pablo[/url] Recording Artist\n[a14068] appears courtesy of [l90718]\n[a74210] appears courtesy of [l36195]",
+  "extraartists": [
+    {
+      "name": "Ian Freebairn-Smith",
+      "anv": "",
+      "join": "",
+      "role": "Arranged By [Orchestra], Conductor [Orchestra]",
+      "tracks": "A1, A3, B1",
+      "id": 404498
+    },
+    {
+      "name": "Stuart Kusher",
+      "anv": "",
+      "join": "",
+      "role": "Art Direction",
+      "tracks": "",
+      "id": 1833624
+    },
+    {
+      "name": "Bob Magnusson",
+      "anv": "",
+      "join": "",
+      "role": "Bass",
+      "tracks": "A2, B1 to B3",
+      "id": 574073
+    },
+    {
+      "name": "Abraham Laboriel",
+      "anv": "",
+      "join": "",
+      "role": "Bass [Fender ]",
+      "tracks": "A1, A3, B4",
+      "id": 280077
+    },
+    {
+      "name": "William Morris Agency",
+      "anv": "",
+      "join": "",
+      "role": "Booking",
+      "tracks": "",
+      "id": 1977978
+    },
+    {
+      "name": "Fidel Danieli",
+      "anv": "",
+      "join": "",
+      "role": "Cover [Art], Artwork",
+      "tracks": "",
+      "id": 2937055
+    },
+    {
+      "name": "Andrew Barnum (2)",
+      "anv": "",
+      "join": "",
+      "role": "Design",
+      "tracks": "",
+      "id": 1914572
+    },
+    {
+      "name": "Alex Acuña",
+      "anv": "",
+      "join": "",
+      "role": "Drums",
+      "tracks": "A2, B1 to B4",
+      "id": 414957
+    },
+    {
+      "name": "Lenny White",
+      "anv": "",
+      "join": "",
+      "role": "Drums",
+      "tracks": "A1, A3",
+      "id": 74210
+    },
+    {
+      "name": "Victor Feldman",
+      "anv": "",
+      "join": "",
+      "role": "Electric Piano [Fender Rhodes]",
+      "tracks": "A2, B2, B3",
+      "id": 255752
+    },
+    {
+      "name": "Billy Taylor (12)",
+      "anv": "",
+      "join": "",
+      "role": "Engineer",
+      "tracks": "",
+      "id": 3046196
+    },
+    {
+      "name": "Rick Ruggieri",
+      "anv": "Rick Ruggeri",
+      "join": "",
+      "role": "Engineer, Remix",
+      "tracks": "",
+      "id": 414536
+    }
+  ],
+  "companies": [
+    {
+      "name": "MCA Distributing Corporation",
+      "catno": "",
+      "entity_type": "9",
+      "entity_type_name": "Distributed By",
+      "id": 266900
+    },
+    {
+      "name": "MCA Pressing Plant, Pinckneyville",
+      "catno": "",
+      "entity_type": "17",
+      "entity_type_name": "Pressed By",
+      "id": 315076
+    },
+    {
+      "name": "A&M Studios",
+      "catno": "",
+      "entity_type": "23",
+      "entity_type_name": "Recorded At",
+      "id": 265722
+    },
+    {
+      "name": "Sunset Sound Recorders",
+      "catno": "",
+      "entity_type": "23",
+      "entity_type_name": "Recorded At",
+      "id": 271079
+    },
+    {
+      "name": "Cherokee Studios",
+      "catno": "",
+      "entity_type": "23",
+      "entity_type_name": "Recorded At",
+      "id": 267581
+    },
+    {
+      "name": "Cherokee Studios",
+      "catno": "",
+      "entity_type": "28",
+      "entity_type_name": "Remixed At",
+      "id": 267581
+    },
+    {
+      "name": "The Mastering Lab",
+      "catno": "",
+      "entity_type": "30",
+      "entity_type_name": "Lacquer Cut At",
+      "id": 186075
+    },
+    {
+      "name": "The Mastering Lab",
+      "catno": "",
+      "entity_type": "29",
+      "entity_type_name": "Mastered At",
+      "id": 186075
+    },
+    {
+      "name": "ABC Records, Inc.",
+      "catno": "",
+      "entity_type": "13",
+      "entity_type_name": "Phonographic Copyright (p)",
+      "id": 265836
+    },
+    {
+      "name": "ABC Records, Inc.",
+      "catno": "",
+      "entity_type": "14",
+      "entity_type_name": "Copyright (c)",
+      "id": 265836
+    },
+    {
+      "name": "Remohj Music",
+      "catno": "",
+      "entity_type": "21",
+      "entity_type_name": "Published By",
+      "id": 377917
+    },
+    {
+      "name": "Chappell Music",
+      "catno": "",
+      "entity_type": "21",
+      "entity_type_name": "Published By",
+      "id": 51877
+    }
+  ],
+  "tracklist": [
+    {
+      "position": "A1",
+      "type_": "track",
+      "title": "Brazilia (Brasilia)",
+      "duration": "9:11"
+    },
+    {
+      "position": "A2",
+      "type_": "track",
+      "title": "Tropical Snowflakes (Tropical Nevepedacos)",
+      "duration": "6:36"
+    },
+    {
+      "position": "A3",
+      "type_": "track",
+      "title": "Heartbreak (Kuebrou Meu Coraçaõ)",
+      "duration": "5:46"
+    },
+    {
+      "position": "A4",
+      "type_": "track",
+      "title": "Summertime (Tempo De Veraõ)",
+      "duration": "4:05",
+      "extraartists": [
+        {
+          "name": "Dubose Heyward",
+          "anv": "",
+          "join": "",
+          "role": "Written-By",
+          "tracks": "",
+          "id": 264106
+        },
+        {
+          "name": "George Gershwin",
+          "anv": "",
+          "join": "",
+          "role": "Written-By",
+          "tracks": "",
+          "id": 261293
+        }
+      ]
+    },
+    {
+      "position": "B1",
+      "type_": "track",
+      "title": "Tender Storm (Suave Chuva)",
+      "duration": "4:18"
+    }
+  ],
+  "date_added": "2024-10-17T18:32:24-07:00",
+  "date_changed": "2025-03-17T08:40:19-07:00"
+}

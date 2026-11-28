@@ -1585,6 +1585,46 @@ describe("GroovenetClient embedded tags endpoints (#673)", () => {
   });
 });
 
+describe("GroovenetClient album about endpoints (#1331)", () => {
+  it("reads an album's facts for a library, escaping the release id", async () => {
+    const client = clientReturning({ release_id: "1", parsed: true });
+    const about = await client.getAlbumAbout("1/x", 6);
+    expect(about.parsed).toBe(true);
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "GET",
+      url: "/albums/1%2Fx/about",
+      data: undefined,
+      params: { friend_id: 6 },
+    });
+  });
+
+  it("starts a backfill with an empty request by default and forwards options", async () => {
+    const client = clientReturning({ run_id: "run-1", total: 3 });
+    expect((await client.startAlbumAboutBackfill()).total).toBe(3);
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "POST",
+      url: "/albums/about/backfill",
+      data: {},
+      params: undefined,
+    });
+    await client.startAlbumAboutBackfill({ friend_id: 2, force: true, masters: false });
+    expect(requestMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: { friend_id: 2, force: true, masters: false } }),
+    );
+  });
+
+  it("reads a run and escapes its id", async () => {
+    const client = clientReturning({ run_id: "r", parsed: 4 });
+    expect((await client.getAlbumAboutBackfillRun("r/../x")).parsed).toBe(4);
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "GET",
+      url: "/albums/about/backfill/r%2F..%2Fx",
+      data: undefined,
+      params: undefined,
+    });
+  });
+});
+
 describe("GroovenetClient ISRC endpoints (#1156)", () => {
   it("starts a backfill with an empty request by default", async () => {
     const client = clientReturning({ run_id: "run-1", total: 3 });

@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const http = vi.hoisted(() => vi.fn());
 vi.mock("@/services/http", () => ({ http: (...a: unknown[]) => http(...a) }));
 
-import { getReleaseDetails, lookupDiscogsUser } from "../discogsApiClient";
+import {
+  getMasterYear,
+  getReleaseDetails,
+  hasDiscogsToken,
+  lookupDiscogsUser,
+} from "../discogsApiClient";
 
 describe("lookupDiscogsUser()", () => {
   beforeEach(() => vi.resetAllMocks());
@@ -111,5 +116,49 @@ describe("getReleaseDetails()", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("getMasterYear() (#1331)", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("reads the master's year, with 0 or junk as unknown", async () => {
+    http.mockResolvedValueOnce({ id: 31598, year: 1970 });
+    await expect(getMasterYear(31598)).resolves.toEqual({ found: true, year: 1970 });
+    expect(http.mock.calls[0][0]).toBe("https://api.discogs.com/masters/31598");
+    http.mockResolvedValueOnce({ year: 0 });
+    await expect(getMasterYear(1)).resolves.toEqual({ found: true, year: null });
+    http.mockResolvedValueOnce(null);
+    await expect(getMasterYear(1)).resolves.toEqual({ found: true, year: null });
+  });
+
+  it("reports a 404 as not found and retries a 429 after Retry-After", async () => {
+    http.mockRejectedValueOnce(Object.assign(new Error("HTTP 404"), { status: 404 }));
+    await expect(getMasterYear(2)).resolves.toEqual({ found: false });
+
+    const sleep = vi.fn(async () => {});
+    http
+      .mockRejectedValueOnce(
+        Object.assign(new Error("HTTP 429"), {
+          status: 429,
+          headers: new Headers({ "Retry-After": "2" }),
+        }),
+      )
+      .mockResolvedValueOnce({ year: 1974 });
+    await expect(getMasterYear(3, { sleep })).resolves.toEqual({ found: true, year: 1974 });
+    expect(sleep).toHaveBeenCalledWith(2000);
+  });
+
+  it("rethrows other failures", async () => {
+    http.mockRejectedValueOnce(Object.assign(new Error("HTTP 500"), { status: 500 }));
+    await expect(getMasterYear(4)).rejects.toThrow("HTTP 500");
+  });
+
+  it("says whether the server has a token", () => {
+    vi.stubEnv("DISCOGS_USER_TOKEN", "");
+    expect(hasDiscogsToken()).toBe(false);
+    vi.stubEnv("DISCOGS_USER_TOKEN", "t");
+    expect(hasDiscogsToken()).toBe(true);
+    vi.unstubAllEnvs();
   });
 });

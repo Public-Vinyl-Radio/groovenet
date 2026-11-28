@@ -15,6 +15,7 @@ import {
 import type { CreateAlbumRequest, UpdateAlbumWithTracksParams } from "@/types/albumMetadata";
 import type { Album, Track } from "@/types/track";
 import { http } from "@/services/http";
+import type { AlbumAbout } from "@groovenet/contracts";
 
 export type AlbumDiscogsRawResponse = z.infer<typeof albumDiscogsRawResponseSchema>;
 export type AlbumPlayableStructureResponse = z.infer<typeof albumPlayableStructureResponseSchema>;
@@ -129,6 +130,14 @@ export async function getAlbumWithTracks(
       method: "GET",
       cache: "no-store",
     },
+  );
+}
+
+/** "About this record" (#1331): stored Discogs facts for one album in one library. */
+export async function getAlbumAbout(releaseId: string, friendId: number): Promise<AlbumAbout> {
+  return await http<AlbumAbout>(
+    `/api/albums/${encodeURIComponent(releaseId)}/about?friend_id=${friendId}`,
+    { method: "GET" },
   );
 }
 

@@ -14,6 +14,7 @@ import { useAddToPlaylistDialog } from "@/hooks/useAddToPlaylistDialog";
 import PageHeader from "@/components/layout/PageHeader";
 import AlbumHeader from "@/components/album-detail/AlbumHeader";
 import AlbumTracklist from "@/components/album-detail/AlbumTracklist";
+import AboutThisRecord from "@/components/album-detail/AboutThisRecord";
 import AlbumSpinPanel from "@/components/spins/AlbumSpinPanel";
 import SpinFormDialog from "@/components/spins/SpinFormDialog";
 import AlbumRecordCarePanel from "@/components/records/AlbumRecordCarePanel";
@@ -216,6 +217,11 @@ function AlbumDetailContent() {
           onPlaySide={(side) => replacePlaylist(side.tracks, { autoplay: true, startIndex: 0 })}
           renderActions={(track) => <TrackActionsMenu track={track} />}
         />
+      </Box>
+
+      {/* Renders nothing for a release with no credits, notes or companies. */}
+      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+        <AboutThisRecord releaseId={releaseId} friendId={friendId} />
       </Box>
 
       <Box

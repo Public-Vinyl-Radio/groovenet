@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   loadConfig: vi.fn(),
-  client: { searchAlbums: vi.fn(), deleteAlbum: vi.fn() },
+  client: {
+    searchAlbums: vi.fn(),
+    deleteAlbum: vi.fn(),
+    getAlbumAbout: vi.fn(),
+    startAlbumAboutBackfill: vi.fn(),
+    getAlbumAboutBackfillRun: vi.fn(),
+  },
   Client: vi.fn(),
 }));
 
@@ -133,5 +139,66 @@ describe("albums delete command wiring", () => {
 
     expect(printError).toHaveBeenCalledWith("boom");
     expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+});
+
+describe("albums about / about-backfill (#1331)", () => {
+  const parse = (...args: string[]) => {
+    const program = new Command().exitOverride();
+    addAlbumsCommands(program);
+    return program.parseAsync(["node", "test", "albums", ...args]);
+  };
+  const exit = () => vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+
+  it("reads one album's facts for the default library", async () => {
+    mocks.client.getAlbumAbout.mockResolvedValue({ parsed: false });
+    await parse("about", "123");
+    expect(mocks.client.getAlbumAbout).toHaveBeenCalledWith("123", 1);
+    await parse("about", "123", "--friend-id", "6", "--json");
+    expect(mocks.client.getAlbumAbout).toHaveBeenLastCalledWith("123", 6);
+  });
+
+  it("starts a backfill with its flags and sets the exit code", async () => {
+    const done = {
+      run_id: "r",
+      complete: true,
+      failed: 0,
+      masters: { failed: 0, skipped: "disabled" },
+    };
+    mocks.client.startAlbumAboutBackfill.mockResolvedValue(done);
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    await parse(
+      "about-backfill",
+      "--friend-id",
+      "6",
+      "--force",
+      "--no-masters",
+      "--master-limit",
+      "3",
+      "--no-wait",
+    );
+    expect(mocks.client.startAlbumAboutBackfill).toHaveBeenCalledWith({
+      friend_id: 6,
+      force: true,
+      masters: false,
+      master_limit: 3,
+    });
+    expect(process.exitCode ?? 0).toBe(0);
+  });
+
+  it("prints errors and exits 1", async () => {
+    const quit = exit();
+    mocks.client.getAlbumAbout.mockRejectedValue(new Error("nope"));
+    await parse("about", "1");
+    mocks.client.startAlbumAboutBackfill.mockRejectedValue("odd");
+    await parse("about-backfill");
+    mocks.client.getAlbumAbout.mockRejectedValue("odd");
+    await parse("about", "1");
+    mocks.client.startAlbumAboutBackfill.mockRejectedValue(new Error("down"));
+    await parse("about-backfill");
+    expect(printError).toHaveBeenCalledWith("nope");
+    expect(printError).toHaveBeenCalledWith("down");
+    expect(printError).toHaveBeenCalledWith("odd");
+    expect(quit).toHaveBeenCalledWith(1);
   });
 });
