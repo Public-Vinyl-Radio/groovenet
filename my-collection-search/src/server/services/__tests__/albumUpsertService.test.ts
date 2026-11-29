@@ -17,7 +17,7 @@ vi.mock("@/server/repositories/artistImportRepository", () => ({
   artistImportRepository: { importAlbumCredits, importTrackCredits: vi.fn() },
 }));
 vi.mock("@/lib/serverDb", () => ({ withDbTransaction: transaction }));
-const factsRepo = vi.hoisted(() => ({ writeFacts: vi.fn() }));
+const factsRepo = vi.hoisted(() => ({ writeFacts: vi.fn(), refreshOriginalYears: vi.fn() }));
 vi.mock("@/server/repositories/albumFactsRepository", () => ({ albumFactsRepository: factsRepo }));
 
 // ─── mocks ────────────────────────────────────────────────────────────────────
@@ -246,6 +246,38 @@ describe("upsertAlbum()", () => {
       { release_id: "1", friend_id: 1, title: "M", artist: "A", track_count: 0 } as any,
     );
     expect(factsRepo.writeFacts).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the original year when no facts were written, and returns it (#1338)", async () => {
+    const db = {
+      query: vi
+        .fn()
+        .mockResolvedValue({ rows: [{ original_year: 1959, original_year_source: "master" }] }),
+    };
+    albumRepo.upsertAlbumRecord.mockResolvedValue({ ...makeAlbum(), id: 41 });
+    const input = { release_id: "1", friend_id: 1, title: "M", artist: "A", track_count: 0 };
+
+    const result = await upsertAlbum(db as any, input as any);
+
+    expect(factsRepo.refreshOriginalYears).toHaveBeenCalledWith(db, { albumIds: [41] });
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining("original_year"), [41]);
+    expect(result).toMatchObject({ original_year: 1959, original_year_source: "master" });
+  });
+
+  it("leaves the refresh to written facts, and keeps the row when the re-read finds none", async () => {
+    const db = { query: vi.fn().mockResolvedValue({ rows: [] }) };
+    const saved = { ...makeAlbum(), id: 42 };
+    albumRepo.upsertAlbumRecord.mockResolvedValue(saved);
+    factsRepo.writeFacts.mockResolvedValue("written");
+    const album = discogsReleaseToAlbum(
+      { id: 9, title: "T", year: 1970, master_id: 5, tracklist: [] } as unknown as DiscogsRelease,
+      3,
+    );
+
+    const result = await upsertAlbum(db as any, album);
+
+    expect(factsRepo.refreshOriginalYears).not.toHaveBeenCalled();
+    expect(result).toBe(saved);
   });
 
   it("delegates to albumRepository.upsertAlbumRecord and returns the result", async () => {

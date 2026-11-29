@@ -26,6 +26,7 @@ import { summarizeSides, summarizeSpinStats } from "@/lib/albumStats";
 import { albumMeta } from "@/lib/entityMeta";
 import { useAlbumActions } from "@/hooks/useAlbumActions";
 import type { Album } from "@/types/track";
+import { displayYear } from "@/lib/albumYear";
 
 function AlbumDetailContent() {
   const params = useParams();
@@ -97,9 +98,7 @@ function AlbumDetailContent() {
     prominent: isMobile,
     coverUrl: albumArtwork ?? undefined,
     catalogue: ["Album", album.library_identifier].filter(Boolean).join(" · "),
-    subtitle: [album.artist, album.label, album.year && album.year !== "0" ? album.year : null]
-      .filter(Boolean)
-      .join(" · "),
+    subtitle: [album.artist, album.label, displayYear(album)].filter(Boolean).join(" · "),
     editAlbumHref: `/albums/${releaseId}/edit?friend_id=${friendId}`,
     onDeleted: () => router.push("/albums"),
   });

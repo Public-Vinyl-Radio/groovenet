@@ -1528,3 +1528,25 @@ the owner's own `albums.album_notes` is separate and untouched.
   exist and nothing at all for a release with none; `TrackAlbumAboutLink` on the track page
   links to it instead of repeating it.
 - `just album-facts-test` runs the tables, the write and the master queue against Postgres.
+
+## Original year (#1338)
+
+`albums.year` stays the pressing year (varchar, `"0"` = unknown, what the editor writes);
+`albums.original_year` is when the music first came out, with `original_year_source`
+`master` or `manual`.
+
+- **One rule:** `resolveOriginalYear` (on `resolvePressing`) gives the master year when it is
+  no later than the pressing year or the pressing year is unknown, else null (bad data).
+  `albumFactsRepository.refreshOriginalYears` applies it; it runs when facts are written, when
+  a master year is fetched (`fillMasterYears`, import and backfill) and on every album upsert.
+  The migration's SQL fill is a one-off copy, checked against the rule in `just album-years-test`.
+- **Manual beats master:** the editor's "Original year" sets `manual`, which nothing derived
+  overwrites; clearing it (`null`) hands the album back to its master.
+- **Sort and filter** on `COALESCE(original_year, album_pressing_year(year))` (`albumYearSql`,
+  indexed per library); tracks use their album's original year, else `tracks.year`
+  (`trackYearSql`). `year_min`/`year_max` on `/api/albums` and `/api/tracks/search`.
+- **Display:** `src/lib/albumYear.ts`. The album header shows the original year alone (the
+  About line says the pressing) except for a manual year; cards and rows show
+  "1959 · this pressing 2024"; track rows and the track page show the original year only.
+- Ranking (`eraBucket`) and embedding text still read the pressing year: that change is gated
+  on a blind review (#380).

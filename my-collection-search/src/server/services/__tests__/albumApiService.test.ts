@@ -32,6 +32,39 @@ describe("AlbumApiService.searchAlbums", () => {
     expect(sql).toContain("created_at DESC, release_id DESC, friend_id DESC");
   });
 
+  it.each([
+    ["year:desc", "DESC"],
+    ["year:asc", "ASC"],
+  ])("sorts %s by the original year, else the pressing year (#1338)", async (sort, dir) => {
+    dbQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: "0" }] });
+
+    await new AlbumApiService().searchAlbums({ q: "", limit: 20, offset: 0, sort });
+
+    expect(dbQuery.mock.calls[0][0]).toContain(
+      `COALESCE(a.original_year, album_pressing_year(a.year)) ${dir} NULLS LAST`,
+    );
+  });
+
+  it("binds a year range into the query and its count (#1338)", async () => {
+    dbQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: "0" }] });
+
+    await new AlbumApiService().searchAlbums({
+      q: "",
+      limit: 20,
+      offset: 0,
+      friendId: "6",
+      sort: "year:asc",
+      yearMin: 1955,
+      yearMax: 1962,
+    });
+
+    const [sql, params] = dbQuery.mock.calls[0];
+    expect(sql).toContain("COALESCE(a.original_year, album_pressing_year(a.year)) >= $2");
+    expect(sql).toContain("COALESCE(a.original_year, album_pressing_year(a.year)) <= $3");
+    expect(params).toEqual([6, 1955, 1962, 20, 0]);
+    expect(dbQuery.mock.calls[1][1]).toEqual([6, 1955, 1962]);
+  });
+
   it("binds a genre filter into the query and its count (#375)", async () => {
     dbQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: "0" }] });
     const genreFilter = { ids: ["id-latin"], keys: ["latin"] };

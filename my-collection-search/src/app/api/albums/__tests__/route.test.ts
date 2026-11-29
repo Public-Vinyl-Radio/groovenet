@@ -165,6 +165,30 @@ describe("GET /api/albums", () => {
     },
   );
 
+  it("passes a year range on (#1338)", async () => {
+    await GET(getReq("?year_min=1955&year_max=1962"));
+    expect(mockSearchAlbums).toHaveBeenCalledWith(
+      expect.objectContaining({ yearMin: 1955, yearMax: 1962 }),
+    );
+  });
+
+  it.each(["?year_min=abc", "?year_max=0", "?year_min=10000"])(
+    "returns 400 for a year bound that is not a year: %s",
+    async (query) => {
+      const res = await GET(getReq(query));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("year_min and year_max must be whole years");
+      expect(mockSearchAlbums).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns 400 for an inverted year range", async () => {
+    const res = await GET(getReq("?year_min=1970&year_max=1960"));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("year_min must not exceed year_max");
+    expect(mockSearchAlbums).not.toHaveBeenCalled();
+  });
+
   it("returns the service response body", async () => {
     const page = {
       ...EMPTY_PAGE,

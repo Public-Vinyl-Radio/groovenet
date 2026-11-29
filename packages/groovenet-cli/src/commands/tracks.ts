@@ -27,6 +27,16 @@ export function addTracksCommands(program: Command): void {
     .option("--key <k>", "Exact musical key, case-insensitive (e.g. 'A minor')")
     .option("--rating <n>", "Minimum star rating (0-5), by your own ratings", intOption)
     .option(
+      "--year-min <year>",
+      "Earliest original year of the album, inclusive (else the track's year)",
+      intOption,
+    )
+    .option(
+      "--year-max <year>",
+      "Latest original year of the album, inclusive (else the track's year)",
+      intOption,
+    )
+    .option(
       "--genre <genre>",
       "Genre slug or name, including its subgenres; repeat for several (any of them)",
       collectOption,
@@ -57,6 +67,8 @@ export function addTracksCommands(program: Command): void {
           bpmMax?: number;
           key?: string;
           rating?: number;
+          yearMin?: number;
+          yearMax?: number;
           genre?: string[];
           limit: number;
           friendId?: number;
@@ -72,6 +84,8 @@ export function addTracksCommands(program: Command): void {
           if (opts.bpmMax != null) filters.bpm_max = opts.bpmMax;
           if (opts.key) filters.key = opts.key;
           if (opts.rating != null) filters.star_rating = opts.rating;
+          if (opts.yearMin != null) filters.year_min = opts.yearMin;
+          if (opts.yearMax != null) filters.year_max = opts.yearMax;
           if (opts.genre) filters.genre = opts.genre;
           const friendId = resolveFriendId(opts);
           if (friendId !== undefined) filters.friend_id = friendId;

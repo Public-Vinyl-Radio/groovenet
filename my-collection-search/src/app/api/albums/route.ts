@@ -41,13 +41,28 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       );
     }
+    // Year bounds (#1338) are checked too: a bad one would otherwise filter on nothing.
+    const yearMin = albumSearchQuerySchema.shape.year_min.safeParse(
+      searchParams.get("year_min") || undefined,
+    );
+    const yearMax = albumSearchQuerySchema.shape.year_max.safeParse(
+      searchParams.get("year_max") || undefined,
+    );
+    if (!yearMin.success || !yearMax.success) {
+      return NextResponse.json(
+        { error: "year_min and year_max must be whole years" },
+        { status: 400 },
+      );
+    }
+    if (yearMin.data !== undefined && yearMax.data !== undefined && yearMin.data > yearMax.data) {
+      return NextResponse.json({ error: "year_min must not exceed year_max" }, { status: 400 });
+    }
     const friendId = searchParams.get("friend_id");
 
     // Support multiple sort options:
     // - created_at:desc (recently added to Groovenet, default)
     // - date_added:desc / date_added:asc (Discogs collection date)
-    // - year:desc (newest releases)
-    // - year:asc (oldest releases)
+    // - year:desc / year:asc (by the original year, else the pressing year: #1338)
     // - title:asc (alphabetical)
     // - album_rating:desc (highest rated)
     const sort = searchParams.get("sort") || "created_at:desc";
@@ -81,6 +96,8 @@ export async function GET(request: NextRequest) {
       missingLibraryIdentifier: missingLibraryIdentifier || undefined,
       missingLocalCoverArtUrl: missingLocalCoverArtUrl || undefined,
       missingAudio: missingAudio || undefined,
+      yearMin: yearMin.data,
+      yearMax: yearMax.data,
       genreFilter: genreResolution.filter,
       artistIds: artistResolution.ids,
     });

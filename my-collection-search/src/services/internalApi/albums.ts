@@ -28,8 +28,11 @@ export type CreateAlbumResponse = Omit<CreateAlbumApiResponse, "album" | "tracks
 // input types would be `unknown`.
 export type AlbumSearchParams = Omit<
   z.input<typeof albumSearchQuerySchema>,
-  "genre" | "similar_exclude" | "artist"
+  "genre" | "similar_exclude" | "artist" | "year_min" | "year_max"
 > & {
+  /** Inclusive bounds on the original year, else the pressing year (#1338). */
+  year_min?: number;
+  year_max?: number;
   /** Genre slugs (#375); any of them matches, each with its subgenres. */
   genre?: string[];
   /** Artist slugs (#709); any of them matches, by credit. */
@@ -101,6 +104,8 @@ export async function searchAlbums(params: AlbumSearchParams): Promise<AlbumSear
   if (typeof params.offset === "number") searchParams.append("offset", String(params.offset));
   if (params.missing_library_identifier) searchParams.append("missing_library_identifier", "1");
   if (params.missing_audio) searchParams.append("missing_audio", "1");
+  if (params.year_min !== undefined) searchParams.append("year_min", String(params.year_min));
+  if (params.year_max !== undefined) searchParams.append("year_max", String(params.year_max));
   if (params.missing_local_cover_art_url) {
     searchParams.append("missing_local_cover_art_url", "1");
   }

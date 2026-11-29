@@ -453,6 +453,21 @@ describe("GET /api/tracks/search — attribute filters", () => {
     expect(countParams).toEqual([6, 120.5, 126, "A minor", VIEWER.id, 4, "house"]);
   });
 
+  it("filters by the album's original year, else the track's (#1338)", async () => {
+    stubDb([], "0");
+    await GET(req("?friend_id=6&year_min=1958&year_max=1959"));
+    const [dataSql, dataParams] = mockDbQuery.mock.calls[0];
+    expect(dataSql).toContain("album_pressing_year(t.year)) >= $2");
+    expect(dataSql).toContain("album_pressing_year(t.year)) <= $3");
+    expect(dataParams).toEqual([6, 1958, 1959, 20, 0]);
+  });
+
+  it("returns 400 when year_min exceeds year_max", async () => {
+    const res = await GET(req("?year_min=1970&year_max=1960"));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("year_min must not exceed year_max");
+  });
+
   it("keeps only tracks with a playable source when has_audio is set", async () => {
     stubDb([], "0");
     await GET(req("?q=house&has_audio=1"));

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Field, HStack, IconButton, Input, NativeSelect, Text } from "@chakra-ui/react";
 import { LuStar } from "react-icons/lu";
-import { KEY_FILTER_OPTIONS, type TrackAttributeFilters } from "@/lib/trackFilters";
+import { KEY_FILTER_OPTIONS, parseYearBound, type TrackAttributeFilters } from "@/lib/trackFilters";
 
 type AttributeFilterProps = {
   value: TrackAttributeFilters;
@@ -15,61 +15,118 @@ function parseBpm(text: string): number | undefined {
   return text.trim() !== "" && Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
-/** The BPM range as two boxes; applies on Enter or blur, so typing 126 doesn't search 1 and 12. */
-export function BpmFields({ value, onChange }: AttributeFilterProps) {
-  const [bpmMin, setBpmMin] = useState(value.bpm_min?.toString() ?? "");
-  const [bpmMax, setBpmMax] = useState(value.bpm_max?.toString() ?? "");
+type Range = { min?: number; max?: number };
+
+/**
+ * A range as two boxes; applies on Enter or blur, so typing 126 doesn't search
+ * 1 and 12. An inverted range shows an error and applies nothing.
+ */
+export function RangeFields({
+  label,
+  unit,
+  value,
+  onChange,
+  parse,
+  inputMode,
+  minPlaceholder = "Min",
+  maxPlaceholder = "Max",
+}: {
+  label: string;
+  /** Names the boxes: "Minimum BPM", "Maximum year". */
+  unit: string;
+  value: Range;
+  onChange: (next: Range) => void;
+  parse: (text: string) => number | undefined;
+  inputMode: "decimal" | "numeric";
+  minPlaceholder?: string;
+  maxPlaceholder?: string;
+}) {
+  const [minText, setMinText] = useState(value.min?.toString() ?? "");
+  const [maxText, setMaxText] = useState(value.max?.toString() ?? "");
 
   // Follow the applied range when a chip or Clear all changes it.
-  useEffect(() => setBpmMin(value.bpm_min?.toString() ?? ""), [value.bpm_min]);
-  useEffect(() => setBpmMax(value.bpm_max?.toString() ?? ""), [value.bpm_max]);
+  useEffect(() => setMinText(value.min?.toString() ?? ""), [value.min]);
+  useEffect(() => setMaxText(value.max?.toString() ?? ""), [value.max]);
 
-  const min = parseBpm(bpmMin);
-  const max = parseBpm(bpmMax);
+  const min = parse(minText);
+  const max = parse(maxText);
   const inverted = min !== undefined && max !== undefined && min > max;
 
-  const applyBpm = () => {
-    if (inverted || (min === value.bpm_min && max === value.bpm_max)) return;
-    onChange({ ...value, bpm_min: min, bpm_max: max });
+  const apply = () => {
+    if (inverted || (min === value.min && max === value.max)) return;
+    onChange({ min, max });
   };
-  const onBpmKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "Enter") applyBpm();
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "Enter") apply();
   };
 
   return (
     <Field.Root invalid={inverted}>
-      <Field.Label>BPM</Field.Label>
+      <Field.Label>{label}</Field.Label>
       <HStack gap={2}>
         <Input
-          aria-label="Minimum BPM"
-          placeholder="Min"
+          aria-label={`Minimum ${unit}`}
+          placeholder={minPlaceholder}
           type="number"
-          inputMode="decimal"
+          inputMode={inputMode}
           min={0}
           size="sm"
           fontSize="16px"
-          value={bpmMin}
-          onChange={(e) => setBpmMin(e.target.value)}
-          onBlur={applyBpm}
-          onKeyDown={onBpmKeyDown}
+          value={minText}
+          onChange={(e) => setMinText(e.target.value)}
+          onBlur={apply}
+          onKeyDown={onKeyDown}
         />
         <Text color="fg.muted">–</Text>
         <Input
-          aria-label="Maximum BPM"
-          placeholder="Max"
+          aria-label={`Maximum ${unit}`}
+          placeholder={maxPlaceholder}
           type="number"
-          inputMode="decimal"
+          inputMode={inputMode}
           min={0}
           size="sm"
           fontSize="16px"
-          value={bpmMax}
-          onChange={(e) => setBpmMax(e.target.value)}
-          onBlur={applyBpm}
-          onKeyDown={onBpmKeyDown}
+          value={maxText}
+          onChange={(e) => setMaxText(e.target.value)}
+          onBlur={apply}
+          onKeyDown={onKeyDown}
         />
       </HStack>
       <Field.ErrorText>Min must not be above max</Field.ErrorText>
     </Field.Root>
+  );
+}
+
+/** The BPM range. */
+export function BpmFields({ value, onChange }: AttributeFilterProps) {
+  return (
+    <RangeFields
+      label="BPM"
+      unit="BPM"
+      inputMode="decimal"
+      parse={parseBpm}
+      value={{ min: value.bpm_min, max: value.bpm_max }}
+      onChange={({ min, max }) => onChange({ ...value, bpm_min: min, bpm_max: max })}
+    />
+  );
+}
+
+/**
+ * The year range (#1338): the album's original year, else the pressing year.
+ * Shared by Tracks and Albums, so it takes the range alone.
+ */
+export function YearFields({ value, onChange }: { value: Range; onChange: (next: Range) => void }) {
+  return (
+    <RangeFields
+      label="Original year"
+      unit="year"
+      inputMode="numeric"
+      parse={(text) => parseYearBound(text)}
+      minPlaceholder="From"
+      maxPlaceholder="To"
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 

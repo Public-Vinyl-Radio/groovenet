@@ -9,6 +9,7 @@ import { keyToCamelot } from "@/lib/playlistOrder";
 import type { ArtistListItem } from "@/api-contract/schemas";
 import type { Album, Track } from "@/types/track";
 import styles from "./CommandPalette.module.css";
+import { displayYear } from "@/lib/albumYear";
 
 /** What the palette can highlight and act on. */
 export type PaletteSubject =
@@ -40,7 +41,8 @@ export function trackMetaParts(track: Track): string[] {
 }
 
 export function albumMetaParts(album: Album): string[] {
-  const year = album.year && album.year !== "0" ? String(album.year) : null;
+  const original = displayYear(album);
+  const year = original ? String(original) : null;
   const count = album.track_count;
   return [
     year,

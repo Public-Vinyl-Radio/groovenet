@@ -37,8 +37,9 @@ describe("writeFacts", () => {
     expect(
       await repo.writeFacts(client, "1", 6, parseReleaseFacts(empty), "h", { force: true }),
     ).toBe("written");
-    // Lookup, two deletes, the facts row: no credit or company inserts for an empty release.
-    expect(client.query).toHaveBeenCalledTimes(5);
+    // Lookup, two deletes, the facts row, the original-year read: no credit or
+    // company inserts for an empty release, and no year to write.
+    expect(client.query).toHaveBeenCalledTimes(6);
   });
 
   it("replaces credits and companies with one insert each", async () => {
@@ -56,6 +57,7 @@ describe("writeFacts", () => {
       "INSERT INTO album_credits",
       "INSERT INTO album_companies",
       "INSERT INTO album_release_facts",
+      "SELECT a.id, a.year,",
     ]);
     const creditParams = client.query.mock.calls[3][1];
     expect(creditParams[0]).toBe(3);
@@ -64,6 +66,78 @@ describe("writeFacts", () => {
     expect(factsParams.slice(0, 3)).toEqual([3, 31598, 1970]);
     expect(JSON.parse(factsParams[5])).toEqual(facts.notes_segments);
     expect(factsParams[6]).toBe("new");
+  });
+});
+
+describe("original year (#1338)", () => {
+  const db = () => ({ query: vi.fn().mockResolvedValue({ rows: [] }) });
+  const row = (id: number, year: string, original: number | null, master: number | null) => ({
+    id,
+    year,
+    original_year: original,
+    master_id: master === null ? null : "77",
+    master_year: master,
+  });
+
+  it("does nothing without a scope", async () => {
+    const client = db();
+    expect(await repo.refreshOriginalYears(client, {})).toBe(0);
+    expect(await repo.refreshOriginalYears(client, { albumIds: [], masterIds: [] })).toBe(0);
+    expect(client.query).not.toHaveBeenCalled();
+  });
+
+  it("writes only the albums whose year changes, by the reissue rule", async () => {
+    const client = db();
+    client.query.mockResolvedValueOnce({
+      rows: [
+        row(1, "2024", null, 1959), // reissue: becomes 1959
+        row(2, "1974", 1974, 1974), // original, already right
+        row(3, "1990", 1995, 1995), // master after the pressing: bad data, cleared
+        row(4, "0", null, 1944), // pressing unknown: the master year
+        row(5, "1998", null, null), // no master year: stays null
+      ],
+    });
+    expect(await repo.refreshOriginalYears(client, { masterIds: [77], friendId: 6 })).toBe(3);
+    expect(client.query.mock.calls[0][1]).toEqual([null, [77], 6]);
+    expect(String(client.query.mock.calls[0][0])).toContain(
+      "original_year_source IS DISTINCT FROM 'manual'",
+    );
+    expect(client.query.mock.calls[1][1]).toEqual([
+      [1, 3, 4],
+      [1959, null, 1944],
+    ]);
+  });
+
+  it("writes nothing when every year is already right", async () => {
+    const client = db();
+    client.query.mockResolvedValueOnce({ rows: [row(2, "1974", 1974, 1974)] });
+    expect(await repo.refreshOriginalYears(client, { albumIds: [2] })).toBe(0);
+    expect(client.query).toHaveBeenCalledTimes(1);
+    expect(client.query.mock.calls[0][1]).toEqual([[2], null, null]);
+  });
+
+  it("sets a manual year, which nothing derived overwrites", async () => {
+    const client = db();
+    await repo.setManualOriginalYear(client, "10", 6, 1974);
+    expect(client.query).toHaveBeenCalledTimes(1);
+    expect(String(client.query.mock.calls[0][0])).toContain("original_year_source = 'manual'");
+    expect(client.query.mock.calls[0][1]).toEqual(["10", 6, 1974]);
+  });
+
+  it("hands a cleared manual year back to the master", async () => {
+    const client = db();
+    client.query
+      .mockResolvedValueOnce({ rows: [{ id: 5 }] })
+      .mockResolvedValueOnce({ rows: [row(5, "2024", null, 1959)] });
+    await repo.setManualOriginalYear(client, "10", 6, null);
+    expect(client.query.mock.calls[1][1]).toEqual([[5], null, null]);
+    expect(client.query.mock.calls[2][1]).toEqual([[5], [1959]]);
+  });
+
+  it("leaves a derived year alone when clearing an album that has no manual one", async () => {
+    const client = db();
+    await repo.setManualOriginalYear(client, "10", 6, null);
+    expect(client.query).toHaveBeenCalledTimes(1);
   });
 });
 

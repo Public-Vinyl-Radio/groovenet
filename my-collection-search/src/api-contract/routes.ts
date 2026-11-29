@@ -3675,6 +3675,22 @@ const trackSearchParameters: Record<string, unknown>[] = [
       "Exact musical key, case-insensitive (e.g. 'A minor'). Enharmonic spellings are not merged.",
   },
   {
+    name: "year_min",
+    in: "query",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 9999 },
+    description:
+      "Earliest year, inclusive: the album's original year (from its Discogs master, or set by hand), else the track's year. A track with no known year never matches a bound. Applied in every mode.",
+  },
+  {
+    name: "year_max",
+    in: "query",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 9999 },
+    description:
+      "Latest year, inclusive, on the same years as year_min. Must not be below year_min.",
+  },
+  {
     name: "star_rating",
     in: "query",
     required: false,
@@ -5931,8 +5947,25 @@ export const apiContractRoutes: ApiContractRoute[] = [
           in: "query",
           required: false,
           schema: { type: "string", default: "created_at:desc" },
+          description:
+            "created_at:desc, date_added:desc, date_added:asc, year:desc, year:asc, title:asc or album_rating:desc. The year sorts use the original year (the Discogs master's, or one set by hand), else the pressing year; albums with neither come last.",
         },
         { name: "friend_id", in: "query", required: false, schema: { type: "integer" } },
+        {
+          name: "year_min",
+          in: "query",
+          required: false,
+          schema: { type: "integer", minimum: 1, maximum: 9999 },
+          description:
+            "Earliest year, inclusive, by the original year, else the pressing year. An album with neither never matches. Not a whole year is a 400.",
+        },
+        {
+          name: "year_max",
+          in: "query",
+          required: false,
+          schema: { type: "integer", minimum: 1, maximum: 9999 },
+          description: "Latest year, inclusive, on the same years. Below year_min is a 400.",
+        },
         {
           name: "limit",
           in: "query",

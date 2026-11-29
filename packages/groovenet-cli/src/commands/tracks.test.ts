@@ -152,6 +152,14 @@ describe("tracks search filters (#412)", () => {
     });
   });
 
+  it("forwards a year range on the album's original year (#1338)", async () => {
+    await run("cumbia", "--year-min", "1960", "--year-max", "1969");
+    expect(mocks.client.searchTracks.mock.calls[0]![0].filters).toMatchObject({
+      year_min: 1960,
+      year_max: 1969,
+    });
+  });
+
   it("rejects a non-numeric rating before calling the API", async () => {
     await expect(run("x", "--rating", "abc")).rejects.toThrow(/expected a number/);
     expect(mocks.client.searchTracks).not.toHaveBeenCalled();

@@ -6,6 +6,7 @@ import { AlbumToUpsert, upsertAlbum } from "@/server/services/albumUpsertService
 import { Track } from "@/types/track";
 import { AlbumMetadata, TrackUpsertMetadata } from "@/types/albumMetadata";
 import { albumRepository } from "@/server/repositories/albumRepository";
+import { albumFactsRepository } from "@/server/repositories/albumFactsRepository";
 import { albumArtworkService } from "@/server/services/albumArtworkService";
 import { syncIdentityEmbeddings } from "@/server/services/trackEmbeddingSyncService";
 
@@ -47,6 +48,18 @@ export async function POST(request: NextRequest) {
 
     if (isNaN(friendId)) {
       return NextResponse.json({ error: "Invalid friend_id" }, { status: 400 });
+    }
+
+    const originalYear = album.original_year;
+    if (
+      originalYear !== undefined &&
+      originalYear !== null &&
+      !(Number.isInteger(originalYear) && originalYear >= 1 && originalYear <= 9999)
+    ) {
+      return NextResponse.json(
+        { error: "original_year must be a whole year, or null" },
+        { status: 400 },
+      );
     }
 
     for (const track of tracks) {
@@ -112,6 +125,14 @@ export async function POST(request: NextRequest) {
           preserveSourceTaxonomy: true,
         });
         await albumRepository.replaceTaxonomyOverrides(client, releaseId, friendId, overrides);
+        if (originalYear !== undefined) {
+          await albumFactsRepository.setManualOriginalYear(
+            client,
+            releaseId,
+            friendId,
+            originalYear,
+          );
+        }
         updatedAlbum = (await albumRepository.getAlbumWithTaxonomy(client, releaseId, friendId))!;
 
         // Get existing track IDs for this album

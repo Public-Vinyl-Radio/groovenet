@@ -303,3 +303,35 @@ describe("album contracts", () => {
     ]);
   });
 });
+
+describe("original year (#1338)", () => {
+  it("carries the original year and where it came from", async () => {
+    const { albumSchema, albumSearchQuerySchema, trackSchema, trackSearchQuerySchema } =
+      await import("./index.js");
+    const album = { release_id: "1", friend_id: 6, title: "Time Out", artist: "B", year: "2024" };
+    expect(
+      albumSchema.parse({ ...album, original_year: 1959, original_year_source: "master" }),
+    ).toMatchObject({ original_year: 1959, original_year_source: "master" });
+    expect(
+      albumSchema.parse({ ...album, original_year: null, original_year_source: null }),
+    ).toBeTruthy();
+    expect(albumSchema.safeParse({ ...album, original_year_source: "guess" }).success).toBe(false);
+    expect(
+      trackSchema.parse({
+        track_id: "t",
+        friend_id: 6,
+        title: "x",
+        artist: "y",
+        album: "z",
+        original_year: 1959,
+      }),
+    ).toMatchObject({ original_year: 1959 });
+
+    expect(albumSearchQuerySchema.parse({ year_min: 1955, year_max: 1962 })).toEqual({
+      year_min: 1955,
+      year_max: 1962,
+    });
+    expect(albumSearchQuerySchema.safeParse({ year_min: 0 }).success).toBe(false);
+    expect(trackSearchQuerySchema.safeParse({ year_max: 10000 }).success).toBe(false);
+  });
+});

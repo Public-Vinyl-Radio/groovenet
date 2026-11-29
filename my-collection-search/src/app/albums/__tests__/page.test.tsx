@@ -174,6 +174,38 @@ describe("albums page missing filter (#447)", () => {
     expect(mocks.replace).toHaveBeenLastCalledWith("/albums?");
   });
 
+  it("filters by an original-year range from the modal, as one removable chip (#1338)", async () => {
+    mocks.searchParams = new URLSearchParams("genre=jazz");
+    const { user } = renderWithProviders(<AlbumsPage />);
+
+    const modal = await openFilters(user);
+    await user.type(within(modal).getByLabelText("Minimum year"), "1955");
+    await user.type(within(modal).getByLabelText("Maximum year"), "1962{Enter}");
+    expect(mocks.replace).toHaveBeenLastCalledWith(
+      "/albums?genre=jazz&year_min=1955&year_max=1962",
+    );
+  });
+
+  it("shows a year range from the URL as a chip, which removes it, and keeps it on a new search", async () => {
+    mocks.searchParams = new URLSearchParams("year_min=1955&year_max=1962&genre=jazz");
+    const { user } = renderWithProviders(<AlbumsPage />);
+    expect(screen.getByRole("button", { name: "Albums actions, 2 filters on" })).toBeTruthy();
+
+    const input = screen.getByRole("searchbox", { name: "Search albums" });
+    await user.type(input, "blue{Enter}");
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith(
+        "/albums?q=blue&genre=jazz&year_min=1955&year_max=1962",
+      ),
+    );
+
+    await user.click(screen.getByRole("button", { name: /1955–1962/ }));
+    expect(mocks.replace).toHaveBeenLastCalledWith("/albums?genre=jazz");
+
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(mocks.replace).toHaveBeenLastCalledWith("/albums?");
+  });
+
   it("clears every filter from the modal's Reset", async () => {
     mocks.searchParams = new URLSearchParams("q=blue&missing_audio=1&genre=jazz");
     const { user } = renderWithProviders(<AlbumsPage />);

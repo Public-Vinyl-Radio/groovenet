@@ -88,6 +88,27 @@ describe("AlbumHeader", () => {
     expect(screen.getByText("Cumbia")).toBeTruthy();
   });
 
+  it("shows the original year alone: the About section says the pressing (#1338)", () => {
+    renderHeader({
+      album: album({ year: "2024", original_year: 1959, original_year_source: "master" }),
+    });
+    expect(screen.getByText("Discos Eternos · 1959 · Peru")).toBeTruthy();
+  });
+
+  it("names the pressing too for a year set by hand, which no About line explains", () => {
+    renderHeader({
+      album: album({ year: "2024", original_year: 1958, original_year_source: "manual" }),
+    });
+    expect(screen.getByText("Discos Eternos · 1958 · this pressing 2024 · Peru")).toBeTruthy();
+  });
+
+  it("shows the master year when the pressing year is unknown", () => {
+    renderHeader({
+      album: album({ year: "0", original_year: 1944, original_year_source: "master" }),
+    });
+    expect(screen.getByText("Discos Eternos · 1944 · Peru")).toBeTruthy();
+  });
+
   it("leads with the full title for phones, where the bar reads Album", () => {
     renderHeader();
     const line = screen.getByTestId("album-header-title");

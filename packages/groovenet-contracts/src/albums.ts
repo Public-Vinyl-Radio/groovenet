@@ -14,6 +14,11 @@ export const albumArtMatchStatusSchema = z.enum([
   "no_candidate",
 ]);
 
+export const originalYearSourceSchema = z.enum(["master", "manual"]);
+
+/** A year bound on album and track filters (#1338). */
+export const yearBoundSchema = z.number().int().min(1).max(9999);
+
 /** Omitted: unchanged; null: reset to Discogs; []: deliberately empty. */
 const overrideIdsSchema = z.array(z.string().uuid()).max(100).nullable().optional().meta({
   description:
@@ -36,7 +41,16 @@ const albumShape = z.object({
   title: z.string(),
   artist: z.string(),
   artists: artistCreditsFieldSchema,
+  /** The pressing year (this copy), as stored: varchar, "0" when unknown. */
   year: z.union([z.string(), z.number()]).nullable().optional(),
+  /**
+   * When the music first came out (#1338): the Discogs master's year when it is
+   * no later than the pressing, or a year set in the album editor. Null when not
+   * known; year sort and filters then use the pressing year.
+   */
+  original_year: z.number().int().nullable().optional(),
+  /** `master`: derived from the Discogs master; `manual`: set in the album editor and kept. */
+  original_year_source: originalYearSourceSchema.nullable().optional(),
   genres: z.array(z.string()).nullable().optional(),
   styles: z.array(z.string()).nullable().optional(),
   album_thumbnail: z.string().nullable().optional(),
@@ -76,6 +90,9 @@ export const albumSearchQuerySchema = z.object({
   missing_library_identifier: z.boolean().optional(),
   missing_local_cover_art_url: z.boolean().optional(),
   missing_audio: z.boolean().optional(),
+  /** Inclusive bounds on the original year, else the pressing year (#1338). */
+  year_min: yearBoundSchema.optional(),
+  year_max: yearBoundSchema.optional(),
   genre: z.array(z.string()).max(20).optional(),
   include_similar: z.boolean().optional(),
   similar_limit: z.number().int().min(0).optional(),

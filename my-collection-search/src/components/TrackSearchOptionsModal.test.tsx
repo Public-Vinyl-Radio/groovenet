@@ -147,6 +147,13 @@ describe("TrackSearchOptionsModal (#751)", () => {
 
     await user.click(screen.getByRole("button", { name: "4 stars and up" }));
     expect(onAttributesChange).toHaveBeenLastCalledWith({ bpm_min: 120, star_rating: 4 });
+
+    await user.type(screen.getByLabelText("Minimum year"), "1960{Enter}");
+    expect(onAttributesChange).toHaveBeenLastCalledWith({
+      bpm_min: 120,
+      year_min: 1960,
+      year_max: undefined,
+    });
   });
 });
 

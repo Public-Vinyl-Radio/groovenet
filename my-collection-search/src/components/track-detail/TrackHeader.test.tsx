@@ -74,6 +74,12 @@ describe("TrackHeader", () => {
     expect(screen.queryByText(/ · 0/)).toBeNull();
   });
 
+  it("dates the album by its original year, not this pressing (#1338)", () => {
+    renderHeader({ album: "Time Out", year: "2024", original_year: 1959, release_id: "r1" });
+    expect(screen.getByText(/1959/)).toBeTruthy();
+    expect(screen.queryByText(/2024/)).toBeNull();
+  });
+
   it("keeps the library ID badge", () => {
     renderHeader({ library_identifier: "LP-296" });
     expect(screen.getByText("LP-296")).toBeTruthy();

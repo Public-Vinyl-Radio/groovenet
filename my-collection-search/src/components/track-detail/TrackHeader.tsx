@@ -17,6 +17,7 @@ import { camelotDotColor, camelotOf, parseBpm } from "@/lib/mixCompat";
 import { formatSeconds, getTrackDurationSeconds } from "@/lib/trackUtils";
 import FileInfo from "@/components/player/FileInfo";
 import type { Track } from "@/types/track";
+import { displayYear } from "@/lib/albumYear";
 
 type Props = {
   trackId: string;
@@ -287,8 +288,9 @@ export default function TrackHeader({
   const track = useTrack(trackId, friendId) ?? fallbackTrack;
   const isMobile = useBreakpointValue({ base: true, md: false }) ?? true;
   const hasNotes = Boolean(track.notes?.trim());
-  // Some imports store a missing year as "0".
-  const year = track.year && track.year !== "0" ? track.year : null;
+  // The album's original year, else the track's ("0" is unknown). The album's
+  // About link carries the pressing, so it isn't repeated here (#1338).
+  const year = displayYear(track);
 
   return (
     <Box data-testid="track-header" css={{ containerType: "inline-size" }}>

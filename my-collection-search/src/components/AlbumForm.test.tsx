@@ -10,6 +10,7 @@ it("keeps source entry for album creation and replaces it with the taxonomy edit
     title: "Album",
     artist: "Artist",
     year: "",
+    original_year: "",
     genres: ["Jazz"],
     styles: ["Fusion"],
     album_notes: "",
@@ -30,4 +31,44 @@ it("keeps source entry for album creation and replaces it with the taxonomy edit
   );
   expect(screen.queryByDisplayValue("Jazz")).toBeNull();
   expect(screen.getByText("Album replacements")).toBeTruthy();
+});
+
+const blank: AlbumFormData = {
+  title: "Time Out",
+  artist: "The Dave Brubeck Quartet",
+  year: "2024",
+  original_year: "",
+  genres: [],
+  styles: [],
+  album_notes: "",
+  album_rating: 0,
+  purchase_price: "",
+  condition: "",
+  label: "",
+  catalog_number: "",
+  country: "",
+  format: "",
+  library_identifier: "",
+};
+
+it("offers the original year apart from the pressing year, the master's as its placeholder (#1338)", async () => {
+  const onChange = vi.fn();
+  const { user } = renderWithProviders(
+    <AlbumForm value={blank} onChange={onChange} masterYear={1959} />,
+  );
+  expect(screen.getByText("Pressing year")).toBeTruthy();
+  const original = screen.getByLabelText("Original year") as HTMLInputElement;
+  expect(original.placeholder).toBe("1959");
+  expect(screen.getByText("Empty uses the Discogs master year, 1959.")).toBeTruthy();
+
+  await user.type(original, "7");
+  expect(onChange).toHaveBeenLastCalledWith({ ...blank, original_year: "7" });
+});
+
+it("explains the original year when there is no master year", () => {
+  renderWithProviders(<AlbumForm value={blank} onChange={vi.fn()} />);
+  expect((screen.getByLabelText("Original year") as HTMLInputElement).placeholder).toBe(
+    "Same as pressing",
+  );
+  expect(screen.getByText("When the music first came out, for a reissue.")).toBeTruthy();
 });

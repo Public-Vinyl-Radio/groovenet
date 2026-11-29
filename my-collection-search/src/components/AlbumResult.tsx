@@ -15,6 +15,7 @@ import { useGenreLookup } from "@/hooks/useGenreTaxonomyQuery";
 import GenreBadge, { FittedGenreList } from "@/components/GenreBadge";
 import ArtistLink from "@/components/ArtistLink";
 import { RatingStars, TRACK_CARD_COVER_SIZE, LIST_ROW_COVER_SIZE } from "@/components/TrackResult";
+import { displayYear as originalOrPressingYear, yearWithPressing } from "@/lib/albumYear";
 
 /**
  * The Missing checks that show as a tag on a result while their filter is on:
@@ -151,7 +152,8 @@ function FullAlbumResult({
     coverUrl: artworkSrc ?? undefined,
     catalogue: ["Album", resolvedAlbum.library_identifier].filter(Boolean).join(" · "),
   });
-  const displayYear = resolvedAlbum?.year && resolvedAlbum.year !== "0" ? resolvedAlbum.year : "";
+  // The original year, with the pressing when it differs (#1338): a card has no About line.
+  const displayYear = yearWithPressing(resolvedAlbum);
 
   React.useEffect(() => {
     setRating(resolvedAlbum.album_rating || 0);
@@ -459,8 +461,8 @@ function FullAlbumResult({
  * carries no menu or rating, so it needs none of the full card's action hooks. */
 function CompactAlbumCard({ album, meta }: { album: Album; meta?: React.ReactNode }) {
   const albumHref = `/albums/${album.release_id}?friend_id=${album.friend_id}`;
-  const displayYear = album.year && album.year !== "0" ? album.year : "";
-  const defaultMeta = [displayYear, album.format].filter(Boolean).join(" · ");
+  // One short line: the original year alone (#1338).
+  const defaultMeta = [originalOrPressingYear(album), album.format].filter(Boolean).join(" · ");
   return (
     <Link
       asChild

@@ -3,7 +3,7 @@ import { GroovenetClient, loadConfig } from "@groovenet/client";
 import type { Album } from "@groovenet/client";
 import Table from "cli-table3";
 import chalk from "chalk";
-import { printJson, printSuccess, printError, printTracks } from "../output.js";
+import { albumYears, printJson, printSuccess, printError, printTracks } from "../output.js";
 import { collectOption, intOption } from "../options.js";
 import { readlineAsk, type Ask } from "./setsReview.js";
 import { runAlbumAbout, runAlbumAboutBackfill } from "./albumsAbout.js";
@@ -37,18 +37,22 @@ function printAlbums(albums: Album[], json: boolean): void {
       chalk.cyan("Title"),
       chalk.cyan("Artist"),
       chalk.cyan("Year"),
+      chalk.cyan("Pressing"),
       chalk.cyan("Tracks"),
       chalk.cyan("Rating"),
     ],
-    colWidths: [12, 34, 24, 6, 7, 7],
+    colWidths: [12, 32, 22, 6, 10, 7, 7],
     wordWrap: true,
   });
   for (const a of albums) {
+    // The original year (#1338); the pressing only when it differs.
+    const { year, pressing } = albumYears(a);
     table.push([
       a.release_id,
       a.title,
       a.artist,
-      a.year ?? "-",
+      year ?? "-",
+      pressing ?? "",
       a.track_count,
       a.album_rating != null ? `★${a.album_rating}` : "-",
     ]);
@@ -100,8 +104,19 @@ export function addAlbumsCommands(program: Command): void {
     .argument("[query]", "Search query", "")
     .option(
       "--sort <s>",
-      "Sort (created_at:desc, date_added:desc, year:desc, title:asc, album_rating:desc)",
+      "Sort (created_at:desc, date_added:desc, year:desc, year:asc, title:asc, album_rating:desc); " +
+        "year sorts by the original year, else the pressing year",
       "created_at:desc",
+    )
+    .option(
+      "--year-min <year>",
+      "Earliest original year, inclusive (else the pressing year)",
+      intOption,
+    )
+    .option(
+      "--year-max <year>",
+      "Latest original year, inclusive (else the pressing year)",
+      intOption,
     )
     .option("--limit <n>", "Number of results", intOption, 20)
     .option("--offset <n>", "Offset", intOption, 0)
@@ -121,12 +136,16 @@ export function addAlbumsCommands(program: Command): void {
           offset: number;
           friendId?: number;
           genre?: string[];
+          yearMin?: number;
+          yearMax?: number;
           json?: boolean;
         },
       ) => {
         try {
           const client = makeClient();
           const result = await client.searchAlbums({
+            year_min: opts.yearMin,
+            year_max: opts.yearMax,
             q: query,
             sort: opts.sort,
             limit: opts.limit,
@@ -168,7 +187,12 @@ export function addAlbumsCommands(program: Command): void {
         }
         const a = detail.album;
         console.log(chalk.bold(a.title) + chalk.gray(` — ${a.artist}`));
-        if (a.year) console.log(chalk.gray(`Year: ${a.year}`));
+        const { year, pressing } = albumYears(a);
+        if (year) {
+          const manual = a.original_year_source === "manual" ? " (set by hand)" : "";
+          const suffix = pressing ? ` · this pressing ${pressing}` : "";
+          console.log(chalk.gray(`Year: ${year}${manual}${suffix}`));
+        }
         if (a.genres?.length) console.log(chalk.gray(`Genres: ${a.genres.join(", ")}`));
         if (a.styles?.length) console.log(chalk.gray(`Styles: ${a.styles.join(", ")}`));
         if (a.album_rating != null) console.log(`Rating: ★${a.album_rating}/5`);

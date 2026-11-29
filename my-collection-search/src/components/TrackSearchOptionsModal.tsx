@@ -5,7 +5,7 @@ import { Box, Field, SegmentGroup, Text } from "@chakra-ui/react";
 import type { TrackSearchMode } from "@/api-contract/schemas";
 import GenreFilter, { IncludeSimilarToggle, SelectedGenreTags } from "@/components/GenreFilter";
 import { ArtistFilterSection, type ArtistFilterControls } from "@/components/ArtistFilter";
-import { BpmFields, KeyField, RatingField } from "@/components/AttributeFilter";
+import { BpmFields, KeyField, RatingField, YearFields } from "@/components/AttributeFilter";
 import { optionStates } from "@/components/MissingFilter";
 import RetroDialog from "@/components/ui/RetroDialog";
 import {
@@ -102,6 +102,15 @@ export function TrackFilterSections({
       <Section label="Tempo and rating">
         <BpmFields value={attributes} onChange={onAttributesChange} />
         <RatingField value={attributes} onChange={onAttributesChange} touchTarget />
+      </Section>
+
+      <Section label="Year">
+        <YearFields
+          value={{ min: attributes.year_min, max: attributes.year_max }}
+          onChange={({ min, max }) =>
+            onAttributesChange({ ...attributes, year_min: min, year_max: max })
+          }
+        />
       </Section>
 
       <Section label="Only tracks missing">

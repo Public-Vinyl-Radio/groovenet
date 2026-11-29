@@ -79,16 +79,27 @@ export async function upsertAlbum(
     album.artist_credits ?? importArtistCredits(undefined, album.artist),
     db,
   );
-  if (album.release_facts) {
-    await albumFactsRepository.writeFacts(
-      db,
-      album.release_id,
-      album.friend_id,
-      album.release_facts,
-      releaseFactsHash(album.release_facts),
-    );
+  const facts = album.release_facts
+    ? await albumFactsRepository.writeFacts(
+        db,
+        album.release_id,
+        album.friend_id,
+        album.release_facts,
+        releaseFactsHash(album.release_facts),
+      )
+    : null;
+  // Written facts refresh the original year themselves (#1338); otherwise the
+  // pressing year may still have changed (a re-sync, the album editor).
+  const albumId = (row as { id?: number }).id;
+  if (albumId === undefined) return row;
+  if (facts !== "written") {
+    await albumFactsRepository.refreshOriginalYears(db, { albumIds: [albumId] });
   }
-  return row;
+  const { rows } = await db.query<Pick<Album, "original_year" | "original_year_source">>(
+    "SELECT original_year, original_year_source FROM albums WHERE id = $1",
+    [albumId],
+  );
+  return rows[0] ? { ...row, ...rows[0] } : row;
 }
 
 /**

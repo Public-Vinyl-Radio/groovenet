@@ -9,6 +9,7 @@ import { useCreateAlbumMutation } from "@/hooks/useCreateAlbumMutation";
 import { useUsername } from "@/providers/UsernameProvider";
 import { usePlaybackPlayer } from "@/providers/PlaybackTargetProvider";
 import AlbumForm, { AlbumFormData } from "@/components/AlbumForm";
+import { parseOriginalYearInput } from "@/lib/albumYear";
 import CoverArtUpload from "@/components/CoverArtUpload";
 import TrackListBuilder, { TrackFormData } from "@/components/TrackListBuilder";
 import PageContainer from "@/components/layout/PageContainer";
@@ -25,6 +26,7 @@ export default function AddAlbumPage() {
     title: "",
     artist: "",
     year: "",
+    original_year: "",
     genres: [],
     styles: [],
     album_notes: "",
@@ -69,6 +71,16 @@ export default function AddAlbumPage() {
       toaster.create({
         title: "Artist required",
         description: "Please enter an artist name",
+        type: "error",
+      });
+      return;
+    }
+
+    const originalYear = parseOriginalYearInput(albumForm.original_year);
+    if (originalYear === undefined) {
+      toaster.create({
+        title: "Original year must be a year",
+        description: "Enter four digits, such as 1974, or leave it empty",
         type: "error",
       });
       return;
@@ -120,6 +132,7 @@ export default function AddAlbumPage() {
           title: albumForm.title,
           artist: albumForm.artist,
           year: albumForm.year || undefined,
+          original_year: originalYear,
           genres: albumForm.genres.length > 0 ? albumForm.genres : undefined,
           styles: albumForm.styles.length > 0 ? albumForm.styles : undefined,
           album_rating: albumForm.album_rating || undefined,

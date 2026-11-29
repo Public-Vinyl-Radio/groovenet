@@ -21,6 +21,13 @@ describe("searchAlbums", () => {
     expect(params.getAll("artist")).toEqual(["meridian-brothers", "4"]);
   });
 
+  it("sends a year range when set (#1338)", async () => {
+    await searchAlbums({ year_min: 1955, year_max: 1962 });
+    const params = new URLSearchParams(String(httpMock.mock.calls[0][0]).split("?")[1]);
+    expect(params.get("year_min")).toBe("1955");
+    expect(params.get("year_max")).toBe("1962");
+  });
+
   it("sends no genre without one", async () => {
     await searchAlbums({});
     expect(httpMock.mock.calls[0][0]).toBe("/api/albums");

@@ -187,6 +187,9 @@ export interface TrackSearchQuery {
     key?: string;
     /** Minimum star rating, 0–5, by the caller's own ratings (the token's profile, else the owner). */
     star_rating?: number;
+    /** Inclusive bounds on the album's original year, else the track's year. */
+    year_min?: number;
+    year_max?: number;
     friend_id?: number;
     /**
      * Genre slugs, ids or names, ORed; each includes its subgenres. A track
@@ -240,6 +243,9 @@ export interface AlbumSearchQuery {
    * matches on its Discogs genres and styles, or on any of its tracks' genres.
    */
   genre?: string[];
+  /** Inclusive bounds on the original year (from the Discogs master), else the pressing year. */
+  year_min?: number;
+  year_max?: number;
 }
 
 export interface SimilarTrack extends Record<string, unknown> {

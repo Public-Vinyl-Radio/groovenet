@@ -514,6 +514,9 @@ export const trackSearchGetResponseSchema = trackSearchResponseSchema;
 /** A genre a widened filter added (#485): the removable "+ Chicha, Porro" chip. */
 export type GenreFilterRefDto = GenreFilterRef;
 
+/** A year bound from the query string (#1338): a whole year, 1–9999. */
+const yearFromInputSchema = z.preprocess(toInt, z.number().int().min(1).max(9999));
+
 export const trackSearchGetQuerySchema = sharedTrackSearchQuerySchema.extend({
   q: sharedTrackSearchQuerySchema.shape.q.default(""),
   limit: nonNegativeIntFromInputSchema.optional().default(20),
@@ -532,6 +535,9 @@ export const trackSearchGetQuerySchema = sharedTrackSearchQuerySchema.extend({
   key: z.string().trim().min(1).optional(),
   /** Minimum star rating. */
   star_rating: z.preprocess(toInt, z.number().int().min(0).max(5)).optional(),
+  /** Inclusive bounds on the album's original year, else the track's year (#1338). */
+  year_min: yearFromInputSchema.optional(),
+  year_max: yearFromInputSchema.optional(),
   /** Genre slugs, ids or names (#375), ORed, each including its subgenres. */
   genre: genreQueryParamSchema,
   /** Widen `genre` to each seed's top related genres from `genre_similarity` (#485). */
@@ -833,6 +839,9 @@ export const albumsCleanupSummaryResponseSchema = z.object({
 
 export const albumSearchQuerySchema = sharedAlbumSearchQuerySchema.extend({
   q: sharedAlbumSearchQuerySchema.shape.q.default(""),
+  /** Inclusive bounds on the original year, else the pressing year (#1338). */
+  year_min: yearFromInputSchema.optional(),
+  year_max: yearFromInputSchema.optional(),
   sort: sharedAlbumSearchQuerySchema.shape.sort.default("created_at:desc"),
   friend_id: intFromInputSchema.optional(),
   limit: nonNegativeIntFromInputSchema.optional().default(20),

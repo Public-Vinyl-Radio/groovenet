@@ -52,6 +52,7 @@ const repo = vi.hoisted(() => ({
   writeFacts: vi.fn(),
   listMissingMasters: vi.fn(),
   saveMaster: vi.fn(),
+  refreshOriginalYears: vi.fn(),
 }));
 vi.mock("@/server/repositories/albumFactsRepository", () => ({ albumFactsRepository: repo }));
 
@@ -60,6 +61,7 @@ vi.mock("@/server/services/discogsManifestService", () => manifest);
 
 const client = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/serverDb", () => ({
+  dbPool: {},
   withDbTransaction: (fn: (c: typeof client) => unknown) => fn(client),
 }));
 

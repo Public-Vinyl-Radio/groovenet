@@ -14,6 +14,7 @@ import {
   ModalSection as Section,
 } from "@/components/ui/RetroModalParts";
 import type { MissingFilterOption } from "@/lib/trackFilters";
+import { YearFields } from "@/components/AttributeFilter";
 
 /** The album missing checks; each key is its URL parameter, as before #447. */
 export const ALBUM_MISSING_OPTIONS: MissingFilterOption[] = [
@@ -40,6 +41,9 @@ export type AlbumFilterControls = {
   artistFilter?: ArtistFilterControls;
   missing: Record<string, boolean>;
   onToggleMissing: (key: string) => void;
+  /** The original-year range (#1338); its section shows only when the page wires one. */
+  years?: { min?: number; max?: number };
+  onYearsChange?: (next: { min?: number; max?: number }) => void;
   /** Filters on; Reset is disabled at zero. */
   activeCount: number;
   /** Albums for the current search and filters, shown on the primary button; null until known. */
@@ -57,7 +61,7 @@ export function showAlbumsLabel(count: number | null): string {
   return count === null ? "Show albums" : `Show ${albumCountLabel(count)}`;
 }
 
-/** Genre, with its tags and Include similar, then artist, then the missing checks: the body of the modal and the panel. */
+/** Genre, with its tags and Include similar, then artist, year and the missing checks: the body of the modal and the panel. */
 export function AlbumFilterSections({
   genres,
   onAddGenre,
@@ -67,6 +71,8 @@ export function AlbumFilterSections({
   artistFilter,
   missing,
   onToggleMissing,
+  years,
+  onYearsChange,
   first = true,
 }: AlbumFilterControls & {
   /** False when another section sits above (the phone modal's Sort by). */
@@ -86,6 +92,12 @@ export function AlbumFilterSections({
       </Section>
 
       {artistFilter && <ArtistFilterSection {...artistFilter} />}
+
+      {years && onYearsChange && (
+        <Section label="Year">
+          <YearFields value={years} onChange={onYearsChange} />
+        </Section>
+      )}
 
       <Section label="Only albums missing">
         <Box display="flex" flexWrap="wrap" gap={2} role="group" aria-label="Only albums missing">

@@ -130,6 +130,9 @@ export interface TrackAttributeFilters {
   bpm_max?: number;
   key?: string;
   star_rating?: number;
+  /** Inclusive bounds on the album's original year, else the track's year (#1338). */
+  year_min?: number;
+  year_max?: number;
 }
 
 /** Keys as the library spells them, so an exact match can find them. */
@@ -171,6 +174,36 @@ function positiveNumber(value: string | null | undefined): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
+/** A whole year from a URL or a box: four digits, above 0. */
+export function parseYearBound(value: string | null | undefined): number | undefined {
+  const text = value?.trim() ?? "";
+  if (!/^\d{4}$/.test(text)) return undefined;
+  const year = Number(text);
+  return year > 0 ? year : undefined;
+}
+
+/** A year range from URL params, dropped whole when min is above max (the API's 400). */
+export function yearRangeFromParams(params: URLSearchParams | null): {
+  year_min?: number;
+  year_max?: number;
+} {
+  const min = parseYearBound(params?.get("year_min"));
+  const max = parseYearBound(params?.get("year_max"));
+  if (min !== undefined && max !== undefined && min > max) return {};
+  return {
+    ...(min !== undefined ? { year_min: min } : {}),
+    ...(max !== undefined ? { year_max: max } : {}),
+  };
+}
+
+/** "1970–1979", "1974", "1970+", "≤1979"; null for no range. */
+export function yearRangeLabel(min?: number, max?: number): string | null {
+  if (min !== undefined && max !== undefined) return min === max ? `${min}` : `${min}–${max}`;
+  if (min !== undefined) return `${min}+`;
+  if (max !== undefined) return `≤${max}`;
+  return null;
+}
+
 /**
  * Attribute filters from a URL. Anything the API would reject is dropped
  * rather than sent: a BPM range whose min is above its max, or a rating
@@ -188,10 +221,17 @@ export function attributeFiltersFromParams(params: URLSearchParams | null): Trac
   if (key) filters.key = key;
   const rating = Number(params?.get("star_rating"));
   if (Number.isInteger(rating) && rating >= 1 && rating <= 5) filters.star_rating = rating;
-  return filters;
+  return { ...filters, ...yearRangeFromParams(params) };
 }
 
-const ATTRIBUTE_PARAMS = ["bpm_min", "bpm_max", "key", "star_rating"] as const;
+const ATTRIBUTE_PARAMS = [
+  "bpm_min",
+  "bpm_max",
+  "key",
+  "star_rating",
+  "year_min",
+  "year_max",
+] as const;
 
 /** Write missing checks and attribute filters into `params`, replacing any there. */
 export function writeTrackFiltersToParams(
@@ -243,6 +283,8 @@ export function attributeFilterChips(
       active: true,
     });
   }
+  const years = yearRangeLabel(attributes.year_min, attributes.year_max);
+  if (years) chips.push({ key: `${ATTRIBUTE_CHIP_PREFIX}year`, label: years, active: true });
   return chips;
 }
 
@@ -260,6 +302,9 @@ export function removeAttributeChip(
   if (name === "bpm") {
     delete next.bpm_min;
     delete next.bpm_max;
+  } else if (name === "year") {
+    delete next.year_min;
+    delete next.year_max;
   } else {
     delete next[name as keyof TrackAttributeFilters];
   }

@@ -161,6 +161,14 @@ const tools = [
           description:
             "Minimum star rating (0-5), by your own ratings: the token's profile, else the household owner",
         },
+        year_min: {
+          type: "number",
+          description: "Earliest original year of the album, inclusive (else the track's year)",
+        },
+        year_max: {
+          type: "number",
+          description: "Latest original year of the album, inclusive (else the track's year)",
+        },
         genre: {
           type: "array",
           items: { type: "string" },
@@ -232,7 +240,17 @@ const tools = [
         sort: {
           type: "string",
           description:
-            "Sort order: created_at:desc (default), date_added:desc, date_added:asc, year:desc, year:asc, title:asc, album_rating:desc",
+            "Sort order: created_at:desc (default), date_added:desc, date_added:asc, year:desc, year:asc, title:asc, album_rating:desc. year sorts by the original year (the Discogs master's), else the pressing year.",
+        },
+        year_min: {
+          type: "number",
+          description:
+            "Earliest original year, inclusive: the Discogs master's year, else the pressing year",
+        },
+        year_max: {
+          type: "number",
+          description:
+            "Latest original year, inclusive: the Discogs master's year, else the pressing year",
         },
         limit: { type: "number", description: "Number of results to return", default: 20 },
         friend_id: { type: "number", description: "Filter by friend ID" },
@@ -807,6 +825,8 @@ interface ToolArgs {
   bpm_max?: number;
   key?: string;
   star_rating?: number;
+  year_min?: number;
+  year_max?: number;
   genre?: string[];
   limit?: number;
   bpm_jump_threshold?: number;
@@ -892,6 +912,7 @@ function artistAlbumSummaries(page: ArtistPageResponse) {
     title: a.title,
     artist: a.artist,
     year: a.year ?? null,
+    original_year: a.original_year ?? null,
     label: a.label ?? null,
     library_identifier: a.library_identifier ?? null,
     credit: a.appears_on_tracks > 0 ? "appears_on" : "album",
@@ -926,6 +947,35 @@ function formatDuration(seconds: number): string {
  * `key=value` refs in a fixed order (track_id, friend_id, duration, release_id).
  * Optional fields are omitted when absent, so a missing key means "unknown".
  */
+/** A stored year as a number: the year columns are text, and "0" means unknown. */
+function storedYear(value: string | number | null | undefined): number | null {
+  const text = value == null ? "" : String(value).trim();
+  if (!/^\d{4}$/.test(text)) return null;
+  const year = Number(text);
+  return year > 0 ? year : null;
+}
+
+type WithYears = { year?: string | number | null; original_year?: number | null };
+
+/**
+ * "Year: 1959 (this pressing 2024)" (#1338): the original year, from the
+ * Discogs master, else the pressing year; the pressing only when it differs.
+ */
+export function yearLine(item: WithYears): string {
+  const pressing = storedYear(item.year);
+  const year = item.original_year ?? pressing;
+  if (!year) return "";
+  return pressing && pressing !== year
+    ? `Year: ${year} (this pressing ${pressing})`
+    : `Year: ${year}`;
+}
+
+/** " (1959)" after an album's name, by the original year, else the pressing year. */
+export function yearSuffix(item: WithYears): string {
+  const year = item.original_year ?? storedYear(item.year);
+  return year ? ` (${year})` : "";
+}
+
 function formatTrackSearchLine(t: Track): string {
   const summary = `• ${t.title} - ${t.artist}${t.bpm ? ` (${t.bpm} BPM)` : ""}${t.key ? `, ${t.key}` : ""}${t.star_rating != null ? ` [★${t.star_rating}]` : ""}`;
   const duration = t.duration_seconds ? formatDuration(t.duration_seconds) : t.duration;
@@ -1171,6 +1221,8 @@ async function handleToolCall(name: string, args: ToolArgs) {
       if (args.bpm_max != null) filters.bpm_max = args.bpm_max;
       if (args.key) filters.key = args.key;
       if (args.star_rating != null) filters.star_rating = args.star_rating;
+      if (args.year_min != null) filters.year_min = args.year_min;
+      if (args.year_max != null) filters.year_max = args.year_max;
       if (args.genre?.length) filters.genre = args.genre;
 
       const result = await client.searchTracks({
@@ -1203,7 +1255,7 @@ async function handleToolCall(name: string, args: ToolArgs) {
       const details = `
 **${track.title}** by ${track.artist}
 ${track.album ? `Album: ${track.album}` : ""}
-${track.year ? `Year: ${track.year}` : ""}
+${yearLine(track)}
 
 **Audio Analysis:**
 - BPM: ${track.bpm ?? "Not analyzed"}
@@ -1280,6 +1332,8 @@ ${track.soundcloud_url ? `- SoundCloud: ${track.soundcloud_url}` : ""}
         limit: args.limit ?? 20,
         friend_id: args.friend_id,
         genre: args.genre,
+        year_min: args.year_min,
+        year_max: args.year_max,
       });
 
       if (!result.hits || result.hits.length === 0) {
@@ -1289,7 +1343,7 @@ ${track.soundcloud_url ? `- SoundCloud: ${track.soundcloud_url}` : ""}
       const list = result.hits
         .map(
           (a) =>
-            `• ${a.title} — ${a.artist}${a.year ? ` (${a.year})` : ""} [${a.release_id}]${a.album_rating != null ? ` ★${a.album_rating}` : ""}`,
+            `• ${a.title} — ${a.artist}${yearSuffix(a)} [${a.release_id}]${a.album_rating != null ? ` ★${a.album_rating}` : ""}`,
         )
         .join("\n");
 
@@ -1313,7 +1367,7 @@ ${track.soundcloud_url ? `- SoundCloud: ${track.soundcloud_url}` : ""}
 
       const albumInfo = [
         `**${a.title}** by ${a.artist}`,
-        a.year ? `Year: ${a.year}` : "",
+        yearLine(a),
         a.genres?.length ? `Genres: ${a.genres.join(", ")}` : "",
         a.styles?.length ? `Styles: ${a.styles.join(", ")}` : "",
         a.album_rating != null ? `Rating: ★${a.album_rating}/5` : "",

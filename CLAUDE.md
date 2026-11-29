@@ -207,7 +207,7 @@ is failing.
   `just spin-sessions-test`, `just play-detections-test`,
   `just record-care-test`, `just embedding-versions-test`, `just backfill-test`,
   `just ranking-profiles-test`, `just discogs-imports-test`, `just track-ratings-test`, `just playlist-owners-test`,
-  `just album-facts-test`). Use them when bumping
+  `just album-facts-test`, `just album-years-test`). Use them when bumping
   dependencies, and when the SQL is something a mocked driver would accept but a
   real one would not.
 - **New env vars** go in the repo-root `.env.example`, which is the file

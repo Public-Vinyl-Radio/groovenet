@@ -826,6 +826,13 @@ describe("fetchTrackGenreFacets (#375)", () => {
     expect(init).toEqual(GET_NO_STORE);
   });
 
+  it("sends a year range, so counts follow it (#1338)", async () => {
+    await fetchTrackGenreFacets({ year_min: 1960, year_max: 1969 });
+    const params = calledParams();
+    expect(params.get("year_min")).toBe("1960");
+    expect(params.get("year_max")).toBe("1969");
+  });
+
   it("sends the BPM, key and rating filters, so counts follow them (#447)", async () => {
     await fetchTrackGenreFacets({ bpm_min: 120, bpm_max: 126, key: "A minor", star_rating: 4 });
     const params = calledParams();
