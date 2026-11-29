@@ -304,3 +304,28 @@ describe("artists list | show | albums commands", () => {
     expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining("boom"));
   });
 });
+it("shows the artist bio and image URL with independent source labels", () => {
+  const about = {
+    bio: "Artist bio",
+    bio_segments: [],
+    bio_source: "discogs" as const,
+    image_url: "/uploads/album-covers/artist.jpg",
+    image_source: "manual" as const,
+    discogs_url: "https://www.discogs.com/artist/7",
+    fetched_at: null,
+  };
+  expect(formatArtistShow(page({ about })).join("\n")).toContain(
+    "From Discogs: https://www.discogs.com/artist/7",
+  );
+  expect(formatArtistShow(page({ about })).join("\n")).toContain(
+    "Image: /uploads/album-covers/artist.jpg (manual)",
+  );
+  expect(
+    formatArtistShow(page({ about: { ...about, bio_source: "manual", image_url: null } })).join(
+      "\n",
+    ),
+  ).toContain("Edited");
+  expect(
+    formatArtistShow(page({ about: { ...about, bio: null, image_url: null } })).join("\n"),
+  ).not.toContain("Artist bio");
+});

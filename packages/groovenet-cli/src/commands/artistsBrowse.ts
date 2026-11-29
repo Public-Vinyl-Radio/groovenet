@@ -86,6 +86,14 @@ export function formatArtistAlbums(page: ArtistPageResponse): string[] {
 export function formatArtistShow(page: ArtistPageResponse, topTracks = 10): string[] {
   const lines = header(page);
   if (page.artist.is_placeholder) return lines;
+  if (page.about?.bio)
+    lines.push(
+      "",
+      page.about.bio,
+      page.about.bio_source === "manual" ? "  Edited" : `  From Discogs: ${page.about.discogs_url}`,
+    );
+  if (page.about?.image_url)
+    lines.push(`  Image: ${page.about.image_url} (${page.about.image_source})`);
   if (page.genres.length) {
     lines.push(`  Genres: ${page.genres.map((g) => `${g.name} (${g.track_count})`).join(", ")}`);
   }

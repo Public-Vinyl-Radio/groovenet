@@ -45,3 +45,22 @@ export async function fetchArtistLetters(friendId?: number): Promise<ArtistLette
     friendId === undefined ? "/api/artists/letters" : `/api/artists/letters?friend_id=${friendId}`,
   );
 }
+
+export async function updateArtistBio(slug: string, bio: string) {
+  return http<import("@groovenet/contracts").ArtistAbout>(
+    `/api/artists/${encodeURIComponent(slug)}/about`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bio }),
+    },
+  );
+}
+export async function uploadArtistImage(slug: string, file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return http<import("@groovenet/contracts").ArtistAbout>(
+    `/api/artists/${encodeURIComponent(slug)}/image`,
+    { method: "POST", body },
+  );
+}

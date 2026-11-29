@@ -1,0 +1,540 @@
+{
+  "name": "Santana",
+  "id": 30724,
+  "resource_url": "https://api.discogs.com/artists/30724",
+  "uri": "https://www.discogs.com/artist/30724-Santana",
+  "releases_url": "https://api.discogs.com/artists/30724/releases",
+  "images": [
+    {
+      "type": "primary",
+      "uri": "https://i.discogs.com/M0Nqf0Ee73V9HtMZWMa9Ldc4OyJq45dHD-ezT8KfYK4/rs:fit/g:sm/q:90/h:282/w:292/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0ODY3NjQ4MzMt/MzEzNS5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/M0Nqf0Ee73V9HtMZWMa9Ldc4OyJq45dHD-ezT8KfYK4/rs:fit/g:sm/q:90/h:282/w:292/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0ODY3NjQ4MzMt/MzEzNS5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/GI7LDFOI50UTclDWDOoMoJlQ-N1GHdxUs0HpZftj4MU/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0ODY3NjQ4MzMt/MzEzNS5qcGVn.jpeg",
+      "width": 292,
+      "height": 282
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/CsNYUXqP8vUU2lDf978RKC_YHWg4AWTby94F5CSlkaU/rs:fit/g:sm/q:90/h:475/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0MjI0ODM4NTQt/MTg1Ni5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/CsNYUXqP8vUU2lDf978RKC_YHWg4AWTby94F5CSlkaU/rs:fit/g:sm/q:90/h:475/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0MjI0ODM4NTQt/MTg1Ni5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/wNztdeLkb4SBA11K-EoxxbwnX6YrVxA0NQqzc5je-10/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0MjI0ODM4NTQt/MTg1Ni5qcGVn.jpeg",
+      "width": 600,
+      "height": 475
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/36yye_eNxpNYZVjmyEbBI_qZBQdxuuZxseeyh-3ZIa0/rs:fit/g:sm/q:90/h:470/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTExMzIxNTkxNDQu/anBlZw.jpeg",
+      "resource_url": "https://i.discogs.com/36yye_eNxpNYZVjmyEbBI_qZBQdxuuZxseeyh-3ZIa0/rs:fit/g:sm/q:90/h:470/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTExMzIxNTkxNDQu/anBlZw.jpeg",
+      "uri150": "https://i.discogs.com/8r3bPWCI67XR4F0X8iqQtp5TKVFxMBDwe6UH1a-eMvg/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTExMzIxNTkxNDQu/anBlZw.jpeg",
+      "width": 600,
+      "height": 470
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/1ANI7c9ssveg0i4o_u2_UVXHp8m8dJkR5bqrkqbkyZQ/rs:fit/g:sm/q:90/h:408/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjMyOTgwNTYu/anBlZw.jpeg",
+      "resource_url": "https://i.discogs.com/1ANI7c9ssveg0i4o_u2_UVXHp8m8dJkR5bqrkqbkyZQ/rs:fit/g:sm/q:90/h:408/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjMyOTgwNTYu/anBlZw.jpeg",
+      "uri150": "https://i.discogs.com/apB4X5PCJCmSFf_Exs2ZRL2o53WZsGuY4bkOVIjacRw/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjMyOTgwNTYu/anBlZw.jpeg",
+      "width": 600,
+      "height": 408
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/sMg7n0cLPxWbTm7p6G9jGZmqJic5ql1P75HGcVdCDWY/rs:fit/g:sm/q:90/h:464/w:366/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjY0ODMwNzMu/anBlZw.jpeg",
+      "resource_url": "https://i.discogs.com/sMg7n0cLPxWbTm7p6G9jGZmqJic5ql1P75HGcVdCDWY/rs:fit/g:sm/q:90/h:464/w:366/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjY0ODMwNzMu/anBlZw.jpeg",
+      "uri150": "https://i.discogs.com/LRrisiID-8icL-e5Irp8xLzU3KFYCXQ1cBBA4_YXszc/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjY0ODMwNzMu/anBlZw.jpeg",
+      "width": 366,
+      "height": 464
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/NlcpupjK0rtZO8tja9EnC9Nj_6iSn_gV7ySpGiHML1Y/rs:fit/g:sm/q:90/h:440/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1MzkxNzM3MTAt/OTM4My5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/NlcpupjK0rtZO8tja9EnC9Nj_6iSn_gV7ySpGiHML1Y/rs:fit/g:sm/q:90/h:440/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1MzkxNzM3MTAt/OTM4My5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/8WhQyhW17C-0OWZBYIq7e4YGEZsJsqUmM7_XFSuxPfk/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1MzkxNzM3MTAt/OTM4My5qcGVn.jpeg",
+      "width": 600,
+      "height": 440
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/RzAUSy_Dj7yQXImIP_V5U6BRctvKMZ5kk3_Nv2JfhN4/rs:fit/g:sm/q:90/h:397/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0MjI0ODE5MjEt/OTUxOC5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/RzAUSy_Dj7yQXImIP_V5U6BRctvKMZ5kk3_Nv2JfhN4/rs:fit/g:sm/q:90/h:397/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0MjI0ODE5MjEt/OTUxOC5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/-Cco-CHEkh3tWrCgk7Niw9q4xSPR5BeIR8QOEmvnxsQ/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0MjI0ODE5MjEt/OTUxOC5qcGVn.jpeg",
+      "width": 600,
+      "height": 397
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/rQGkjOBwk1R81D1q9narl3d3CtJSDHSbmOpRUT0MS3w/rs:fit/g:sm/q:90/h:563/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0NTM0ODk5OTMt/OTk4My5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/rQGkjOBwk1R81D1q9narl3d3CtJSDHSbmOpRUT0MS3w/rs:fit/g:sm/q:90/h:563/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0NTM0ODk5OTMt/OTk4My5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/1iAKq46miy9X_DhulzPGSMD7ai_uzhTjLRJKVI_RX8o/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0NTM0ODk5OTMt/OTk4My5qcGVn.jpeg",
+      "width": 600,
+      "height": 563
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/7rcwl3SO_RG36RsAKsunHEam2jgTns_UgC5qluZdkzM/rs:fit/g:sm/q:90/h:450/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjMyOTk2NjMu/anBlZw.jpeg",
+      "resource_url": "https://i.discogs.com/7rcwl3SO_RG36RsAKsunHEam2jgTns_UgC5qluZdkzM/rs:fit/g:sm/q:90/h:450/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjMyOTk2NjMu/anBlZw.jpeg",
+      "uri150": "https://i.discogs.com/2G1Kcw_mrfKVDPcl7n04IPApZEKbQT3SoI-TXueyK94/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjMyOTk2NjMu/anBlZw.jpeg",
+      "width": 600,
+      "height": 450
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/CPRFUhv1TSJA06adZBPoneMwi0O0rRtPayj5MEHQNZo/rs:fit/g:sm/q:90/h:281/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjM1NjMyNTEu/anBlZw.jpeg",
+      "resource_url": "https://i.discogs.com/CPRFUhv1TSJA06adZBPoneMwi0O0rRtPayj5MEHQNZo/rs:fit/g:sm/q:90/h:281/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjM1NjMyNTEu/anBlZw.jpeg",
+      "uri150": "https://i.discogs.com/89vK92-eJNhb5C4jvEUweRWnDgCfKTPdru77LjcYAp0/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTEzMjM1NjMyNTEu/anBlZw.jpeg",
+      "width": 600,
+      "height": 281
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/26znJ6yhxPfhRUVjiYHOloyUJNRpdDTjdA_9w8MqQsE/rs:fit/g:sm/q:90/h:330/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0MDcwODIyNTEt/ODczOC5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/26znJ6yhxPfhRUVjiYHOloyUJNRpdDTjdA_9w8MqQsE/rs:fit/g:sm/q:90/h:330/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0MDcwODIyNTEt/ODczOC5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/yr2DsHir5U5mWdnArN3LYRZ9eH-GJLwoyMkktB8Q6eM/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE0MDcwODIyNTEt/ODczOC5qcGVn.jpeg",
+      "width": 600,
+      "height": 330
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/gTM86t_sxAA7RzemUOIH1XAkfY7iuWE_hxma00g2QP4/rs:fit/g:sm/q:90/h:364/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1Njg1OTg2MDgt/NDA2NC5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/gTM86t_sxAA7RzemUOIH1XAkfY7iuWE_hxma00g2QP4/rs:fit/g:sm/q:90/h:364/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1Njg1OTg2MDgt/NDA2NC5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/Ve7iGRbxHISgz812Nm5gPu77k6znxvtLp11-26dZg-8/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1Njg1OTg2MDgt/NDA2NC5qcGVn.jpeg",
+      "width": 600,
+      "height": 364
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/3vQWsB-A67ErtomIJO9_M3tDE0gyliZxje-3emh6-bg/rs:fit/g:sm/q:90/h:302/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1Njg1OTg2MDgt/Njg5OC5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/3vQWsB-A67ErtomIJO9_M3tDE0gyliZxje-3emh6-bg/rs:fit/g:sm/q:90/h:302/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1Njg1OTg2MDgt/Njg5OC5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/dFCpJSmHUUt2O0iFJssuJbbXH2PH322K093u0Spj0lg/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1Njg1OTg2MDgt/Njg5OC5qcGVn.jpeg",
+      "width": 600,
+      "height": 302
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/uSoubnQ0gPD9XAKnItnBH-_akaT2I3s5SL1MLe5V10Q/rs:fit/g:sm/q:90/h:387/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1Njg1OTg2MDgt/MjQ4Ni5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/uSoubnQ0gPD9XAKnItnBH-_akaT2I3s5SL1MLe5V10Q/rs:fit/g:sm/q:90/h:387/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1Njg1OTg2MDgt/MjQ4Ni5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/Gdyl21WdOlB1gKShLzJrlVZ8AVLL7IYX5B5UrAB7slM/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE1Njg1OTg2MDgt/MjQ4Ni5qcGVn.jpeg",
+      "width": 600,
+      "height": 387
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/ZO_BMO4xAHq__6mbSiRCnx7tHC32mbvmAH6T8tnob2g/rs:fit/g:sm/q:90/h:416/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE2OTA2MTc0NzYt/NTQ5MS5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/ZO_BMO4xAHq__6mbSiRCnx7tHC32mbvmAH6T8tnob2g/rs:fit/g:sm/q:90/h:416/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE2OTA2MTc0NzYt/NTQ5MS5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/iLr-UBWiFo2TcuoePTiOfHZj_bJLU-X6soGR_ofhuaw/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTMwNzI0/LTE2OTA2MTc0NzYt/NTQ5MS5qcGVn.jpeg",
+      "width": 600,
+      "height": 416
+    }
+  ],
+  "profile": "Latin rock band from San Francisco, California, USA, led by guitarist [a=Carlos Santana]. The band was formed in 1966 under the name Santana Blues Band. In 1967, the band changed its name to Santana. They debuted as Santana at [a=Bill Graham]'s Fillmore West theater in San Francisco on June 16, 1968. Steered on by Graham, they first came to a wider public attention after their performance at the Woodstock Festival in 1969. This initial exposure made their first three albums hits at the time, all with Columbia, the first record company that signed the band. By 1972 / 1973 however, there were rifts in the band and two of its members left to form [a=Journey].\n\nCaravanserai from 1972 marked the start of a new, more jazz oriented chapter in Santana's career, as the band now moved away from rock and towards a more experimental and complex sound. The triple live album Lotus concludes that period. Over the next decades, line-up changes were common, the music at times evolved more commercially and pop oriented although never losing the initial latin influence. \n\nSantana left Columbia in 1991 and signed with Polydor for their 1992's Milagro album and the subsequent releases, until Clive Davis signed the group to Arista in 1998, with whom they achieved their greatest commercial and critical success: so far, Santana has won a total of 8 Grammy Awards and 3 Latin Grammy Awards which were all awarded in 2000 for the 1999 Supernatural album (which also earned them their first No. 1 hit Smooth).\n\nIn 1994, Santana played at the commemorative concert at Woodstock, 25 years after the band's transformative performance at the original festival. In 1998, the group was inducted into the Rock & Roll Hall of Fame, with Carlos Santana, Jose Chepito Areas, David Brown, Mike Carabello, Gregg Rolie, and Michael Shrieve being honored. In 2016 they released [m986309], a studio album that reunites the early ’70s lineup and signifies the first time in 45 years - since 1971’s multi-platinum classic Santana III - that the quintet has recorded together. Santana again played at Bethel New York for the Woodstock 50th anniversary.\n\nThe 2010 released Guitar Heaven collection of classic rock covers turned out to be their last album for Arista. 2012's Shape Shifter was released on their Sony-distributed imprint Starfaith. With 2014's Corazón, Santana surpassed the Rolling Stones and is one of only two music acts in Billboard history to score at least one Top Ten album for 6 consecutive decades from the 1960s on. Santana has signed with Concord since 2018 and has released the Narada Michael Walden-produced EP In Search Of The Mona Lisa and the Rick Rubin produced full-length album Africa Speaks in 2019.",
+  "urls": [
+    "https://www.santana.com/",
+    "https://www.facebook.com/carlossantana",
+    "https://songwhip.com/santana",
+    "https://soundcloud.com/santana-official",
+    "https://en.wikipedia.org/wiki/Santana_(band)",
+    "https://www.youtube.com/@santana",
+    "https://www.youtube.com/@SantanaVEVO",
+    "https://www.allmusic.com/artist/santana-mn0000295756/",
+    "https://santanapurplep.bandcamp.com/",
+    "https://www.britannica.com/topic/Santana-musical-group",
+    "https://www.imdb.com/name/nm2065073/",
+    "https://www.music-info-net.com/pro/us-cowboy/2912316_us-latin-rock-cowboy-santana-blues-band-carlos-santana-devadip-us",
+    "https://www.progarchives.com/artist.asp?id=2667",
+    "https://www.whosampled.com/Santana/"
+  ],
+  "namevariations": [
+    "C. Santana Band",
+    "Carlos Santana",
+    "Carlos Santana & The Santana Band",
+    "Carlos Santana And The Santana Band",
+    "Carlos Santana Band",
+    "D.C. Santana - T. Coster",
+    "New Santana",
+    "Old Santana Band, The",
+    "S. Band",
+    "San-Tana",
+    "Santama",
+    "Santana & Friends",
+    "Santana (Blues) Band",
+    "Santana - Band",
+    "Santana Band",
+    "Santana Blues Band",
+    "Santana Musicians",
+    "Santana's Band",
+    "Santana-Band",
+    "Santanna",
+    "Santans",
+    "Santona",
+    "Satana",
+    "The New Santana Band",
+    "The Old Santana Band",
+    "The Santan Band",
+    "The Santana Band",
+    "Ансамбль \"Сантана\" (Santana)",
+    "Сантана",
+    "سانتانا",
+    "サンタナ",
+    "山塔娜",
+    "山塔那",
+    "山塔那合唱團",
+    "산타나"
+  ],
+  "members": [
+    {
+      "id": 18126,
+      "name": "Francisco Aguabella",
+      "resource_url": "https://api.discogs.com/artists/18126",
+      "active": false
+    },
+    {
+      "id": 79340,
+      "name": "Carlos Santana",
+      "resource_url": "https://api.discogs.com/artists/79340",
+      "active": true
+    },
+    {
+      "id": 112804,
+      "name": "Greg Walker",
+      "resource_url": "https://api.discogs.com/artists/112804",
+      "active": false
+    },
+    {
+      "id": 123412,
+      "name": "Armando Peraza",
+      "resource_url": "https://api.discogs.com/artists/123412",
+      "active": false
+    },
+    {
+      "id": 150409,
+      "name": "Alphonso Johnson",
+      "resource_url": "https://api.discogs.com/artists/150409",
+      "active": false
+    },
+    {
+      "id": 181208,
+      "name": "Leon Thomas",
+      "resource_url": "https://api.discogs.com/artists/181208",
+      "active": false
+    },
+    {
+      "id": 192112,
+      "name": "Leon Ndugu Chancler",
+      "resource_url": "https://api.discogs.com/artists/192112",
+      "active": false
+    },
+    {
+      "id": 195321,
+      "name": "Bill Ortiz",
+      "resource_url": "https://api.discogs.com/artists/195321",
+      "active": false
+    },
+    {
+      "id": 227461,
+      "name": "Michael Shrieve",
+      "resource_url": "https://api.discogs.com/artists/227461",
+      "active": false
+    },
+    {
+      "id": 253440,
+      "name": "Rico Reyes",
+      "resource_url": "https://api.discogs.com/artists/253440",
+      "active": false
+    },
+    {
+      "id": 253441,
+      "name": "Gregg Rolie",
+      "resource_url": "https://api.discogs.com/artists/253441",
+      "active": true
+    },
+    {
+      "id": 253469,
+      "name": "David Brown (5)",
+      "resource_url": "https://api.discogs.com/artists/253469",
+      "active": false
+    },
+    {
+      "id": 264996,
+      "name": "Mingo Lewis",
+      "resource_url": "https://api.discogs.com/artists/264996",
+      "active": false
+    },
+    {
+      "id": 265055,
+      "name": "Dennis Chambers",
+      "resource_url": "https://api.discogs.com/artists/265055",
+      "active": false
+    },
+    {
+      "id": 268298,
+      "name": "Cindy Blackman",
+      "resource_url": "https://api.discogs.com/artists/268298",
+      "active": true
+    },
+    {
+      "id": 271939,
+      "name": "Raul Rekow",
+      "resource_url": "https://api.discogs.com/artists/271939",
+      "active": false
+    },
+    {
+      "id": 282174,
+      "name": "Orestes Vilato",
+      "resource_url": "https://api.discogs.com/artists/282174",
+      "active": false
+    },
+    {
+      "id": 286983,
+      "name": "Chris Solberg",
+      "resource_url": "https://api.discogs.com/artists/286983",
+      "active": false
+    },
+    {
+      "id": 286984,
+      "name": "Pete Escovedo",
+      "resource_url": "https://api.discogs.com/artists/286984",
+      "active": false
+    },
+    {
+      "id": 286985,
+      "name": "Chris Rhyne",
+      "resource_url": "https://api.discogs.com/artists/286985",
+      "active": false
+    },
+    {
+      "id": 286986,
+      "name": "David Margen",
+      "resource_url": "https://api.discogs.com/artists/286986",
+      "active": false
+    },
+    {
+      "id": 286987,
+      "name": "Graham Lear",
+      "resource_url": "https://api.discogs.com/artists/286987",
+      "active": false
+    },
+    {
+      "id": 289023,
+      "name": "David Sancious",
+      "resource_url": "https://api.discogs.com/artists/289023",
+      "active": false
+    },
+    {
+      "id": 302399,
+      "name": "Tom Coster",
+      "resource_url": "https://api.discogs.com/artists/302399",
+      "active": false
+    },
+    {
+      "id": 327538,
+      "name": "Benny Rietveld",
+      "resource_url": "https://api.discogs.com/artists/327538",
+      "active": true
+    },
+    {
+      "id": 327996,
+      "name": "Karl Perazzo",
+      "resource_url": "https://api.discogs.com/artists/327996",
+      "active": true
+    },
+    {
+      "id": 331720,
+      "name": "Tony Lindsay",
+      "resource_url": "https://api.discogs.com/artists/331720",
+      "active": false
+    },
+    {
+      "id": 331722,
+      "name": "Andy Vargas",
+      "resource_url": "https://api.discogs.com/artists/331722",
+      "active": true
+    },
+    {
+      "id": 341446,
+      "name": "Richard Baker",
+      "resource_url": "https://api.discogs.com/artists/341446",
+      "active": false
+    },
+    {
+      "id": 351619,
+      "name": "Neal Schon",
+      "resource_url": "https://api.discogs.com/artists/351619",
+      "active": false
+    },
+    {
+      "id": 359099,
+      "name": "Michael Carabello",
+      "resource_url": "https://api.discogs.com/artists/359099",
+      "active": false
+    },
+    {
+      "id": 367337,
+      "name": "Chester Thompson (2)",
+      "resource_url": "https://api.discogs.com/artists/367337",
+      "active": false
+    },
+    {
+      "id": 374036,
+      "name": "Doug Rauch",
+      "resource_url": "https://api.discogs.com/artists/374036",
+      "active": false
+    },
+    {
+      "id": 387846,
+      "name": "Gaylord Birch",
+      "resource_url": "https://api.discogs.com/artists/387846",
+      "active": false
+    },
+    {
+      "id": 392364,
+      "name": "Walfredo De Los Reyes, Jr.",
+      "resource_url": "https://api.discogs.com/artists/392364",
+      "active": false
+    },
+    {
+      "id": 393082,
+      "name": "Leon Patillo",
+      "resource_url": "https://api.discogs.com/artists/393082",
+      "active": false
+    },
+    {
+      "id": 411838,
+      "name": "Richard Kermode",
+      "resource_url": "https://api.discogs.com/artists/411838",
+      "active": false
+    },
+    {
+      "id": 411850,
+      "name": "Jules Broussard",
+      "resource_url": "https://api.discogs.com/artists/411850",
+      "active": false
+    },
+    {
+      "id": 434810,
+      "name": "Greg Errico",
+      "resource_url": "https://api.discogs.com/artists/434810",
+      "active": true
+    },
+    {
+      "id": 447300,
+      "name": "Mario Ochoa (2)",
+      "resource_url": "https://api.discogs.com/artists/447300",
+      "active": false
+    },
+    {
+      "id": 452005,
+      "name": "Jeff Cressman",
+      "resource_url": "https://api.discogs.com/artists/452005",
+      "active": false
+    },
+    {
+      "id": 488218,
+      "name": "Myron Dove",
+      "resource_url": "https://api.discogs.com/artists/488218",
+      "active": false
+    },
+    {
+      "id": 491613,
+      "name": "Rodney Holmes",
+      "resource_url": "https://api.discogs.com/artists/491613",
+      "active": false
+    },
+    {
+      "id": 493177,
+      "name": "Alex Ligertwood",
+      "resource_url": "https://api.discogs.com/artists/493177",
+      "active": true
+    },
+    {
+      "id": 513566,
+      "name": "Pablo Tellez",
+      "resource_url": "https://api.discogs.com/artists/513566",
+      "active": false
+    },
+    {
+      "id": 565362,
+      "name": "Wendy Haas",
+      "resource_url": "https://api.discogs.com/artists/565362",
+      "active": false
+    },
+    {
+      "id": 578592,
+      "name": "David Prater (2)",
+      "resource_url": "https://api.discogs.com/artists/578592",
+      "active": true
+    },
+    {
+      "id": 578629,
+      "name": "Keith Jones (3)",
+      "resource_url": "https://api.discogs.com/artists/578629",
+      "active": false
+    },
+    {
+      "id": 717989,
+      "name": "Sterling Crew",
+      "resource_url": "https://api.discogs.com/artists/717989",
+      "active": false
+    },
+    {
+      "id": 833928,
+      "name": "Tommy Anthony",
+      "resource_url": "https://api.discogs.com/artists/833928",
+      "active": true
+    },
+    {
+      "id": 862110,
+      "name": "Paoli Mejias",
+      "resource_url": "https://api.discogs.com/artists/862110",
+      "active": true
+    },
+    {
+      "id": 902031,
+      "name": "Thomas Rutley",
+      "resource_url": "https://api.discogs.com/artists/902031",
+      "active": false
+    },
+    {
+      "id": 972765,
+      "name": "Marcus Malone",
+      "resource_url": "https://api.discogs.com/artists/972765",
+      "active": false
+    },
+    {
+      "id": 1042363,
+      "name": "Bob \"Doc\" Livingston",
+      "resource_url": "https://api.discogs.com/artists/1042363",
+      "active": false
+    },
+    {
+      "id": 1488220,
+      "name": "David K. Mathews",
+      "resource_url": "https://api.discogs.com/artists/1488220",
+      "active": true
+    },
+    {
+      "id": 2627980,
+      "name": "Ray Greene (2)",
+      "resource_url": "https://api.discogs.com/artists/2627980",
+      "active": true
+    },
+    {
+      "id": 2814443,
+      "name": "Jose \"Pepe\" Jimenez",
+      "resource_url": "https://api.discogs.com/artists/2814443",
+      "active": false
+    },
+    {
+      "id": 3636177,
+      "name": "José \"Chepito\" Areas",
+      "resource_url": "https://api.discogs.com/artists/3636177",
+      "active": false
+    },
+    {
+      "id": 4774736,
+      "name": "Thomas Escovedo",
+      "resource_url": "https://api.discogs.com/artists/4774736",
+      "active": false
+    }
+  ],
+  "data_quality": "Needs Vote"
+}

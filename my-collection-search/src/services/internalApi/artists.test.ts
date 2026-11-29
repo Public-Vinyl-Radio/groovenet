@@ -51,3 +51,20 @@ describe("fetchArtistLetters (#1116)", () => {
     expect(httpMock).toHaveBeenLastCalledWith("/api/artists/letters?friend_id=6");
   });
 });
+
+describe("artist edits", () => {
+  it("updates a bio and uploads multipart image", async () => {
+    const { updateArtistBio, uploadArtistImage } = await import("./artists");
+    await updateArtistBio("a/b", "");
+    expect(httpMock).toHaveBeenLastCalledWith("/api/artists/a%2Fb/about", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: '{"bio":""}',
+    });
+    await uploadArtistImage("a/b", new File(["image"], "a.png", { type: "image/png" }));
+    expect(httpMock).toHaveBeenLastCalledWith("/api/artists/a%2Fb/image", {
+      method: "POST",
+      body: expect.any(FormData),
+    });
+  });
+});

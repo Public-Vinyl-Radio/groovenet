@@ -1,3 +1,8 @@
+import type {
+  ArtistAbout,
+  ArtistAboutBackfillRequest,
+  ArtistAboutBackfillRun,
+} from "@groovenet/contracts";
 import type { RankingProfileFile, RankingProfileImportResponse } from "@groovenet/contracts";
 import type {
   ArtistSplitProposal,
@@ -470,6 +475,36 @@ export class GroovenetClient {
    * Parse every saved Discogs release into album facts, then fetch missing
    * master years (rate limited). Returns at once; poll `getAlbumAboutBackfillRun`.
    */
+  async updateArtistBio(slug: string, bio: string): Promise<ArtistAbout> {
+    return this.request<ArtistAbout>("PATCH", `/artists/${encodeURIComponent(slug)}/about`, {
+      bio,
+    });
+  }
+  async uploadArtistImage(slug: string, file: Blob): Promise<ArtistAbout> {
+    const form = new FormData();
+    form.append("file", file, "artist.jpg");
+    return (
+      await this.send<ArtistAbout>({
+        method: "POST",
+        url: `/artists/${encodeURIComponent(slug)}/image`,
+        data: form,
+        headers: { "Content-Type": undefined },
+        maxRedirects: 0,
+      })
+    ).data;
+  }
+  async startArtistAboutBackfill(
+    request: ArtistAboutBackfillRequest = {},
+  ): Promise<ArtistAboutBackfillRun> {
+    return this.request<ArtistAboutBackfillRun>("POST", "/artists/about/backfill", request);
+  }
+  async getArtistAboutBackfillRun(runId: string): Promise<ArtistAboutBackfillRun> {
+    return this.request<ArtistAboutBackfillRun>(
+      "GET",
+      `/artists/about/backfill/${encodeURIComponent(runId)}`,
+    );
+  }
+
   async startAlbumAboutBackfill(
     request: AlbumAboutBackfillRequest = {},
   ): Promise<AlbumAboutBackfillRun> {

@@ -275,3 +275,8 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/profiles/tokens` | profiles | #552 | App-local Zod schemas in `src/api-contract/profiles.ts`; no machine consumer yet. |
 | POST | `/api/profiles/tokens` | profiles | #552 | App-local Zod schemas in `src/api-contract/profiles.ts`; no machine consumer yet. |
 | DELETE | `/api/profiles/tokens` | profiles | #552 | App-local Zod schemas in `src/api-contract/profiles.ts`; no machine consumer yet. |
+
+| PATCH | `/api/artists/{slug}/about` | artists | contracts | Manual bio, independent source (#1066). |
+| POST | `/api/artists/{slug}/image` | artists | contracts | Multipart upload; shared JSON response (#1066). |
+| POST | `/api/artists/about/backfill` | artists | contracts | Scoped, missing-only Discogs backfill (#1066). |
+| GET | `/api/artists/about/backfill/{runId}` | artists | contracts | Run counters (#1066). |

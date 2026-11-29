@@ -3,6 +3,9 @@ import { normaliseArtistName } from "@/lib/artists/normalization";
 import { artistPageRepository } from "@/server/repositories/artistPageRepository";
 import { artistRepository } from "@/server/repositories/artistRepository";
 
+import { getArtistAbout } from "./artistProfileService";
+import { isArtistPlaceholder } from "@/lib/discogs/artistProfile";
+
 const TOP_TRACKS = 50;
 const GENRES = 12;
 const COLLABORATORS = 12;
@@ -35,9 +38,9 @@ export async function getArtistPage(
     sort_name: artist.sort_name,
     slug: artist.slug,
     discogs_artist_id: artist.discogs_artist_id,
-    is_placeholder: artist.is_placeholder,
+    is_placeholder: isArtistPlaceholder(artist),
   };
-  if (artist.is_placeholder) {
+  if (header.is_placeholder) {
     return {
       artist: header,
       aliases: [],
@@ -62,6 +65,7 @@ export async function getArtistPage(
   const own = normaliseArtistName(artist.name);
   return {
     artist: header,
+    about: await getArtistAbout(artist.id, artist.discogs_artist_id, friendId),
     aliases: aliases.filter((a) => a.alias_normalized !== own).map((a) => a.alias),
     counts,
     albums: albums.map(jsonDates) as ArtistPageResponse["albums"],

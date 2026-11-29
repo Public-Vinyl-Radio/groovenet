@@ -162,3 +162,43 @@ describe("getMasterYear() (#1331)", () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe("getArtistDetails", () => {
+  beforeEach(() => vi.resetAllMocks());
+  it("uses the shared Discogs retry client and preserves the full payload", async () => {
+    const { getArtistDetails } = await import("../discogsApiClient");
+    const raw = {
+      id: 7,
+      profile: "Bio",
+      urls: ["https://en.wikipedia.org/wiki/Artist"],
+      members: [{ id: 1 }],
+    };
+    http.mockResolvedValue(raw);
+    expect(await getArtistDetails("7")).toEqual(raw);
+    expect(http.mock.calls[0][0]).toBe("https://api.discogs.com/artists/7");
+    http.mockRejectedValueOnce({ status: 404 });
+    expect(await getArtistDetails("7")).toBeNull();
+    http.mockRejectedValueOnce(new Error("offline"));
+    await expect(getArtistDetails("7")).rejects.toThrow("offline");
+  });
+});
+it("authenticates artist requests when configured and retries through the shared wait", async () => {
+  vi.useFakeTimers();
+  vi.stubEnv("DISCOGS_USER_TOKEN", "unit-test-token");
+  vi.resetModules();
+  try {
+    const { getArtistDetails } = await import("../discogsApiClient");
+    http
+      .mockRejectedValueOnce({ status: 429, headers: new Headers({ "retry-after": "1" }) })
+      .mockResolvedValueOnce({ id: 7 });
+    const request = getArtistDetails("7");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await request).toEqual({ id: 7 });
+    expect(http).toHaveBeenLastCalledWith("https://api.discogs.com/artists/7", {
+      headers: { Authorization: "Discogs token=unit-test-token" },
+    });
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  }
+});

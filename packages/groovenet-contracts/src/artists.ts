@@ -3,6 +3,8 @@ import { albumSchema } from "./albums.js";
 import { genrePageRefSchema } from "./genres.js";
 import { trackSchema } from "./tracks.js";
 
+import { artistAboutSchema } from "./artistAbout.js";
+
 const count = z.number().int().nonnegative();
 
 /** `POST /api/artists/reconcile` (#705). */
@@ -93,6 +95,7 @@ export const artistPageResponseSchema = z.object({
       description: "Placeholders such as Various have no page; clients go to the album search",
     }),
   }),
+  about: artistAboutSchema.nullable().optional(),
   aliases: z
     .array(z.string())
     .meta({ description: "Other spellings the artist is credited under" }),

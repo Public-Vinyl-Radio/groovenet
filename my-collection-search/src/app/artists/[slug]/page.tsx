@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import ArtistAbout from "@/components/ArtistAbout";
 import NextLink from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Box, Button, Flex, Grid, Link, Skeleton, Stack, Text } from "@chakra-ui/react";
@@ -146,6 +147,7 @@ function ArtistContent({
   page: NonNullable<ReturnType<typeof useArtistPageQuery>["data"]>;
 }) {
   const { artist, counts, aliases } = page;
+  const { friend } = useUsername();
   const { layout, viewMode, setViewMode, isMobile } = useTrackViewMode();
   const { replacePlaylist } = usePlaybackPlayer();
   const router = useRouter();
@@ -246,7 +248,12 @@ function ArtistContent({
             Also credited as {aliases.join(", ")}
           </Text>
         )}
-        {/* Room for an image and a profile (v2); nothing is built here. */}
+        <ArtistAbout
+          about={page.about}
+          name={artist.name}
+          slug={artist.slug}
+          friendId={friend?.id}
+        />
         <Grid
           as="dl"
           aria-label="Artist stats"

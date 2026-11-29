@@ -636,3 +636,24 @@ revision and current-entry events. `q`, Ctrl-C, closing the laptop or losing the
 network leaves server audio running. An unreachable remote never starts local
 audio. `player stop --remote ID` explicitly stops playback while preserving the
 server player and queue; `player start` remains a local daemon operation.
+
+### Artist images and bios
+
+`groovenet artists show <slug>` includes the saved bio, its source, and the local
+image URL. On the artist page, **Edit artist** edits the bio and uploads or
+replaces a JPEG, PNG or WebP image (up to 5 MB). Manual changes to each field
+survive later Discogs fetches, including an intentionally cleared bio.
+
+Fetching is opt-in: `groovenet artists about-backfill --friend-id 6` fetches that
+library's missing artist profiles and images. Use your library's ID, not
+necessarily 6; `--limit 10` caps a smoke run and `--all-friends` covers every
+library. `--no-wait --json` prints a run ID without polling. The job skips stored
+results, including empty profiles and 404s, so running the command again resumes
+missing artists after an interruption. Profiles are never fetched on page view.
+
+Artist images share the covers volume and the restic **album covers** option on
+each backup target. The raw Discogs artist payload is in the database backup.
+Discogs images do not provide a per-image author or licence in the artist API;
+the page links to the artist and Discogs image terms. The profile text is CC0.
+This application uses Discogs’ API but is not affiliated with, sponsored or
+endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.

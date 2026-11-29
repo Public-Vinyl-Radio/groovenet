@@ -1,14 +1,10 @@
 "use client";
 
 import React from "react";
+import { DiscogsNoteSegment } from "@/components/DiscogsNoteSegment";
 import NextLink from "next/link";
 import { Box, Button, Link, Stack, Text } from "@chakra-ui/react";
-import type {
-  AlbumAbout,
-  AlbumCompanyGroup,
-  AlbumCreditGroup,
-  AlbumNoteSegment,
-} from "@groovenet/contracts";
+import type { AlbumAbout, AlbumCompanyGroup, AlbumCreditGroup } from "@groovenet/contracts";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { artistPageHref } from "@/components/ArtistLink";
@@ -152,28 +148,6 @@ function Companies({ groups }: { groups: AlbumCompanyGroup[] }) {
   );
 }
 
-function NoteSegment({ segment }: { segment: AlbumNoteSegment }) {
-  if (!segment.href) return <>{segment.text}</>;
-  if (segment.internal) {
-    return (
-      <Link asChild color="fg" textDecoration="underline">
-        <NextLink href={segment.href}>{segment.text}</NextLink>
-      </Link>
-    );
-  }
-  return (
-    <Link
-      href={segment.href}
-      target="_blank"
-      rel="noopener noreferrer"
-      color="fg"
-      textDecoration="underline"
-    >
-      {segment.text}
-    </Link>
-  );
-}
-
 function Notes({ notes }: { notes: NonNullable<AlbumAbout["notes"]> }) {
   const long = notes.text.length > NOTES_CLAMP_CHARS;
   const [expanded, setExpanded] = React.useState(false);
@@ -187,7 +161,7 @@ function Notes({ notes }: { notes: NonNullable<AlbumAbout["notes"]> }) {
         lineClamp={long && !expanded ? 8 : undefined}
       >
         {notes.segments.map((segment, i) => (
-          <NoteSegment key={i} segment={segment} />
+          <DiscogsNoteSegment key={i} segment={segment} />
         ))}
       </Text>
       {long ? (
