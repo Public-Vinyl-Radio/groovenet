@@ -85,6 +85,16 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # packages/groovenet-cli/src/tui/text.ts measures terminal cells with
+      # string-width and must agree with Ink's own layout. Ink 8 depends on
+      # string-width ^8.3.0 (as do cli-truncate, widest-line, wrap-ansi), so a
+      # v9 in the CLI gives different widths for Devanagari conjuncts, Thai/Lao
+      # AM vowels and Arabic number signs. Lift this once Ink depends on
+      # string-width ^9. See PR #1350.
+      - dependency-name: string-width
+        update-types:
+          - version-update:semver-major
     labels:
       - dependencies
       - javascript
