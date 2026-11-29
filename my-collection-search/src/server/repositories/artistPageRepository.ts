@@ -5,6 +5,7 @@ import {
   trackGenresSelectSql,
 } from "@/server/repositories/trackGenreRepository";
 import type { ArtistPageResponse } from "@/api-contract/schemas";
+import { albumYearSql } from "@/lib/trackFilterSpec";
 
 export type ArtistPageAlbumRow = Record<string, unknown> & {
   play_count: number;
@@ -60,20 +61,21 @@ export class ArtistPageRepository {
       `
       WITH ${this.tracksCte(friend)},
       credited AS (
-        SELECT a.release_id, a.friend_id, a.year FROM albums a
+        SELECT a.release_id, a.friend_id, ${albumYearSql("a")} AS year FROM albums a
         JOIN album_artists aa ON aa.album_id = a.id
         WHERE aa.artist_id = $1 ${friend ? `AND a.friend_id = ${friend}` : ""}
       ),
       appears AS (
-        SELECT DISTINCT a.release_id, a.friend_id, a.year
+        SELECT DISTINCT a.release_id, a.friend_id, ${albumYearSql("a")} AS year
         FROM my_tracks mt JOIN albums a ON a.release_id = mt.release_id AND a.friend_id = mt.friend_id
         WHERE NOT EXISTS (SELECT 1 FROM credited c
                           WHERE c.release_id = a.release_id AND c.friend_id = a.friend_id)
       ),
+      -- Original years, else pressing years (#1338): a reissue doesn't stretch the span.
       years AS (
-        SELECT year::integer AS year
+        SELECT year
         FROM (SELECT year FROM credited UNION ALL SELECT year FROM appears) y
-        WHERE year ~ '^[0-9]{4}$' AND year::integer > 0
+        WHERE year IS NOT NULL
       )
       SELECT
         (SELECT count(*) FROM credited)::integer AS albums,
@@ -115,7 +117,8 @@ export class ArtistPageRepository {
       ) p ON p.release_id = a.release_id AND p.friend_id = a.friend_id
       WHERE (aa.artist_id IS NOT NULL OR ot.n IS NOT NULL)
         ${friend ? `AND a.friend_id = ${friend}` : ""}
-      ORDER BY (aa.artist_id IS NULL), a.year DESC NULLS LAST, a.date_added DESC NULLS LAST,
+      ORDER BY (aa.artist_id IS NULL), ${albumYearSql("a")} DESC NULLS LAST,
+        a.date_added DESC NULLS LAST,
         a.release_id ASC, a.friend_id ASC
       `,
       params,

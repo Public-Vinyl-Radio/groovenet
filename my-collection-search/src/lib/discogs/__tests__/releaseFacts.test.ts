@@ -11,6 +11,7 @@ import {
   parseNotes,
   parseReleaseFacts,
   releaseFactsHash,
+  resolveOriginalYear,
   resolvePressing,
   segmentText,
   stripDisambiguation,
@@ -384,5 +385,31 @@ describe("resolvePressing (the reissue rule)", () => {
       is_reissue: false,
       signal: null,
     });
+  });
+});
+
+describe("resolveOriginalYear (#1338)", () => {
+  const year = (pressing_year: number | null, master_year: number | null, master_id = 9) =>
+    resolveOriginalYear({ pressing_year, master_id, master_year });
+
+  it("is the master year for a reissue and the pressing's own year for an original", () => {
+    expect(year(2024, 1959)).toBe(1959); // Time Out
+    expect(year(1974, 1974)).toBe(1974);
+  });
+
+  it("falls back (null) when the master year is after the pressing: bad data", () => {
+    expect(year(1990, 1995)).toBeNull();
+  });
+
+  it("takes the master year when the pressing year is unknown", () => {
+    // Tico-Tico: albums.year "0", master 1944.
+    expect(year(null, 1944)).toBe(1944);
+  });
+
+  it("is null without a usable master year", () => {
+    expect(year(1998, null)).toBeNull();
+    expect(year(1998, 0)).toBeNull();
+    expect(year(null, null)).toBeNull();
+    expect(year(1998, null, 0)).toBeNull();
   });
 });

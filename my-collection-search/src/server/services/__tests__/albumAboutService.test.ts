@@ -8,6 +8,7 @@ const repo = vi.hoisted(() => ({
   libraryReleases: vi.fn(),
   writeFacts: vi.fn(),
   saveMaster: vi.fn(),
+  refreshOriginalYears: vi.fn(),
 }));
 vi.mock("@/server/repositories/albumFactsRepository", () => ({ albumFactsRepository: repo }));
 const discogs = vi.hoisted(() => ({ getMasterYear: vi.fn() }));
@@ -164,6 +165,8 @@ describe("fillMasterYears", () => {
     const counts = await fillMasterYears([1], { delayMs: 0 });
     expect(counts).toEqual({ fetched: 1, not_found: 0, failed: 0 });
     expect(repo.saveMaster).toHaveBeenCalledWith(1, 1970, "found");
+    // Every album on the master takes its year (#1338).
+    expect(repo.refreshOriginalYears).toHaveBeenCalledWith(expect.anything(), { masterIds: [1] });
 
     const sleep = vi.fn(async () => {});
     await expect(

@@ -36,6 +36,7 @@ import TrackRatingDialog from "./TrackRatingDialog";
 import { usePlaybackPlayer } from "@/providers/PlaybackTargetProvider";
 import { useTracksQuery } from "@/hooks/useTracksQuery";
 import type { SortPositionChange } from "@/hooks/usePlaylistMutations";
+import { displayYear } from "@/lib/albumYear";
 
 function formatSeconds(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -521,7 +522,9 @@ export default function TrackResult({
   const durationSeconds = getTrackDurationSeconds(track);
   const score = track._semanticScore !== undefined ? track._semanticScore * 100 : undefined;
 
-  const albumLine = [track.album, track.year].filter(Boolean).join(" · ");
+  // The album's original year, else the track's (#1338).
+  const year = displayYear(track);
+  const albumLine = [track.album, year].filter(Boolean).join(" · ");
 
   // In the row the position joins the identifier as one tag ("LP-347-B1"); the card lists them apart.
   const libraryLabel =
@@ -787,7 +790,7 @@ export default function TrackResult({
             <AlbumLink releaseId={track.release_id} friendId={track.friend_id}>
               <Text as="span">
                 {track.album}
-                {track.year ? ` (${track.year})` : ""}
+                {year ? ` (${year})` : ""}
               </Text>
             </AlbumLink>
             {showUsername && track.username && (
@@ -1173,9 +1176,9 @@ export default function TrackResult({
                   title={albumLine}
                 >
                   {track.album}
-                  {track.year && track.year !== "0" && (
+                  {year && (
                     <Text as="span" display={{ base: "none", md: "inline" }}>
-                      {` (${track.year})`}
+                      {` (${year})`}
                     </Text>
                   )}
                 </Text>

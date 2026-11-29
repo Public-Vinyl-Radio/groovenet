@@ -11,6 +11,7 @@ import { useAlbum, useAlbumHydrated } from "@/hooks/useAlbum";
 import { useTracksByRelease, useTracksByReleaseHydrated } from "@/hooks/useTrack";
 import { useUsername } from "@/providers/UsernameProvider";
 import AlbumForm, { AlbumFormData } from "@/components/AlbumForm";
+import { parseOriginalYearInput } from "@/lib/albumYear";
 import CoverArtUpload from "@/components/CoverArtUpload";
 import TrackListBuilder, { TrackFormData } from "@/components/TrackListBuilder";
 import PageContainer from "@/components/layout/PageContainer";
@@ -42,6 +43,7 @@ function EditAlbumContent() {
     title: "",
     artist: "",
     year: "",
+    original_year: "",
     genres: [],
     styles: [],
     album_notes: "",
@@ -76,6 +78,11 @@ function EditAlbumContent() {
       title: album.title || "",
       artist: album.artist || "",
       year: album.year || "",
+      // Only a year set by hand fills the field; the master's is its placeholder.
+      original_year:
+        album.original_year_source === "manual" && album.original_year
+          ? String(album.original_year)
+          : "",
       genres: album.genres || [],
       styles: album.styles || [],
       album_notes: album.album_notes || "",
@@ -142,6 +149,16 @@ function EditAlbumContent() {
       return;
     }
 
+    const originalYear = parseOriginalYearInput(albumForm.original_year);
+    if (originalYear === undefined) {
+      toaster.create({
+        title: "Original year must be a year",
+        description: "Enter four digits, such as 1974, or leave it empty",
+        type: "error",
+      });
+      return;
+    }
+
     // Validate at least one track
     if (tracks.length === 0) {
       toaster.create({
@@ -189,6 +206,7 @@ function EditAlbumContent() {
           title: albumForm.title,
           artist: albumForm.artist,
           year: albumForm.year || undefined,
+          original_year: originalYear,
           ...taxonomyOverrides,
           album_notes: albumForm.album_notes || undefined,
           album_rating: albumForm.album_rating || undefined,
@@ -308,6 +326,7 @@ function EditAlbumContent() {
         <AlbumForm
           value={albumForm}
           onChange={setAlbumForm}
+          masterYear={album?.original_year_source === "master" ? album.original_year : null}
           taxonomyEditor={
             <AlbumTaxonomyEditor
               album={album}

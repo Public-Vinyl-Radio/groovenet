@@ -133,3 +133,49 @@ describe("album edit replacement submission", () => {
     for (const button of buttons) expect((button as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe("album edit original year (#1338)", () => {
+  const save = async (user: ReturnType<typeof renderWithProviders>["user"]) =>
+    user.click(screen.getAllByRole("button", { name: /Save changes/, hidden: true })[0]);
+
+  it("shows the master's year as the placeholder and sends null, so it stays derived", async () => {
+    state.album = {
+      ...state.album,
+      year: "2024",
+      original_year: 1959,
+      original_year_source: "master",
+    };
+    const { user } = renderWithProviders(<Page />);
+    const field = screen.getByLabelText("Original year") as HTMLInputElement;
+    expect(field.value).toBe("");
+    expect(field.placeholder).toBe("1959");
+    await save(user);
+    expect(state.mutate.mock.calls[0][0].album).toMatchObject({
+      year: "2024",
+      original_year: null,
+    });
+  });
+
+  it("fills a hand-set year and saves an edit to it", async () => {
+    state.album = {
+      ...state.album,
+      year: "2024",
+      original_year: 1958,
+      original_year_source: "manual",
+    };
+    const { user } = renderWithProviders(<Page />);
+    const field = screen.getByLabelText("Original year") as HTMLInputElement;
+    expect(field.value).toBe("1958");
+    await user.clear(field);
+    await user.type(field, "1959");
+    await save(user);
+    expect(state.mutate.mock.calls[0][0].album.original_year).toBe(1959);
+  });
+
+  it("refuses an original year that is not four digits", async () => {
+    const { user } = renderWithProviders(<Page />);
+    await user.type(screen.getByLabelText("Original year"), "59");
+    await save(user);
+    expect(state.mutate).not.toHaveBeenCalled();
+  });
+});

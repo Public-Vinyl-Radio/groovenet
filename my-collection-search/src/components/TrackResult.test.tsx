@@ -699,6 +699,16 @@ describe("TrackResult row layout (#685)", () => {
     expect(style.whiteSpace).toBe("nowrap");
   });
 
+  it("dates the album line by the album's original year (#1338)", () => {
+    renderWithProviders(
+      <TrackResult
+        track={{ ...track, album: "Time Out", year: "2024", original_year: 1959 }}
+        layout="row"
+      />,
+    );
+    expect(screen.getByTestId("track-album-line").textContent).toBe("Time Out · 1959");
+  });
+
   it("leaves the year off the album line when the track has none", () => {
     renderWithProviders(
       <TrackResult track={{ ...track, album: "Abraxas", year: "" }} layout="row" />,

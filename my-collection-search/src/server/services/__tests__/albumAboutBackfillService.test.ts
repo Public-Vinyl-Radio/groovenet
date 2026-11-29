@@ -52,6 +52,7 @@ const repo = vi.hoisted(() => ({
   writeFacts: vi.fn(),
   listMissingMasters: vi.fn(),
   saveMaster: vi.fn(),
+  refreshOriginalYears: vi.fn(),
 }));
 vi.mock("@/server/repositories/albumFactsRepository", () => ({ albumFactsRepository: repo }));
 
@@ -60,6 +61,7 @@ vi.mock("@/server/services/discogsManifestService", () => manifest);
 
 const client = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/serverDb", () => ({
+  dbPool: {},
   withDbTransaction: (fn: (c: typeof client) => unknown) => fn(client),
 }));
 
@@ -105,6 +107,7 @@ beforeEach(() => {
   );
   repo.writeFacts.mockResolvedValue("written");
   repo.listMissingMasters.mockResolvedValue([]);
+  repo.refreshOriginalYears.mockResolvedValue(0);
 });
 
 describe("AlbumAboutBackfillService", () => {
@@ -194,6 +197,31 @@ describe("AlbumAboutBackfillService", () => {
       expect(repo.listMissingMasters).not.toHaveBeenCalled();
       expect(fetchMaster).not.toHaveBeenCalled();
     }
+  });
+
+  it("ends by recomputing original years: the library's, or every album's (#1338)", async () => {
+    repo.refreshOriginalYears.mockResolvedValueOnce(121).mockResolvedValueOnce(3);
+    const { s } = service();
+    const { started, run } = await runToEnd(s, { friend_id: 6, masters: false });
+    expect(started.original_years_updated).toBe(0);
+    expect(run?.original_years_updated).toBe(121);
+    expect(repo.refreshOriginalYears).toHaveBeenLastCalledWith(client, { friendId: 6 });
+
+    const all = await runToEnd(s, { masters: false });
+    expect(all.run?.original_years_updated).toBe(3);
+    expect(repo.refreshOriginalYears).toHaveBeenLastCalledWith(client, { all: true });
+  });
+
+  it("reports a failed recompute as an error and still finishes", async () => {
+    repo.refreshOriginalYears
+      .mockRejectedValueOnce(new Error("lock timeout"))
+      .mockRejectedValueOnce("odd");
+    const { s } = service();
+    const { run } = await runToEnd(s, { masters: false });
+    expect(run?.complete).toBe(true);
+    expect(run?.original_years_updated).toBe(0);
+    expect(run?.errors).toContain("original years: lock timeout");
+    expect((await runToEnd(s, { masters: false })).run?.errors).toContain("original years: odd");
   });
 
   it("defaults the token check to the server's Discogs token", async () => {

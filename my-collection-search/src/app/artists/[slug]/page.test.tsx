@@ -312,6 +312,26 @@ describe("ArtistPage", () => {
 });
 
 describe("sortAlbums", () => {
+  it("orders by the original year, else the pressing year, unknown last (#1338)", () => {
+    const sorted = sortAlbums(
+      [
+        album("reissue", { year: "2024", original_year: 1959 }),
+        album("unknown", { year: "0" }),
+        album("original", { year: "1970" }),
+        album("tico", { year: "0", original_year: 1944 }),
+        album("unknown-too", { year: "" }),
+      ],
+      "year",
+    );
+    expect(sorted.map((a) => a.release_id)).toEqual([
+      "original",
+      "reissue",
+      "tico",
+      "unknown",
+      "unknown-too",
+    ]);
+  });
+
   it("does not mutate its input", () => {
     const input = [album("a"), album("b", { year: "2000" })];
     sortAlbums(input, "year");

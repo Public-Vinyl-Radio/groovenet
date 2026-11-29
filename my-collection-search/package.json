@@ -37,6 +37,7 @@
     "test:track-ratings": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/trackRatings.integration.test.ts",
     "test:playlist-owners": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/playlistOwners.integration.test.ts",
     "test:album-facts": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/albumFacts.integration.test.ts",
+    "test:album-years": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/albumOriginalYear.integration.test.ts",
     "test:redis": "RUN_REDIS_TESTS=1 vitest run --no-file-parallelism src/server/services/__tests__/redisJobService.integration.test.ts src/server/services/__tests__/ingestMetricsService.integration.test.ts src/server/services/__tests__/embeddingQueueService.integration.test.ts",
     "test:e2e": "playwright test",
     "typecheck": "tsc6 --noEmit",

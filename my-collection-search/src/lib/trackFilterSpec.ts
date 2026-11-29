@@ -78,7 +78,42 @@ export type TrackAttributeFilters = {
    * rule as `audioSource` (@groovenet/player), which fails NO_AUDIO without it.
    */
   hasAudio?: boolean;
+  /** Inclusive bounds on the album's original year, else the track's year (#1338). */
+  yearMin?: number;
+  yearMax?: number;
 };
+
+/**
+ * The year an album sorts and filters by (#1338): its original year, else its
+ * pressing year. Matches `albums_friend_effective_year_idx`, so keep the
+ * expression as written.
+ */
+export function albumYearSql(alias = "a"): string {
+  return `COALESCE(${alias}.original_year, album_pressing_year(${alias}.year))`;
+}
+
+/** The album's original year for the `tracks` row aliased `alias`, or null. */
+export function trackOriginalYearSql(alias: string): string {
+  return `(SELECT oy.original_year FROM albums oy
+    WHERE oy.release_id = ${alias}.release_id AND oy.friend_id = ${alias}.friend_id)`;
+}
+
+/** The year a track filters by: its album's original year, else the track's own year. */
+export function trackYearSql(alias: string): string {
+  return `COALESCE(${trackOriginalYearSql(alias)}, album_pressing_year(${alias}.year))`;
+}
+
+/** `expr` within the inclusive bounds; an unknown year never matches a bound. */
+export function yearRangeClauses(
+  expr: string,
+  { min, max }: { min?: number; max?: number },
+  bind: (value: unknown) => string,
+): string[] {
+  const clauses: string[] = [];
+  if (min !== undefined) clauses.push(`${expr} >= ${bind(min)}`);
+  if (max !== undefined) clauses.push(`${expr} <= ${bind(max)}`);
+  return clauses;
+}
 
 /**
  * The viewer's rating of the `tracks` row aliased `alias`, 0 when unrated
@@ -119,6 +154,16 @@ export function attributeFilterClauses(
   if (filters.artistIds !== undefined) {
     if (!alias) throw new Error("An artist filter needs the tracks alias");
     clauses.push(trackArtistFilterClause(filters.artistIds, bind, alias));
+  }
+  if (filters.yearMin !== undefined || filters.yearMax !== undefined) {
+    if (!alias) throw new Error("A year filter needs the tracks alias");
+    clauses.push(
+      ...yearRangeClauses(
+        trackYearSql(alias),
+        { min: filters.yearMin, max: filters.yearMax },
+        bind,
+      ),
+    );
   }
   if (filters.hasAudio) clauses.push(`NULLIF(BTRIM(${col("local_audio_url")}), '') IS NOT NULL`);
   return clauses;

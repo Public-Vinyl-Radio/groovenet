@@ -502,6 +502,8 @@ export async function fetchSimilarTracks(
 function setAttributeParams(params: URLSearchParams, attributes: TrackAttributeFilters) {
   if (attributes.bpm_min !== undefined) params.set("bpm_min", String(attributes.bpm_min));
   if (attributes.bpm_max !== undefined) params.set("bpm_max", String(attributes.bpm_max));
+  if (attributes.year_min !== undefined) params.set("year_min", String(attributes.year_min));
+  if (attributes.year_max !== undefined) params.set("year_max", String(attributes.year_max));
   if (attributes.key) params.set("key", attributes.key);
   if (attributes.star_rating !== undefined)
     params.set("star_rating", String(attributes.star_rating));

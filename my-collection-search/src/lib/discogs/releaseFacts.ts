@@ -419,6 +419,30 @@ export function resolvePressing(input: {
   };
 }
 
+/**
+ * The album's original year (#1338): when the music first came out, by the
+ * reissue rule above, comparing the master year with the pressing year. The
+ * master year when it is no later than the pressing (an original pressing gets
+ * its own year), or when the pressing year is unknown; null when there is no
+ * usable master year or it is after the pressing (bad data), so readers fall
+ * back to the pressing year.
+ */
+export function resolveOriginalYear(input: {
+  pressing_year: number | null;
+  master_id: number | null;
+  master_year: number | null;
+}): number | null {
+  // The format words never move the year, so they are left out.
+  const pressing = resolvePressing({
+    release_year: input.pressing_year,
+    master_id: input.master_id,
+    master_year: input.master_year,
+    reissue_format: [],
+  });
+  if (pressing.signal === "master_year") return pressing.original_year ?? pressing.release_year;
+  return pressing.original_year;
+}
+
 /** Where the record was made and pressed, in the order a record is made. */
 export const STUDIO_COMPANY_TYPES = [
   "Recorded At",

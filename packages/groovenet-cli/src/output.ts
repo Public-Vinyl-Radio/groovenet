@@ -3,6 +3,31 @@ import Table from "cli-table3";
 import type { Track, Playlist, Friend } from "@groovenet/client";
 import { hasPlayableAudio } from "@groovenet/player";
 
+/** A stored year as a number: the year columns are text, and "0" means unknown. */
+export function storedYear(value: string | number | null | undefined): number | null {
+  const text = value == null ? "" : String(value).trim();
+  if (!/^\d{4}$/.test(text)) return null;
+  const year = Number(text);
+  return year > 0 ? year : null;
+}
+
+/**
+ * An album's (or a track's album's) two years (#1338): `year` is the original
+ * year when known, else the pressing year; `pressing` is the pressing year when
+ * it differs from the original, else null.
+ */
+export function albumYears(item: {
+  year?: string | number | null;
+  original_year?: number | null;
+}): { year: number | null; pressing: number | null } {
+  const pressing = storedYear(item.year);
+  const original = item.original_year ?? null;
+  return {
+    year: original ?? pressing,
+    pressing: original && pressing && pressing !== original ? pressing : null,
+  };
+}
+
 export function printJson(data: unknown): void {
   process.stdout.write(JSON.stringify(data, null, 2) + "\n");
 }
@@ -64,7 +89,8 @@ export function printTrack(track: Track, json: boolean): void {
     return;
   }
   console.log(chalk.bold(`${track.title}`) + chalk.gray(` — ${track.artist}`));
-  console.log(chalk.gray(`Album: ${track.album}${track.year ? ` (${track.year})` : ""}`));
+  const { year } = albumYears(track);
+  console.log(chalk.gray(`Album: ${track.album}${year ? ` (${year})` : ""}`));
   console.log();
 
   const fields: [string, string | number | undefined | null][] = [

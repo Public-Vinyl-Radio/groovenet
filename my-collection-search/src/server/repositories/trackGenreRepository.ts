@@ -1,3 +1,4 @@
+import { trackOriginalYearSql } from "@/lib/trackFilterSpec";
 import { effectiveAlbumValuesSql } from "@/lib/genres/albumTaxonomySql";
 import { dbQuery, withDbTransaction } from "@/lib/serverDb";
 import { normalizeGenreName } from "@/lib/genres/normalization";
@@ -16,6 +17,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /**
  * Select-list expression giving a track row its taxonomy genres as a JSON
  * array (never null), so reads carry them without a second round trip.
+ * Also the album-level fields every track read carries: the album's effective
+ * genres and styles, and its `original_year` (#1338).
  * `alias` is the `tracks` alias in the surrounding query.
  */
 export function trackGenresSelectSql(alias = "t", sourceAlias = alias): string {
@@ -30,7 +33,8 @@ export function trackGenresSelectSql(alias = "t", sourceAlias = alias): string {
     WHERE tg.track_id = ${alias}.track_id AND tg.friend_id = ${alias}.friend_id
   ), '[]'::json) AS track_genres,
   ${effectiveAlbumValuesSql(alias, "genres", `${sourceAlias}.genres`)} AS album_genres,
-  ${effectiveAlbumValuesSql(alias, "styles", `${sourceAlias}.styles`)} AS album_styles`;
+  ${effectiveAlbumValuesSql(alias, "styles", `${sourceAlias}.styles`)} AS album_styles,
+  ${trackOriginalYearSql(alias)} AS original_year`;
 }
 
 /**

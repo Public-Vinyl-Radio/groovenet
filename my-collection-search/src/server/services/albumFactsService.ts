@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { dbPool } from "@/lib/serverDb";
 import { parseReleaseFacts, releaseFactsHash } from "@/lib/discogs/releaseFacts";
 import {
   albumFactsRepository,
@@ -71,6 +72,8 @@ export async function fillMasterYears(
       const result = await fetchMaster(masterId, { sleep });
       if (result.found) {
         await albumFactsRepository.saveMaster(masterId, result.year, "found");
+        // Every album on this master, in every library, takes the year (#1338).
+        await albumFactsRepository.refreshOriginalYears(dbPool, { masterIds: [masterId] });
         outcome = "fetched";
       } else {
         await albumFactsRepository.saveMaster(masterId, null, "not_found");

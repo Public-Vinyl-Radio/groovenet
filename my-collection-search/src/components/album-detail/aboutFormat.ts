@@ -17,8 +17,9 @@ export const CREDIT_CLASS_LABELS: Record<AlbumRoleClass, string> = {
 /**
  * One line on the pressing: "1998 reissue of the 1974 original" when the
  * master's year decided, "Reissue · 1998" (the format's own words) when only
- * the format says so, "Original release 1974" for a release without a year.
- * Null when there is nothing beyond the release year the header already shows.
+ * the format says so. Null when there is nothing beyond the year the header
+ * already shows: since #1338 that is the original year, so a release without a
+ * year of its own but with a master year ("Original release 1974") says nothing.
  */
 export function pressingSummary(p: AlbumPressing | null | undefined): string | null {
   if (!p) return null;
@@ -29,7 +30,6 @@ export function pressingSummary(p: AlbumPressing | null | undefined): string | n
     const words = p.reissue_format.length ? p.reissue_format.join(", ") : "Reissue";
     return p.release_year ? `${words} · ${p.release_year}` : words;
   }
-  if (p.original_year) return `Original release ${p.original_year}`;
   return null;
 }
 

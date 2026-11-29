@@ -11,6 +11,8 @@ export interface AlbumFormData {
   title: string;
   artist: string;
   year: string;
+  /** The original year set by hand (#1338); empty follows the Discogs master. */
+  original_year: string;
   genres: string[];
   styles: string[];
   album_notes: string;
@@ -28,12 +30,14 @@ interface AlbumFormProps {
   value: AlbumFormData;
   onChange: (data: AlbumFormData) => void;
   taxonomyEditor?: React.ReactNode;
+  /** The original year from the Discogs master, shown as what an empty field means. */
+  masterYear?: number | null;
 }
 
 const CONDITIONS = ["", "Mint", "Near Mint", "Very Good", "Good", "Fair", "Poor"];
 const FORMATS = ["", "Vinyl", "CD", "Digital", "Cassette", "Other"];
 
-export default function AlbumForm({ value, onChange, taxonomyEditor }: AlbumFormProps) {
+export default function AlbumForm({ value, onChange, taxonomyEditor, masterYear }: AlbumFormProps) {
   const handleChange = (field: keyof AlbumFormData, val: string | number | string[]) => {
     onChange({ ...value, [field]: val });
   };
@@ -65,11 +69,26 @@ export default function AlbumForm({ value, onChange, taxonomyEditor }: AlbumForm
             placeholder="Artist name"
           />
           <LabeledInput
-            label="Year"
+            label="Pressing year"
             value={value.year}
             onChange={(e) => handleChange("year", e.target.value)}
             placeholder="2025"
           />
+          <Box flex="1">
+            <LabeledInput
+              label="Original year"
+              aria-label="Original year"
+              value={value.original_year}
+              onChange={(e) => handleChange("original_year", e.target.value)}
+              placeholder={masterYear ? String(masterYear) : "Same as pressing"}
+              inputMode="numeric"
+            />
+            <Text mt={1} fontSize="xs" color="fg.muted">
+              {masterYear
+                ? `Empty uses the Discogs master year, ${masterYear}.`
+                : "When the music first came out, for a reissue."}
+            </Text>
+          </Box>
           {taxonomyEditor ? null : (
             <LabeledInput
               label="Genres"

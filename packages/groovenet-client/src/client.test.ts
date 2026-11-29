@@ -314,6 +314,20 @@ describe("GroovenetClient.searchTracks", () => {
     });
   });
 
+  it("searchTracks forwards a year range (#1338)", async () => {
+    const client = clientReturning({
+      hits: [],
+      estimatedTotalHits: 0,
+      offset: 0,
+      limit: 10,
+      processingTimeMs: 1,
+    });
+
+    await client.searchTracks({ query: "", filters: { year_min: 1960, year_max: 1969 } });
+
+    expect(requestMock.mock.calls[0][0].params).toMatchObject({ year_min: 1960, year_max: 1969 });
+  });
+
   it("sends has_audio=1 only when asked for playable tracks", async () => {
     const client = clientReturning({
       hits: [],
@@ -586,6 +600,14 @@ describe("GroovenetClient album endpoints", () => {
     await client.searchAlbums({ genre: ["cumbia"] });
 
     expect(requestMock.mock.calls[0][0].params.genre).toEqual(["cumbia"]);
+  });
+
+  it("searchAlbums forwards a year range (#1338)", async () => {
+    const client = clientReturning({ albums: [], total: 0 });
+
+    await client.searchAlbums({ year_min: 1955, year_max: 1962 });
+
+    expect(requestMock.mock.calls[0][0].params).toMatchObject({ year_min: 1955, year_max: 1962 });
   });
 
   it("searchAlbums omits friend_id when it is null", async () => {

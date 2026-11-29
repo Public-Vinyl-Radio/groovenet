@@ -13,6 +13,9 @@ import {
   toggleTracksFilter,
   tracksFilterFromParams,
   writeTrackFiltersToParams,
+  parseYearBound,
+  yearRangeFromParams,
+  yearRangeLabel,
 } from "../trackFilters";
 
 // Mirror of TracksFilter to avoid importing from a React component
@@ -299,5 +302,45 @@ describe("key filter labels (#447)", () => {
       { value: "Eb minor", label: "2A · Eb minor" },
     ]);
     expect(KEY_FILTER_OPTIONS.at(-1)).toEqual({ value: "E major", label: "12B · E major" });
+  });
+});
+
+describe("year range filters (#1338)", () => {
+  it("reads four-digit years only", () => {
+    expect(parseYearBound("1974")).toBe(1974);
+    expect(parseYearBound(" 1974 ")).toBe(1974);
+    for (const value of ["", "74", "0000", "1974.5", "abcd", null, undefined]) {
+      expect(parseYearBound(value)).toBeUndefined();
+    }
+  });
+
+  it("reads a range from the URL, dropping an inverted one whole", () => {
+    expect(yearRangeFromParams(new URLSearchParams("year_min=1960&year_max=1969"))).toEqual({
+      year_min: 1960,
+      year_max: 1969,
+    });
+    expect(yearRangeFromParams(new URLSearchParams("year_max=1979"))).toEqual({ year_max: 1979 });
+    expect(yearRangeFromParams(new URLSearchParams("year_min=1970&year_max=1960"))).toEqual({});
+    expect(yearRangeFromParams(null)).toEqual({});
+  });
+
+  it("labels a range", () => {
+    expect(yearRangeLabel(1960, 1969)).toBe("1960–1969");
+    expect(yearRangeLabel(1974, 1974)).toBe("1974");
+    expect(yearRangeLabel(1970)).toBe("1970+");
+    expect(yearRangeLabel(undefined, 1979)).toBe("≤1979");
+    expect(yearRangeLabel()).toBeNull();
+  });
+
+  it("is one chip that removes both bounds, and round-trips through the URL", () => {
+    const attributes = { key: "A minor", year_min: 1960, year_max: 1969 };
+    const chips = attributeFilterChips(attributes);
+    expect(chips.map((chip) => chip.label)).toEqual(["8A · A minor", "1960–1969"]);
+    expect(removeAttributeChip(attributes, chips[1].key)).toEqual({ key: "A minor" });
+
+    const params = new URLSearchParams();
+    writeTrackFiltersToParams(params, { ...empty }, attributes);
+    expect(params.get("year_min")).toBe("1960");
+    expect(attributeFiltersFromParams(params)).toEqual(attributes);
   });
 });

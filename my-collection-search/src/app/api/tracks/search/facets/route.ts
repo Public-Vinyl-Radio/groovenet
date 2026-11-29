@@ -24,8 +24,20 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       );
     }
-    const { q, filter, friend_id, mode, bpm_min, bpm_max, key, star_rating, artist, has_audio } =
-      parsedQuery.data;
+    const {
+      q,
+      filter,
+      friend_id,
+      mode,
+      bpm_min,
+      bpm_max,
+      key,
+      star_rating,
+      year_min,
+      year_max,
+      artist,
+      has_audio,
+    } = parsedQuery.data;
     const words = q.trim();
     if (mode !== "lexical" && words.length > 0) {
       return NextResponse.json(
@@ -35,6 +47,9 @@ export async function GET(request: NextRequest) {
     }
     if (bpm_min !== undefined && bpm_max !== undefined && bpm_min > bpm_max) {
       return NextResponse.json({ error: "bpm_min must not exceed bpm_max" }, { status: 400 });
+    }
+    if (year_min !== undefined && year_max !== undefined && year_min > year_max) {
+      return NextResponse.json({ error: "year_min must not exceed year_max" }, { status: 400 });
     }
 
     // The artist filter narrows the counts like any other (#709).
@@ -51,6 +66,8 @@ export async function GET(request: NextRequest) {
         key,
         minStarRating: star_rating,
         hasAudio: has_audio,
+        yearMin: year_min,
+        yearMax: year_max,
         // The viewer's ratings (#1283), like the search the counts describe.
         ...(star_rating !== undefined
           ? { ratingViewerId: (await resolveRatingViewer(request)).id }

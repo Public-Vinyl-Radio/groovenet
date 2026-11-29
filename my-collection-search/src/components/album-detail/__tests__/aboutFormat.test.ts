@@ -33,7 +33,7 @@ describe("pressingSummary", () => {
     );
     expect(
       pressingSummary({ ...pressing, is_reissue: false, original_year: 1974, release_year: null }),
-    ).toBe("Original release 1974");
+    ).toBeNull();
     expect(pressingSummary({ ...pressing, is_reissue: false, original_year: null })).toBeNull();
     expect(pressingSummary(null)).toBeNull();
   });

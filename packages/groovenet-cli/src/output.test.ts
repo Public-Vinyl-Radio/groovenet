@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { audioLabel, playlistOwner, printPlaylists, printTrack, printTracks } from "./output.js";
+import {
+  albumYears,
+  audioLabel,
+  playlistOwner,
+  printPlaylists,
+  printTrack,
+  printTracks,
+  storedYear,
+} from "./output.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -71,5 +79,40 @@ describe("track tables (#1327)", () => {
     expect(table).toMatch(/Friend\s*│\s*Audio/);
     expect(table).toMatch(/Has[\s\S]*6\s*│\s*yes/);
     expect(table).toMatch(/Lacks[\s\S]*-\s*│\s*no/);
+  });
+});
+
+describe("album years (#1338)", () => {
+  it('reads a stored year, "0" and junk as unknown', () => {
+    expect(storedYear("1974")).toBe(1974);
+    expect(storedYear(2024)).toBe(2024);
+    for (const value of ["0", "0000", "", "74", null, undefined])
+      expect(storedYear(value)).toBeNull();
+  });
+
+  it("gives the original year, and the pressing only when it differs", () => {
+    expect(albumYears({ year: "2024", original_year: 1959 })).toEqual({
+      year: 1959,
+      pressing: 2024,
+    });
+    expect(albumYears({ year: "1974", original_year: 1974 })).toEqual({
+      year: 1974,
+      pressing: null,
+    });
+    expect(albumYears({ year: "0", original_year: 1944 })).toEqual({ year: 1944, pressing: null });
+    expect(albumYears({ year: "1998" })).toEqual({ year: 1998, pressing: null });
+    expect(albumYears({ year: "0" })).toEqual({ year: null, pressing: null });
+  });
+
+  it("dates a track's album by its original year", () => {
+    const out = printed({
+      track_id: "t",
+      title: "Take Five",
+      artist: "B",
+      album: "Time Out",
+      year: "2024",
+      original_year: 1959,
+    });
+    expect(out).toContain("Album: Time Out (1959)");
   });
 });

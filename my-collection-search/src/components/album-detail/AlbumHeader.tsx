@@ -21,6 +21,7 @@ import {
 import { formatSeconds } from "@/lib/trackUtils";
 import type { AlbumEntity } from "@/stores/albumStore";
 import type { Track } from "@/types/track";
+import { displayYear, yearWithPressing } from "@/lib/albumYear";
 
 type Props = {
   album: AlbumEntity;
@@ -150,7 +151,11 @@ export default function AlbumHeader({
   const added = formatDate(album.date_added);
   const trackCount = tracks.length || album.track_count || 0;
   const noTracks = tracks.length === 0;
-  const year = album.year && album.year !== "0" ? album.year : null;
+  // The original year (#1338). A master-derived one leaves the pressing to the
+  // About section's line ("1998 reissue of the 1974 original"), so it shows once;
+  // a year set by hand has no such line, so the header names the pressing too.
+  const year =
+    album.original_year_source === "manual" ? yearWithPressing(album) : displayYear(album);
   const byline = [album.label, year, album.country].filter(Boolean).join(" · ");
   const idOrCatalog = album.library_identifier || album.catalog_number;
 

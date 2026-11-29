@@ -7,6 +7,8 @@ import type {
   ParsedCredit,
   ParsedReleaseFacts,
 } from "@/lib/discogs/releaseFacts";
+import { resolveOriginalYear } from "@/lib/discogs/releaseFacts";
+import { parseStoredYear } from "@/lib/albumYear";
 
 type Queryable = Pick<PoolClient, "query">;
 
@@ -30,6 +32,14 @@ export type AlbumCreditRow = Omit<ParsedCredit, "discogs_artist_id"> & {
 export type AlbumCompanyRow = Omit<ParsedCompany, "discogs_id"> & { discogs_id: string | null };
 
 export type FactsBackfillCandidate = { release_id: string; friend_id: number; username: string };
+
+/** Which albums to recompute: by id, by the masters they name, a whole library, or `all`. */
+export type OriginalYearScope = {
+  albumIds?: number[];
+  masterIds?: number[];
+  friendId?: number;
+  all?: boolean;
+};
 
 export type LinkedArtist = { discogs_artist_id: string; slug: string; name: string };
 
@@ -124,6 +134,8 @@ export class AlbumFactsRepository {
         hash,
       ],
     );
+    // The master or release year may have moved with the parse.
+    await this.refreshOriginalYears(db, { albumIds: [album.id] });
     return "written";
   }
 
@@ -176,6 +188,89 @@ export class AlbumFactsRepository {
          SET year = EXCLUDED.year, status = EXCLUDED.status, fetched_at = now()`,
       [masterId, year, status],
     );
+  }
+
+  /**
+   * Recompute the derived original year (#1338) of the albums in scope from
+   * their master year and pressing year, by `resolveOriginalYear`. Manual years
+   * are never touched. Writes only the rows that change; returns how many.
+   * Called whenever an input moves: facts written, a master year fetched, the
+   * album saved (its pressing year may have changed).
+   */
+  async refreshOriginalYears(db: Queryable, scope: OriginalYearScope): Promise<number> {
+    if (
+      !scope.all &&
+      !scope.albumIds?.length &&
+      !scope.masterIds?.length &&
+      scope.friendId === undefined
+    ) {
+      return 0;
+    }
+    const { rows } = await db.query<{
+      id: number;
+      year: string | null;
+      original_year: number | null;
+      master_id: string | null;
+      master_year: number | null;
+    }>(
+      `SELECT a.id, a.year, a.original_year, f.master_id, m.year AS master_year
+         FROM albums a
+         LEFT JOIN album_release_facts f ON f.album_id = a.id
+         LEFT JOIN discogs_masters m ON m.master_id = f.master_id
+        WHERE a.original_year_source IS DISTINCT FROM 'manual'
+          AND ($1::int[] IS NULL OR a.id = ANY($1))
+          AND ($2::bigint[] IS NULL OR f.master_id = ANY($2))
+          AND ($3::int IS NULL OR a.friend_id = $3)`,
+      [scope.albumIds ?? null, scope.masterIds ?? null, scope.friendId ?? null],
+    );
+    const changed = rows
+      .map((row) => ({
+        id: row.id,
+        before: row.original_year,
+        after: resolveOriginalYear({
+          pressing_year: parseStoredYear(row.year),
+          master_id: row.master_id === null ? null : Number(row.master_id),
+          master_year: row.master_year,
+        }),
+      }))
+      .filter((row) => row.before !== row.after);
+    if (changed.length === 0) return 0;
+    await db.query(
+      `UPDATE albums a
+          SET original_year = c.year,
+              original_year_source = CASE WHEN c.year IS NULL THEN NULL ELSE 'master' END
+         FROM unnest($1::int[], $2::int[]) AS c(id, year)
+        WHERE a.id = c.id AND a.original_year_source IS DISTINCT FROM 'manual'`,
+      [changed.map((c) => c.id), changed.map((c) => c.after)],
+    );
+    return changed.length;
+  }
+
+  /**
+   * The album editor's original year (#1338). A year marks it `manual`, which
+   * nothing derived overwrites; null hands the album back to its master year.
+   */
+  async setManualOriginalYear(
+    db: Queryable,
+    releaseId: string,
+    friendId: number,
+    year: number | null,
+  ): Promise<void> {
+    if (year !== null) {
+      await db.query(
+        `UPDATE albums SET original_year = $3, original_year_source = 'manual'
+          WHERE release_id = $1 AND friend_id = $2`,
+        [releaseId, friendId, year],
+      );
+      return;
+    }
+    const { rows } = await db.query<{ id: number }>(
+      `UPDATE albums SET original_year = NULL, original_year_source = NULL
+        WHERE release_id = $1 AND friend_id = $2 AND original_year_source = 'manual'
+        RETURNING id`,
+      [releaseId, friendId],
+    );
+    if (rows.length > 0) await this.refreshOriginalYears(db, { albumIds: [rows[0].id] });
   }
 
   async getFacts(

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  albumYearSql,
+  trackOriginalYearSql,
+  trackYearSql,
+  yearRangeClauses,
   albumArtistFilterClause,
   albumGenreFilterClause,
   attributeFilterClauses,
@@ -213,6 +217,51 @@ describe("artist filter clauses (#709)", () => {
     expect(clauses[0]).toContain("track_artists");
     expect(() => attributeFilterClauses({ artistIds: [4] }, () => "$1")).toThrow(
       "An artist filter needs the tracks alias",
+    );
+  });
+});
+
+describe("year filters (#1338)", () => {
+  const binder = () => {
+    const values: unknown[] = [];
+    const bind = (value: unknown) => {
+      values.push(value);
+      return `$${values.length}`;
+    };
+    return { values, bind };
+  };
+
+  it("sorts and filters an album by its original year, else its pressing year", () => {
+    expect(albumYearSql()).toBe("COALESCE(a.original_year, album_pressing_year(a.year))");
+    expect(albumYearSql("x")).toBe("COALESCE(x.original_year, album_pressing_year(x.year))");
+  });
+
+  it("reads a track's year from its album's original year, else its own", () => {
+    expect(trackOriginalYearSql("t")).toContain(
+      "oy.release_id = t.release_id AND oy.friend_id = t.friend_id",
+    );
+    expect(trackYearSql("t")).toBe(
+      `COALESCE(${trackOriginalYearSql("t")}, album_pressing_year(t.year))`,
+    );
+  });
+
+  it("binds the bounds that are set, inclusive", () => {
+    const { values, bind } = binder();
+    expect(yearRangeClauses("y", { min: 1960, max: 1969 }, bind)).toEqual(["y >= $1", "y <= $2"]);
+    expect(values).toEqual([1960, 1969]);
+    expect(yearRangeClauses("y", {}, bind)).toEqual([]);
+    expect(yearRangeClauses("y", { max: 1979 }, bind)).toEqual(["y <= $3"]);
+  });
+
+  it("is one of the attribute clauses, and needs the tracks alias", () => {
+    const { values, bind } = binder();
+    expect(attributeFilterClauses({ yearMin: 1958, yearMax: 1959 }, bind, "t")).toEqual([
+      `${trackYearSql("t")} >= $1`,
+      `${trackYearSql("t")} <= $2`,
+    ]);
+    expect(values).toEqual([1958, 1959]);
+    expect(() => attributeFilterClauses({ yearMin: 1958 }, () => "$1")).toThrow(
+      "A year filter needs the tracks alias",
     );
   });
 });

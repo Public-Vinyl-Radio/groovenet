@@ -5,7 +5,7 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import type { TrackAttributeFilters } from "@/lib/trackFilters";
 
-import { BpmFields, KeyField, RatingField } from "./AttributeFilter";
+import { BpmFields, KeyField, RatingField, YearFields } from "./AttributeFilter";
 
 /** The fields as the filters modal and panel lay them out. */
 function AttributeFilter({
@@ -107,5 +107,35 @@ describe("attribute fields (#447)", () => {
 
     await user.click(screen.getByRole("button", { name: "1 star and up" }));
     expect(onChange).toHaveBeenLastCalledWith({ star_rating: 1 });
+  });
+});
+
+describe("year fields (#1338)", () => {
+  it("applies a whole-year range on Enter, and ignores what is not a year", async () => {
+    const onChange = vi.fn();
+    const { user } = renderWithProviders(<YearFields value={{ min: 1960 }} onChange={onChange} />);
+    expect(screen.getByText("Original year")).toBeTruthy();
+
+    await user.type(screen.getByLabelText("Maximum year"), "1969");
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenLastCalledWith({ min: 1960, max: 1969 });
+
+    await user.clear(screen.getByLabelText("Minimum year"));
+    await user.type(screen.getByLabelText("Minimum year"), "60");
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenLastCalledWith({ min: undefined, max: 1969 });
+  });
+
+  it("shows an error and never applies an inverted range", async () => {
+    const onChange = vi.fn();
+    const { user } = renderWithProviders(<YearFields value={{}} onChange={onChange} />);
+    await user.type(screen.getByLabelText("Minimum year"), "1980");
+    await user.type(screen.getByLabelText("Maximum year"), "1970");
+    await user.keyboard("{Enter}");
+    // Only the minimum applied, on its blur; the inverted pair never does.
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith({ min: 1980, max: undefined });
+    expect(screen.getByText("Min must not be above max")).toBeTruthy();
   });
 });

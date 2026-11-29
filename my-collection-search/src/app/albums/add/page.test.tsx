@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   pending: false,
   playlistLength: 0,
   toast: vi.fn(),
+  originalYear: "59",
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("@/components/ui/toaster", () => ({ toaster: { create: state.toast } }));
@@ -20,7 +21,19 @@ vi.mock("@/providers/UsernameProvider", () => ({ useUsername: () => ({ friend: {
 vi.mock("@/providers/PlaybackTargetProvider", () => ({
   usePlaybackPlayer: () => ({ playlistLength: state.playlistLength }),
 }));
-vi.mock("@/components/AlbumForm", () => ({ default: () => null }));
+vi.mock("@/components/AlbumForm", () => ({
+  // A stand-in that fills the form the way a person would.
+  default: ({ value, onChange }: { value: object; onChange: (next: object) => void }) => (
+    <button
+      type="button"
+      onClick={() =>
+        onChange({ ...value, title: "T", artist: "A", original_year: state.originalYear })
+      }
+    >
+      Fill form
+    </button>
+  ),
+}));
 vi.mock("@/components/CoverArtUpload", () => ({ default: () => null }));
 vi.mock("@/components/TrackListBuilder", () => ({ default: () => null }));
 
@@ -32,6 +45,7 @@ beforeEach(() => {
   state.toast.mockReset();
   state.pending = false;
   state.playlistLength = 0;
+  state.originalYear = "59";
 });
 
 describe("AddAlbumPage header", () => {
@@ -116,5 +130,38 @@ describe("AddAlbumPage layout", () => {
     state.playlistLength = 3;
     renderWithProviders(<AddAlbumPage />);
     expect(getComputedStyle(container()).marginBottom).toBe("120px");
+  });
+});
+
+describe("AddAlbumPage original year (#1338)", () => {
+  it("passes a valid original year on to the next check", async () => {
+    state.originalYear = "1959";
+    const { user } = renderWithProviders(<AddAlbumPage />);
+    await user.click(screen.getByRole("button", { name: "Fill form" }));
+    await user.click(
+      within(screen.getByTestId("page-header-desktop-actions")).getByRole("button", {
+        name: "Save album",
+        hidden: true,
+      }),
+    );
+    // The first track row is still blank, so the save stops there, past the year.
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Track 1 missing title" }),
+    );
+  });
+
+  it("refuses an original year that is not four digits", async () => {
+    const { user } = renderWithProviders(<AddAlbumPage />);
+    await user.click(screen.getByRole("button", { name: "Fill form" }));
+    await user.click(
+      within(screen.getByTestId("page-header-desktop-actions")).getByRole("button", {
+        name: "Save album",
+        hidden: true,
+      }),
+    );
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Original year must be a year" }),
+    );
+    expect(state.mutate).not.toHaveBeenCalled();
   });
 });

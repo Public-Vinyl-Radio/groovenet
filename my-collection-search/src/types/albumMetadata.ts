@@ -3,7 +3,14 @@ import type { AlbumTaxonomyOverrides } from "@/api-contract/schemas";
 export interface AlbumMetadata extends AlbumTaxonomyOverrides {
   title: string;
   artist: string;
+  /** The pressing year. */
   year?: string;
+  /**
+   * The original year set by hand (#1338): a year overrides the Discogs master's
+   * and is kept through re-syncs; null hands the album back to the master year;
+   * omitted leaves it as it is.
+   */
+  original_year?: number | null;
   genres?: string[];
   styles?: string[];
   album_notes?: string;

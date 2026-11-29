@@ -47,6 +47,9 @@ import { useGenreTaxonomyQuery } from "@/hooks/useGenreTaxonomyQuery";
 import { useUsername } from "@/providers/UsernameProvider";
 import EmptyLibrary from "@/components/onboarding/EmptyLibrary";
 import { useLibraryEmpty } from "@/hooks/useLibraryEmpty";
+import { yearRangeFromParams, yearRangeLabel } from "@/lib/trackFilters";
+
+const YEAR_CHIP_KEY = "year";
 
 function AlbumsPageContent() {
   const searchParams = useSearchParams();
@@ -79,6 +82,10 @@ function AlbumsPageContent() {
   const similarExclude = searchParams.getAll("similar_exclude");
   // Artist slugs (#709), linkable as `?artist=meridian-brothers`.
   const artists = searchParams.getAll("artist");
+  // The original-year range (#1338), linkable as `?year_min=1960&year_max=1969`.
+  const years = yearRangeFromParams(searchParams);
+  const yearLabel = yearRangeLabel(years.year_min, years.year_max);
+  const yearChips = yearLabel ? [{ key: YEAR_CHIP_KEY, label: yearLabel, active: true }] : [];
   const [filterArtists, setFilterArtists] = React.useState<ArtistFilterRef[]>([]);
   const { known: knownArtists, remember: rememberArtist } = useArtistNames(filterArtists);
   const [filtersOpen, setFiltersOpen] = React.useState(false);
@@ -101,6 +108,8 @@ function AlbumsPageContent() {
     if (includeSimilar) params.set("similar", "1");
     similarExclude.forEach((id) => params.append("similar_exclude", id));
     artists.forEach((slug) => params.append("artist", slug));
+    if (years.year_min !== undefined) params.set("year_min", String(years.year_min));
+    if (years.year_max !== undefined) params.set("year_max", String(years.year_max));
     return params;
   };
 
@@ -111,9 +120,20 @@ function AlbumsPageContent() {
     params.delete("similar");
     params.delete("similar_exclude");
     params.delete("artist");
+    params.delete("year_min");
+    params.delete("year_max");
     router.replace(`/albums?${params.toString()}`);
   };
-  const filterCount = missingChips.length + genres.length + artists.length;
+  const filterCount = missingChips.length + genres.length + artists.length + yearChips.length;
+
+  const setYears = ({ min, max }: { min?: number; max?: number }) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (min !== undefined) params.set("year_min", String(min));
+    else params.delete("year_min");
+    if (max !== undefined) params.set("year_max", String(max));
+    else params.delete("year_max");
+    router.replace(`/albums?${params.toString()}`);
+  };
 
   const handleSearch = () => router.push(`/albums?${buildParams().toString()}`);
 
@@ -165,6 +185,10 @@ function AlbumsPageContent() {
       setIncludeSimilar(false);
       return;
     }
+    if (key === YEAR_CHIP_KEY) {
+      setYears({});
+      return;
+    }
     const genreSlug = genreSlugFromChipKey(key);
     if (genreSlug !== null) {
       setGenres(genres.filter((slug) => slug !== genreSlug));
@@ -204,6 +228,8 @@ function AlbumsPageContent() {
     },
     missing,
     onToggleMissing: handleAlbumFilterToggle,
+    years: { min: years.year_min, max: years.year_max },
+    onYearsChange: setYears,
     activeCount: filterCount,
     resultCount: total,
     onReset: clearAll,
@@ -297,6 +323,7 @@ function AlbumsPageContent() {
                 ...includeSimilarChips(includeSimilar, genres, addedGenres),
                 ...addedGenreChips(addedGenres ?? []),
                 ...artistFilterChips(artists, knownArtists),
+                ...yearChips,
                 ...missingChips,
               ]}
               onToggle={handleAlbumFilterToggle}

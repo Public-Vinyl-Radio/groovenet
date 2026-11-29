@@ -226,6 +226,8 @@ const trackShape = z.object({
   artists: artistCreditsFieldSchema,
   album: z.string().nullable(),
   year: z.union([z.string(), z.number()]).nullable().optional(),
+  /** The album's original year (#1338), null when not known; see the album's `original_year`. */
+  original_year: z.number().int().nullable().optional(),
   styles: z.array(z.string()).nullable().optional(),
   genres: z.array(z.string()).nullable().optional(),
   album_genres: z.array(z.string()).optional(),
@@ -298,6 +300,9 @@ export const trackSearchQuerySchema = z.object({
   bpm_max: z.number().optional(),
   key: z.string().optional(),
   star_rating: z.number().int().min(0).max(5).optional(),
+  /** Inclusive bounds on the album's original year, else the track's year (#1338). */
+  year_min: z.number().int().min(1).max(9999).optional(),
+  year_max: z.number().int().min(1).max(9999).optional(),
   genre: z.array(z.string()).max(20).optional(),
   include_similar: z.boolean().optional(),
   similar_limit: z.number().int().min(0).optional(),

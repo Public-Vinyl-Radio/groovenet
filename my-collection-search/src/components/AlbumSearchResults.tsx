@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { DEFAULT_ALBUM_SORT } from "./AlbumSortMenu";
 import type { GenreFilterRef } from "@/lib/trackFilterSpec";
 import type { ArtistFilterRef } from "@/api-contract/schemas";
+import { yearRangeFromParams } from "@/lib/trackFilters";
 
 export default function AlbumSearchResults({
   friendId,
@@ -44,6 +45,7 @@ export default function AlbumSearchResults({
   const includeSimilar = searchParams.get("similar") === "1";
   const similarExclude = searchParams.getAll("similar_exclude");
   const artists = searchParams.getAll("artist");
+  const years = yearRangeFromParams(searchParams);
 
   const { data, albumRefs, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, error } =
     useAlbumsInfiniteQuery({
@@ -54,6 +56,7 @@ export default function AlbumSearchResults({
       missing_library_identifier: missingLibraryIdentifier || undefined,
       missing_local_cover_art_url: missingLocalCoverArtUrl || undefined,
       missing_audio: missingAudio || undefined,
+      ...years,
       ...(genres.length > 0 ? { genre: genres } : {}),
       ...(includeSimilar ? { include_similar: true } : {}),
       ...(similarExclude.length > 0 ? { similar_exclude: similarExclude } : {}),

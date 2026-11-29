@@ -37,6 +37,10 @@ vi.mock("@/lib/fileUpload", () => ({ saveAlbumCover: mockSaveAlbumCover }));
 const mockReplaceOverrides = vi.hoisted(() => vi.fn());
 const mockGetWithTaxonomy = vi.hoisted(() => vi.fn());
 const mockUseUploadedCover = vi.hoisted(() => vi.fn());
+const mockSetManualOriginalYear = vi.hoisted(() => vi.fn());
+vi.mock("@/server/repositories/albumFactsRepository", () => ({
+  albumFactsRepository: { setManualOriginalYear: mockSetManualOriginalYear },
+}));
 vi.mock("@/server/services/albumArtworkService", () => ({
   albumArtworkService: { useUploadedCover: mockUseUploadedCover },
 }));
@@ -286,6 +290,28 @@ describe("album edit taxonomy layer", () => {
     expect(albumToUpsert).not.toHaveProperty("date_changed");
     expect(albumToUpsert).not.toHaveProperty("discogs_url");
   });
+  it("keeps a hand-set original year, clears one with null, and leaves it when omitted (#1338)", async () => {
+    expect((await POST(makeReq({ album: { ...ALBUM, original_year: 1974 } }))).status).toBe(200);
+    expect(mockSetManualOriginalYear).toHaveBeenLastCalledWith({}, "r1", 1, 1974);
+
+    expect((await POST(makeReq({ album: { ...ALBUM, original_year: null } }))).status).toBe(200);
+    expect(mockSetManualOriginalYear).toHaveBeenLastCalledWith({}, "r1", 1, null);
+
+    mockSetManualOriginalYear.mockClear();
+    expect((await POST(makeReq())).status).toBe(200);
+    expect(mockSetManualOriginalYear).not.toHaveBeenCalled();
+  });
+
+  it.each([1974.5, 0, 10000, "1974"])(
+    "returns a 400 for an original year that is not a year: %s",
+    async (original_year) => {
+      const res = await POST(makeReq({ album: { ...ALBUM, original_year } }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("original_year must be a whole year, or null");
+      expect(mockUpsertAlbum).not.toHaveBeenCalled();
+    },
+  );
+
   it("returns a 400 for invalid replacements without editing the album or tracks", async () => {
     const res = await POST(makeReq({ album: { ...ALBUM, genre_override_ids: "Jazz" } }));
     expect(res.status).toBe(400);

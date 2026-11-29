@@ -302,6 +302,8 @@ export class GroovenetClient {
       bpm_max: query.filters?.bpm_max,
       key: query.filters?.key,
       star_rating: query.filters?.star_rating,
+      year_min: query.filters?.year_min,
+      year_max: query.filters?.year_max,
       genre: query.filters?.genre?.length ? query.filters.genre : undefined,
       has_audio: query.filters?.has_audio ? 1 : undefined,
       mode: query.mode && query.mode !== "lexical" ? query.mode : undefined,
@@ -440,6 +442,8 @@ export class GroovenetClient {
     };
     if (query.friend_id != null) params.friend_id = query.friend_id;
     if (query.genre?.length) params.genre = query.genre;
+    if (query.year_min != null) params.year_min = query.year_min;
+    if (query.year_max != null) params.year_max = query.year_max;
     return this.request<AlbumSearchResponse>("GET", "/albums", undefined, params);
   }
 

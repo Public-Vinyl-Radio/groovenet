@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     getAlbumAbout: vi.fn(),
     startAlbumAboutBackfill: vi.fn(),
     getAlbumAboutBackfillRun: vi.fn(),
+    getAlbum: vi.fn(),
   },
   Client: vi.fn(),
 }));
@@ -16,7 +17,8 @@ vi.mock("@groovenet/client", () => ({
   loadConfig: mocks.loadConfig,
   GroovenetClient: mocks.Client,
 }));
-vi.mock("../output.js", () => ({
+vi.mock("../output.js", async (importOriginal) => ({
+  albumYears: (await importOriginal<typeof import("../output.js")>()).albumYears,
   printJson: vi.fn(),
   printSuccess: vi.fn(),
   printError: vi.fn(),
@@ -200,5 +202,115 @@ describe("albums about / about-backfill (#1331)", () => {
     expect(printError).toHaveBeenCalledWith("down");
     expect(printError).toHaveBeenCalledWith("odd");
     expect(quit).toHaveBeenCalledWith(1);
+  });
+});
+
+describe("albums list and show: the original year (#1338)", () => {
+  const logged = () =>
+    (console.log as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .map((call) => call.join(" "))
+      .join("\n");
+
+  it("sends a year range", async () => {
+    await run("--year-min", "1955", "--year-max", "1962", "--sort", "year:asc");
+    expect(mocks.client.searchAlbums).toHaveBeenCalledWith(
+      expect.objectContaining({ sort: "year:asc", year_min: 1955, year_max: 1962 }),
+    );
+  });
+
+  it("lists the original year, with the pressing only when it differs", async () => {
+    mocks.client.searchAlbums.mockResolvedValue({
+      hits: [
+        {
+          release_id: "31930465",
+          title: "Time Out",
+          artist: "Brubeck",
+          year: "2024",
+          original_year: 1959,
+          track_count: 7,
+        },
+        {
+          release_id: "8133115",
+          title: "Tico-Tico",
+          artist: "Ethel Smith",
+          year: "0",
+          original_year: 1944,
+          track_count: 3,
+        },
+        {
+          release_id: "9",
+          title: "Original",
+          artist: "A",
+          year: "1974",
+          original_year: 1974,
+          track_count: 8,
+        },
+        {
+          release_id: "10",
+          title: "Unknown",
+          artist: "A",
+          year: "0",
+          track_count: 8,
+          album_rating: 4,
+        },
+      ],
+      estimatedTotalHits: 4,
+    });
+    await run();
+    const out = logged().replace(/\u001b\[[0-9;]*m/g, "");
+    expect(out).toMatch(/Time Out\s+│ Brubeck\s+│ 1959 │ 2024\s+│/);
+    expect(out).toMatch(/Tico-Tico\s+│ Ethel Smith\s+│ 1944 │\s+│/);
+    expect(out).toMatch(/Original\s+│ A\s+│ 1974 │\s+│/);
+    expect(out).toMatch(/Unknown\s+│ A\s+│ -\s+│\s+│/);
+  });
+
+  it("shows both years, and says when the original was set by hand", async () => {
+    const program = new Command().exitOverride();
+    addAlbumsCommands(program);
+    const show = (album: Record<string, unknown>) => {
+      mocks.client.getAlbum.mockResolvedValue({ album, tracks: [] });
+      return program.parseAsync(["node", "test", "albums", "show", "1"]);
+    };
+    await show({
+      title: "Time Out",
+      artist: "B",
+      year: "2024",
+      original_year: 1959,
+      original_year_source: "master",
+    });
+    expect(logged()).toContain("Year: 1959 · this pressing 2024");
+    await show({
+      title: "Time Out",
+      artist: "B",
+      year: "2024",
+      original_year: 1958,
+      original_year_source: "manual",
+    });
+    expect(logged()).toContain("Year: 1958 (set by hand) · this pressing 2024");
+    await show({ title: "Original", artist: "B", year: "1974", original_year: 1974 });
+    expect(logged()).toContain("Year: 1974\n");
+    (console.log as unknown as { mockClear: () => void }).mockClear();
+    await show({ title: "Unknown", artist: "B", year: "0" });
+    expect(logged()).not.toContain("Year:");
+  });
+
+  it("documents the year options in its help", () => {
+    const program = new Command();
+    addAlbumsCommands(program);
+    const list = program.commands
+      .find((c) => c.name() === "albums")!
+      .commands.find((c) => c.name() === "list")!;
+    const help = list
+      .helpInformation()
+      .split("\n")
+      .filter((line) => /year/.test(line))
+      .join("\n");
+    expect(help).toMatchInlineSnapshot(`
+      "  --sort <s>         Sort (created_at:desc, date_added:desc, year:desc,
+                           year:asc, title:asc, album_rating:desc); year sorts by the
+                           original year, else the pressing year (default:
+        --year-min <year>  Earliest original year, inclusive (else the pressing year)
+        --year-max <year>  Latest original year, inclusive (else the pressing year)"
+    `);
   });
 });

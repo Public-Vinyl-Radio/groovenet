@@ -287,6 +287,11 @@ describe("AlbumResult card", () => {
     expect(screen.queryByLabelText(/more genres/)).toBeNull();
   });
 
+  it("shows the original year, with the pressing when it differs (#1338)", () => {
+    renderWithProviders(<AlbumResult album={{ ...full, year: "2024", original_year: 1959 }} />);
+    expect(screen.getByText(/Virgin/).textContent).toContain("(1959 · this pressing 2024)");
+  });
+
   it("omits optional parts and the year 0", () => {
     renderWithProviders(<AlbumResult album={{ ...album, track_count: 1, year: "0" }} />);
     const meta = screen.getByTestId("album-card-meta").textContent;
@@ -318,6 +323,15 @@ describe("AlbumResult row", () => {
       ?.parentElement as HTMLElement;
     expect(cover).toBeTruthy();
     expect(getComputedStyle(cover).width).toBe(LIST_ROW_COVER_SIZE);
+  });
+
+  it("shows the original year and the differing pressing (#1338)", () => {
+    renderWithProviders(
+      <AlbumTable>
+        <AlbumResult album={{ ...full, year: "2024", original_year: 1959 }} layout="row" />
+      </AlbumTable>,
+    );
+    expect(screen.getByTestId("album-row").textContent).toContain("1959 · this pressing 2024");
   });
 
   it("fits the genre cell to one clipped line, genres before styles", () => {
@@ -421,6 +435,16 @@ describe("AlbumResult compact card", () => {
     expect(screen.queryByText("LP-42")).toBeNull();
     expect(screen.queryByRole("button", { name: "Album actions" })).toBeNull();
     expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+
+  it("shows the original year alone on a compact tile (#1338)", () => {
+    renderWithProviders(
+      <AlbumResult
+        album={{ ...full, year: "2024", original_year: 1959, format: "LP" }}
+        size="compact"
+      />,
+    );
+    expect(screen.getByTestId("album-card-meta").textContent).toBe("1959 · LP");
   });
 
   it("leaves the default meta line out when there is no year or format", () => {

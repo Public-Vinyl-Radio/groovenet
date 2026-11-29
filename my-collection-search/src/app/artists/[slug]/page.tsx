@@ -28,6 +28,7 @@ import { genreHref } from "@/lib/genres/links";
 import { queryKeys } from "@/lib/queryKeys";
 import { useQuery } from "@tanstack/react-query";
 import { fetchDefaultLibrarySettings } from "@/services/internalApi/settings";
+import { displayYear } from "@/lib/albumYear";
 
 /** Albums shown before "Show all": a big catalogue stays a glance. */
 export const ALBUM_PREVIEW = 12;
@@ -45,6 +46,7 @@ type AlbumRef = {
   friend_id: number;
   title: string;
   year: string | number | null;
+  original_year?: number | null;
   date_added: string | null;
   appears_on_tracks: number;
   appears_on_positions: string[];
@@ -63,7 +65,9 @@ export function sortAlbums(albums: AlbumRef[], sort: AlbumSort): AlbumRef[] {
         String(b.date_added ?? "").localeCompare(String(a.date_added ?? "")),
     );
   return copy.sort(
-    (a, b) => missingLast(a.year, b.year) || Number(b.year ?? 0) - Number(a.year ?? 0),
+    // By the original year, else the pressing year (#1338).
+    (a, b) =>
+      missingLast(displayYear(a), displayYear(b)) || (displayYear(b) ?? 0) - (displayYear(a) ?? 0),
   );
 }
 

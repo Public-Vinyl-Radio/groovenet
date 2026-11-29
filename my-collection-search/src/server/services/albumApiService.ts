@@ -5,6 +5,8 @@ import { albumRepository } from "@/server/repositories/albumRepository";
 import {
   albumArtistFilterClause,
   albumGenreFilterClause,
+  albumYearSql,
+  yearRangeClauses,
   type GenreFilter,
 } from "@/lib/trackFilterSpec";
 
@@ -20,6 +22,9 @@ export class AlbumApiService {
     missingLibraryIdentifier?: boolean;
     missingLocalCoverArtUrl?: boolean;
     missingAudio?: boolean;
+    /** Inclusive bounds on the original year, else the pressing year (#1338). */
+    yearMin?: number;
+    yearMax?: number;
     genreFilter?: GenreFilter;
     /** Credited on the album or any of its tracks (#709). */
     artistIds?: number[];
@@ -73,6 +78,13 @@ export class AlbumApiService {
       );
     }
 
+    whereClauses.push(
+      ...yearRangeClauses(albumYearSql("a"), { min: params.yearMin, max: params.yearMax }, (v) => {
+        sqlParams.push(v);
+        return `$${sqlParams.length}`;
+      }),
+    );
+
     if (params.genreFilter) {
       whereClauses.push(
         albumGenreFilterClause(
@@ -117,8 +129,9 @@ export class AlbumApiService {
       "created_at:desc": "created_at DESC, release_id DESC, friend_id DESC",
       "date_added:desc": "date_added DESC NULLS LAST, release_id DESC, friend_id DESC",
       "date_added:asc": "date_added ASC NULLS LAST, release_id ASC, friend_id ASC",
-      "year:desc": "year DESC NULLS LAST, release_id DESC, friend_id DESC",
-      "year:asc": "year ASC NULLS LAST, release_id ASC, friend_id ASC",
+      // The original year, else the pressing year; unknown last either way (#1338).
+      "year:desc": `${albumYearSql("a")} DESC NULLS LAST, release_id DESC, friend_id DESC`,
+      "year:asc": `${albumYearSql("a")} ASC NULLS LAST, release_id ASC, friend_id ASC`,
       "title:asc": "title ASC NULLS LAST, release_id ASC, friend_id ASC",
       "album_rating:desc": "album_rating DESC NULLS LAST, release_id DESC, friend_id DESC",
     };

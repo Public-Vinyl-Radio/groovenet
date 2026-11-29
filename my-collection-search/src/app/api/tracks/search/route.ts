@@ -228,6 +228,8 @@ export async function GET(request: NextRequest) {
       bpm_max,
       key,
       star_rating,
+      year_min,
+      year_max,
       genre,
       include_similar,
       similar_limit,
@@ -238,6 +240,9 @@ export async function GET(request: NextRequest) {
     if (bpm_min !== undefined && bpm_max !== undefined && bpm_min > bpm_max) {
       return NextResponse.json({ error: "bpm_min must not exceed bpm_max" }, { status: 400 });
     }
+    if (year_min !== undefined && year_max !== undefined && year_min > year_max) {
+      return NextResponse.json({ error: "year_min must not exceed year_max" }, { status: 400 });
+    }
     // Ratings, and the rating filter, are the current profile's (#1283).
     const viewer = await resolveRatingViewer(request);
     const attributes: TrackAttributeFilters = {
@@ -246,6 +251,8 @@ export async function GET(request: NextRequest) {
       key,
       minStarRating: star_rating,
       hasAudio: has_audio,
+      yearMin: year_min,
+      yearMax: year_max,
       ...(star_rating !== undefined ? { ratingViewerId: viewer.id } : {}),
     };
     const genreResolution = await resolveGenreFilter(genre ?? [], {

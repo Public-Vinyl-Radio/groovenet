@@ -79,11 +79,21 @@ describe("GET /api/tracks/search/facets", () => {
     expect(trackFacets).not.toHaveBeenCalled();
   });
 
-  it.each([["?star_rating=9"], ["?bpm_min=130&bpm_max=120"]])("rejects %s", async (query) => {
-    const res = await GET(req(query));
-    expect(res.status).toBe(400);
-    expect(trackFacets).not.toHaveBeenCalled();
+  it("counts within a year range (#1338)", async () => {
+    await GET(req("?friend_id=6&year_min=1960&year_max=1969"));
+    const [where, params] = trackFacets.mock.calls[0];
+    expect(where.join(" ")).toContain("album_pressing_year(t.year)) >= $2");
+    expect(params).toEqual([6, 1960, 1969]);
   });
+
+  it.each([["?star_rating=9"], ["?bpm_min=130&bpm_max=120"], ["?year_min=1970&year_max=1960"]])(
+    "rejects %s",
+    async (query) => {
+      const res = await GET(req(query));
+      expect(res.status).toBe(400);
+      expect(trackFacets).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns 500 when counting fails", async () => {
     trackFacets.mockRejectedValue(new Error("boom"));
