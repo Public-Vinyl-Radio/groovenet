@@ -1,0 +1,26 @@
+{
+    "id": 3453643,
+    "uri": "https://www.discogs.com/artist/3453643-Sonia-López-Y-Su-Conjunto",
+    "name": "Sonia López Y Su Conjunto",
+    "members": [
+        {
+            "id": 7833664,
+            "name": "Sonia López",
+            "active": true,
+            "resource_url": "https://api.discogs.com/artists/7833664"
+        }
+    ],
+    "profile": "",
+    "data_quality": "Needs Major Changes",
+    "releases_url": "https://api.discogs.com/artists/3453643/releases",
+    "resource_url": "https://api.discogs.com/artists/3453643",
+    "namevariations": [
+        "Conjunto Tropical",
+        "Sonia Lopez La Chamaca De Oro Y Su Conjunto Tropical",
+        "Sonia Lopez Y Su Conjundo Tropical",
+        "Sonia Lopez Y Su Conjunto",
+        "Sonia Lopez Y Su Conjunto Tropical",
+        "Sonia López Y Su Conj. Tropical",
+        "Sonia López Y Su Conjunto Tropical"
+    ]
+}

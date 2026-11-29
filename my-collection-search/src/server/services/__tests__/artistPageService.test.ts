@@ -11,6 +11,8 @@ const page = vi.hoisted(() => ({
 vi.mock("@/server/repositories/artistRepository", () => ({ artistRepository: artists }));
 vi.mock("@/server/repositories/artistPageRepository", () => ({ artistPageRepository: page }));
 
+vi.mock("../artistProfileService", () => ({ getArtistAbout: vi.fn().mockResolvedValue(null) }));
+
 import { getArtistPage } from "../artistPageService";
 
 const artist = {

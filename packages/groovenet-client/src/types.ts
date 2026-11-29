@@ -544,3 +544,10 @@ export type {
 } from "@groovenet/contracts";
 
 export type { RankingProfileFile, RankingProfileImportResponse } from "@groovenet/contracts";
+
+export type {
+  ArtistAbout,
+  ArtistBioUpdate,
+  ArtistAboutBackfillRequest,
+  ArtistAboutBackfillRun,
+} from "@groovenet/contracts";

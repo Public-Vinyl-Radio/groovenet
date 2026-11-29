@@ -14,6 +14,8 @@ export type {
   DiscogsReleaseDetails,
 } from "@/types/discogs";
 
+import type { DiscogsArtistPayload } from "@/lib/discogs/artistProfile";
+
 const DISCOGS_USER_TOKEN = process.env.DISCOGS_USER_TOKEN;
 const FOLDER_ID = process.env.DISCOGS_FOLDER_ID || 0; // 0 means "All" folder
 
@@ -54,7 +56,7 @@ async function getWithRetry<T>(url: string, sleep: (ms: number) => Promise<void>
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await http<T>(url, {
-        headers: { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` },
+        headers: DISCOGS_USER_TOKEN ? { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` } : {},
       });
     } catch (error) {
       const { status, headers } = error as { status?: number; headers?: Headers };
@@ -124,6 +126,19 @@ export async function lookupDiscogsUser(username: string): Promise<DiscogsUserLo
   } catch (error) {
     const status = (error as { status?: number }).status;
     if (status === 404 || status === 403) return { found: false };
+    throw error;
+  }
+}
+
+/** Artist payload, including the fields the open-source matching follow-up needs. */
+export async function getArtistDetails(id: string): Promise<DiscogsArtistPayload | null> {
+  try {
+    return await getWithRetry<DiscogsArtistPayload>(
+      `https://api.discogs.com/artists/${encodeURIComponent(id)}`,
+      wait,
+    );
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return null;
     throw error;
   }
 }

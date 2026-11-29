@@ -1,3 +1,4 @@
+import { addArtistAboutCommands } from "./artistsAbout.js";
 import { addArtistsBrowseCommands } from "./artistsBrowse.js";
 import { addArtistsReviewCommand } from "./artistsReview.js";
 import { Command } from "commander";
@@ -92,6 +93,7 @@ export function addArtistsCommands(program: Command): void {
   const artists = program.command("artists").description("Artists shared across collections");
 
   addArtistsBrowseCommands(artists);
+  addArtistAboutCommands(artists);
   addArtistsReviewCommand(artists);
 
   artists

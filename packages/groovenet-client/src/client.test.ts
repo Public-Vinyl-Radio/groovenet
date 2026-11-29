@@ -2825,3 +2825,52 @@ it("treats an empty GROOVENET_TOKEN as absent, preserving configured keys", () =
     vi.unstubAllEnvs();
   }
 });
+
+describe("artist image and bio", () => {
+  it("updates a bio and clears it explicitly", async () => {
+    const client = clientReturning({ bio: "" });
+    expect(await client.updateArtistBio("a/b", "")).toEqual({ bio: "" });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "PATCH",
+      url: "/artists/a%2Fb/about",
+      data: { bio: "" },
+      params: undefined,
+    });
+  });
+  it("uploads a multipart file without JSON headers or redirect replay", async () => {
+    const client = clientReturning({ image_url: "/local" });
+    await client.uploadArtistImage("a/b", new Blob(["image"], { type: "image/png" }));
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "POST",
+      url: "/artists/a%2Fb/image",
+      data: expect.any(FormData),
+      headers: { "Content-Type": undefined },
+      maxRedirects: 0,
+    });
+    expect(requestMock.mock.calls[0][0].data.get("file").size).toBe(5);
+  });
+  it("starts a default or scoped backfill and reads the run", async () => {
+    const client = clientReturning({ run_id: "r" });
+    await client.startArtistAboutBackfill();
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/artists/about/backfill",
+      data: {},
+      params: undefined,
+    });
+    await client.startArtistAboutBackfill({ friend_id: 6, limit: 10 });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/artists/about/backfill",
+      data: { friend_id: 6, limit: 10 },
+      params: undefined,
+    });
+    await client.getArtistAboutBackfillRun("a/b");
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/artists/about/backfill/a%2Fb",
+      data: undefined,
+      params: undefined,
+    });
+  });
+});

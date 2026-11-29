@@ -1,0 +1,73 @@
+{
+  "name": "The Persuader",
+  "id": 1,
+  "resource_url": "https://api.discogs.com/artists/1",
+  "uri": "https://www.discogs.com/artist/1-The-Persuader",
+  "releases_url": "https://api.discogs.com/artists/1/releases",
+  "images": [
+    {
+      "type": "primary",
+      "uri": "https://i.discogs.com/0J9_1DFJtRnLxb1DnY0NYlnlDCBo1QmAka3s6eAcyJw/rs:fit/g:sm/q:90/h:600/w:466/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTEtMTU0/MzY1OTcyMS03MTE5/LmpwZWc.jpeg",
+      "resource_url": "https://i.discogs.com/0J9_1DFJtRnLxb1DnY0NYlnlDCBo1QmAka3s6eAcyJw/rs:fit/g:sm/q:90/h:600/w:466/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTEtMTU0/MzY1OTcyMS03MTE5/LmpwZWc.jpeg",
+      "uri150": "https://i.discogs.com/v4WiO-AMqfVaHsfRmBSP06rz67w7IlP0cjMScr4sXHk/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTEtMTU0/MzY1OTcyMS03MTE5/LmpwZWc.jpeg",
+      "width": 466,
+      "height": 600
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/ayN1Gc1uju9qpqBBCl_5Szv8RX4eITjWqVivJ_ZBVcc/rs:fit/g:sm/q:90/h:450/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTEtMTEz/ODk4Nzk1OC5qcGVn.jpeg",
+      "resource_url": "https://i.discogs.com/ayN1Gc1uju9qpqBBCl_5Szv8RX4eITjWqVivJ_ZBVcc/rs:fit/g:sm/q:90/h:450/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTEtMTEz/ODk4Nzk1OC5qcGVn.jpeg",
+      "uri150": "https://i.discogs.com/XKj2BHl1hmdCE8VuPhWlE8RnCQQ50pIbO898qlgrcs4/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTEtMTEz/ODk4Nzk1OC5qcGVn.jpeg",
+      "width": 600,
+      "height": 450
+    }
+  ],
+  "realname": "Jesper Dahlbäck",
+  "profile": "Electronic artist working out of Stockholm, active since 1994.",
+  "urls": [
+    "https://en.wikipedia.org/wiki/Jesper_Dahlbäck",
+    "https://www.last.fm/music/Jesper+Dahlb%C3%A4ck"
+  ],
+  "namevariations": [
+    "Persuader",
+    "The Presuader"
+  ],
+  "aliases": [
+    {
+      "id": 239,
+      "name": "Jesper Dahlbäck",
+      "resource_url": "https://api.discogs.com/artists/239"
+    },
+    {
+      "id": 16055,
+      "name": "Groove Machine",
+      "resource_url": "https://api.discogs.com/artists/16055"
+    },
+    {
+      "id": 19541,
+      "name": "Dick Track",
+      "resource_url": "https://api.discogs.com/artists/19541"
+    },
+    {
+      "id": 25227,
+      "name": "Lenk",
+      "resource_url": "https://api.discogs.com/artists/25227"
+    },
+    {
+      "id": 196957,
+      "name": "Janne Me' Amazonen",
+      "resource_url": "https://api.discogs.com/artists/196957"
+    },
+    {
+      "id": 278760,
+      "name": "Faxid",
+      "resource_url": "https://api.discogs.com/artists/278760"
+    },
+    {
+      "id": 439150,
+      "name": "The Pinguin Man",
+      "resource_url": "https://api.discogs.com/artists/439150"
+    }
+  ],
+  "data_quality": "Needs Vote"
+}

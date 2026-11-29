@@ -1,0 +1,9 @@
+{
+  "id": 99001066,
+  "name": "Documented response shape (synthetic)",
+  "profile": "[b]Group[/b] with [a123] on [l456]. [url=https://example.org]Site[/url]",
+  "images": [{ "type": "primary", "uri150": "https://i.discogs.com/thumb.jpg" }, { "type": "secondary", "uri": "https://i.discogs.com/secondary.jpg" }],
+  "members": [{ "id": 123, "name": "Member" }],
+  "urls": ["https://en.wikipedia.org/wiki/Example"],
+  "namevariations": ["Example"]
+}
