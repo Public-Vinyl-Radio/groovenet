@@ -114,6 +114,12 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
+      # transformers.js 4.x changes the local embedding vectors for the same
+      # baked model (min cosine 0.993 vs 3.8.1; onnxruntime-node 1.21 → 1.30),
+      # so a major bump needs a new embedding version and re-embed. See #1356.
+      - dependency-name: "@huggingface/transformers"
+        update-types:
+          - version-update:semver-major
     labels:
       - dependencies
       - javascript
