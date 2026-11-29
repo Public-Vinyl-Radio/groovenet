@@ -232,7 +232,8 @@ export function addAlbumsCommands(program: Command): void {
     .command("about-backfill")
     .description(
       "Parse every saved Discogs release into album facts, then fetch missing master years " +
-        "(about one Discogs request a second; skipped without a server token)",
+        "(about one Discogs request a second; skipped without a server token), then recompute " +
+        "every album's original year from the stored master years (--no-masters: no Discogs calls)",
     )
     .option("--friend-id <n>", "Only this library", intOption)
     .option("--force", "Rewrite albums whose facts are unchanged")

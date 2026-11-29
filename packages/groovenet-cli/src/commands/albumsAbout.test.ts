@@ -206,6 +206,13 @@ describe("backfill formatting", () => {
       formatAboutReport(run({ masters: { ...run().masters, skipped: "disabled" } })).join("\n"),
     ).toContain("--no-masters");
   });
+
+  it("reports the recomputed original years, and says nothing for an older server (#1338)", () => {
+    expect(formatAboutReport(run({ original_years_updated: 121 })).join("\n")).toContain(
+      "original years: 121 updated",
+    );
+    expect(formatAboutReport(run()).join("\n")).not.toContain("original years");
+  });
 });
 
 describe("runAlbumAboutBackfill", () => {

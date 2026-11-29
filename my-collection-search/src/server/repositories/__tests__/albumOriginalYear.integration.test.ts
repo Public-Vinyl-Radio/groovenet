@@ -167,6 +167,20 @@ describe.skipIf(!enabled)("album original year (Postgres)", () => {
     ).toBe(0);
   });
 
+  dbTest(
+    "recomputes every album with { all: true }, as the backfill's last step does",
+    async () => {
+      await dbQuery(
+        "UPDATE albums SET original_year = NULL, original_year_source = NULL WHERE friend_id = $1",
+        [owner],
+      );
+      expect(
+        await withDbTransaction((db) => repo.refreshOriginalYears(db, { all: true })),
+      ).toBeGreaterThanOrEqual(4);
+      expect((await years())["Time Out"]).toEqual({ year: 1959, source: "master" });
+    },
+  );
+
   dbTest("a newly fetched master year reaches its albums", async () => {
     await repo.saveMaster(M2.unfetched, 1977, "found");
     expect(await repo.refreshOriginalYears(dbPool, { masterIds: [M2.unfetched] })).toBe(1);

@@ -33,8 +33,13 @@ export type AlbumCompanyRow = Omit<ParsedCompany, "discogs_id"> & { discogs_id: 
 
 export type FactsBackfillCandidate = { release_id: string; friend_id: number; username: string };
 
-/** Which albums to recompute: by id, by the masters they name, or a whole library. */
-export type OriginalYearScope = { albumIds?: number[]; masterIds?: number[]; friendId?: number };
+/** Which albums to recompute: by id, by the masters they name, a whole library, or `all`. */
+export type OriginalYearScope = {
+  albumIds?: number[];
+  masterIds?: number[];
+  friendId?: number;
+  all?: boolean;
+};
 
 export type LinkedArtist = { discogs_artist_id: string; slug: string; name: string };
 
@@ -193,7 +198,12 @@ export class AlbumFactsRepository {
    * album saved (its pressing year may have changed).
    */
   async refreshOriginalYears(db: Queryable, scope: OriginalYearScope): Promise<number> {
-    if (!scope.albumIds?.length && !scope.masterIds?.length && scope.friendId === undefined) {
+    if (
+      !scope.all &&
+      !scope.albumIds?.length &&
+      !scope.masterIds?.length &&
+      scope.friendId === undefined
+    ) {
       return 0;
     }
     const { rows } = await db.query<{

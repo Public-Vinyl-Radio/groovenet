@@ -129,6 +129,9 @@ export function formatAboutReport(run: AlbumAboutBackfillRun): string[] {
     ].join("   ")}`,
     `  credits ${run.with_credits}   companies ${run.with_companies}   notes ${run.with_notes}   reissue in format ${run.reissue_format}`,
     `  master years: ${masters}`,
+    ...(run.original_years_updated === undefined
+      ? []
+      : [`  original years: ${run.original_years_updated} updated`]),
   ];
 }
 

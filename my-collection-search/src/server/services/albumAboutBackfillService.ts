@@ -93,6 +93,7 @@ export class AlbumAboutBackfillService {
       with_notes: 0,
       reissue_format: 0,
       masters: { total: 0, fetched: 0, not_found: 0, failed: 0, skipped },
+      original_years_updated: 0,
       errors: [],
       started_at: now,
       updated_at: now,
@@ -175,6 +176,25 @@ export class AlbumAboutBackfillService {
         },
       });
     }
+    // Last, recompute every original year in scope (#1338): the master years may
+    // have arrived some other way (a \copy, an older run), and this is cheap.
+    try {
+      const updated = await withDbTransaction((client) =>
+        albumFactsRepository.refreshOriginalYears(
+          client,
+          request.friend_id === undefined ? { all: true } : { friendId: request.friend_id },
+        ),
+      );
+      await this.redis.hset(key, { original_years_updated: String(updated) });
+    } catch (err) {
+      const pipeline = this.redis.pipeline();
+      this.pushError(
+        pipeline,
+        key,
+        `original years: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      await pipeline.exec();
+    }
     await this.redis.hset(key, { phase: "done", updated_at: String(Date.now()) });
   }
 
@@ -212,6 +232,7 @@ export class AlbumAboutBackfillService {
         failed: toInt(stored.masters_failed),
         skipped: skipped === "no_token" || skipped === "disabled" ? skipped : null,
       },
+      original_years_updated: toInt(stored.original_years_updated),
       errors,
       started_at: toInt(stored.started_at),
       updated_at: toInt(stored.updated_at),

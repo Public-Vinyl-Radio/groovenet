@@ -1540,6 +1540,9 @@ the owner's own `albums.album_notes` is separate and untouched.
   `albumFactsRepository.refreshOriginalYears` applies it; it runs when facts are written, when
   a master year is fetched (`fillMasterYears`, import and backfill) and on every album upsert.
   The migration's SQL fill is a one-off copy, checked against the rule in `just album-years-test`.
+  Every `albums about-backfill` run ends by recomputing its scope (all albums without
+  `friend_id`) and reports `original_years_updated`, so after loading master years by hand
+  (`\copy`), `groovenet albums about-backfill --friend-id 6 --no-masters` brings them in.
 - **Manual beats master:** the editor's "Original year" sets `manual`, which nothing derived
   overwrites; clearing it (`null`) hands the album back to its master.
 - **Sort and filter** on `COALESCE(original_year, album_pressing_year(year))` (`albumYearSql`,

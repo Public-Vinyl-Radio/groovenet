@@ -108,6 +108,12 @@ describe("original year (#1338)", () => {
     ]);
   });
 
+  it("recomputes every album with { all: true }", async () => {
+    const client = db();
+    expect(await repo.refreshOriginalYears(client, { all: true })).toBe(0);
+    expect(client.query.mock.calls[0][1]).toEqual([null, null, null]);
+  });
+
   it("writes nothing when every year is already right", async () => {
     const client = db();
     client.query.mockResolvedValueOnce({ rows: [row(2, "1974", 1974, 1974)] });

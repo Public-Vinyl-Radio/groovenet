@@ -107,6 +107,7 @@ export const albumAboutBackfillRequestSchema = z.object({
  * in scope lands in one of `parsed`, `unchanged`, `missing_files` or `failed`;
  * then each master without a stored year lands in one of `fetched`,
  * `not_found` or `failed`. `complete` is true once both phases are done.
+ * Last, every album in scope has its original year recomputed (#1338).
  */
 export const albumAboutBackfillRunSchema = z.object({
   run_id: z.string(),
@@ -129,6 +130,11 @@ export const albumAboutBackfillRunSchema = z.object({
     /** Why the master step did not run: no Discogs token, or `masters: false`. */
     skipped: z.enum(["no_token", "disabled"]).nullable(),
   }),
+  /**
+   * Albums whose original year changed when the run recomputed them all (#1338),
+   * from the stored master years. Absent from servers before #1338.
+   */
+  original_years_updated: z.number().int().optional(),
   errors: z.array(z.string()),
   started_at: z.number().int().meta({ description: "Epoch milliseconds" }),
   updated_at: z.number().int().meta({ description: "Epoch milliseconds" }),
