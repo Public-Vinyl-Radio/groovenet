@@ -261,6 +261,17 @@ describe("recommendations ranked by a profile", () => {
     ).toBe(false);
   });
 
+  it("takes which year the era signal reads (#1338)", () => {
+    const tracks = [{ track_id: "t", friend_id: 1 }];
+    expect(recommendationsBatchBodySchema.parse({ tracks }).era_year).toBeUndefined();
+    expect(recommendationsBatchBodySchema.parse({ tracks, era_year: "original" }).era_year).toBe(
+      "original",
+    );
+    expect(recommendationsBatchBodySchema.safeParse({ tracks, era_year: "1959" }).success).toBe(
+      false,
+    );
+  });
+
   it("reports which profile ranked and whether it fell back", () => {
     const response = recommendationsResponseSchema.parse({
       seedTrackId: "t",
