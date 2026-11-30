@@ -135,6 +135,25 @@ describe("YourCopyView", () => {
     expect(screen.getByText("Private")).toBeTruthy();
   });
 
+  it("shows playlists alone, and a copy note without an id", () => {
+    renderWithProviders(
+      <YourCopyView
+        timeZone="UTC"
+        data={{
+          ...empty,
+          playlists: [full.playlists[0]],
+          copies: [
+            { id: null, label: "Implicit", is_default: true, notes: "Water damage" },
+            { id: 4, label: "Spare", is_default: false, notes: null },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText("In playlists")).toBeTruthy();
+    expect(screen.getByText("Water damage")).toBeTruthy();
+    expect(screen.queryByText("Added to your collection")).toBeNull();
+  });
+
   it("reads the loaded query on the page", () => {
     query.data = full;
     renderWithProviders(<YourCopy releaseId="1" friendId={6} />);
