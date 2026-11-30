@@ -1,0 +1,237 @@
+{
+  "kind": "1196-seeds",
+  "schema_version": 1,
+  "rule": {
+    "name": "1338-era-year",
+    "friend_id": 6,
+    "random_seed": 1338,
+    "reissue": 14,
+    "track_year": 4,
+    "random": 6,
+    "review_items": 20,
+    "exclude": [
+      "evaluations/1196/seeds.json",
+      "evaluations/1196/seeds-holdout.json"
+    ]
+  },
+  "catalogue_sha256": "13fd89d78fa794b92f39975c0c84e206793160f8deb16b2b6bd0340a0474a9af",
+  "tracks": [
+    {
+      "track_id": "926877-B5",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "random",
+        "era": "1970s",
+        "original_era": "1970s"
+      }
+    },
+    {
+      "track_id": "32523519-B1",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2020s",
+        "original_era": "1950s"
+      }
+    },
+    {
+      "track_id": "7304805-C2",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2010s",
+        "original_era": "2000s"
+      }
+    },
+    {
+      "track_id": "30225983-B4",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2020s",
+        "original_era": "1990s"
+      }
+    },
+    {
+      "track_id": "928872-B1",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "random",
+        "era": "1970s",
+        "original_era": "1970s"
+      }
+    },
+    {
+      "track_id": "37465848-B5",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2020s",
+        "original_era": "1980s"
+      }
+    },
+    {
+      "track_id": "8133115-B2",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": null,
+        "original_era": "pre-1950s"
+      }
+    },
+    {
+      "track_id": "1962116-A3",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "track_year",
+        "era": "1990s",
+        "original_era": "1980s"
+      }
+    },
+    {
+      "track_id": "35607334-B3",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "random",
+        "era": "2020s",
+        "original_era": "2020s"
+      }
+    },
+    {
+      "track_id": "24882152-A2",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2020s",
+        "original_era": "2010s"
+      }
+    },
+    {
+      "track_id": "16826319-B3",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2020s",
+        "original_era": "2000s"
+      }
+    },
+    {
+      "track_id": "2346106-A1",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "track_year",
+        "era": "1960s",
+        "original_era": "1980s"
+      }
+    },
+    {
+      "track_id": "10505306-F2",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2010s",
+        "original_era": "1990s"
+      }
+    },
+    {
+      "track_id": "20779354-D6",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "track_year",
+        "era": "2000s",
+        "original_era": "2020s"
+      }
+    },
+    {
+      "track_id": "31305114-A3",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "random",
+        "era": "2020s",
+        "original_era": "2020s"
+      }
+    },
+    {
+      "track_id": "36956640-A2",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "random",
+        "era": "2020s",
+        "original_era": "2020s"
+      }
+    },
+    {
+      "track_id": "2728308-A5",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "track_year",
+        "era": "1960s",
+        "original_era": "1970s"
+      }
+    },
+    {
+      "track_id": "34693020-B4",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2020s",
+        "original_era": "2010s"
+      }
+    },
+    {
+      "track_id": "2905963-A5",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": null,
+        "original_era": "1980s"
+      }
+    },
+    {
+      "track_id": "31537918-B3",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "1980s",
+        "original_era": "1970s"
+      }
+    },
+    {
+      "track_id": "15394747-B3",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "random",
+        "era": "2010s",
+        "original_era": "2010s"
+      }
+    },
+    {
+      "track_id": "37466781-B4",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2020s",
+        "original_era": "1960s"
+      }
+    },
+    {
+      "track_id": "7067849-A4",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2010s",
+        "original_era": "1970s"
+      }
+    },
+    {
+      "track_id": "11709001-B1",
+      "friend_id": 6,
+      "stratum": {
+        "kind": "reissue",
+        "era": "2010s",
+        "original_era": "1960s"
+      }
+    }
+  ],
+  "playlists": []
+}

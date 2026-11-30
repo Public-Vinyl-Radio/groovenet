@@ -27,6 +27,12 @@
  *     --seeds-sha256 HASH]
  *     [--profiles default,beatmatcher,...] [--config name=file.json ...]
  *     [--modes greedy,genetic,cohesive_blocks] [--genetic-runs 3] [--no-ordering]
+ *     [--era-year original]
+ *
+ * `--era-year original` (#1338) asks the candidates route to read each
+ * track's era from its album's original year, else its pressing year;
+ * omitted, the route's default (the pressing year). It changes only the list
+ * requests, so it is recorded in the results and implies `--no-ordering`.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -42,14 +48,15 @@ import { api, assertLocalUrl, psqlJson, worktreeEnv } from "./stack.mjs";
 export const PROFILES = ["default", "beatmatcher", "selector", "blend", "mixable", "strict"];
 export const MODES = ["greedy", "genetic", "cohesive_blocks"];
 
-/** The body that scores one seed with one profile. */
-export function candidatesBody(seedTracks, profile, libraryFriendId) {
+/** The body that scores one seed with one profile; `eraYear` only when it is set (#1338). */
+export function candidatesBody(seedTracks, profile, libraryFriendId, eraYear) {
   return {
     tracks: seedTracks.map(({ track_id, friend_id }) => ({ track_id, friend_id })),
     breakdown: true,
     scope: "library",
     library_friend_id: libraryFriendId,
     ...(profile.config ? { ranking_config: profile.config } : { ranker: profile.id }),
+    ...(eraYear ? { era_year: eraYear } : {}),
   };
 }
 
@@ -130,7 +137,7 @@ export function orderingPool(tracks) {
   return tracks.filter((t) => Number(t.bpm) > 0 && Array.isArray(t._vectors?.default));
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const opt = (name, fallback) => {
     const i = argv.indexOf(name);
     return i < 0 ? fallback : argv[i + 1];
@@ -144,7 +151,8 @@ function parseArgs(argv) {
     configs: argv.flatMap((a, i) => (a === "--config" ? [argv[i + 1]] : [])),
     modes: opt("--modes", MODES.join(",")).split(",").filter(Boolean),
     geneticRuns: Number(opt("--genetic-runs", "3")),
-    ordering: !argv.includes("--no-ordering"),
+    ordering: !argv.includes("--no-ordering") && !opt("--era-year"),
+    eraYear: opt("--era-year"),
     base: opt("--base"),
   };
 }
@@ -219,6 +227,7 @@ async function main() {
     schema_version: 1,
     seeds_sha256: args.seedsSha256,
     generated_at: new Date().toISOString(),
+    ...(args.eraYear ? { era_year: args.eraYear } : {}),
     profiles: profiles.map(({ id, half_double, source }) => ({ id, half_double, source })),
     seeds: [],
     sims: {},
@@ -242,7 +251,7 @@ async function main() {
       const response = await api(
         base,
         "/api/recommendations/candidates",
-        candidatesBody(s.tracks, profile, friend),
+        candidatesBody(s.tracks, profile, friend, args.eraYear),
       );
       const name = `${profile.id}--${s.key.replaceAll(":", "_")}.json.gz`;
       writeFileSync(join(args.outDir, "raw", name), gzipSync(JSON.stringify(response)), {
