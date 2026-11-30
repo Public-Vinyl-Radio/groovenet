@@ -98,7 +98,7 @@
     "@playwright/test": "1.65.1",
     "@storybook/nextjs-vite": "^10.6.7",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.10",
+    "@testing-library/user-event": "14.6.11",
     "@types/ioredis": "^5.0.0",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.6",
