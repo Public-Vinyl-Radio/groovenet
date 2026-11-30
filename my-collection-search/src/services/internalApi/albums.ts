@@ -15,7 +15,7 @@ import {
 import type { CreateAlbumRequest, UpdateAlbumWithTracksParams } from "@/types/albumMetadata";
 import type { Album, Track } from "@/types/track";
 import { http } from "@/services/http";
-import type { AlbumAbout } from "@groovenet/contracts";
+import type { AlbumAbout, AlbumYourCopy } from "@groovenet/contracts";
 
 export type AlbumDiscogsRawResponse = z.infer<typeof albumDiscogsRawResponseSchema>;
 export type AlbumPlayableStructureResponse = z.infer<typeof albumPlayableStructureResponseSchema>;
@@ -142,6 +142,17 @@ export async function getAlbumWithTracks(
 export async function getAlbumAbout(releaseId: string, friendId: number): Promise<AlbumAbout> {
   return await http<AlbumAbout>(
     `/api/albums/${encodeURIComponent(releaseId)}/about?friend_id=${friendId}`,
+    { method: "GET" },
+  );
+}
+
+/** "Your copy" (#1332): the record's spins, care and visible playlists, summarised. */
+export async function getAlbumYourCopy(
+  releaseId: string,
+  friendId: number,
+): Promise<AlbumYourCopy> {
+  return await http<AlbumYourCopy>(
+    `/api/albums/${encodeURIComponent(releaseId)}/your-copy?friend_id=${friendId}`,
     { method: "GET" },
   );
 }

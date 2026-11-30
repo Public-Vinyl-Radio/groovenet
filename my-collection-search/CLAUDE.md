@@ -1529,6 +1529,18 @@ the owner's own `albums.album_notes` is separate and untouched.
   links to it instead of repeating it.
 - `just album-facts-test` runs the tables, the write and the master queue against Postgres.
 
+## Your copy (#1332)
+
+`GET /api/albums/{id}/your-copy?friend_id=` (`albumYourCopyService`) summarises the owner's
+history with a record from data already stored: `albums.date_added` with price and condition,
+spins (`spin_sessions`: first, latest, true count, never listed), record care per copy and
+action type, and the playlists its tracks are in. One request, five reads. Events come back
+oldest first and only the ones that exist. Playlists use `playlistVisibleSql` for the viewer
+from `resolveViewer`, so another profile's private playlist is neither listed nor counted.
+Care is labelled by copy only when the record has several. The header no longer shows price,
+condition, date added or the last spin (they are here, each fact once); spin and care
+mutations invalidate the query (`isAlbumYourCopyKey`). `just your-copy-test` runs the SQL.
+
 ## Original year (#1338)
 
 `albums.year` stays the pressing year (varchar, `"0"` = unknown, what the editor writes);

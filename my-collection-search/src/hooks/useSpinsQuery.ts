@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InfiniteData } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/queryKeys";
+import { isAlbumYourCopyKey, queryKeys } from "@/lib/queryKeys";
 import {
   createSpin,
   deleteSpin,
@@ -154,6 +154,7 @@ export function useSpinMutations(friendId?: number) {
   const invalidateSpins = async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.spinsRoot() });
     await queryClient.invalidateQueries({ queryKey: queryKeys.spinTopTracksRoot() });
+    await queryClient.invalidateQueries({ predicate: (q) => isAlbumYourCopyKey(q.queryKey) });
   };
 
   const createSpinMutation = useMutation<SpinCreateResponse, Error, SpinCreateParams>({

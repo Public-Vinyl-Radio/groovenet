@@ -52,12 +52,6 @@ const labelText = {
   color: "fg.muted",
 } as const;
 
-const formatDate = (value?: string | null) => {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-};
-
 function Stat({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
   return (
     <Box
@@ -141,14 +135,13 @@ export default function AlbumHeader({
   const genres = album.effective_genres ?? album.genres;
   const styles = album.effective_styles ?? album.styles;
   const hasBadges = Boolean(genres?.length || styles?.length);
-  const hasNotes = Boolean(album.album_notes || album.purchase_price || album.condition);
+  // Price, condition and the date added moved to "Your copy" (#1332).
+  const hasNotes = Boolean(album.album_notes);
   const totalSeconds = sides.reduce((sum, side) => sum + side.seconds, 0);
   const sideSplit = formatSideSplit(sides);
   const sideRuntimes = formatSideRuntimes(sides);
   const range = formatBpmRange(bpmRange(tracks));
   const opens = openingKey(tracks);
-  const lastSpin = formatDate(spins?.lastPlayedAt);
-  const added = formatDate(album.date_added);
   const trackCount = tracks.length || album.track_count || 0;
   const noTracks = tracks.length === 0;
   // The original year (#1338). A master-derived one leaves the pressing to the
@@ -286,21 +279,9 @@ export default function AlbumHeader({
                     <Popover.Positioner>
                       <Popover.Content maxW="280px">
                         <Popover.Body>
-                          {album.album_notes && (
-                            <Text
-                              fontSize="sm"
-                              whiteSpace="pre-wrap"
-                              mb={album.purchase_price || album.condition ? 2 : 0}
-                            >
-                              {album.album_notes}
-                            </Text>
-                          )}
-                          {(album.purchase_price || album.condition) && (
-                            <Flex gap={3} fontSize="xs" color="fg.muted">
-                              {album.purchase_price && <Text>Price: ${album.purchase_price}</Text>}
-                              {album.condition && <Text>{album.condition}</Text>}
-                            </Flex>
-                          )}
+                          <Text fontSize="sm" whiteSpace="pre-wrap">
+                            {album.album_notes}
+                          </Text>
                         </Popover.Body>
                       </Popover.Content>
                     </Popover.Positioner>
@@ -393,14 +374,6 @@ export default function AlbumHeader({
           <Stat
             label="Spins"
             value={spins ? `${spins.count}${spins.capped ? "+" : ""}` : <Missing />}
-            note={
-              [
-                lastSpin && `Last ${lastSpin.toLocaleDateString([], { dateStyle: "medium" })}`,
-                added && `Added ${added.toLocaleDateString()}`,
-              ]
-                .filter(Boolean)
-                .join(" · ") || undefined
-            }
           />
         </Box>
       </Box>

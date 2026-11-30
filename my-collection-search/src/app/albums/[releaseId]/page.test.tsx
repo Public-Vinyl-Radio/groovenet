@@ -39,6 +39,9 @@ vi.mock("@/hooks/useAlbumSpins", () => ({
   ALBUM_SPINS_PAGE: 8,
   useAlbumSpins: () => spins.current,
 }));
+const yourCopy = vi.hoisted(() => ({ current: { data: undefined } as { data: unknown } }));
+vi.mock("@/hooks/useAlbumYourCopyQuery", () => ({ useAlbumYourCopyQuery: () => yourCopy.current }));
+vi.mock("@/components/album-detail/YourCopy", () => ({ default: () => null }));
 vi.mock("@/components/spins/SpinFormDialog", () => ({
   default: (props: { open: boolean }) =>
     props.open ? <div role="dialog" aria-label="Log spin" /> : null,
@@ -294,9 +297,17 @@ describe("album page layout (#727)", () => {
     spins.current = { data: {}, spins: [{ session: { played_at: "2026-06-05T19:43:00Z" } }] };
   });
   afterEach(() => {
+    yourCopy.current = { data: undefined };
     albumTracks.current = [];
     spins.current = { data: undefined, spins: [] };
     setViewportWidth(1280);
+  });
+
+  it("shows the true spin total from Your copy rather than a page of eight", async () => {
+    yourCopy.current = { data: { spin_count: 46 } };
+    renderWithProviders(<AlbumDetailPage />);
+    expect(await screen.findByText("46")).toBeTruthy();
+    expect(screen.queryByText("1")).toBeNull();
   });
 
   it("shows a breadcrumb and an album card whose stats read the tracks and spins", async () => {
