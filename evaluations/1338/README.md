@@ -129,6 +129,44 @@ node evaluations/1196/score-review.mjs --sheet eval-data/1338/review.json \
   --key eval-data/1338/review-key.json --output eval-data/1338/review-score.json
 ```
 
+## Result
+
+The owner reviewed all 20 items on 2026-12-01. Both questions got the same
+answer on every item.
+
+| Question                              | B (original) | A (pressing) | Same | Auto ties | Sign test |
+| ------------------------------------- | ------------ | ------------ | ---- | --------- | --------- |
+| Which would you mix from this track?  | **13**       | 6            | 1    | 4         | p = 0.167 |
+| Which makes the more interesting set? | **13**       | 6            | 1    | 4         | p = 0.167 |
+
+By stratum (the strata were frozen with the seeds; the sign test per stratum
+was not planned, so read it as a pointer):
+
+| Stratum      | Items | B   | A   | Same | p     |
+| ------------ | ----- | --- | --- | ---- | ----- |
+| `reissue`    | 12    | 11  | 1   | 0    | 0.006 |
+| `track_year` | 4     | 2   | 2   | 0    | 1     |
+| `random`     | 4     | 0   | 3   | 1    | 0.25  |
+
+**Decision: the default stays the pressing year.** B leads, but 13–6 isn't a
+clear win (p 0.17). Earlier reviews that changed defaults won 16–1 (#1196)
+and 12–1 (#1217). The `era_year: "original"` option stays on the candidates
+route, off by default, so a later review can reuse it.
+
+What the strata suggest:
+
+- **Reissues are where B helps**, 11–1. That is the intended effect: the
+  original year places a 2024 pressing of a 1958 record among 1950s records.
+- **Elsewhere B doesn't help.** It ties on the `track_year` seeds, where it
+  overrides the track's own year with the album's (the Kid A Mnesia case). It
+  loses 0–3 on the `random` holdout, where only the candidates' eras move.
+- So a rule that uses the original year only for **reissue albums** (or only
+  when it moves the year earlier) might win clearly. That is a second rule
+  next to #1354's `trackYearSql`, which this issue ruled out, so it would be
+  its own issue and review.
+
+The embedding-text follow-up isn't worth filing on this result.
+
 ## Out of scope
 
 - **The identity embedding text** carries `Release: <album> (<era>)` from
