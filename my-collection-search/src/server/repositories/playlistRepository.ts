@@ -466,6 +466,47 @@ export class PlaylistRepository {
       await db.query(insertSql, insertParams);
     }
   }
+
+  /**
+   * The playlists a record's tracks are in, as the viewer sees them (#1332):
+   * someone else's private playlist is neither listed nor counted. Plays are
+   * the record's tracks' spin events, whichever playlist they came through.
+   */
+  async listPlaylistsForAlbum(
+    friendId: number,
+    releaseId: string,
+    viewerId: string,
+  ): Promise<AlbumPlaylistRow[]> {
+    const { rows } = await dbQuery<AlbumPlaylistRow>(
+      `SELECT p.id, p.name, p.owner_id, u.name AS owner_name, p.visibility,
+              COUNT(DISTINCT t.track_id)::int AS track_count,
+              COALESCE(SUM(plays.n), 0)::int AS play_count
+       FROM (SELECT DISTINCT playlist_id, track_id, friend_id FROM playlist_tracks) pt
+       JOIN tracks t ON t.track_id = pt.track_id AND t.friend_id = pt.friend_id
+       JOIN playlists p ON p.id = pt.playlist_id
+       LEFT JOIN users u ON u.id = p.owner_id
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*) AS n FROM track_spin_events e
+         WHERE e.track_id = t.track_id AND e.friend_id = t.friend_id
+       ) plays ON true
+       WHERE t.friend_id = $1 AND t.release_id = $2
+         AND ${playlistVisibleSql("p", "$3")}
+       GROUP BY p.id, p.name, p.owner_id, u.name, p.visibility
+       ORDER BY p.name ASC, p.id ASC`,
+      [friendId, releaseId, viewerId],
+    );
+    return rows;
+  }
 }
+
+export type AlbumPlaylistRow = {
+  id: number;
+  name: string;
+  owner_id: string;
+  owner_name: string | null;
+  visibility: PlaylistVisibility;
+  track_count: number;
+  play_count: number;
+};
 
 export const playlistRepository = new PlaylistRepository();

@@ -15,6 +15,8 @@ import PageHeader from "@/components/layout/PageHeader";
 import AlbumHeader from "@/components/album-detail/AlbumHeader";
 import AlbumTracklist from "@/components/album-detail/AlbumTracklist";
 import AboutThisRecord from "@/components/album-detail/AboutThisRecord";
+import YourCopy from "@/components/album-detail/YourCopy";
+import { useAlbumYourCopyQuery } from "@/hooks/useAlbumYourCopyQuery";
 import AlbumSpinPanel from "@/components/spins/AlbumSpinPanel";
 import SpinFormDialog from "@/components/spins/SpinFormDialog";
 import AlbumRecordCarePanel from "@/components/records/AlbumRecordCarePanel";
@@ -66,9 +68,16 @@ function AlbumDetailContent() {
     return [...tracksFromStore].sort((a, b) => compareTrackPositions(a.position, b.position));
   }, [tracksFromStore]);
   const sides = React.useMemo(() => summarizeSides(tracks), [tracks]);
+  const yourCopy = useAlbumYourCopyQuery(releaseId, friendId);
+  // The header's count is the true total once "Your copy" has it, not a page of eight.
   const spinStats = React.useMemo(
-    () => (spinsQuery.data ? summarizeSpinStats(spinsQuery.spins, ALBUM_SPINS_PAGE) : null),
-    [spinsQuery.data, spinsQuery.spins],
+    () =>
+      yourCopy.data
+        ? { count: yourCopy.data.spin_count, capped: false, lastPlayedAt: null }
+        : spinsQuery.data
+          ? summarizeSpinStats(spinsQuery.spins, ALBUM_SPINS_PAGE)
+          : null,
+    [yourCopy.data, spinsQuery.data, spinsQuery.spins],
   );
 
   React.useEffect(() => {
@@ -221,6 +230,11 @@ function AlbumDetailContent() {
       {/* Renders nothing for a release with no credits, notes or companies. */}
       <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
         <AboutThisRecord releaseId={releaseId} friendId={friendId} />
+      </Box>
+
+      {/* Renders nothing for a record with no history. */}
+      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+        <YourCopy releaseId={releaseId} friendId={friendId} />
       </Box>
 
       <Box

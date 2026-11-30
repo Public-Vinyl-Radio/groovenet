@@ -125,7 +125,8 @@ describe("AlbumHeader", () => {
     expect(stats().getByText("A 5:00 · B 1:00")).toBeTruthy();
     expect(stats().getByText("94–150")).toBeTruthy();
     expect(stats().getByText("Opens in 8A · A minor")).toBeTruthy();
-    expect(stats().getByText(/^Last .*2026.*· Added /)).toBeTruthy();
+    // The last spin and the date added moved to "Your copy" (#1332).
+    expect(stats().queryByText(/Last |Added /)).toBeNull();
   });
 
   it("shows dashes while spins are unknown and for an album with no tracks", () => {
@@ -176,14 +177,14 @@ describe("AlbumHeader", () => {
     expect(screen.queryByRole("img", { name: /cover/ })).toBeNull();
   });
 
-  it("shows notes, price and condition behind the notes icon", async () => {
+  it("shows the notes behind the notes icon, and no price or condition (they are in Your copy)", async () => {
     const { user } = renderHeader({
       album: album({ album_notes: "Signed", purchase_price: "20", condition: "VG+" }),
     });
     await user.click(screen.getByRole("button", { name: "Album notes" }));
     expect(await screen.findByText("Signed")).toBeTruthy();
-    expect(screen.getByText("Price: $20")).toBeTruthy();
-    expect(screen.getByText("VG+")).toBeTruthy();
+    expect(screen.queryByText("Price: $20")).toBeNull();
+    expect(screen.queryByText("VG+")).toBeNull();
   });
 
   it("stacks the phone's actions below, with Playlist and Log spin as equal buttons", async () => {

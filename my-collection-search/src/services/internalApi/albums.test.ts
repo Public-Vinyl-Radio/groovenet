@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const httpMock = vi.hoisted(() => vi.fn());
 vi.mock("@/services/http", () => ({ http: httpMock }));
 
-import { getAlbumAbout, searchAlbums } from "./albums";
+import { getAlbumAbout, getAlbumYourCopy, searchAlbums } from "./albums";
 
 describe("searchAlbums", () => {
   beforeEach(() => httpMock.mockReset().mockResolvedValue({ hits: [] }));
@@ -92,5 +92,15 @@ describe("getAlbumAbout (#1331)", () => {
     httpMock.mockReset().mockResolvedValue({ parsed: true });
     expect(await getAlbumAbout("1/2", 6)).toEqual({ parsed: true });
     expect(httpMock).toHaveBeenCalledWith("/api/albums/1%2F2/about?friend_id=6", { method: "GET" });
+  });
+});
+
+describe("getAlbumYourCopy (#1332)", () => {
+  it("reads one album's history for a library", async () => {
+    httpMock.mockReset().mockResolvedValue({ events: [] });
+    expect(await getAlbumYourCopy("1/2", 6)).toEqual({ events: [] });
+    expect(httpMock).toHaveBeenCalledWith("/api/albums/1%2F2/your-copy?friend_id=6", {
+      method: "GET",
+    });
   });
 });

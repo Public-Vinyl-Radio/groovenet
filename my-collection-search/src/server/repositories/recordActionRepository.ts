@@ -117,6 +117,34 @@ export class RecordActionRepository {
     );
     return rows[0];
   }
+
+  /** A record's live actions per copy and type: how many, first and latest. Voided ones are history, not counted. */
+  async summarizeByCopy(friendId: number, releaseId: string): Promise<RecordActionSummaryRow[]> {
+    const { rows } = await dbQuery<RecordActionSummaryRow>(
+      `SELECT a.copy_id, a.action_type,
+              COUNT(*)::int AS count,
+              MIN(a.occurred_at) AS first_at,
+              MAX(a.occurred_at) AS last_at,
+              (ARRAY_AGG(a.sleeve_type ORDER BY a.occurred_at DESC, a.id DESC))[1] AS sleeve_type
+       FROM record_actions a
+       JOIN record_copies c ON c.id = a.copy_id
+       WHERE c.friend_id = $1 AND c.release_id = $2
+         AND c.deleted_at IS NULL AND a.voided_at IS NULL
+       GROUP BY a.copy_id, a.action_type
+       ORDER BY a.copy_id, a.action_type`,
+      [friendId, releaseId],
+    );
+    return rows;
+  }
 }
+
+export type RecordActionSummaryRow = {
+  copy_id: number;
+  action_type: RecordActionType;
+  count: number;
+  first_at: Date | string;
+  last_at: Date | string;
+  sleeve_type: string | null;
+};
 
 export const recordActionRepository = new RecordActionRepository();

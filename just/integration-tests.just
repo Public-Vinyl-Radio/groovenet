@@ -362,6 +362,26 @@ album-facts-test:
   {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
   {{mise_exec}} npm run test:album-facts --prefix {{app_dir}}
 
+# "Your copy" (#1332): the playlists a record is in per profile (private ones hidden and uncounted), spin and care summaries against a throwaway pgvector db.
+your-copy-test:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  name="groovenet-yourcopytest-$$"
+  port="${YOUR_COPY_TEST_PORT:-55468}"
+  cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+  trap cleanup EXIT
+  echo "→ starting throwaway pgvector ($name) on :$port"
+  docker run -d --name "$name" --tmpfs /var/lib/postgresql/data \
+    -e POSTGRES_USER=djplaylist -e POSTGRES_PASSWORD=test -e POSTGRES_DB=djplaylist \
+    -p "$port:5432" pgvector/pgvector:pg15 >/dev/null
+  for i in $(seq 1 60); do
+    docker exec "$name" pg_isready -h 127.0.0.1 -U djplaylist -d djplaylist >/dev/null 2>&1 && break
+    sleep 1
+  done
+  export DATABASE_URL="postgres://djplaylist:test@localhost:$port/djplaylist"
+  {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
+  {{mise_exec}} npm run test:your-copy --prefix {{app_dir}}
+
 # The original year (#1338): the migration fill vs the reissue rule, the stored-year refresh, manual years, and the year sort and filters against a throwaway pgvector db.
 album-years-test:
   #!/usr/bin/env bash

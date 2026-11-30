@@ -364,6 +364,25 @@ export class SpinSessionRepository {
 
     return rows[0] ?? null;
   }
+
+  /** Every spin of a record, summarised: how many, and when it was first and last played. */
+  async summarizeForAlbum(friendId: number, releaseId: string): Promise<SpinSummaryRow> {
+    const { rows } = await dbQuery<SpinSummaryRow>(
+      `SELECT COUNT(*)::int AS count,
+              MIN(played_at) AS first_played_at,
+              MAX(played_at) AS last_played_at
+       FROM spin_sessions
+       WHERE friend_id = $1 AND release_id = $2`,
+      [friendId, releaseId],
+    );
+    return rows[0];
+  }
 }
+
+export type SpinSummaryRow = {
+  count: number;
+  first_played_at: Date | string | null;
+  last_played_at: Date | string | null;
+};
 
 export const spinSessionRepository = new SpinSessionRepository();

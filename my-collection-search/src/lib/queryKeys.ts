@@ -12,6 +12,9 @@ export const queryKeys = {
   /** "About this record" (#1331): public Discogs facts, not an entity, so React Query holds it. */
   albumAbout: (releaseId: string, friendId: number) =>
     ["album", releaseId, friendId, "about"] as const,
+  /** "Your copy" (#1332): changes with spins, care and playlists, so it is invalidated with them. */
+  albumYourCopy: (releaseId: string, friendId: number) =>
+    ["album", releaseId, friendId, "your-copy"] as const,
   playlistRoot: () => ["playlist"] as const,
   playlistTracksRoot: () => ["playlist-tracks"] as const,
   homeRoot: () => ["home"] as const,
@@ -210,3 +213,7 @@ export const queryKeys = {
     return ["ai", "apple-music-search", args.title ?? "", args.artist ?? ""] as const;
   },
 };
+
+/** Matches every album's "Your copy" query, for invalidating after a spin, a care action or a playlist change. */
+export const isAlbumYourCopyKey = (key: readonly unknown[]) =>
+  key[0] === "album" && key[3] === "your-copy";

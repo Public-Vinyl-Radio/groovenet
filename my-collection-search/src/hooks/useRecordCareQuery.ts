@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/queryKeys";
+import { isAlbumYourCopyKey, queryKeys } from "@/lib/queryKeys";
 import {
   createRecordAction,
   createRecordCopy,
@@ -115,7 +115,10 @@ export type CopyChanges = { label?: string | null; notes?: string | null };
 
 export function useRecordCareMutations(friendId: number) {
   const queryClient = useQueryClient();
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.recordCareRoot() });
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.recordCareRoot() });
+    await queryClient.invalidateQueries({ predicate: (q) => isAlbumYourCopyKey(q.queryKey) });
+  };
 
   const addCopyMutation = useMutation({
     mutationFn: (input: { release_id: string } & CopyChanges) =>
@@ -213,7 +216,10 @@ export function useRecordCareStackMutations(friendId: number) {
   const queryClient = useQueryClient();
   const setOpenStack = (stack: RecordCareSession | null) =>
     queryClient.setQueryData(queryKeys.recordCareOpenStack({ friend_id: friendId }), stack);
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.recordCareRoot() });
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.recordCareRoot() });
+    await queryClient.invalidateQueries({ predicate: (q) => isAlbumYourCopyKey(q.queryKey) });
+  };
 
   const pullMutation = useMutation({
     mutationFn: (size?: number) => pullRecordCareStack({ friend_id: friendId, size }),
@@ -266,7 +272,10 @@ export function useRecordCareSessionMutations(friendId: number) {
   const queryClient = useQueryClient();
   const setOpenStack = (stack: RecordCareSession | null) =>
     queryClient.setQueryData(queryKeys.recordCareOpenStack({ friend_id: friendId }), stack);
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.recordCareRoot() });
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.recordCareRoot() });
+    await queryClient.invalidateQueries({ predicate: (q) => isAlbumYourCopyKey(q.queryKey) });
+  };
 
   const logMutation = useMutation({
     mutationFn: (input: Omit<RecordCareSessionCreate, "friend_id">) =>
