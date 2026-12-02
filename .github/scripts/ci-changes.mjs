@@ -103,9 +103,9 @@ export function classify(files, { full = false, mainPush = false } = {}) {
       enable("client", "player", "cli", "web", "migrate", "lint", "webapp");
     if (file.startsWith("packages/groovenet-player/")) enable("player", "cli", "migrate", "lint");
     if (/^(packages\/groovenet-cli\/|mcp-server\/|evaluations\/)/.test(file)) enable("cli", "lint");
-    // The #1196 evaluation measures with these app modules, so its tests (in the CLI job) rerun.
+    // The #1196 and #1338 evaluations measure with these app modules, so their tests (in the CLI job) rerun.
     if (
-      /^my-collection-search\/src\/lib\/(ranking\/orderingMetrics|ranking\/features|mixCompat|playlistOrder|recommendation-pre-scorer)\.ts$/.test(
+      /^my-collection-search\/src\/lib\/(ranking\/orderingMetrics|ranking\/features|mixCompat|playlistOrder|recommendation-pre-scorer|trackFilterSpec|genres\/albumTaxonomySql)\.ts$/.test(
         file,
       )
     )

@@ -28,6 +28,15 @@ export type RankingCandidate = RankingTrack & {
   prior?: number | null;
 };
 
+/**
+ * Which year the `era` signal reads (#1338). `pressing` is the record's own
+ * year, as the era signal has always read it. `original` is the album's
+ * original year, else its pressing year: the year an album sorts and filters
+ * by since #1354 (`trackYearSql`). Opt-in on the candidates route for the
+ * blind review; `pressing` stays the default until it decides.
+ */
+export type EraYear = "pressing" | "original";
+
 /** Decade bucket from a release year; null when unknown or before 1900. */
 export function computeEraBucket(year: string | null): string | null {
   if (!year) return null;

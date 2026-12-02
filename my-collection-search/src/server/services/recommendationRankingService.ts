@@ -9,7 +9,7 @@ import {
   type CandidateTrack,
   type SeedTrackRef,
 } from "@/lib/recommendation-candidate-retriever";
-import { rankingTrackFromMetadata } from "@/lib/ranking/features";
+import { rankingTrackFromMetadata, type EraYear } from "@/lib/ranking/features";
 import { defaultRanker } from "@/lib/ranking/ranker";
 import { loadGenreOverlapContext } from "@/server/services/genreSimilarityService";
 import { rankingProfileService } from "@/server/services/rankingProfileService";
@@ -26,6 +26,8 @@ export async function attachRankingBreakdown<T extends { candidates: CandidateTr
     config?: RankingConfig;
     /** Whose ratings the seed carries (#1283); candidates already carry theirs. */
     ratingViewerId?: string;
+    /** Which year the seed's era comes from (#1338); retrieve the candidates with the same. */
+    eraYear?: EraYear;
   },
 ): Promise<T & { ranking: NonNullable<RecommendationsResponse["ranking"]> }> {
   const surface = "recommendations" as const;
@@ -34,7 +36,7 @@ export async function attachRankingBreakdown<T extends { candidates: CandidateTr
     ? { id: options.config.id, config: options.config, fallback: false }
     : await rankingProfileService.resolveRanker(options.ranker, options.libraryFriendId, surface);
   const [seedMetadata, genreContext] = await Promise.all([
-    retrieveSeedMetadata(options.seed, options.ratingViewerId),
+    retrieveSeedMetadata(options.seed, options.ratingViewerId, options.eraYear),
     loadGenreOverlapContext(),
   ]);
   const rankings = defaultRanker.rank({

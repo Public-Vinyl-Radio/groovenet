@@ -8,6 +8,7 @@ import {
   candidatesBody,
   MODES,
   orderingPool,
+  parseArgs,
   PROFILES,
   profileDraft,
   seedOf,
@@ -33,6 +34,20 @@ test("a preset goes as ranker=, an inline config as ranking_config", () => {
   const body = candidatesBody(tracks, { id: "x", config }, 6);
   assert.equal(body.ranking_config, config);
   assert.equal(body.ranker, undefined);
+});
+
+test("an era year goes on the body only when it is set (#1338)", () => {
+  const tracks = [{ track_id: "1-A", friend_id: 6 }];
+  assert.equal(candidatesBody(tracks, { id: "selector" }, 6).era_year, undefined);
+  assert.equal(candidatesBody(tracks, { id: "selector" }, 6, "original").era_year, "original");
+});
+
+test("--era-year is read and skips the orderings it doesn't change (#1338)", () => {
+  assert.equal(parseArgs([]).eraYear, undefined);
+  assert.equal(parseArgs([]).ordering, true);
+  const args = parseArgs(["--era-year", "original"]);
+  assert.equal(args.eraYear, "original");
+  assert.equal(args.ordering, false);
 });
 
 test("the similarity query escapes ids and dedupes in SQL", () => {

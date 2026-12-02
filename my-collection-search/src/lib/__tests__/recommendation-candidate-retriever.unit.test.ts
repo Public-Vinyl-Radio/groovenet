@@ -63,6 +63,7 @@ function makeRow(overrides: Partial<RecommendationCandidateRow> = {}): Recommend
     artist: "Artist",
     album: "Album",
     year: "1997",
+    effective_year: 1997,
     bpm: 128,
     key: "C Major",
     genres: ["Electronic"],
@@ -302,6 +303,73 @@ describe("retrieveSeedMetadata", () => {
   it("is null when the seed is missing", async () => {
     findTrackRow.mockResolvedValueOnce(null);
     expect(await retrieveSeedMetadata({ trackId: "gone", friendId: 1 })).toBeNull();
+  });
+
+  it("takes the seed's era from its original year when asked (#1338)", async () => {
+    findTrackRow.mockResolvedValueOnce(makeRow({ year: "2024", effective_year: 1959 }));
+    const metadata = await retrieveSeedMetadata(
+      { trackId: "seed", friendId: 1 },
+      undefined,
+      "original",
+    );
+    expect(metadata).toMatchObject({ eraBucket: "1950s", year: "2024" });
+  });
+});
+
+describe("the era signal's year (#1338)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    findIdentitySimilar.mockResolvedValue([
+      makeRow({ track_id: "reissue", year: "2024", effective_year: 1959 }),
+      makeRow({ track_id: "unknown-pressing", year: "0", effective_year: 1944 }),
+      makeRow({ track_id: "unknown", year: "0", effective_year: null }),
+    ]);
+    findAudioSimilar.mockResolvedValue([
+      makeRow({ track_id: "audio-reissue", year: "2017", effective_year: 1961 }),
+    ]);
+    findIdentitySimilarByCentroid.mockResolvedValue([
+      makeRow({ track_id: "reissue", year: "2024", effective_year: 1959 }),
+    ]);
+    findAudioSimilarByCentroid.mockResolvedValue([
+      makeRow({ track_id: "audio-reissue", year: "2017", effective_year: 1961 }),
+    ]);
+  });
+
+  const eras = (result: Awaited<ReturnType<typeof retrieveCandidates>>) =>
+    Object.fromEntries(result.candidates.map((c) => [c.trackId, c.metadata.eraBucket]));
+
+  it("reads the pressing year by default", async () => {
+    expect(eras(await retrieveCandidates("seed", 9))).toEqual({
+      reissue: "2020s",
+      "unknown-pressing": null,
+      unknown: null,
+      "audio-reissue": "2010s",
+    });
+  });
+
+  it("reads the original year, else the pressing year, when asked", async () => {
+    const result = await retrieveCandidates("seed", 9, { eraYear: "original" });
+    expect(eras(result)).toEqual({
+      reissue: "1950s",
+      "unknown-pressing": "pre-1950s",
+      unknown: null,
+      "audio-reissue": "1960s",
+    });
+    // The year shown is still the pressing year; only the era moves.
+    expect(result.candidates[0].metadata.year).toBe("2024");
+  });
+
+  it("does the same for a playlist's candidates", async () => {
+    const seeds = [{ trackId: "s", friendId: 1 }];
+    expect(eras(await retrieveCandidatesForSeedTracks(seeds))).toEqual({
+      reissue: "2020s",
+      "audio-reissue": "2010s",
+    });
+    expect(eras(await retrieveCandidatesForSeedTracks(seeds, { eraYear: "original" }))).toEqual({
+      reissue: "1950s",
+      "audio-reissue": "1960s",
+    });
   });
 });
 

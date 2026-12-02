@@ -14,7 +14,7 @@ import {
 } from "@/server/repositories/recommendationRepository";
 import { embeddingsRepository } from "@/server/repositories/embeddingsRepository";
 import { getServingModel } from "@/lib/embeddings/config";
-import { calculateEnergy, computeEraBucket } from "@/lib/ranking/features";
+import { calculateEnergy, computeEraBucket, type EraYear } from "@/lib/ranking/features";
 import { ratingKey, trackRatingRepository } from "@/server/repositories/trackRatingRepository";
 
 /**
@@ -47,6 +47,9 @@ export interface RetrieveCandidatesOptions {
    * Omitted, every candidate is unrated.
    */
   ratingViewerId?: string;
+
+  /** Which year each candidate's `eraBucket` comes from (#1338); default `pressing`. */
+  eraYear?: EraYear;
 }
 
 /** Sets each candidate's `starRating` to the viewer's rating, 0 when unrated (as the column read). One query. */
@@ -264,13 +267,22 @@ async function queryAudioSimilarByCentroid(
 /**
  * Convert query result to candidate track metadata
  */
-export function buildCandidateMetadata(row: EmbeddingQueryResult): CandidateTrackMetadata {
+export function buildCandidateMetadata(
+  row: EmbeddingQueryResult,
+  eraYear: EraYear = "pressing",
+): CandidateTrackMetadata {
+  const eraSource =
+    eraYear === "original"
+      ? row.effective_year === null
+        ? null
+        : String(row.effective_year)
+      : row.year;
   return {
     bpm: row.bpm,
     key: row.key,
     keyConfidence: null, // Not available in current schema
     tempoConfidence: null, // Not available in current schema
-    eraBucket: computeEraBucket(row.year),
+    eraBucket: computeEraBucket(eraSource),
     tags: parseTags(row.local_tags),
     genreRefs: (row.track_genre_ids || []).map((g) => ({ id: g.id, parentId: g.parent_id })),
     styles: row.styles || [],
@@ -355,7 +367,7 @@ export async function retrieveCandidates(
       friendId: row.friend_id,
       simIdentity: distanceToSimilarity(row.distance),
       simAudio: null, // Will be filled if also in audio results
-      metadata: buildCandidateMetadata(row),
+      metadata: buildCandidateMetadata(row, options.eraYear),
     });
   }
 
@@ -374,7 +386,7 @@ export async function retrieveCandidates(
         friendId: row.friend_id,
         simIdentity: null,
         simAudio: distanceToSimilarity(row.distance),
-        metadata: buildCandidateMetadata(row),
+        metadata: buildCandidateMetadata(row, options.eraYear),
       });
     }
   }
@@ -455,7 +467,7 @@ export async function retrieveCandidatesForSeedTracks(
       friendId: row.friend_id,
       simIdentity: distanceToSimilarity(row.distance),
       simAudio: null,
-      metadata: buildCandidateMetadata(row),
+      metadata: buildCandidateMetadata(row, options.eraYear),
     });
   }
 
@@ -470,7 +482,7 @@ export async function retrieveCandidatesForSeedTracks(
         friendId: row.friend_id,
         simIdentity: null,
         simAudio: distanceToSimilarity(row.distance),
-        metadata: buildCandidateMetadata(row),
+        metadata: buildCandidateMetadata(row, options.eraYear),
       });
     }
   }
@@ -501,6 +513,7 @@ export async function retrieveCandidatesForSeedTracks(
 export async function retrieveSeedMetadata(
   seed: SeedTrackRef,
   ratingViewerId?: string,
+  eraYear?: EraYear,
 ): Promise<CandidateTrackMetadata | null> {
   const row = await recommendationRepository.findTrackRow(seed);
   if (!row) return null;
@@ -509,7 +522,7 @@ export async function retrieveSeedMetadata(
     friendId: seed.friendId,
     simIdentity: null,
     simAudio: null,
-    metadata: buildCandidateMetadata(row),
+    metadata: buildCandidateMetadata(row, eraYear),
   };
   await applyViewerRatings([candidate], ratingViewerId);
   return candidate.metadata;

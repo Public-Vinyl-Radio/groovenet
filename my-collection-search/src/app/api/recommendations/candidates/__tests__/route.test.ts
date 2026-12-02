@@ -312,6 +312,7 @@ describe("/api/recommendations/candidates — ranking breakdown (#1191)", () => 
     expect(retriever.retrieveSeedMetadata).toHaveBeenCalledWith(
       { trackId: "seed", friendId: 1 },
       VIEWER.id,
+      undefined,
     );
     expect(body.ranking).toEqual({
       config: "default",
@@ -362,6 +363,7 @@ describe("/api/recommendations/candidates — ranking breakdown (#1191)", () => 
     expect(retriever.retrieveSeedMetadata).toHaveBeenCalledWith(
       { trackId: "last", friendId: 2 },
       VIEWER.id,
+      undefined,
     );
     expect(body.ranking).toEqual({
       config: "mixable",
@@ -444,6 +446,31 @@ describe("/api/recommendations/candidates — ranking breakdown (#1191)", () => 
     expect(profileRepo.findById).not.toHaveBeenCalled();
     expect(body.ranking.config).toBe("draft");
     expect(body.candidates[2].ranking.score).toBe(2);
+  });
+
+  it("reads the era from the year the body names (#1338)", async () => {
+    await post({ breakdown: true, ranker: "selector", era_year: "original" });
+    expect(retriever.retrieveCandidatesForSeedTracks).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ eraYear: "original" }),
+    );
+    expect(retriever.retrieveSeedMetadata).toHaveBeenCalledWith(
+      { trackId: "last", friendId: 2 },
+      VIEWER.id,
+      "original",
+    );
+  });
+
+  it("leaves the era year to the default when the body names none", async () => {
+    await post({ breakdown: true, ranker: "selector" });
+    expect(retriever.retrieveCandidatesForSeedTracks).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ eraYear: undefined }),
+    );
+  });
+
+  it("rejects an unknown era year", async () => {
+    expect((await post({ breakdown: true, era_year: "remaster" })).status).toBe(400);
   });
 
   it("rejects an invalid inline config", async () => {

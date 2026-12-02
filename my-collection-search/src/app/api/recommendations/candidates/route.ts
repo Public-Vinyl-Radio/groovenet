@@ -184,6 +184,7 @@ export async function POST(request: NextRequest) {
       breakdown,
       ranker,
       ranking_config,
+      era_year,
     } = parsedBody.data;
 
     if (limit_identity < 1 || limit_identity > 1000) {
@@ -228,6 +229,7 @@ export async function POST(request: NextRequest) {
       ivfflatProbes: ivfflat_probes,
       libraryFriendId: libraryFriendId ?? undefined,
       ratingViewerId: viewer.id,
+      eraYear: era_year,
     });
     analytics.track(
       "recommendations_requested",
@@ -247,6 +249,7 @@ export async function POST(request: NextRequest) {
           libraryFriendId: library_friend_id ?? seedTracks[0].friendId,
           config: ranking_config,
           ratingViewerId: viewer.id,
+          eraYear: era_year,
         })
       : result;
     const response = {
