@@ -106,7 +106,12 @@ const queue = {
     window_days: 30,
     items: [queueItem, { ...queueItem, release_id: "456", added_at: null }],
   },
-  backlog: { items: [{ ...queueItem, release_id: "789" }], total: 1, limit: 50, offset: 0 },
+  backlog: {
+    items: [{ ...queueItem, release_id: "789", library_identifier: null }],
+    total: 1,
+    limit: 50,
+    offset: 0,
+  },
 };
 const progress = {
   cleaned: 10,
@@ -573,6 +578,7 @@ describe("records commands", () => {
       await parse("queue", "--group", "backlog");
       expect(api.getRecordCareQueue).toHaveBeenLastCalledWith({ friend_id: 2 });
       expect(logged()).toContain("789");
+      expect(logged()).toContain("No ID");
       expect(logged()).not.toContain("spins");
       await parse("queue", "--group", "new", "--json");
       expect(JSON.parse(raw.join(""))).toEqual(queue.new_arrivals);
