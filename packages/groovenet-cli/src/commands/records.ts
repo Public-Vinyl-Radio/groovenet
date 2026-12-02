@@ -215,6 +215,7 @@ function queueRows(
     for (const item of items.slice(0, limit)) {
       rows.push([
         name,
+        item.library_identifier ?? "No ID",
         item.release_id,
         item.title,
         item.artist,
@@ -327,7 +328,7 @@ export function addRecordsCommands(program: Command): void {
           printJson(opts.group ? result[queueKeys[opts.group]] : result);
           return;
         }
-        table(["Group", "Release", "Album", "Artist", "Copy", "Sleeve", "Note"], groups);
+        table(["Group", "Shelf", "Release", "Album", "Artist", "Copy", "Sleeve", "Note"], groups);
       })(),
     );
 
@@ -364,9 +365,10 @@ export function addRecordsCommands(program: Command): void {
           `Stack ${stack.stack_no} (${result.created ? "pulled" : "already open"}), ${stack.items.length} records:`,
         );
         table(
-          ["#", "Release", "Album", "Artist", "Copy", "Sleeve", "Last cleaned"],
+          ["#", "Shelf", "Release", "Album", "Artist", "Copy", "Sleeve", "Last cleaned"],
           stack.items.map((item) => [
             item.position,
+            item.library_identifier ?? "No ID",
             item.release_id,
             item.album_title ?? "—",
             item.album_artist ?? "—",

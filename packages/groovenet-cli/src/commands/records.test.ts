@@ -53,6 +53,7 @@ const stackItem = {
   album_title: "Album",
   album_artist: "Artist",
   album_thumbnail: null,
+  library_identifier: "LP-182",
   inner_sleeve_type: null,
   last_cleaned_at: null,
 };
@@ -67,7 +68,14 @@ const stack = {
   voided_at: null,
   items: [
     stackItem,
-    { ...stackItem, position: 2, copy_id: 7, album_title: null, album_artist: null },
+    {
+      ...stackItem,
+      position: 2,
+      copy_id: 7,
+      album_title: null,
+      album_artist: null,
+      library_identifier: null,
+    },
   ],
 };
 const mutation = { session: { ...stack, status: "logged" }, actions: [action, action], copies: [] };
@@ -77,6 +85,7 @@ const queueItem = {
   title: "Album",
   artist: "Artist",
   thumbnail: null,
+  library_identifier: "S-013",
   inner_sleeve_type: null,
   added_at: "2026-10-02T00:00:00.000Z",
 };
@@ -97,7 +106,12 @@ const queue = {
     window_days: 30,
     items: [queueItem, { ...queueItem, release_id: "456", added_at: null }],
   },
-  backlog: { items: [{ ...queueItem, release_id: "789" }], total: 1, limit: 50, offset: 0 },
+  backlog: {
+    items: [{ ...queueItem, release_id: "789", library_identifier: null }],
+    total: 1,
+    limit: 50,
+    offset: 0,
+  },
 };
 const progress = {
   cleaned: 10,
@@ -524,6 +538,8 @@ describe("records commands", () => {
       });
       expect(logged()).toContain("Stack 2 (pulled), 2 records:");
       expect(logged()).toContain("groovenet records clean --stack 2");
+      expect(logged()).toContain("LP-182");
+      expect(logged()).toContain("No ID");
       output.length = 0;
       api.pullRecordCareStack.mockResolvedValueOnce({ stack, created: false });
       await parse("stack");
@@ -556,11 +572,13 @@ describe("records commands", () => {
       expect(api.getRecordCareQueue).toHaveBeenCalledWith({ friend_id: 2, limit: 1 });
       expect(logged()).toContain("3 spins, this month");
       expect(logged()).toContain("added 2026-10-02");
+      expect(logged()).toContain("S-013");
       expect(logged()).not.toContain("456");
       output.length = 0;
       await parse("queue", "--group", "backlog");
       expect(api.getRecordCareQueue).toHaveBeenLastCalledWith({ friend_id: 2 });
       expect(logged()).toContain("789");
+      expect(logged()).toContain("No ID");
       expect(logged()).not.toContain("spins");
       await parse("queue", "--group", "new", "--json");
       expect(JSON.parse(raw.join(""))).toEqual(queue.new_arrivals);
