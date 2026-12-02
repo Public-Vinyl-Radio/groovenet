@@ -259,6 +259,7 @@ describe("Commons licences", () => {
     expect(plainText('<a href="x">A&amp;B</a>&nbsp;&quot;C&#39;s&quot; &lt;d&gt;')).toBe(
       `A&B "C's" <d>`,
     );
+    expect(plainText("&amp;lt;b&amp;gt;")).toBe("&lt;b&gt;");
   });
 });
 
