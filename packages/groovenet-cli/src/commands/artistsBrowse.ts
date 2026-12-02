@@ -94,6 +94,23 @@ export function formatArtistShow(page: ArtistPageResponse, topTracks = 10): stri
     );
   if (page.about?.image_url)
     lines.push(`  Image: ${page.about.image_url} (${page.about.image_source})`);
+  const commons = page.about?.image?.source === "commons" ? page.about.image : null;
+  if (commons)
+    lines.push(
+      `  Photo: ${commons.author ?? "unknown author"}, ${commons.license} — ${commons.file_page_url}`,
+    );
+  const wiki = page.about?.wikipedia;
+  if (wiki && !wiki.hidden)
+    lines.push("", wiki.extract, `  From Wikipedia: ${wiki.article_url} (${wiki.license})`);
+  if (page.about?.bandcamp_url) lines.push(`  Bandcamp: ${page.about.bandcamp_url}`);
+  for (const id of page.about?.external_ids ?? []) {
+    if (id.source === "wikipedia") continue;
+    const label = id.source === "wikidata" ? "Wikidata" : "MusicBrainz";
+    lines.push(
+      `  ${label}: ${id.external_id}` +
+        (id.confident ? "" : chalk.gray(` (unconfirmed ${id.match_method}, ${id.confidence})`)),
+    );
+  }
   if (page.genres.length) {
     lines.push(`  Genres: ${page.genres.map((g) => `${g.name} (${g.track_count})`).join(", ")}`);
   }

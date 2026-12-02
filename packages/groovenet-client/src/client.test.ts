@@ -2874,3 +2874,44 @@ describe("artist image and bio", () => {
     });
   });
 });
+
+describe("artist open data (#1333)", () => {
+  const call = (method: string, url: string, data?: unknown) => ({
+    method,
+    url,
+    data,
+    params: undefined,
+  });
+  it("chooses images, hides Wikipedia and switches the setting", async () => {
+    const client = clientReturning({});
+    await client.chooseArtistImage("a/b", "commons");
+    expect(requestMock).toHaveBeenLastCalledWith(
+      call("PUT", "/artists/a%2Fb/image/choice", { choice: "commons" }),
+    );
+    await client.chooseArtistImage("a", null);
+    expect(requestMock).toHaveBeenLastCalledWith(
+      call("PUT", "/artists/a/image/choice", { choice: null }),
+    );
+    await client.updateArtistWikipedia("a", true);
+    expect(requestMock).toHaveBeenLastCalledWith(
+      call("PATCH", "/artists/a/wikipedia", { hidden: true }),
+    );
+    await client.getOpenDataSettings();
+    expect(requestMock).toHaveBeenLastCalledWith(call("GET", "/settings/open-data"));
+    await client.updateOpenDataSettings(false);
+    expect(requestMock).toHaveBeenLastCalledWith(
+      call("PUT", "/settings/open-data", { enabled: false }),
+    );
+  });
+  it("starts a scoped open-data backfill and reads the run", async () => {
+    const client = clientReturning({ run_id: "r" });
+    await client.startArtistContextBackfill();
+    expect(requestMock).toHaveBeenLastCalledWith(call("POST", "/artists/context/backfill", {}));
+    await client.startArtistContextBackfill({ friend_id: 6, limit: 10 });
+    expect(requestMock).toHaveBeenLastCalledWith(
+      call("POST", "/artists/context/backfill", { friend_id: 6, limit: 10 }),
+    );
+    await client.getArtistContextBackfillRun("a/b");
+    expect(requestMock).toHaveBeenLastCalledWith(call("GET", "/artists/context/backfill/a%2Fb"));
+  });
+});

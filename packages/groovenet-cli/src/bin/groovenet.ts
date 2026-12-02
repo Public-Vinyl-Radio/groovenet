@@ -11,6 +11,7 @@ import { addFingerprintLibraryCommand } from "../commands/fingerprintLibrary.js"
 import { addEmbeddingsCommands } from "../commands/embeddings.js";
 import { addSystemCommands } from "../commands/system.js";
 import { addArtistsCommands } from "../commands/artists.js";
+import { addOpenDataCommand } from "../commands/artistsContext.js";
 import { addVinylCommands } from "../commands/vinyl.js";
 import { addSetsCommands } from "../commands/sets.js";
 import { addRecordsCommands } from "../commands/records.js";
@@ -37,6 +38,7 @@ addFilesCommands(program);
 addEmbeddingsCommands(program);
 addSystemCommands(program);
 addArtistsCommands(program);
+addOpenDataCommand(program);
 addVinylCommands(program);
 addSetsCommands(program);
 addRecordsCommands(program);

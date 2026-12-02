@@ -2,6 +2,10 @@ import type {
   ArtistAbout,
   ArtistAboutBackfillRequest,
   ArtistAboutBackfillRun,
+  ArtistContextBackfillRequest,
+  ArtistContextBackfillRun,
+  ArtistImageChoice,
+  OpenDataSettings,
 } from "@groovenet/contracts";
 import type { RankingProfileFile, RankingProfileImportResponse } from "@groovenet/contracts";
 import type {
@@ -502,6 +506,36 @@ export class GroovenetClient {
     return this.request<ArtistAboutBackfillRun>(
       "GET",
       `/artists/about/backfill/${encodeURIComponent(runId)}`,
+    );
+  }
+
+  /** Pick the shown artist image (#1333); null returns to the default order. */
+  async chooseArtistImage(slug: string, choice: ArtistImageChoice | null): Promise<ArtistAbout> {
+    return this.request<ArtistAbout>("PUT", `/artists/${encodeURIComponent(slug)}/image/choice`, {
+      choice,
+    });
+  }
+  async updateArtistWikipedia(slug: string, hidden: boolean): Promise<ArtistAbout> {
+    return this.request<ArtistAbout>("PATCH", `/artists/${encodeURIComponent(slug)}/wikipedia`, {
+      hidden,
+    });
+  }
+  async getOpenDataSettings(): Promise<OpenDataSettings> {
+    return this.request<OpenDataSettings>("GET", "/settings/open-data");
+  }
+  async updateOpenDataSettings(enabled: boolean): Promise<OpenDataSettings> {
+    return this.request<OpenDataSettings>("PUT", "/settings/open-data", { enabled });
+  }
+  /** Opt-in open-data backfill (#1333); the server refuses it while open data is off. */
+  async startArtistContextBackfill(
+    request: ArtistContextBackfillRequest = {},
+  ): Promise<ArtistContextBackfillRun> {
+    return this.request<ArtistContextBackfillRun>("POST", "/artists/context/backfill", request);
+  }
+  async getArtistContextBackfillRun(runId: string): Promise<ArtistContextBackfillRun> {
+    return this.request<ArtistContextBackfillRun>(
+      "GET",
+      `/artists/context/backfill/${encodeURIComponent(runId)}`,
     );
   }
 

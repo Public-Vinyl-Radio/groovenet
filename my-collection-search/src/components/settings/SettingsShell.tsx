@@ -13,6 +13,7 @@ import AiPromptSettingsSection, { AI_METADATA_INTRO } from "./AiPromptSettingsSe
 import AppearanceSettingsSection from "./AppearanceSettingsSection";
 import AppleMusicSettingsSection, { APPLE_MUSIC_INTRO } from "./AppleMusicSettingsSection";
 import IntegrationsSettingsSection, { INTEGRATIONS_INTRO } from "./IntegrationsSettingsSection";
+import OpenDataSettingsSection, { OPEN_DATA_INTRO } from "./OpenDataSettingsSection";
 import LibrariesSettingsSection, {
   AddLibraryButton,
   AddLibraryHeaderButton,
@@ -38,6 +39,7 @@ const SECTION_CONTENT: Record<SettingsSectionId, () => React.ReactNode> = {
   "apple-music": () => <AppleMusicSettingsSection />,
   "ai-metadata": () => <AiPromptSettingsSection />,
   integrations: () => <IntegrationsSettingsSection />,
+  "open-data": () => <OpenDataSettingsSection />,
   about: () => <AboutSection />,
 };
 
@@ -62,6 +64,7 @@ const SECTION_FRAMES: Partial<Record<SettingsSectionId, SectionFrame>> = {
   "apple-music": { intro: APPLE_MUSIC_INTRO },
   "ai-metadata": { intro: AI_METADATA_INTRO },
   integrations: { intro: INTEGRATIONS_INTRO },
+  "open-data": { intro: OPEN_DATA_INTRO },
 };
 
 function SettingsIndexList() {

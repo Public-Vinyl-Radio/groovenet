@@ -1,0 +1,177 @@
+{
+ "entities": {
+  "Q873384": {
+   "type": "item",
+   "id": "Q873384",
+   "claims": {
+    "P434": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P434",
+       "hash": "b3a3d473cb346b5fbe619c125221e7516bb68984",
+       "datavalue": {
+        "value": "9a3bf45c-347d-4630-894d-7cf3e8e0b632",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "id": "q873384$668BDB66-DC4B-4087-B4DD-7103DBB2D4C1",
+      "rank": "normal",
+      "references": [
+       {
+        "hash": "706208b3024200fd0a39ad499808dd0d98d74065",
+        "snaks": {
+         "P248": [
+          {
+           "snaktype": "value",
+           "property": "P248",
+           "hash": "623cc8f0e2f65afe4d66b91962d354a2f3aa9a27",
+           "datavalue": {
+            "value": {
+             "entity-type": "item",
+             "numeric-id": 14005,
+             "id": "Q14005"
+            },
+            "type": "wikibase-entityid"
+           },
+           "datatype": "wikibase-item"
+          }
+         ]
+        },
+        "snaks-order": [
+         "P248"
+        ]
+       }
+      ]
+     }
+    ],
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "hash": "3865d541c12eefafd862088086f8693c3961c02a",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 5741069,
+         "id": "Q5741069"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "id": "q873384$C6EE5F50-0E38-4E3C-9908-2FAF5BDB1BAF",
+      "rank": "normal"
+     }
+    ],
+    "P18": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P18",
+       "hash": "df630379dcacf95b06f587c31f8e75a31351101d",
+       "datavalue": {
+        "value": "Santana (1971).png",
+        "type": "string"
+       },
+       "datatype": "commonsMedia"
+      },
+      "type": "statement",
+      "id": "q873384$3D1F2D01-DF7B-48BC-A597-A5B6BAE2EB68",
+      "rank": "normal"
+     }
+    ],
+    "P1953": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1953",
+       "hash": "9369d7feaf363a292a57926a49fb60f8d1e63d88",
+       "datavalue": {
+        "value": "30724",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "id": "Q873384$1A9C5DD2-3DB1-46A2-9CE4-5F72E4B87E41",
+      "rank": "normal",
+      "references": [
+       {
+        "hash": "52a283e33d973a832042e7069b2368f6722a60b5",
+        "snaks": {
+         "P248": [
+          {
+           "snaktype": "value",
+           "property": "P248",
+           "hash": "623cc8f0e2f65afe4d66b91962d354a2f3aa9a27",
+           "datavalue": {
+            "value": {
+             "entity-type": "item",
+             "numeric-id": 14005,
+             "id": "Q14005"
+            },
+            "type": "wikibase-entityid"
+           },
+           "datatype": "wikibase-item"
+          }
+         ],
+         "P813": [
+          {
+           "snaktype": "value",
+           "property": "P813",
+           "hash": "3d686e673337435d6b22d598efad14a4706689a3",
+           "datavalue": {
+            "value": {
+             "time": "+2015-08-01T00:00:00Z",
+             "timezone": 0,
+             "before": 0,
+             "after": 0,
+             "precision": 11,
+             "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+            },
+            "type": "time"
+           },
+           "datatype": "time"
+          }
+         ]
+        },
+        "snaks-order": [
+         "P248",
+         "P813"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "sitelinks": {
+    "dewiki": {
+     "site": "dewiki",
+     "title": "Santana (Band)",
+     "badges": []
+    },
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Santana (band)",
+     "badges": []
+    },
+    "eswiki": {
+     "site": "eswiki",
+     "title": "Santana (banda)",
+     "badges": []
+    },
+    "ptwiki": {
+     "site": "ptwiki",
+     "title": "Santana (banda)",
+     "badges": []
+    }
+   }
+  }
+ },
+ "success": 1
+}

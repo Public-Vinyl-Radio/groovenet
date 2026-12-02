@@ -64,3 +64,26 @@ export async function uploadArtistImage(slug: string, file: File) {
     { method: "POST", body },
   );
 }
+export async function chooseArtistImage(
+  slug: string,
+  choice: import("@groovenet/contracts").ArtistImageChoice | null,
+) {
+  return http<import("@groovenet/contracts").ArtistAbout>(
+    `/api/artists/${encodeURIComponent(slug)}/image/choice`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ choice }),
+    },
+  );
+}
+export async function updateArtistWikipedia(slug: string, hidden: boolean) {
+  return http<import("@groovenet/contracts").ArtistAbout>(
+    `/api/artists/${encodeURIComponent(slug)}/wikipedia`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hidden }),
+    },
+  );
+}

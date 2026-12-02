@@ -1565,3 +1565,27 @@ mutations invalidate the query (`isAlbumYourCopyKey`). `just your-copy-test` run
   "1959 · this pressing 2024"; track rows and the track page show the original year only.
 - Ranking (`eraBucket`) and embedding text still read the pressing year: that change is gated
   on a blind review (#380).
+
+## Artist context from open sources (#1333)
+
+Wikipedia, Wikidata, MusicBrainz and Commons, opt-in per install
+(`open_data_settings`, off by default; Settings → Open data, `groovenet open-data`).
+
+- **One door out:** `OpenDataHttp` (`openDataHttp.ts`) checks the setting before every
+  request, allows only the open-data hosts over HTTPS, paces each host (MusicBrainz
+  1.1 s), retries 429/503 with Retry-After, and sends the generic `OPEN_DATA_USER_AGENT`.
+  Never call these sites any other way, and never Bandcamp (its Discogs link is shown,
+  `parseDiscogsLinks`).
+- **Rules are pure:** `src/lib/openData/matching.ts`, tested on the recorded payloads in
+  `__tests__/fixtures/`. Discogs `urls` → Wikipedia summary → Wikidata item; confidence
+  1.0 when the item lists the Discogs ID (P1953), 0.3 (not confident) when it lists another,
+  0.9 for a person or group, 0.5 otherwise. A disambiguation page never matches. A name
+  search is never confident (a CHECK enforces it) unless the MusicBrainz artist links back
+  to the Discogs ID. Text and images come only from a confident item.
+- **Storage:** `artist_external_ids`, `artist_wiki_summaries` (`hidden` survives re-fetches),
+  `artist_images` (one row per source: discogs, commons, manual) and
+  `artist_profiles.image_choice` (`resolveArtistImage`: choice, else manual → Discogs → Commons).
+- **Fetching is the backfill only** (`artistContextBackfillService`, `POST
+/api/artists/context/backfill`, `groovenet artists context-backfill`): one run under a
+  Redis lease, scoped and capped, saved per artist, re-matching after
+  `OPEN_DATA_REFETCH_DAYS` (180). Never on a page view. `just artist-open-data-test`.

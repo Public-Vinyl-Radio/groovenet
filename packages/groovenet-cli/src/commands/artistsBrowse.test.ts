@@ -329,3 +329,79 @@ it("shows the artist bio and image URL with independent source labels", () => {
     formatArtistShow(page({ about: { ...about, bio: null, image_url: null } })).join("\n"),
   ).not.toContain("Artist bio");
 });
+it("shows Wikipedia, Commons attribution, Bandcamp and unconfirmed IDs", () => {
+  const about = {
+    bio: null,
+    bio_segments: [],
+    bio_source: null,
+    image_url: "/c.jpg",
+    image_source: "commons" as const,
+    discogs_url: null,
+    fetched_at: null,
+    image: {
+      source: "commons" as const,
+      url: "/c.jpg",
+      author: null,
+      license: "CC BY 2.0",
+      license_url: null,
+      file_page_url: "https://commons.wikimedia.org/wiki/File:X.jpg",
+    },
+    wikipedia: {
+      lang: "en",
+      title: "X",
+      description: null,
+      extract: "X is a band.",
+      article_url: "https://en.wikipedia.org/wiki/X",
+      revision_id: 1,
+      license: "CC BY-SA 4.0",
+      license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
+      hidden: false,
+      fetched_at: null,
+    },
+    bandcamp_url: "https://x.bandcamp.com/",
+    external_ids: [
+      {
+        source: "wikipedia" as const,
+        external_id: "en:X",
+        url: null,
+        match_method: "discogs_link" as const,
+        confidence: 1,
+        confident: true,
+      },
+      {
+        source: "wikidata" as const,
+        external_id: "Q1",
+        url: null,
+        match_method: "discogs_link" as const,
+        confidence: 1,
+        confident: true,
+      },
+      {
+        source: "musicbrainz" as const,
+        external_id: "m",
+        url: null,
+        match_method: "name_search" as const,
+        confidence: 0.3,
+        confident: false,
+      },
+    ],
+  };
+  const text = formatArtistShow(page({ about })).join("\n");
+  expect(text).toContain("Photo: unknown author, CC BY 2.0");
+  expect(text).toContain("From Wikipedia: https://en.wikipedia.org/wiki/X (CC BY-SA 4.0)");
+  expect(text).toContain("Bandcamp: https://x.bandcamp.com/");
+  expect(text).toContain("Wikidata: Q1");
+  expect(text).toContain("unconfirmed name_search, 0.3");
+  expect(text).not.toContain("en:X");
+  const hidden = formatArtistShow(
+    page({
+      about: {
+        ...about,
+        wikipedia: { ...about.wikipedia, hidden: true },
+        image: { ...about.image, author: "A" },
+      },
+    }),
+  ).join("\n");
+  expect(hidden).not.toContain("X is a band.");
+  expect(hidden).toContain("Photo: A,");
+});

@@ -27,10 +27,13 @@ describe("artist profile repository", () => {
       [4, { urls: ["wiki"], members: [{ id: 1 }] }, "Bio", "/image", "found"],
     );
     await repo.saveFetched(4, null, null, null);
-    expect(query).toHaveBeenLastCalledWith(
-      expect.stringContaining("artist_profiles.image_source = 'manual'"),
-      [4, null, null, null, "not_found"],
-    );
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("WHERE $4::text IS NOT NULL"), [
+      4,
+      null,
+      null,
+      null,
+      "not_found",
+    ]);
   });
   it("marks manual bio and image independently", async () => {
     await repo.saveBio(4, "");
@@ -39,9 +42,10 @@ describe("artist profile repository", () => {
       "",
     ]);
     await repo.saveImage(4, "/manual");
-    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("image_source = 'manual'"), [
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("image_choice = 'manual'"), [
       4,
       "/manual",
     ]);
+    expect(query.mock.lastCall?.[0]).toContain("VALUES ($1, 'manual', $2)");
   });
 });

@@ -1,0 +1,49 @@
+{
+ "type": "standard",
+ "title": "Santana (band)",
+ "displaytitle": "<span lang=\"en\" dir=\"ltr\"><span class=\"mw-page-title-main\">Santana (band)</span></span>",
+ "namespace": {
+  "id": 0,
+  "text": ""
+ },
+ "wikibase_item": "Q873384",
+ "titles": {
+  "canonical": "Santana_(band)",
+  "normalized": "Santana (band)",
+  "display": "<span lang=\"en\" dir=\"ltr\"><span class=\"mw-page-title-main\">Santana (band)</span></span>"
+ },
+ "pageid": 5192831,
+ "thumbnail": {
+  "source": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Santana_%281971%29.png/330px-Santana_%281971%29.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+  "width": 330,
+  "height": 229
+ },
+ "originalimage": {
+  "source": "https://upload.wikimedia.org/wikipedia/commons/4/49/Santana_%281971%29.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+  "width": 1198,
+  "height": 830
+ },
+ "lang": "en",
+ "dir": "ltr",
+ "revision": "1380533477",
+ "tid": "4d7613f7-c93c-11f1-a268-e1b782bcff9e",
+ "timestamp": "2026-10-16T08:33:46Z",
+ "description": "American rock band",
+ "description_source": "local",
+ "content_urls": {
+  "desktop": {
+   "page": "https://en.wikipedia.org/wiki/Santana_(band)",
+   "revisions": "https://en.wikipedia.org/wiki/Santana_(band)?action=history",
+   "edit": "https://en.wikipedia.org/wiki/Santana_(band)?action=edit",
+   "talk": "https://en.wikipedia.org/wiki/Talk:Santana_(band)"
+  },
+  "mobile": {
+   "page": "https://en.wikipedia.org/wiki/Santana_(band)",
+   "revisions": "https://en.wikipedia.org/wiki/Special:History/Santana_(band)",
+   "edit": "https://en.wikipedia.org/wiki/Santana_(band)?action=edit",
+   "talk": "https://en.wikipedia.org/wiki/Talk:Santana_(band)"
+  }
+ },
+ "extract": "Santana is an American rock band formed in San Francisco, California, in 1966 by Mexican-American guitarist Carlos Santana. The band has had various recording and performing line-ups in its history, with Santana being the only consistent member. After signing with Columbia Records, the band's appearance at the Woodstock Festival in 1969 increased their profile and they went on to record the critically acclaimed and commercially successful albums Santana (1969), Abraxas (1970) and Santana III (1971). These were recorded by the group's \"classic\" line-up, comprising organist and lead vocalist Gregg Rolie, percussionists José \"Chepito\" Areas and Michael Carabello, drummer Michael Shrieve and bassist David Brown. Hit songs of this period include \"Evil Ways\" (1970), \"Black Magic Woman\" (1970), \"Oye Como Va\" (1971) and the instrumental \"Samba Pa Ti\" (1970).",
+ "extract_html": "<p><b>Santana</b> is an American rock band formed in San Francisco, California, in 1966 by Mexican-American guitarist Carlos Santana. The band has had various recording and performing line-ups in its history, with Santana being the only consistent member. After signing with Columbia Records, the band's appearance at the Woodstock Festival in 1969 increased their profile and they went on to record the critically acclaimed and commercially successful albums <i>Santana</i> (1969), <i>Abraxas</i> (1970) and <i>Santana III</i> (1971). These were recorded by the group's \"classic\" line-up, comprising organist and lead vocalist Gregg Rolie, percussionists José \"Chepito\" Areas and Michael Carabello, drummer Michael Shrieve and bassist David Brown. Hit songs of this period include \"Evil Ways\" (1970), \"Black Magic Woman\" (1970), \"Oye Como Va\" (1971) and the instrumental \"Samba Pa Ti\" (1970).</p>"
+}
