@@ -26,6 +26,7 @@ vi.mock("../artistProfileService", async () => ({
     }
   },
   storeArtistImage: vi.fn(),
+  requireProfileArtist: vi.fn(),
 }));
 import { ArtistContextBackfillService } from "../artistContextBackfillService";
 import { OpenDataDisabledError, type OpenDataHttp } from "../openDataHttp";
