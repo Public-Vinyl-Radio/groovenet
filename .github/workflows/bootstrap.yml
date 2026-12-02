@@ -19,6 +19,8 @@ on:
       - site/package.json
       - site/package-lock.json
       - scripts/check-npm-toolchain.mjs
+      - scripts/bump-npm-toolchain.mjs
+      - scripts/npm-toolchain-pins.mjs
   push:
     branches: [main]
 
