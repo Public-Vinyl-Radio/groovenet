@@ -62,29 +62,41 @@ export function viewOf(results, field) {
   };
 }
 
+/**
+ * #1338's arms, strata and views. #1365 passes its own: arm ids (control
+ * first), stratum names, `{ view: field }` and the two columns' labels.
+ */
+export const DEFAULTS = {
+  arms: [PRESSING, ORIGINAL],
+  strata: STRATA,
+  views: VIEWS,
+  labels: ["A (pressing)", "B (original)"],
+};
+
 /** Per arm and view, the per-seed metrics; `filter` keeps some seeds. */
-export function measure(results, filter = () => true) {
+export function measure(results, filter = () => true, views = VIEWS) {
   const kept = { ...results, seeds: results.seeds.filter(filter) };
   const out = {};
-  for (const [view, field] of Object.entries(VIEWS))
+  for (const [view, field] of Object.entries(views))
     out[view] = perSeedMetrics(viewOf(kept, field));
   return { seeds: kept.seeds.length, perSeed: out, rows: kept.seeds };
 }
 
 /** Means for A and B and the paired tally of B against A, for every metric and view. */
-export function summarise({ seeds, perSeed, rows }) {
+export function summarise({ seeds, perSeed, rows }, [armA, armB] = DEFAULTS.arms) {
   const metrics = {};
+  const views = Object.keys(perSeed);
   for (const m of METRICS)
-    for (const view of m.view ? Object.keys(VIEWS) : ["pressing"]) {
-      const a = perSeed[view][PRESSING];
-      const b = perSeed[view][ORIGINAL];
+    for (const view of m.view ? views : [views[0]]) {
+      const a = perSeed[view][armA];
+      const b = perSeed[view][armB];
       metrics[m.view ? `${m.path}@${view}` : m.path] = {
         a: macro(a, m.path).mean,
         b: macro(b, m.path).mean,
         ...paired(b, a, m.path, m.better),
       };
     }
-  const jac = rows.map((r) => jaccard(r.lists[PRESSING].picks, r.lists[ORIGINAL].picks));
+  const jac = rows.map((r) => jaccard(r.lists[armA].picks, r.lists[armB].picks));
   return {
     seeds,
     identical: rows.filter((r) => r.identical).length,
@@ -93,10 +105,16 @@ export function summarise({ seeds, perSeed, rows }) {
   };
 }
 
-export function report(results) {
-  const overall = summarise(measure(results));
+export function report(results, { arms, strata: names, views } = DEFAULTS) {
+  const overall = summarise(measure(results, undefined, views), arms);
   const strata = Object.fromEntries(
-    STRATA.map((k) => [k, summarise(measure(results, (s) => s.stratum?.kind === k))]),
+    names.map((k) => [
+      k,
+      summarise(
+        measure(results, (s) => s.stratum?.kind === k, views),
+        arms,
+      ),
+    ]),
   );
   return { overall, strata };
 }
@@ -109,16 +127,24 @@ const fmt = (kind, v) =>
       : Number(v).toFixed(Number(kind));
 
 /** The markdown tables: overall, then one row block per stratum. */
-export function renderReport({ overall, strata }) {
-  const lines = [
-    `Seeds ${overall.seeds}, identical lists ${overall.identical}, mean Jaccard A–B ${fmt("2", overall.jaccard)}.`,
-    "",
-    "| Metric | By | A (pressing) | B (original) | B wins–losses (ties) | Sign test p |",
+export function renderReport(
+  { overall, strata },
+  { views = VIEWS, labels = DEFAULTS.labels } = {},
+) {
+  const [la, lb] = labels;
+  const arm = lb.split(" ")[0];
+  const header = [
+    `| Metric | By | ${la} | ${lb} | ${arm} wins–losses (ties) | Sign test p |`,
     "| --- | --- | --- | --- | --- | --- |",
+  ];
+  const lines = [
+    `Seeds ${overall.seeds}, identical lists ${overall.identical}, mean Jaccard A–${arm} ${fmt("2", overall.jaccard)}.`,
+    "",
+    ...header,
   ];
   const rows = (summary) =>
     METRICS.flatMap((m) =>
-      (m.view ? Object.keys(VIEWS) : ["–"]).map((view) => {
+      (m.view ? Object.keys(views) : ["–"]).map((view) => {
         const r = summary.metrics[m.view ? `${m.path}@${view}` : m.path];
         return `| ${m.label} | ${view === "–" ? "–" : `${view} year`} | ${fmt(m.fmt, r.a)} | ${fmt(m.fmt, r.b)} | ${r.wins}–${r.losses} (${r.ties}) | ${fmt("3", r.sign_test_p)} |`;
       }),
@@ -129,8 +155,7 @@ export function renderReport({ overall, strata }) {
       "",
       `**${kind}**: ${summary.seeds} seeds, ${summary.identical} identical, Jaccard ${fmt("2", summary.jaccard)}`,
       "",
-      "| Metric | By | A (pressing) | B (original) | B wins–losses (ties) | Sign test p |",
-      "| --- | --- | --- | --- | --- | --- |",
+      ...header,
       ...rows(summary),
     );
   }

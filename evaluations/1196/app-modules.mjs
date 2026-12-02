@@ -40,11 +40,12 @@ const metrics = await import("@/lib/ranking/orderingMetrics");
 const mix = await import("@/lib/mixCompat");
 const features = await import("@/lib/ranking/features");
 const preScorer = await import("@/lib/recommendation-pre-scorer");
-// #1338: the year an album sorts and filters by, as SQL, for the era-year seeds and metrics.
+// #1338: the year an album sorts and filters by, as SQL, for the era-year seeds and metrics;
+// #1365: the earlier of the original and the track's own year.
 const filterSpec = await import("@/lib/trackFilterSpec");
 
 export const { bpmJumpTotal, keyClashCount, vibeDistanceTotal, orderingMetrics } = metrics;
 export const { parseBpm, camelotOf, describeMix } = mix;
 export const { computeEraBucket, calculateEnergy } = features;
 export const { areErasAdjacent } = preScorer;
-export const { trackYearSql } = filterSpec;
+export const { trackYearSql, trackEarlierYearSql } = filterSpec;

@@ -56,9 +56,9 @@ export const RULE = {
   exclude: ["evaluations/1196/seeds.json", "evaluations/1196/seeds-holdout.json"],
 };
 
-const sha256 = (text) => createHash("sha256").update(text).digest("hex");
-const keyOf = (t) => `${t.friend_id}:${t.track_id}`;
-const byId = (a, b) =>
+export const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+export const keyOf = (t) => `${t.friend_id}:${t.track_id}`;
+export const byId = (a, b) =>
   a.friend_id - b.friend_id || (a.track_id < b.track_id ? -1 : a.track_id > b.track_id ? 1 : 0);
 
 export function shuffled(items, random) {
@@ -91,7 +91,7 @@ export function stratumOf(track) {
 }
 
 /** One track per release: the release's tracks shuffled, the first kept. */
-function onePerRelease(tracks, random) {
+export function onePerRelease(tracks, random) {
   const seen = new Set();
   const out = [];
   for (const t of shuffled(tracks, random)) {
@@ -104,7 +104,7 @@ function onePerRelease(tracks, random) {
 }
 
 /** `n` tracks round-robin over `groupOf`'s groups in sorted order, each group in its given order. */
-function roundRobin(tracks, n, groupOf) {
+export function roundRobin(tracks, n, groupOf) {
   const groups = new Map();
   for (const t of tracks) {
     const g = groupOf(t) ?? "unknown";
@@ -184,19 +184,24 @@ export function canonical(catalogue) {
 
 export const serialize = (seeds) => JSON.stringify(seeds, null, 2) + "\n";
 
-/** Parse the frozen set, refusing one whose bytes don't hash to `expected`. */
-export function verifySeeds(raw, expected = SEEDS_SHA256) {
-  if (expected === null) throw new Error("No frozen #1338 seed set: run seeds.mjs and commit it");
+/**
+ * Parse the frozen set, refusing one whose bytes don't hash to `expected`.
+ * `name` is the rule's name; #1365 reuses this with its own.
+ */
+export function verifySeeds(raw, expected = SEEDS_SHA256, name = "1338-era-year") {
+  const issue = name.split("-")[0];
+  if (expected === null)
+    throw new Error(`No frozen #${issue} seed set: run seeds.mjs and commit it`);
   const actual = sha256(raw);
   if (actual !== expected)
-    throw new Error(`#1338 seeds SHA-256 is ${actual}, expected ${expected}: the set changed`);
+    throw new Error(`#${issue} seeds SHA-256 is ${actual}, expected ${expected}: the set changed`);
   const seeds = JSON.parse(raw);
-  if (seeds?.rule?.name !== "1338-era-year") throw new Error("Not a #1338 seeds file");
+  if (seeds?.rule?.name !== name) throw new Error(`Not a #${issue} seeds file`);
   return seeds;
 }
 
-export function loadSeeds(path = join(HERE, "seeds.json"), expected = SEEDS_SHA256) {
-  return verifySeeds(readFileSync(path, "utf8"), expected);
+export function loadSeeds(path = join(HERE, "seeds.json"), expected = SEEDS_SHA256, name) {
+  return verifySeeds(readFileSync(path, "utf8"), expected, name);
 }
 
 /** Every track key in the files `rule.exclude` names (#1196's seed sets). */
