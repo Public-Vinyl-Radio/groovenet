@@ -11,7 +11,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery, withDbTransaction } from "@/lib/serverDb";
 import { resolveOriginalYear } from "@/lib/discogs/releaseFacts";
 import { parseStoredYear } from "@/lib/albumYear";
-import { albumYearSql, trackOriginalYearSql, trackYearSql } from "@/lib/trackFilterSpec";
+import {
+  albumYearSql,
+  trackEarlierYearSql,
+  trackOriginalYearSql,
+  trackYearSql,
+} from "@/lib/trackFilterSpec";
 import { buildTrackSearchWhere } from "@/server/services/trackSearchWhere";
 import { AlbumApiService } from "@/server/services/albumApiService";
 import { FILL_ORIGINAL_YEAR_SQL } from "../../../../migrations/1796300000000_album-original-year.js";
@@ -271,6 +276,30 @@ describe.skipIf(!enabled)("album original year (Postgres)", () => {
       where.params,
     );
     expect(titles(hits.rows)).toEqual(["Latin Kick", "Time Out"]);
+  });
+
+  dbTest("the era signal's earlier year moves a track only earlier (#1365)", async () => {
+    // Track shapes on the fixture's albums, by (release, own year).
+    const { rows } = await dbQuery<{ name: string; y: number | null }>(
+      `SELECT t.name, ${trackEarlierYearSql("t")} AS y
+         FROM (VALUES ('reissue', 'y1', '2024'), ('earlier track', 'y1', '1950'),
+                      ('compilation', 'y3', '1969'), ('later track', 'y3', '2003'),
+                      ('unknown pressing', 'y5', '0'), ('bad master', 'y4', '1990'),
+                      ('no year', 'y6', '0'), ('no album', 'nope', '1977'))
+              AS v(name, release_id, year)
+         CROSS JOIN LATERAL (SELECT v.name, v.release_id, $1::int AS friend_id, v.year) t`,
+      [owner],
+    );
+    expect(Object.fromEntries(rows.map((r) => [r.name, r.y]))).toEqual({
+      reissue: 1958, // Latin Kick, pressed 2024
+      "earlier track": 1950, // keeps its own earlier year, where trackYearSql gives 1958
+      compilation: 1969, // keeps its own earlier year on a 1974 original
+      "later track": 1974, // a later track year falls back to the album's
+      "unknown pressing": 1944,
+      "bad master": 1990,
+      "no year": null,
+      "no album": 1977,
+    });
   });
 
   dbTest("the year sort can use the library's expression index", async () => {
