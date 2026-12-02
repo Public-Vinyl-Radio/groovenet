@@ -4,8 +4,6 @@ import type { DiscogsArtistPayload } from "@/lib/discogs/artistProfile";
 export type ArtistProfileRow = {
   bio: string | null;
   bio_source: "discogs" | "manual" | null;
-  image_url: string | null;
-  image_source: "discogs" | "manual" | null;
   discogs_payload: DiscogsArtistPayload | null;
   fetched_at: Date | null;
 };
@@ -42,6 +40,7 @@ export class ArtistProfileRepository {
     );
     return rows;
   }
+  /** The Discogs image gets its own slot, so a manual upload never loses it (#1333). */
   async saveFetched(
     id: number,
     payload: DiscogsArtistPayload | null,
@@ -49,14 +48,17 @@ export class ArtistProfileRepository {
     image: string | null,
   ): Promise<void> {
     await dbQuery(
-      `INSERT INTO artist_profiles (artist_id, discogs_payload, bio, bio_source, image_url, image_source, fetched_at, fetch_status)
-      VALUES ($1, $2, $3, 'discogs', $4, 'discogs', now(), $5)
+      `WITH img AS (
+        INSERT INTO artist_images (artist_id, source, url)
+        SELECT $1, 'discogs', $4 WHERE $4::text IS NOT NULL
+        ON CONFLICT (artist_id, source) DO UPDATE SET url = EXCLUDED.url, stored_at = now()
+      )
+      INSERT INTO artist_profiles (artist_id, discogs_payload, bio, bio_source, fetched_at, fetch_status)
+      VALUES ($1, $2, $3, 'discogs', now(), $5)
       ON CONFLICT (artist_id) DO UPDATE SET discogs_payload = EXCLUDED.discogs_payload,
         fetched_at = EXCLUDED.fetched_at, fetch_status = EXCLUDED.fetch_status,
         bio = CASE WHEN artist_profiles.bio_source = 'manual' THEN artist_profiles.bio ELSE EXCLUDED.bio END,
-        bio_source = CASE WHEN artist_profiles.bio_source = 'manual' THEN 'manual' ELSE 'discogs' END,
-        image_url = CASE WHEN artist_profiles.image_source = 'manual' THEN artist_profiles.image_url ELSE EXCLUDED.image_url END,
-        image_source = CASE WHEN artist_profiles.image_source = 'manual' THEN 'manual' ELSE 'discogs' END`,
+        bio_source = CASE WHEN artist_profiles.bio_source = 'manual' THEN 'manual' ELSE 'discogs' END`,
       [id, payload, bio, image, payload ? "found" : "not_found"],
     );
   }
@@ -67,10 +69,15 @@ export class ArtistProfileRepository {
       [id, bio],
     );
   }
+  /** An upload is a choice: it becomes the shown image until another is picked. */
   async saveImage(id: number, url: string): Promise<void> {
     await dbQuery(
-      `INSERT INTO artist_profiles (artist_id, image_url, image_source) VALUES ($1, $2, 'manual')
-      ON CONFLICT (artist_id) DO UPDATE SET image_url = EXCLUDED.image_url, image_source = 'manual'`,
+      `WITH img AS (
+        INSERT INTO artist_images (artist_id, source, url) VALUES ($1, 'manual', $2)
+        ON CONFLICT (artist_id, source) DO UPDATE SET url = EXCLUDED.url, stored_at = now()
+      )
+      INSERT INTO artist_profiles (artist_id, image_choice) VALUES ($1, 'manual')
+      ON CONFLICT (artist_id) DO UPDATE SET image_choice = 'manual'`,
       [id, url],
     );
   }

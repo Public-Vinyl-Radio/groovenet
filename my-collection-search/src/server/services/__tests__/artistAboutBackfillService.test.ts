@@ -74,7 +74,7 @@ describe("artist backfill", () => {
     expect(m.saveFetched).toHaveBeenCalledWith(1, null, null, null);
     expect(final()).toMatchObject({ fetched: 1, with_bio: 0 });
   });
-  it("downloads selected image locally and preserves existing manual image without a download", async () => {
+  it("downloads the Discogs image even beside a manual one, into its own slot", async () => {
     m.fetchArtist.mockResolvedValue({
       images: [{ type: "primary", uri: "https://i.discogs.com/x" }],
     });
@@ -84,9 +84,10 @@ describe("artist backfill", () => {
     expect(m.storeImage).toHaveBeenCalledWith(Buffer.from("bytes"));
     expect(final().with_image).toBe(1);
     fetch.mockClear();
-    m.getProfile.mockResolvedValue({ image_source: "manual" });
+    fetch.mockResolvedValue(new Response("bytes"));
+    m.getProfile.mockResolvedValue({ image_choice: "manual" });
     await service().execute(initial, [candidate]);
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
   it.each([
     new Response("", { status: 500 }),

@@ -657,3 +657,32 @@ Discogs images do not provide a per-image author or licence in the artist API;
 the page links to the artist and Discogs image terms. The profile text is CC0.
 This application uses Discogs’ API but is not affiliated with, sponsored or
 endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.
+
+### Artist context from open sources (#1333)
+
+Off by default. An owner turns it on in **Settings → Open data** or with
+`groovenet open-data on` (`groovenet open-data` shows the setting and the sites it
+contacts; `off` stops every request). Then:
+
+```sh
+groovenet artists context-backfill --friend-id 6 --limit 10   # bounded smoke run
+groovenet artists context-backfill --friend-id 6              # the rest of that library
+```
+
+The job matches each artist through the Wikipedia link Discogs already lists:
+article → Wikidata item → Commons photo (P18) and MusicBrainz ID (P434). A
+MusicBrainz name search is the fallback, trusted only when that MusicBrainz
+artist links back to the same Discogs artist; otherwise it is stored as an
+unconfirmed hint and nothing is shown from it. Text and photos come only from a
+confident match. Wikipedia text keeps its article, revision and CC BY-SA 4.0
+licence; Commons photos keep author, licence and file page, and files whose
+licence needs more than attribution (non-free, NC, ND, GFDL-only, none) are
+skipped. Photos are stored locally beside the covers, so the **album covers**
+backup option includes them.
+
+Runs are resumable and rate limited (MusicBrainz once a second), send a generic
+`Groovenet/<version>` User-Agent, and are refused while open data is off. An
+artist is matched again 180 days after its last match. On the artist page,
+**Edit artist** picks the image (Discogs, Commons, your upload, automatic or
+none) and hides the Wikipedia summary; both survive re-fetches. Bandcamp is a
+link only: it is never contacted.

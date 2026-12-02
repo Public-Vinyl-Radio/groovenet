@@ -8,6 +8,7 @@ import {
 import { hasDiscogsToken, getArtistDetails } from "./discogsApiClient";
 import { isArtistPlaceholder, parseArtistProfile } from "@/lib/discogs/artistProfile";
 import { ArtistProfileError, storeArtistImage } from "./artistProfileService";
+import { readLimited } from "./openDataHttp";
 
 const LOCK = "artistabout:lock";
 const key = (id: string) => `artistabout:run:${id}`;
@@ -89,31 +90,14 @@ export class ArtistAboutBackfillService {
           const payload = await this.deps.fetchArtist(artist.discogs_artist_id);
           const parsed = parseArtistProfile(payload ?? {});
           let image: string | null = null;
-          const current = await artistProfileRepository.get(artist.id);
-          if (parsed.image && current?.image_source !== "manual") {
+          // Stored even beside a manual image, so the page can offer both (#1333).
+          if (parsed.image) {
             const response = await fetch(parsed.image, {
               redirect: "error",
               signal: AbortSignal.timeout(15000),
             });
             if (!response.ok) throw new Error(`Artist image HTTP ${response.status}`);
-            if (Number(response.headers.get("content-length")) > 5 * 1024 * 1024)
-              throw new Error("Artist image exceeds 5MB");
-            const reader = response.body?.getReader();
-            if (!reader) throw new Error("Empty artist image response");
-            const chunks: Uint8Array[] = [];
-            let length = 0;
-            try {
-              for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                length += value.length;
-                if (length > 5 * 1024 * 1024) throw new Error("Artist image exceeds 5MB");
-                chunks.push(value);
-              }
-            } finally {
-              await reader.cancel();
-            }
-            image = await this.deps.storeImage(Buffer.concat(chunks));
+            image = await this.deps.storeImage(await readLimited(response, 5 * 1024 * 1024));
           }
           await artistProfileRepository.saveFetched(artist.id, payload, parsed.bio, image);
           run.fetched++;

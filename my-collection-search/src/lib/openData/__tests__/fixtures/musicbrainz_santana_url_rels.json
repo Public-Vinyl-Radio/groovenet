@@ -1,0 +1,99 @@
+{
+ "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+ "type": "Group",
+ "life-span": {
+  "end": null,
+  "begin": "1966",
+  "ended": false
+ },
+ "country": "US",
+ "disambiguation": "US Latin, blues, & rock band",
+ "gender-id": null,
+ "begin-area": {
+  "id": "83f22bb6-4631-443c-bace-9fae8540362a",
+  "type-id": null,
+  "type": null,
+  "sort-name": "San Francisco",
+  "disambiguation": "",
+  "name": "San Francisco"
+ },
+ "id": "9a3bf45c-347d-4630-894d-7cf3e8e0b632",
+ "end-area": null,
+ "area": {
+  "name": "United States",
+  "disambiguation": "",
+  "sort-name": "United States",
+  "iso-3166-1-codes": [
+   "US"
+  ],
+  "type": null,
+  "type-id": null,
+  "id": "489ce91b-6658-3307-9877-795b68554c98"
+ },
+ "ipis": [
+  "00463582635"
+ ],
+ "gender": null,
+ "name": "Santana",
+ "sort-name": "Santana",
+ "relations": [
+  {
+   "end": null,
+   "source-credit": "",
+   "begin": null,
+   "attributes": [],
+   "ended": false,
+   "target-type": "url",
+   "attribute-ids": {},
+   "url": {
+    "resource": "https://www.allmusic.com/artist/mn0000295756",
+    "id": "bf3ef223-19a9-4745-ba13-ce2a6d67c76f"
+   },
+   "direction": "forward",
+   "type": "allmusic",
+   "attribute-values": {},
+   "type-id": "6b3e3c85-0002-4f34-aca6-80ace0d7e846",
+   "target-credit": ""
+  },
+  {
+   "begin": null,
+   "attributes": [],
+   "ended": false,
+   "target-type": "url",
+   "attribute-ids": {},
+   "end": null,
+   "source-credit": "",
+   "target-credit": "",
+   "direction": "forward",
+   "url": {
+    "resource": "https://www.discogs.com/artist/30724",
+    "id": "67736b66-7395-413a-882e-d24d9c9cd44d"
+   },
+   "attribute-values": {},
+   "type": "discogs",
+   "type-id": "04a5b104-a4c2-4bac-99a1-7b837c37d9e4"
+  },
+  {
+   "attribute-ids": {},
+   "ended": false,
+   "target-type": "url",
+   "attributes": [],
+   "begin": null,
+   "source-credit": "",
+   "end": null,
+   "target-credit": "",
+   "type-id": "689870a4-a1e4-4912-b17f-7b2664215698",
+   "attribute-values": {},
+   "type": "wikidata",
+   "url": {
+    "resource": "https://www.wikidata.org/wiki/Q873384",
+    "id": "a566811b-71a3-4d8b-898f-3e79a787fbbd"
+   },
+   "direction": "forward"
+  }
+ ],
+ "isnis": [
+  "0000000123311694",
+  "0000000123319223"
+ ]
+}

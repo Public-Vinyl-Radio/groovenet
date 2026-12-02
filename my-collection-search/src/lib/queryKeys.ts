@@ -20,6 +20,7 @@ export const queryKeys = {
   homeRoot: () => ["home"] as const,
   recentAlbums: (friendId?: number) => ["albums", "recent", friendId ?? null] as const,
   integrations: () => ["settings", "integrations"] as const,
+  openData: () => ["settings", "open-data"] as const,
   appearance: () => ["settings", "appearance"] as const,
   defaultLibrary: () => ["settings", "default-library"] as const,
   aiPromptSettings: (friend_id?: number) => ["settings", "ai-prompt", friend_id ?? null] as const,

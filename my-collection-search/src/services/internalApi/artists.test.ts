@@ -68,3 +68,21 @@ describe("artist edits", () => {
     });
   });
 });
+
+describe("artist open-data edits", () => {
+  it("chooses an image and hides the Wikipedia summary", async () => {
+    const { chooseArtistImage, updateArtistWikipedia } = await import("./artists");
+    await chooseArtistImage("a/b", "commons");
+    expect(httpMock).toHaveBeenLastCalledWith("/api/artists/a%2Fb/image/choice", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: '{"choice":"commons"}',
+    });
+    await updateArtistWikipedia("a", true);
+    expect(httpMock).toHaveBeenLastCalledWith("/api/artists/a/wikipedia", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: '{"hidden":true}',
+    });
+  });
+});

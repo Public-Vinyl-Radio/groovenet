@@ -550,4 +550,11 @@ export type {
   ArtistBioUpdate,
   ArtistAboutBackfillRequest,
   ArtistAboutBackfillRun,
+  ArtistContextBackfillRequest,
+  ArtistContextBackfillRun,
+  ArtistImage,
+  ArtistImageChoice,
+  ArtistWikipedia,
+  ArtistExternalId,
+  OpenDataSettings,
 } from "@groovenet/contracts";

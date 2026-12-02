@@ -1,0 +1,39 @@
+{
+ "type": "disambiguation",
+ "title": "Santana",
+ "displaytitle": "<span lang=\"en\" dir=\"ltr\"><span class=\"mw-page-title-main\">Santana</span></span>",
+ "namespace": {
+  "id": 0,
+  "text": ""
+ },
+ "wikibase_item": "Q223986",
+ "titles": {
+  "canonical": "Santana",
+  "normalized": "Santana",
+  "display": "<span lang=\"en\" dir=\"ltr\"><span class=\"mw-page-title-main\">Santana</span></span>"
+ },
+ "pageid": 1576191,
+ "lang": "en",
+ "dir": "ltr",
+ "revision": "1380438013",
+ "tid": "419c382c-c8c7-11f1-8c80-acba7e3af237",
+ "timestamp": "2026-10-15T18:35:55Z",
+ "description": "Topics referred to by the same term",
+ "description_source": "local",
+ "content_urls": {
+  "desktop": {
+   "page": "https://en.wikipedia.org/wiki/Santana",
+   "revisions": "https://en.wikipedia.org/wiki/Santana?action=history",
+   "edit": "https://en.wikipedia.org/wiki/Santana?action=edit",
+   "talk": "https://en.wikipedia.org/wiki/Talk:Santana"
+  },
+  "mobile": {
+   "page": "https://en.wikipedia.org/wiki/Santana",
+   "revisions": "https://en.wikipedia.org/wiki/Special:History/Santana",
+   "edit": "https://en.wikipedia.org/wiki/Santana?action=edit",
+   "talk": "https://en.wikipedia.org/wiki/Talk:Santana"
+  }
+ },
+ "extract": "Santana may refer to:",
+ "extract_html": "<p><b>Santana</b> may refer to:</p>"
+}

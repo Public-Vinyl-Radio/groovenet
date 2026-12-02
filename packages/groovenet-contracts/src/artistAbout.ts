@@ -1,15 +1,31 @@
 import { z } from "zod";
 import { albumNoteSegmentSchema } from "./albumAbout.js";
+import {
+  artistExternalIdSchema,
+  artistImageChoiceSchema,
+  artistImageSchema,
+  artistImageSourceSchema,
+  artistWikipediaSchema,
+} from "./openData.js";
 
 const source = z.enum(["discogs", "manual"]).nullable();
 export const artistAboutSchema = z.object({
   bio: z.string().nullable(),
   bio_segments: z.array(albumNoteSegmentSchema),
   bio_source: source,
+  /** The image shown: the picked source, else manual, Discogs, Commons. */
   image_url: z.string().nullable(),
-  image_source: source,
+  image_source: artistImageSourceSchema.nullable(),
   discogs_url: z.string().nullable(),
   fetched_at: z.string().nullable(),
+  /** Open sources (#1333); empty until an open-data backfill has run. */
+  image: artistImageSchema.nullable().optional(),
+  images: z.array(artistImageSchema).optional(),
+  image_choice: artistImageChoiceSchema.nullable().optional(),
+  wikipedia: artistWikipediaSchema.nullable().optional(),
+  external_ids: z.array(artistExternalIdSchema).optional(),
+  /** Link only: the Bandcamp URL Discogs lists. Nothing is fetched from Bandcamp. */
+  bandcamp_url: z.string().nullable().optional(),
 });
 export const artistBioUpdateSchema = z.object({ bio: z.string().trim().max(20000) }).strict();
 export const artistAboutBackfillRequestSchema = z

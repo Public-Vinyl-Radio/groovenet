@@ -213,3 +213,19 @@ export async function fetchIntegrationStatus(): Promise<IntegrationStatus> {
     cache: "no-store",
   });
 }
+
+/** Open-data sources for artist context (#1333): off by default, owner switches them. */
+export async function fetchOpenDataSettings(): Promise<
+  import("@groovenet/contracts").OpenDataSettings
+> {
+  return http("/api/settings/open-data");
+}
+export async function updateOpenDataSettings(
+  enabled: boolean,
+): Promise<import("@groovenet/contracts").OpenDataSettings> {
+  return http("/api/settings/open-data", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+}

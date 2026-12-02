@@ -1,4 +1,5 @@
 import { addArtistAboutCommands } from "./artistsAbout.js";
+import { addArtistContextCommands } from "./artistsContext.js";
 import { addArtistsBrowseCommands } from "./artistsBrowse.js";
 import { addArtistsReviewCommand } from "./artistsReview.js";
 import { Command } from "commander";
@@ -94,6 +95,7 @@ export function addArtistsCommands(program: Command): void {
 
   addArtistsBrowseCommands(artists);
   addArtistAboutCommands(artists);
+  addArtistContextCommands(artists);
   addArtistsReviewCommand(artists);
 
   artists

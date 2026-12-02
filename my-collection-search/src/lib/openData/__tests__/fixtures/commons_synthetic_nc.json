@@ -1,0 +1,54 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 27084877,
+    "ns": 6,
+    "title": "File:Santana (1971).png",
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/4/49/Santana_%281971%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "thumbwidth": 1200,
+      "thumbheight": 831,
+      "thumbattribs": {
+       "src": "https://upload.wikimedia.org/wikipedia/commons/4/49/Santana_%281971%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+       "decoding": "async",
+       "loading": "lazy",
+       "width": 1200,
+       "height": 831
+      },
+      "url": "https://upload.wikimedia.org/wikipedia/commons/4/49/Santana_%281971%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Santana_(1971).png",
+      "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/27084877",
+      "extmetadata": {
+       "Credit": {
+        "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://books.google.com.br/books?id=SQ8EAAAAMBAJ&amp;lpg=PA1&amp;hl=pt-BR&amp;pg=RA1-PA16-IA10#v=onepage&amp;q&amp;f=false\"><i>Billboard</i>, page 16, 25 December 1971</a>",
+        "source": "commons-desc-page"
+       },
+       "Artist": {
+        "value": "Columbia Records",
+        "source": "commons-desc-page"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-NC-SA 2.0",
+        "source": "commons-desc-page"
+       },
+       "AttributionRequired": {
+        "value": "false",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "License": {
+        "value": "cc-by-nc-sa-2.0",
+        "source": "commons-desc-page"
+       }
+      },
+      "mime": "image/png"
+     }
+    ]
+   }
+  ]
+ }
+}

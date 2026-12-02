@@ -205,7 +205,7 @@ is failing.
   throwaway containers (`just migrate-test`, `just redis-test`,
   `just fingerprint-test`, `just ingest-test`, `just debug-reads-test`,
   `just spin-sessions-test`, `just play-detections-test`,
-  `just record-care-test`, `just embedding-versions-test`, `just backfill-test`,
+  `just record-care-test`, `just embedding-versions-test`, `just artist-open-data-test`, `just backfill-test`,
   `just ranking-profiles-test`, `just discogs-imports-test`, `just track-ratings-test`, `just playlist-owners-test`,
   `just album-facts-test`, `just album-years-test`). Use them when bumping
   dependencies, and when the SQL is something a mocked driver would accept but a

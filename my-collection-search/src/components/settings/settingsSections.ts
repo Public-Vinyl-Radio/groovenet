@@ -11,6 +11,7 @@ export const settingsSectionIds = [
   "apple-music",
   "ai-metadata",
   "integrations",
+  "open-data",
   "about",
 ] as const;
 
@@ -42,6 +43,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { id: "apple-music", label: "Apple Music" },
       { id: "ai-metadata", label: "AI metadata" },
       { id: "integrations", label: "Integrations" },
+      { id: "open-data", label: "Open data" },
     ],
   },
   { label: "About", sections: [{ id: "about", label: "About GrooveNet" }] },

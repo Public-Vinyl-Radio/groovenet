@@ -21,7 +21,7 @@ describe("settings sections", () => {
     ).toEqual([
       ["You", ["Appearance", "Profiles", "API tokens"]],
       ["Library", ["Libraries", "Ranking"]],
-      ["Services", ["Apple Music", "AI metadata", "Integrations"]],
+      ["Services", ["Apple Music", "AI metadata", "Integrations", "Open data"]],
       ["About", ["About GrooveNet"]],
     ]);
   });

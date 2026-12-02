@@ -83,3 +83,17 @@ describe("integration status", () => {
     });
   });
 });
+
+describe("open data settings", () => {
+  it("reads and switches the setting", async () => {
+    const { fetchOpenDataSettings, updateOpenDataSettings } = await import("./settings");
+    await fetchOpenDataSettings();
+    expect(httpMock).toHaveBeenLastCalledWith("/api/settings/open-data");
+    await updateOpenDataSettings(true);
+    expect(httpMock).toHaveBeenLastCalledWith("/api/settings/open-data", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: '{"enabled":true}',
+    });
+  });
+});

@@ -57,11 +57,8 @@ describe.skipIf(!enabled)("Artist profiles (Postgres)", () => {
   it("preserves a manual bio (including intentional clearing) and image through later fetches", async () => {
     await repo.saveBio(id, "Edited by owner");
     await repo.saveFetched(id, partial, "Fetched again", "/discogs");
-    expect(await repo.get(id)).toMatchObject({
-      bio: "Edited by owner",
-      image_url: "/discogs",
-      bio_source: "manual",
-    });
+    expect(await repo.get(id)).toMatchObject({ bio: "Edited by owner", bio_source: "manual" });
+    expect((await getArtistAbout(id, "99001066", friend))?.image_url).toBe("/discogs");
     await repo.saveImage(id, "/manual");
     await repo.saveBio(id, "");
     await repo.saveFetched(id, partial, "Fetched again", "/discogs");
@@ -70,6 +67,14 @@ describe.skipIf(!enabled)("Artist profiles (Postgres)", () => {
       bio_source: "manual",
       image_url: "/manual",
       image_source: "manual",
+      image_choice: "manual",
     });
+    // The Discogs image keeps its own slot beside the upload (#1333).
+    expect(
+      (await getArtistAbout(id, "99001066", friend))?.images?.map((i) => [i.source, i.url]),
+    ).toEqual([
+      ["manual", "/manual"],
+      ["discogs", "/discogs"],
+    ]);
   });
 });

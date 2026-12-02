@@ -42,6 +42,7 @@ import { playerContracts } from "./players";
 import { rankingProfileContracts } from "./rankingProfiles";
 import { discogsImportContracts } from "./discogsImports";
 import { artistAboutContracts } from "./artistAbout";
+import { openDataContracts } from "./openData";
 import { albumAboutContracts } from "./albumAbout";
 import { albumYourCopyContracts } from "./albumYourCopy";
 import {
@@ -3976,6 +3977,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
   ...albumAboutContracts,
   ...albumYourCopyContracts,
   ...artistAboutContracts,
+  ...openDataContracts,
   ...genreMutationContracts,
   ...genreReconciliationContracts,
   {

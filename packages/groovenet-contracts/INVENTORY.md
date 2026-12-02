@@ -281,3 +281,9 @@ is closed; #606 owns them (its album half is migrated).
 | POST | `/api/artists/{slug}/image` | artists | contracts | Multipart upload; shared JSON response (#1066). |
 | POST | `/api/artists/about/backfill` | artists | contracts | Scoped, missing-only Discogs backfill (#1066). |
 | GET | `/api/artists/about/backfill/{runId}` | artists | contracts | Run counters (#1066). |
+| PUT | `/api/artists/{slug}/image/choice` | artists | contracts | Pick the shown image: Discogs, Commons, manual or none (#1333). |
+| PATCH | `/api/artists/{slug}/wikipedia` | artists | contracts | Hide or show the Wikipedia summary; kept across re-fetches (#1333). |
+| POST | `/api/artists/context/backfill` | artists | contracts | Opt-in open-data backfill: Wikipedia, Wikidata, MusicBrainz, Commons (#1333). |
+| GET | `/api/artists/context/backfill/{runId}` | artists | contracts | Run counters (#1333). |
+| GET | `/api/settings/open-data` | settings | contracts | Whether open sources may be contacted, and which sites (#1333). |
+| PUT | `/api/settings/open-data` | settings | contracts | Owner only; off by default (#1333). |
