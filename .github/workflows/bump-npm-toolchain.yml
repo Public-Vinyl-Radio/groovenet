@@ -1,0 +1,125 @@
+name: bump-npm-toolchain
+
+# Keeps the exact npm pin current (#1288). Dependabot cannot: it bumps
+# dependencies, not `engines`, mise tools or Dockerfile ARGs. The newest npm in
+# the pin's current major that is at least 14 days old is applied by
+# scripts/bump-npm-toolchain.mjs and proposed as one PR. Majors stay manual.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Bump to this exact X.Y.Z instead of the newest eligible release (same major only)
+        type: string
+        required: false
+
+# The workflow token only reads; every write uses the GitHub App token below,
+# because PRs opened with GITHUB_TOKEN do not trigger CI.
+permissions:
+  contents: read
+
+concurrency:
+  group: bump-npm-toolchain
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BRANCH: ci/npm-toolchain-bump
+      # Matches bootstrap.yml: this is what makes mise write mise.lock.
+      MISE_LOCKFILE: "true"
+    steps:
+      - name: Require the GitHub App secrets
+        env:
+          APP_ID: ${{ secrets.NPM_BUMP_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.NPM_BUMP_APP_PRIVATE_KEY }}
+        run: |
+          missing=""
+          [[ -n "$APP_ID" ]] || missing="$missing NPM_BUMP_APP_ID"
+          [[ -n "$APP_PRIVATE_KEY" ]] || missing="$missing NPM_BUMP_APP_PRIVATE_KEY"
+          if [[ -n "$missing" ]]; then
+            echo "::error title=npm toolchain bump is not configured::Missing repository secret(s):$missing. Create a GitHub App with Contents and Pull requests write access, install it on this repository, and add its ID and private key as those secrets. See the pull request that added this workflow (#1288)."
+            exit 1
+          fi
+
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.NPM_BUMP_APP_ID }}
+          private-key: ${{ secrets.NPM_BUMP_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+
+      # Installs the pinned node and npm, and the mise `mise lock` runs under.
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          version: 2026.10.23
+
+      - name: Pick the version
+        id: pick
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          if [[ -n "$REQUESTED" ]]; then
+            version="$REQUESTED"
+          else
+            version=$(mise exec -- node scripts/bump-npm-toolchain.mjs --select)
+          fi
+          current=$(mise exec -- node -p "require('./package.json').engines.npm")
+          if [[ -z "$version" || "$version" == "$current" ]]; then
+            echo "npm $current is already the newest eligible release; nothing to do."
+            echo "version=" >> "$GITHUB_OUTPUT"
+          else
+            echo "npm $current -> $version"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bump every pin and refresh mise.lock
+        if: steps.pick.outputs.version != ''
+        env:
+          VERSION: ${{ steps.pick.outputs.version }}
+        run: mise exec -- node scripts/bump-npm-toolchain.mjs "$VERSION"
+
+      - name: Open or update the pull request
+        if: steps.pick.outputs.version != ''
+        env:
+          VERSION: ${{ steps.pick.outputs.version }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          title="build(deps): bump npm toolchain to $VERSION"
+          git config user.name "groovenet-npm-bump[bot]"
+          git config user.email "groovenet-npm-bump[bot]@users.noreply.github.com"
+          git switch --force-create "$BRANCH"
+          git add -A
+          git commit -m "$title" -m "Automated by .github/workflows/bump-npm-toolchain.yml (#1288)."
+
+          # An identical tree needs no push, so an unchanged week does not retrigger CI.
+          git fetch origin "$BRANCH" 2>/dev/null || true
+          if git rev-parse --verify --quiet "origin/$BRANCH" >/dev/null &&
+             git diff --quiet "origin/$BRANCH" HEAD; then
+            echo "$BRANCH already carries npm $VERSION."
+          else
+            git push --force origin "$BRANCH"
+          fi
+
+          number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [[ -n "$number" ]]; then
+            gh pr edit "$number" --title "$title"
+            echo "Updated #$number."
+          else
+            body="Bumps the pinned npm toolchain to $VERSION, the newest release in the current major that is at least 14 days old. Rewrites every pin and refreshes \`mise.lock\` with \`scripts/bump-npm-toolchain.mjs\`; \`scripts/check-npm-toolchain.mjs\` verifies all of them.
+
+          Opened by \`.github/workflows/bump-npm-toolchain.yml\` (#1288)."
+            gh pr create --head "$BRANCH" --base "$BASE" \
+              --title "$title" --body "$body" \
+              --label dependencies --label javascript
+          fi

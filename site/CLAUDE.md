@@ -196,7 +196,7 @@ just site-tui-screenshots --calibrate  # check the cell grid (font, size) agains
 Netlify skips unchanged content via `scripts/netlify-ignore.sh` (hooks always build); watched paths mirror `.github/scripts/ci-changes.mjs` and are checked by `npm test`.
 
 - Netlify's base directory must be `site/`; `netlify.toml` here holds the build
-  command, `publish = "dist"`, Node 22 with npm 12.0.1 (`engines.npm`), the security headers and an `ignore`
+  command, `publish = "dist"`, Node 22 with the npm pinned in `engines.npm`, the security headers and an `ignore`
   command, so commits touching only the app don't rebuild the site.
 - CI (`site` job in `test.yml`) runs `npm ci` and the build for changes under
   `site/`, `docs/` and `CHANGELOG.md`. There's no Codecov hook.

@@ -287,6 +287,8 @@ jobs:
         run: >-
           node --test --experimental-test-coverage
           --test-coverage-include=scripts/check-npm-toolchain.mjs
+          --test-coverage-include=scripts/bump-npm-toolchain.mjs
+          --test-coverage-include=scripts/npm-toolchain-pins.mjs
           --test-reporter=spec --test-reporter=lcov
           --test-reporter-destination=stdout
           --test-reporter-destination=packages/groovenet-client/coverage/npm-toolchain.lcov

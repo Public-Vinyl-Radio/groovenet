@@ -10,6 +10,8 @@ Follow the [development setup guide](https://groovenet.publicvinylradio.com/docs
 
 The repository pins Node and npm in `.mise.toml` and package manifests. Use `mise` to select the versions, then install dependencies with `npm ci`. Keep lockfiles committed and up to date; dependency changes should leave a clean `npm ci` install.
 
+The npm version is pinned exactly in eight places (`package.json`, `my-collection-search/package.json` and `site/package.json` `engines.npm`, `.mise.toml` and `mise.lock`, `.github/docker/ci-base.Dockerfile`, `site/netlify.toml` and the build example in `.github/docker/README.md`). Don't edit them by hand: `node scripts/bump-npm-toolchain.mjs X.Y.Z` rewrites all of them and refreshes `mise.lock`, and `scripts/check-npm-toolchain.mjs` fails if any one disagrees. The weekly `bump-npm-toolchain` workflow does this automatically for the newest npm in the current major that is at least 14 days old; a new major needs `--major` and a person.
+
 ## Before opening a pull request
 
 - Use a Conventional Commit title, such as `fix: correct playlist ordering`. Release-please reads the PR title when preparing releases.
