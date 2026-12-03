@@ -66,6 +66,9 @@ const shown = (role: string) => trigger(role).textContent;
 const pick = async (user: UserEvent, role: string, name: string) => {
   await user.click(trigger(role));
   await user.click(await screen.findByRole("option", { name }));
+  // Ark hands focus back to the trigger once the list has closed; a test that
+  // focuses a field before then has the focus taken from it mid-keystroke.
+  await waitFor(() => expect(screen.queryByRole("option", { name })).toBeNull());
 };
 const scope = (container: HTMLElement, title: string) =>
   container.querySelector(`section[aria-label="${title}"] [data-scope]`)?.textContent;
