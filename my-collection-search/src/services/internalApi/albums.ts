@@ -15,7 +15,7 @@ import {
 import type { CreateAlbumRequest, UpdateAlbumWithTracksParams } from "@/types/albumMetadata";
 import type { Album, Track } from "@/types/track";
 import { http } from "@/services/http";
-import type { AlbumAbout, AlbumYourCopy } from "@groovenet/contracts";
+import type { AlbumAbout, AlbumContext, AlbumYourCopy } from "@groovenet/contracts";
 
 export type AlbumDiscogsRawResponse = z.infer<typeof albumDiscogsRawResponseSchema>;
 export type AlbumPlayableStructureResponse = z.infer<typeof albumPlayableStructureResponseSchema>;
@@ -143,6 +143,30 @@ export async function getAlbumAbout(releaseId: string, friendId: number): Promis
   return await http<AlbumAbout>(
     `/api/albums/${encodeURIComponent(releaseId)}/about?friend_id=${friendId}`,
     { method: "GET" },
+  );
+}
+
+/** Album context from open sources (#1371): what the backfill stored; never fetches outside. */
+export async function getAlbumContext(releaseId: string, friendId: number): Promise<AlbumContext> {
+  return await http<AlbumContext>(
+    `/api/albums/${encodeURIComponent(releaseId)}/context?friend_id=${friendId}`,
+    { method: "GET" },
+  );
+}
+
+/** Hide or show the album's Wikipedia summary for every library (owner only). */
+export async function updateAlbumWikipedia(
+  releaseId: string,
+  friendId: number,
+  hidden: boolean,
+): Promise<AlbumContext> {
+  return await http<AlbumContext>(
+    `/api/albums/${encodeURIComponent(releaseId)}/wikipedia?friend_id=${friendId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hidden }),
+    },
   );
 }
 

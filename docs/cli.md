@@ -686,3 +686,31 @@ artist is matched again 180 days after its last match. On the artist page,
 **Edit artist** picks the image (Discogs, Commons, your upload, automatic or
 none) and hides the Wikipedia summary; both survive re-fetches. Bandcamp is a
 link only: it is never contacted.
+
+### Album context from open sources (#1371)
+
+Uses the same **Settings → Open data** switch. Albums are matched through their
+artists, so run the artist backfill first:
+
+```sh
+groovenet artists context-backfill --friend-id 6
+groovenet albums context-backfill --friend-id 6 --limit 10   # bounded smoke run
+groovenet albums context-backfill --friend-id 6              # the rest; rerun to resume
+groovenet albums context 1065960                             # what is stored, hints marked
+groovenet albums context-backfill --album 1065960            # match one album again now
+```
+
+For each album whose artist has a confident Wikidata match, the job reads that
+artist's discography from Wikidata and takes the item that lists the album's
+Discogs master (P1954), or else the one item whose title matches exactly
+(case, accents, punctuation, "(Remastered 2011)", "Deluxe Edition", bracketed
+years and a leading "The" ignored). Anything less certain is stored as an
+unconfirmed hint and shown nowhere. A confident match brings the Wikipedia
+summary (article, revision, CC BY-SA 4.0) and the MusicBrainz release group.
+
+Matches are stored per Discogs master, so one match serves every pressing in
+every library; albums without a master are matched by their Discogs release.
+Albums whose artist isn't matched yet are counted as waiting and picked up by
+a later run. The owner can hide an album's summary on the album page; it stays
+hidden through re-fetches. The album page also links each album artist's
+Bandcamp page from their Discogs links, never fetching it.

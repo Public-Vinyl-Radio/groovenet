@@ -7,6 +7,11 @@ import {
   artistContextBackfillRunSchema,
   openDataSettingsSchema,
   openDataSettingsUpdateSchema,
+  albumContextSchema,
+  albumContextQuerySchema,
+  albumWikipediaUpdateSchema,
+  albumContextBackfillRequestSchema,
+  albumContextBackfillRunSchema,
 } from "@groovenet/contracts";
 import type { ApiContractRoute } from "./routes";
 
@@ -27,8 +32,12 @@ const jsonBody = (name: string, required = true) => ({
   content: { "application/json": { schema: { $ref: `#/components/schemas/${name}` } } },
 });
 const slug = [{ name: "slug", in: "path", required: true, schema: { type: "string" } }];
+const albumParams = [
+  { name: "releaseId", in: "path", required: true, schema: { type: "string" } },
+  { name: "friend_id", in: "query", required: true, schema: { type: "integer", minimum: 1 } },
+];
 
-/** Artist context from open sources (#1333). */
+/** Artist (#1333) and album (#1371) context from open sources. */
 export const openDataContracts: ApiContractRoute[] = [
   {
     operationId: "getOpenDataSettings",
@@ -134,6 +143,90 @@ export const openDataContracts: ApiContractRoute[] = [
       parameters: [{ name: "runId", in: "path", required: true, schema: { type: "string" } }],
       responses: {
         "200": response("ArtistContextBackfillRun"),
+        "404": response("ApiError"),
+        "500": response("ApiError"),
+      },
+    },
+  },
+  {
+    operationId: "getAlbumContext",
+    method: "get",
+    path: "/api/albums/{releaseId}/context",
+    summary:
+      "Album context from open sources: Wikipedia summary, Wikidata and MusicBrainz IDs, artists' Bandcamp links",
+    tags: ["Albums"],
+    paramsSchema: z.object({ releaseId: z.string() }),
+    querySchema: albumContextQuerySchema,
+    successSchema: albumContextSchema,
+    errorSchema,
+    openapi: {
+      parameters: albumParams,
+      responses: {
+        "200": response("AlbumContext"),
+        "400": response("ApiError"),
+        "404": response("ApiError"),
+        "500": response("ApiError"),
+      },
+    },
+  },
+  {
+    operationId: "updateAlbumWikipedia",
+    method: "patch",
+    path: "/api/albums/{releaseId}/wikipedia",
+    summary:
+      "Hide or show the album's Wikipedia summary for every library (owner only), kept across re-fetches",
+    tags: ["Albums"],
+    paramsSchema: z.object({ releaseId: z.string() }),
+    querySchema: albumContextQuerySchema,
+    bodySchema: albumWikipediaUpdateSchema,
+    successSchema: albumContextSchema,
+    errorSchema,
+    openapi: {
+      parameters: albumParams,
+      requestBody: jsonBody("AlbumWikipediaUpdate"),
+      responses: {
+        "200": response("AlbumContext"),
+        "400": response("ApiError"),
+        "403": response("ApiError"),
+        "404": response("ApiError"),
+        "500": response("ApiError"),
+      },
+    },
+  },
+  {
+    operationId: "startAlbumContextBackfill",
+    method: "post",
+    path: "/api/albums/context/backfill",
+    summary:
+      "Match albums to Wikidata and Wikipedia through their artists' discographies; refused while open data is off",
+    tags: ["Albums"],
+    bodySchema: albumContextBackfillRequestSchema,
+    successSchema: albumContextBackfillRunSchema,
+    errorSchema,
+    openapi: {
+      requestBody: jsonBody("AlbumContextBackfillRequest", false),
+      responses: {
+        "202": response("AlbumContextBackfillRun"),
+        "400": response("ApiError"),
+        "404": response("ApiError"),
+        "409": response("ApiError"),
+        "500": response("ApiError"),
+      },
+    },
+  },
+  {
+    operationId: "getAlbumContextBackfillRun",
+    method: "get",
+    path: "/api/albums/context/backfill/{runId}",
+    summary: "Progress for one album open-data backfill",
+    tags: ["Albums"],
+    paramsSchema: z.object({ runId: z.string() }),
+    successSchema: albumContextBackfillRunSchema,
+    errorSchema,
+    openapi: {
+      parameters: [{ name: "runId", in: "path", required: true, schema: { type: "string" } }],
+      responses: {
+        "200": response("AlbumContextBackfillRun"),
         "404": response("ApiError"),
         "500": response("ApiError"),
       },

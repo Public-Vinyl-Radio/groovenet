@@ -1589,3 +1589,36 @@ Wikipedia, Wikidata, MusicBrainz and Commons, opt-in per install
 /api/artists/context/backfill`, `groovenet artists context-backfill`): one run under a
   Redis lease, scoped and capped, saved per artist, re-matching after
   `OPEN_DATA_REFETCH_DAYS` (180). Never on a page view. `just artist-open-data-test`.
+
+## Album context from open sources (#1371)
+
+The album half of #1333, behind the same `open_data_settings` switch and through the same
+`OpenDataHttp` (Wikidata and Wikipedia only; no MusicBrainz request).
+
+- **Keyed by the work, not the copy:** `album_open_data` has one row per Discogs master
+  (`discogs_master_id`, from `album_release_facts.master_id`), else per Discogs release for a
+  master-less album; a CHECK allows exactly one. Every pressing in every library reads that row.
+  Albums never parsed (no facts, so the master is unknown) and non-numeric release IDs have no
+  key and are skipped. No foreign key to `discogs_masters`: that table only exists once a Discogs
+  token fetched the year, and matching needs only the ID.
+- **Rules are pure:** `src/lib/openData/albumMatching.ts`. Only albums with an artist whose
+  Wikidata ID is confident (`artist_external_ids`) are matched; their discography is one
+  `haswbstatement:P175=<artist> P31=<album kinds>` search plus `wbgetentities` batches of 50,
+  cached per run. Confident: exactly one item lists this master (P1954, 1.0), else exactly one
+  normalised title match whose item lists no other master (0.9). Several (0.4) or a title whose
+  item lists another master (0.3) is a hint: stored, never shown. `normaliseAlbumTitle` folds
+  case, diacritics and punctuation, drops edition notes and bracketed years and a leading "The";
+  Wikipedia titles lose their "(album)" qualifier first. The summary is kept only when the
+  article is a standard page whose `wikibase_item` is the matched item. P436 gives the
+  MusicBrainz release group with no MusicBrainz call.
+- **Storage:** `album_external_ids`, `album_wiki_summaries` (`hidden` survives re-fetches and is
+  kept when the article goes). Hiding is owner only (`PATCH /api/albums/{id}/wikipedia`), since
+  one summary serves every library.
+- **Fetching is the backfill only** (`albumContextBackfillService`, `POST
+/api/albums/context/backfill`, `groovenet albums context-backfill`), sharing the artist run's
+  Redis lease (`openDataLease.ts`) so the two never run at once; skips fresh works, re-matches
+  after `OPEN_DATA_REFETCH_DAYS`, reports `skipped_no_artist`. `GET /api/albums/{id}/context`
+  reads; "About the album" (`AboutTheAlbum`) sits above "About this record" and shows the summary
+  (`WikipediaSummary`, shared with the artist page), confident Wikidata/MusicBrainz links and
+  each album artist's Bandcamp link from their stored Discogs links (never fetched).
+  `just artist-open-data-test` covers both halves.

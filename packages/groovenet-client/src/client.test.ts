@@ -2914,4 +2914,29 @@ describe("artist open data (#1333)", () => {
     await client.getArtistContextBackfillRun("a/b");
     expect(requestMock).toHaveBeenLastCalledWith(call("GET", "/artists/context/backfill/a%2Fb"));
   });
+  it("reads album context, hides its summary and runs the album backfill (#1371)", async () => {
+    const client = clientReturning({ run_id: "r" });
+    await client.getAlbumContext("1/x", 6);
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/albums/1%2Fx/context",
+      data: undefined,
+      params: { friend_id: 6 },
+    });
+    await client.updateAlbumWikipedia("1/x", 6, true);
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "PATCH",
+      url: "/albums/1%2Fx/wikipedia",
+      data: { hidden: true },
+      params: { friend_id: 6 },
+    });
+    await client.startAlbumContextBackfill();
+    expect(requestMock).toHaveBeenLastCalledWith(call("POST", "/albums/context/backfill", {}));
+    await client.startAlbumContextBackfill({ friend_id: 6, release_id: "737224" });
+    expect(requestMock).toHaveBeenLastCalledWith(
+      call("POST", "/albums/context/backfill", { friend_id: 6, release_id: "737224" }),
+    );
+    await client.getAlbumContextBackfillRun("a/b");
+    expect(requestMock).toHaveBeenLastCalledWith(call("GET", "/albums/context/backfill/a%2Fb"));
+  });
 });

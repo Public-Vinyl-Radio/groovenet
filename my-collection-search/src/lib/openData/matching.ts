@@ -10,8 +10,12 @@ export const WIKIPEDIA_LICENSE_URL = "https://creativecommons.org/licenses/by-sa
 
 /** The outside sites this feature may contact, shown in Settings. */
 export const OPEN_DATA_SITES = [
-  { name: "Wikipedia", host: "*.wikipedia.org", purpose: "Article summaries" },
-  { name: "Wikidata", host: "www.wikidata.org", purpose: "Matching and identifiers" },
+  { name: "Wikipedia", host: "*.wikipedia.org", purpose: "Artist and album summaries" },
+  {
+    name: "Wikidata",
+    host: "www.wikidata.org",
+    purpose: "Matching artists and albums, identifiers",
+  },
   {
     name: "Wikimedia Commons",
     host: "commons.wikimedia.org, upload.wikimedia.org",
@@ -164,25 +168,30 @@ export function parseWikipediaSummary(
 }
 
 type Snak = { mainsnak?: { datavalue?: { value?: unknown } }; rank?: string };
+type Term = { language?: string; value?: string };
 export type WikidataEntity = {
   id?: string;
   missing?: string;
+  labels?: Record<string, Term>;
+  aliases?: Record<string, Term[]>;
   claims?: Record<string, Snak[]>;
   sitelinks?: Record<string, { site?: string; title?: string; url?: string }>;
 };
 
-function claimValues(entity: WikidataEntity, property: string): unknown[] {
+/** A property's values, deprecated statements left out. */
+export function claimValues(entity: WikidataEntity, property: string): unknown[] {
   return (entity.claims?.[property] ?? [])
     .filter((claim) => claim.rank !== "deprecated")
     .map((claim) => claim.mainsnak?.datavalue?.value)
     .filter((value) => value !== undefined && value !== null);
 }
 
-const itemIds = (values: unknown[]) =>
+export const itemIds = (values: unknown[]) =>
   values
     .map((v) => (v && typeof v === "object" ? (v as { id?: unknown }).id : undefined))
     .filter((v): v is string => typeof v === "string");
-const strings = (values: unknown[]) => values.filter((v): v is string => typeof v === "string");
+export const strings = (values: unknown[]) =>
+  values.filter((v): v is string => typeof v === "string");
 
 /** Instance-of values that make an item a musician or a group of them. */
 const MUSICAL_TYPES = new Set([
@@ -238,12 +247,7 @@ export function assessWikidataEntity(
   } else {
     assessment = { confident: false, confidence: 0.5, reason: "Linked item is not an artist" };
   }
-  const sitelinks: Record<string, string> = {};
-  for (const [site, link] of Object.entries(entity.sitelinks ?? {})) {
-    const lang = /^([a-z][a-z_]{1,11})wiki$/.exec(site)?.[1];
-    if (lang && typeof link?.title === "string" && link.title)
-      sitelinks[lang.replace(/_/g, "-")] = link.title;
-  }
+  const sitelinks = entitySitelinks(entity);
   const image = strings(claimValues(entity, "P18"))[0] ?? null;
   return {
     id: entity.id,
@@ -254,9 +258,20 @@ export function assessWikidataEntity(
   };
 }
 
+/** Wikipedia article titles by language code (`enwiki` → `en`). */
+export function entitySitelinks(entity: WikidataEntity): Record<string, string> {
+  const sitelinks: Record<string, string> = {};
+  for (const [site, link] of Object.entries(entity.sitelinks ?? {})) {
+    const lang = /^([a-z][a-z_]{1,11})wiki$/.exec(site)?.[1];
+    if (lang && typeof link?.title === "string" && link.title)
+      sitelinks[lang.replace(/_/g, "-")] = link.title;
+  }
+  return sitelinks;
+}
+
 /** English when the item has it, else the language Discogs linked. */
 export function preferredArticle(
-  facts: WikidataFacts,
+  facts: Pick<WikidataFacts, "sitelinks">,
   linked: WikipediaLink | null,
 ): WikipediaLink | null {
   if (facts.sitelinks.en) return { lang: "en", title: facts.sitelinks.en };

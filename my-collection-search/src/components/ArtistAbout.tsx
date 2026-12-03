@@ -14,14 +14,10 @@ import {
   Text,
   Textarea,
 } from "@chakra-ui/react";
-import type {
-  ArtistAbout as About,
-  ArtistImage,
-  ArtistImageChoice,
-  ArtistWikipedia,
-} from "@groovenet/contracts";
+import type { ArtistAbout as About, ArtistImage, ArtistImageChoice } from "@groovenet/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { DiscogsNoteSegment } from "./DiscogsNoteSegment";
+import WikipediaSummary, { Clamped } from "./WikipediaSummary";
 import RetroDialog from "./ui/RetroDialog";
 import {
   chooseArtistImage,
@@ -95,52 +91,6 @@ function ImageCredit({ image, discogsUrl }: { image: ArtistImage; discogsUrl: st
   if (image.source === "manual") return <Edited />;
   if (image.source === "commons") return <CommonsCredit image={image} />;
   return <DiscogsSource image url={discogsUrl} />;
-}
-
-function Clamped({ text, children }: { text: string; children: React.ReactNode }) {
-  const [expanded, setExpanded] = React.useState(false);
-  const long = text.length > 500;
-  return (
-    <>
-      <Text
-        whiteSpace="pre-wrap"
-        overflowWrap="anywhere"
-        lineHeight="24px"
-        lineClamp={long && !expanded ? 5 : undefined}
-      >
-        {children}
-      </Text>
-      {long && (
-        <Button alignSelf="start" variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
-          {expanded ? "Show less" : "More"}
-        </Button>
-      )}
-    </>
-  );
-}
-
-/** Wikipedia text is CC BY-SA: the article, its revision and the licence travel with it. */
-function WikipediaSummary({ wikipedia }: { wikipedia: ArtistWikipedia }) {
-  const revision = `https://${wikipedia.lang}.wikipedia.org/w/index.php?oldid=${wikipedia.revision_id}`;
-  return (
-    <Stack gap={2} data-testid="artist-wikipedia">
-      <Clamped text={wikipedia.extract}>{wikipedia.extract}</Clamped>
-      <Text fontSize="xs" color="fg.muted" overflowWrap="anywhere">
-        From Wikipedia:{" "}
-        <Link href={wikipedia.article_url} {...external}>
-          {wikipedia.title}
-        </Link>{" "}
-        (
-        <Link href={revision} {...external}>
-          this revision
-        </Link>
-        ) ·{" "}
-        <Link href={wikipedia.license_url} {...external}>
-          {wikipedia.license}
-        </Link>
-      </Text>
-    </Stack>
-  );
 }
 
 /** Bandcamp is a link only: nothing is fetched from it. IDs show only when confident. */
@@ -252,7 +202,9 @@ export default function ArtistAbout({
               )}
             </Stack>
           )}
-          {wikipedia && !wikipedia.hidden && <WikipediaSummary wikipedia={wikipedia} />}
+          {wikipedia && !wikipedia.hidden && (
+            <WikipediaSummary wikipedia={wikipedia} testId="artist-wikipedia" />
+          )}
           {about && <ArtistLinks about={about} />}
           <Button
             alignSelf="start"

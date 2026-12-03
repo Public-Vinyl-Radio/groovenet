@@ -459,7 +459,7 @@ artist-profiles-test:
   {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
   {{mise_exec}} npm run test:artist-profiles --prefix {{app_dir}}
 
-# Open-data storage, manual precedence and the backfill skip against real Postgres (#1333).
+# Open-data storage, manual precedence and the backfill skip against real Postgres: artists (#1333), albums keyed by master (#1371).
 artist-open-data-test:
   #!/usr/bin/env bash
   set -euo pipefail

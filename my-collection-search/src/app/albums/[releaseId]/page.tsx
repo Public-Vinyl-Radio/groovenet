@@ -15,6 +15,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import AlbumHeader from "@/components/album-detail/AlbumHeader";
 import AlbumTracklist from "@/components/album-detail/AlbumTracklist";
 import AboutThisRecord from "@/components/album-detail/AboutThisRecord";
+import AboutTheAlbum from "@/components/album-detail/AboutTheAlbum";
 import YourCopy from "@/components/album-detail/YourCopy";
 import { useAlbumYourCopyQuery } from "@/hooks/useAlbumYourCopyQuery";
 import AlbumSpinPanel from "@/components/spins/AlbumSpinPanel";
@@ -225,6 +226,11 @@ function AlbumDetailContent() {
           onPlaySide={(side) => replacePlaylist(side.tracks, { autoplay: true, startIndex: 0 })}
           renderActions={(track) => <TrackActionsMenu track={track} />}
         />
+      </Box>
+
+      {/* Open-data context (#1371); renders nothing until the album has some. */}
+      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+        <AboutTheAlbum releaseId={releaseId} friendId={friendId} />
       </Box>
 
       {/* Renders nothing for a release with no credits, notes or companies. */}

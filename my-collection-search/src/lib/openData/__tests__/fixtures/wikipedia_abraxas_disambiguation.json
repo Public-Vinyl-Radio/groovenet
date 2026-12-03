@@ -1,0 +1,39 @@
+{
+  "type": "disambiguation",
+  "title": "Abraxas (disambiguation)",
+  "displaytitle": "<span lang=\"en\" dir=\"ltr\"><span class=\"mw-page-title-main\">Abraxas (disambiguation)</span></span>",
+  "namespace": {
+    "id": 0,
+    "text": ""
+  },
+  "wikibase_item": "Q293982",
+  "titles": {
+    "canonical": "Abraxas_(disambiguation)",
+    "normalized": "Abraxas (disambiguation)",
+    "display": "<span lang=\"en\" dir=\"ltr\"><span class=\"mw-page-title-main\">Abraxas (disambiguation)</span></span>"
+  },
+  "pageid": 1590791,
+  "lang": "en",
+  "dir": "ltr",
+  "revision": "1316229770",
+  "tid": "bd84f3a1-a665-11f0-94ba-2456a43497fc",
+  "timestamp": "2025-10-11T05:47:15Z",
+  "description": "Topics referred to by the same term",
+  "description_source": "local",
+  "content_urls": {
+    "desktop": {
+      "page": "https://en.wikipedia.org/wiki/Abraxas_(disambiguation)",
+      "revisions": "https://en.wikipedia.org/wiki/Abraxas_(disambiguation)?action=history",
+      "edit": "https://en.wikipedia.org/wiki/Abraxas_(disambiguation)?action=edit",
+      "talk": "https://en.wikipedia.org/wiki/Talk:Abraxas_(disambiguation)"
+    },
+    "mobile": {
+      "page": "https://en.wikipedia.org/wiki/Abraxas_(disambiguation)",
+      "revisions": "https://en.wikipedia.org/wiki/Special:History/Abraxas_(disambiguation)",
+      "edit": "https://en.wikipedia.org/wiki/Abraxas_(disambiguation)?action=edit",
+      "talk": "https://en.wikipedia.org/wiki/Talk:Abraxas_(disambiguation)"
+    }
+  },
+  "extract": "Abraxas is a deity in the Gnostic faith.",
+  "extract_html": "<p><b>Abraxas</b> is a deity in the Gnostic faith.</p>"
+}

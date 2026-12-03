@@ -88,6 +88,12 @@ with a `local_audio_url` and queues one job per track on `fingerprint_index_queu
 still matches, and otherwise fingerprints it and persists the result through the
 app's REST API. Idempotent by design — a second run does no work.
 
+**Open-data context** — opt-in per install. `groovenet artists context-backfill`
+matches artists through Discogs' Wikipedia links (#1333); `groovenet albums
+context-backfill` then finds their albums in each artist's Wikidata discography
+by Discogs master or exact title (#1371), stored once per master. All outside
+requests go through `OpenDataHttp`; nothing runs on a page view.
+
 **Set derivation** — the offline sibling of play tracking, for a whole recorded
 set (#282). A job on `fingerprint_set_queue` names a file on the
 `set_recordings` volume; `fingerprint-set-worker`, a second process of the same

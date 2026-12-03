@@ -89,6 +89,78 @@ export const artistContextBackfillRunSchema = z.object({
   complete: z.boolean(),
 });
 
+/**
+ * Album context from open sources (#1371): the Wikidata item for the album
+ * work, its Wikipedia summary and MusicBrainz release group. Keyed by the
+ * Discogs master, so one match serves every pressing in every library.
+ */
+export const albumExternalIdSourceSchema = z.enum(["wikidata", "wikipedia", "musicbrainz"]);
+export const albumExternalIdMatchMethodSchema = z.enum(["discogs_master", "title", "wikidata"]);
+/** Confident only through the Discogs master (P1954) or a single exact title match. */
+export const albumExternalIdSchema = z.object({
+  source: albumExternalIdSourceSchema,
+  external_id: z.string(),
+  url: z.string().nullable(),
+  match_method: albumExternalIdMatchMethodSchema,
+  confidence: z.number().min(0).max(1),
+  confident: z.boolean(),
+});
+export const albumContextStatusSchema = z.enum(["matched", "unconfirmed", "no_match"]);
+/** An album artist's Bandcamp page, from the stored Discogs artist links. Link only. */
+export const albumArtistBandcampSchema = z.object({
+  name: z.string(),
+  slug: z.string(),
+  url: z.string(),
+});
+export const albumContextSchema = z.object({
+  release_id: z.string(),
+  friend_id: z.number().int(),
+  /** What the context is keyed by: the Discogs master, else the release; null when neither is known. */
+  key: z
+    .object({ kind: z.enum(["master", "release"]), id: z.number().int().positive() })
+    .nullable(),
+  /** The last match, or null when it never ran for this album. */
+  status: albumContextStatusSchema.nullable(),
+  fetched_at: z.string().nullable(),
+  /** Only stored for a confident match. `hidden` is the owner's choice and survives re-fetches. */
+  wikipedia: artistWikipediaSchema.nullable(),
+  /** Hints (`confident: false`) are listed here for the CLI; the page shows confident ones only. */
+  external_ids: z.array(albumExternalIdSchema),
+  bandcamp: z.array(albumArtistBandcampSchema),
+});
+export const albumContextQuerySchema = z.object({
+  friend_id: z.coerce.number().int().positive(),
+});
+export const albumWikipediaUpdateSchema = z.object({ hidden: z.boolean() }).strict();
+
+export const albumContextBackfillRequestSchema = z
+  .object({
+    friend_id: z.number().int().positive().optional(),
+    limit: z.number().int().min(1).max(10000).optional(),
+    /** One album by release ID (needs `friend_id`), matched again even when fresh. */
+    release_id: z.string().trim().min(1).max(64).optional(),
+  })
+  .strict()
+  .refine((r) => r.release_id === undefined || r.friend_id !== undefined, {
+    message: "release_id needs friend_id",
+    path: ["friend_id"],
+  });
+export const albumContextBackfillRunSchema = z.object({
+  run_id: z.string(),
+  total: z.number().int().nonnegative(),
+  processed: z.number().int().nonnegative(),
+  matched: z.number().int().nonnegative(),
+  unconfirmed: z.number().int().nonnegative(),
+  no_match: z.number().int().nonnegative(),
+  with_summary: z.number().int().nonnegative(),
+  /** Albums in scope left out because no album artist has a confident Wikidata item yet. */
+  skipped_no_artist: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  requests: z.number().int().nonnegative(),
+  errors: z.array(z.string()),
+  complete: z.boolean(),
+});
+
 export type ArtistImageSource = z.infer<typeof artistImageSourceSchema>;
 export type ArtistImageChoice = z.infer<typeof artistImageChoiceSchema>;
 export type ArtistImage = z.infer<typeof artistImageSchema>;
@@ -103,6 +175,15 @@ export type OpenDataSettingsUpdate = z.infer<typeof openDataSettingsUpdateSchema
 export type ArtistContextBackfillRequest = z.infer<typeof artistContextBackfillRequestSchema>;
 export type ArtistContextBackfillRun = z.infer<typeof artistContextBackfillRunSchema>;
 
+export type AlbumExternalId = z.infer<typeof albumExternalIdSchema>;
+export type AlbumExternalIdMatchMethod = z.infer<typeof albumExternalIdMatchMethodSchema>;
+export type AlbumContextStatus = z.infer<typeof albumContextStatusSchema>;
+export type AlbumArtistBandcamp = z.infer<typeof albumArtistBandcampSchema>;
+export type AlbumContext = z.infer<typeof albumContextSchema>;
+export type AlbumWikipediaUpdate = z.infer<typeof albumWikipediaUpdateSchema>;
+export type AlbumContextBackfillRequest = z.infer<typeof albumContextBackfillRequestSchema>;
+export type AlbumContextBackfillRun = z.infer<typeof albumContextBackfillRunSchema>;
+
 export const openDataJsonSchemas = {
   ArtistImage: z.toJSONSchema(artistImageSchema),
   ArtistWikipedia: z.toJSONSchema(artistWikipediaSchema),
@@ -113,4 +194,9 @@ export const openDataJsonSchemas = {
   OpenDataSettingsUpdate: z.toJSONSchema(openDataSettingsUpdateSchema),
   ArtistContextBackfillRequest: z.toJSONSchema(artistContextBackfillRequestSchema),
   ArtistContextBackfillRun: z.toJSONSchema(artistContextBackfillRunSchema),
+  AlbumExternalId: z.toJSONSchema(albumExternalIdSchema),
+  AlbumContext: z.toJSONSchema(albumContextSchema),
+  AlbumWikipediaUpdate: z.toJSONSchema(albumWikipediaUpdateSchema),
+  AlbumContextBackfillRequest: z.toJSONSchema(albumContextBackfillRequestSchema),
+  AlbumContextBackfillRun: z.toJSONSchema(albumContextBackfillRunSchema),
 };
