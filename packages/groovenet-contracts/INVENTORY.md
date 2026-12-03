@@ -287,3 +287,7 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/artists/context/backfill/{runId}` | artists | contracts | Run counters (#1333). |
 | GET | `/api/settings/open-data` | settings | contracts | Whether open sources may be contacted, and which sites (#1333). |
 | PUT | `/api/settings/open-data` | settings | contracts | Owner only; off by default (#1333). |
+| GET | `/api/albums/{releaseId}/context` | albumContext | contracts | Wikipedia summary, Wikidata/MusicBrainz IDs, artists' Bandcamp links (#1371). |
+| PATCH | `/api/albums/{releaseId}/wikipedia` | albumContext | contracts | Owner only; hide or show the album's Wikipedia summary, kept across re-fetches (#1371). |
+| POST | `/api/albums/context/backfill` | albumContext | contracts | Opt-in album matching through the artist's Wikidata discography (#1371). |
+| GET | `/api/albums/context/backfill/{runId}` | albumContext | contracts | Run counters (#1371). |

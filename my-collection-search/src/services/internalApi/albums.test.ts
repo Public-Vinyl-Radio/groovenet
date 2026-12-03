@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const httpMock = vi.hoisted(() => vi.fn());
 vi.mock("@/services/http", () => ({ http: httpMock }));
 
-import { getAlbumAbout, getAlbumYourCopy, searchAlbums } from "./albums";
+import {
+  getAlbumAbout,
+  getAlbumContext,
+  getAlbumYourCopy,
+  searchAlbums,
+  updateAlbumWikipedia,
+} from "./albums";
 
 describe("searchAlbums", () => {
   beforeEach(() => httpMock.mockReset().mockResolvedValue({ hits: [] }));
@@ -92,6 +98,22 @@ describe("getAlbumAbout (#1331)", () => {
     httpMock.mockReset().mockResolvedValue({ parsed: true });
     expect(await getAlbumAbout("1/2", 6)).toEqual({ parsed: true });
     expect(httpMock).toHaveBeenCalledWith("/api/albums/1%2F2/about?friend_id=6", { method: "GET" });
+  });
+});
+
+describe("album context (#1371)", () => {
+  it("reads one album's context and hides its Wikipedia summary", async () => {
+    httpMock.mockReset().mockResolvedValue({ status: "matched" });
+    expect(await getAlbumContext("1/2", 6)).toEqual({ status: "matched" });
+    expect(httpMock).toHaveBeenCalledWith("/api/albums/1%2F2/context?friend_id=6", {
+      method: "GET",
+    });
+    await updateAlbumWikipedia("1/2", 6, true);
+    expect(httpMock).toHaveBeenLastCalledWith("/api/albums/1%2F2/wikipedia?friend_id=6", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hidden: true }),
+    });
   });
 });
 

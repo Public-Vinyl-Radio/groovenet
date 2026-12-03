@@ -9,11 +9,16 @@ import {
 import { matchArtistContext } from "./artistContextService";
 import { ArtistProfileError, requireProfileArtist, storeArtistImage } from "./artistProfileService";
 import { OpenDataDisabledError, OpenDataHttp } from "./openDataHttp";
+import {
+  OPEN_DATA_OFF_MESSAGE,
+  acquireOpenDataLease,
+  holdsOpenDataLease,
+  keepOpenDataLease,
+  releaseOpenDataLease,
+} from "./openDataLease";
 
-const LOCK = "artistcontext:lock";
 const key = (id: string) => `artistcontext:run:${id}`;
-export const OPEN_DATA_OFF_MESSAGE =
-  "Open data sources are off. Turn them on in Settings → Open data first.";
+export { OPEN_DATA_OFF_MESSAGE } from "./openDataLease";
 
 type Deps = {
   repo: Pick<typeof artistOpenDataRepository, "isEnabled" | "candidates" | "isFresh" | "save">;
@@ -45,7 +50,7 @@ export class ArtistContextBackfillService {
     if (!(await this.deps.repo.isEnabled()))
       throw new ArtistProfileError(OPEN_DATA_OFF_MESSAGE, 409);
     const id = randomUUID();
-    if (!(await this.redis.set(LOCK, id, "EX", 120, "NX")))
+    if (!(await acquireOpenDataLease(this.redis, id)))
       throw new ArtistProfileError("An open-data backfill is already running", 409);
     try {
       const artistId = request.artist ? (await this.deps.findArtist(request.artist)).id : undefined;
@@ -84,12 +89,7 @@ export class ArtistContextBackfillService {
     await this.redis.set(key(run.run_id), JSON.stringify(run), "EX", 86400);
   }
   private async release(id: string) {
-    await this.redis.eval(
-      "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
-      1,
-      LOCK,
-      id,
-    );
+    await releaseOpenDataLease(this.redis, id);
   }
   async execute(
     initial: ArtistContextBackfillRun,
@@ -99,27 +99,11 @@ export class ArtistContextBackfillService {
   ): Promise<void> {
     const run = { ...initial, errors: [...initial.errors] };
     const http = this.deps.http();
-    let leaseLost = false;
-    const renew = setInterval(() => {
-      void this.redis
-        .eval(
-          "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('expire', KEYS[1], 120) else return 0 end",
-          1,
-          LOCK,
-          run.run_id,
-        )
-        .then((renewed) => {
-          if (renewed !== 1) leaseLost = true;
-        })
-        .catch(() => {
-          leaseLost = true;
-        });
-    }, 30000);
+    const lease = keepOpenDataLease(this.redis, run.run_id);
     try {
       for (const artist of candidates) {
         if (isArtistPlaceholder(artist)) continue;
-        if (leaseLost || (await this.redis.get(LOCK)) !== run.run_id)
-          throw new Error("Backfill lease lost");
+        if (await lease.lost()) throw new Error("Backfill lease lost");
         try {
           if (!force && (await this.deps.repo.isFresh(artist.id))) continue;
           const result = await this.deps.match(artist, http);
@@ -164,7 +148,7 @@ export class ArtistContextBackfillService {
             : String(error),
       );
     } finally {
-      clearInterval(renew);
+      lease.stop();
       run.requests = http.requests;
       run.complete = true;
       await this.save(run);
@@ -175,7 +159,7 @@ export class ArtistContextBackfillService {
     const data = await this.redis.get(key(id));
     if (!data) return null;
     const run: ArtistContextBackfillRun = JSON.parse(data);
-    if (!run.complete && (await this.redis.get(LOCK)) !== id) {
+    if (!run.complete && !(await holdsOpenDataLease(this.redis, id))) {
       return {
         ...run,
         complete: true,

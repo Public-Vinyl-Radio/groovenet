@@ -557,4 +557,10 @@ export type {
   ArtistWikipedia,
   ArtistExternalId,
   OpenDataSettings,
+  AlbumContext,
+  AlbumContextStatus,
+  AlbumExternalId,
+  AlbumArtistBandcamp,
+  AlbumContextBackfillRequest,
+  AlbumContextBackfillRun,
 } from "@groovenet/contracts";

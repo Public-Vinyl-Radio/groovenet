@@ -1,0 +1,49 @@
+{
+  "type": "standard",
+  "title": "Abraxas (album)",
+  "displaytitle": "<i>Abraxas</i> (album)",
+  "namespace": {
+    "id": 0,
+    "text": ""
+  },
+  "wikibase_item": "Q284798",
+  "titles": {
+    "canonical": "Abraxas_(album)",
+    "normalized": "Abraxas (album)",
+    "display": "<i>Abraxas</i> (album)"
+  },
+  "pageid": 195903,
+  "thumbnail": {
+    "source": "https://upload.wikimedia.org/wikipedia/en/c/c4/SantanaAbraxas.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+    "width": 300,
+    "height": 300
+  },
+  "originalimage": {
+    "source": "https://upload.wikimedia.org/wikipedia/en/c/c4/SantanaAbraxas.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+    "width": 300,
+    "height": 300
+  },
+  "lang": "en",
+  "dir": "ltr",
+  "revision": "1382784499",
+  "tid": "fccfe273-d436-11f1-9587-ad48261f5851",
+  "timestamp": "2026-10-30T07:53:26Z",
+  "description": "1970 studio album by Santana",
+  "description_source": "local",
+  "content_urls": {
+    "desktop": {
+      "page": "https://en.wikipedia.org/wiki/Abraxas_(album)",
+      "revisions": "https://en.wikipedia.org/wiki/Abraxas_(album)?action=history",
+      "edit": "https://en.wikipedia.org/wiki/Abraxas_(album)?action=edit",
+      "talk": "https://en.wikipedia.org/wiki/Talk:Abraxas_(album)"
+    },
+    "mobile": {
+      "page": "https://en.wikipedia.org/wiki/Abraxas_(album)",
+      "revisions": "https://en.wikipedia.org/wiki/Special:History/Abraxas_(album)",
+      "edit": "https://en.wikipedia.org/wiki/Abraxas_(album)?action=edit",
+      "talk": "https://en.wikipedia.org/wiki/Talk:Abraxas_(album)"
+    }
+  },
+  "extract": "Abraxas is the second studio album by the American rock band Santana. It was released on September 23, 1970, by Columbia Records and became the band's first album to top the Billboard 200 in the United States. In 2020, Rolling Stone magazine ranked the album number 334 on its list of the \"500 Greatest Albums of All Time\".",
+  "extract_html": "<p><i><b>Abraxas</b></i> is the second studio album by the American rock band Santana. It was released on September 23, 1970, by Columbia Records and became the band's first album to top the <span><i>Billboard</i> 200</span> in the United States. In 2020, <i>Rolling Stone</i> magazine ranked the album number 334 on its list of the \"500 Greatest Albums of All Time\".</p>"
+}

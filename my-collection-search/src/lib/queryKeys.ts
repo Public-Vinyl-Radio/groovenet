@@ -15,6 +15,9 @@ export const queryKeys = {
   /** "Your copy" (#1332): changes with spins, care and playlists, so it is invalidated with them. */
   albumYourCopy: (releaseId: string, friendId: number) =>
     ["album", releaseId, friendId, "your-copy"] as const,
+  /** Album context from open sources (#1371): changes only on a backfill or a hide. */
+  albumContext: (releaseId: string, friendId: number) =>
+    ["album", releaseId, friendId, "context"] as const,
   playlistRoot: () => ["playlist"] as const,
   playlistTracksRoot: () => ["playlist-tracks"] as const,
   homeRoot: () => ["home"] as const,

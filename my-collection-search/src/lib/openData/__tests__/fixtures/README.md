@@ -23,3 +23,24 @@ recorded values otherwise unchanged.
   AllMusic relations.
 - `musicbrainz_busy_503.json`: the body MusicBrainz returned (HTTP 503) to a
   no-match search while recording; used for the retry path.
+
+## Album matching (#1371)
+
+Recorded on 2026-12-02 the same way, through `OpenDataHttp` (generic User-Agent,
+no credentials). Five requests in all.
+
+- `wikidata_santana_discography_search.json`: the discography search for Santana
+  (`Q873384`): `haswbstatement:P175=Q873384` with the album kinds in P31
+  (72 hits).
+- `wikidata_santana_discography_entities.json`: `wbgetentities` for the first 50
+  of those items (labels and aliases in en, mul, es, pt, fr, de, it; those
+  languages' sitelinks). **Trimmed** to the claims used (P31, P175, P1954, P436),
+  without qualifiers or references; the full response is 1.3 MB. The second
+  batch (22 items) was not recorded, and tests answer it with no entities.
+  Cases it holds: Abraxas lists Discogs master 31598 (P1954); the 1969 debut and
+  Santana III are both labelled or aliased "Santana" (an ambiguous title); and
+  Caravanserai is a single exact title.
+- `wikipedia_abraxas.json`: REST page summary for `Abraxas_(album)`, the
+  matched item's English article.
+- `wikipedia_abraxas_disambiguation.json`: REST page summary for
+  `Abraxas_(disambiguation)`, a disambiguation page.

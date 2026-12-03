@@ -1,4 +1,7 @@
 import type {
+  AlbumContext,
+  AlbumContextBackfillRequest,
+  AlbumContextBackfillRun,
   ArtistAbout,
   ArtistAboutBackfillRequest,
   ArtistAboutBackfillRun,
@@ -536,6 +539,45 @@ export class GroovenetClient {
     return this.request<ArtistContextBackfillRun>(
       "GET",
       `/artists/context/backfill/${encodeURIComponent(runId)}`,
+    );
+  }
+
+  /**
+   * Album context from open sources (#1371): the stored Wikipedia summary,
+   * Wikidata and MusicBrainz IDs (hints included, flagged) and the album
+   * artists' Bandcamp links.
+   */
+  async getAlbumContext(releaseId: string, friendId: number): Promise<AlbumContext> {
+    return this.request<AlbumContext>(
+      "GET",
+      `/albums/${encodeURIComponent(releaseId)}/context`,
+      undefined,
+      { friend_id: friendId },
+    );
+  }
+  /** Hide or show the album's Wikipedia summary for every library (owner only). */
+  async updateAlbumWikipedia(
+    releaseId: string,
+    friendId: number,
+    hidden: boolean,
+  ): Promise<AlbumContext> {
+    return this.request<AlbumContext>(
+      "PATCH",
+      `/albums/${encodeURIComponent(releaseId)}/wikipedia`,
+      { hidden },
+      { friend_id: friendId },
+    );
+  }
+  /** Opt-in album open-data backfill (#1371); refused while open data is off. */
+  async startAlbumContextBackfill(
+    request: AlbumContextBackfillRequest = {},
+  ): Promise<AlbumContextBackfillRun> {
+    return this.request<AlbumContextBackfillRun>("POST", "/albums/context/backfill", request);
+  }
+  async getAlbumContextBackfillRun(runId: string): Promise<AlbumContextBackfillRun> {
+    return this.request<AlbumContextBackfillRun>(
+      "GET",
+      `/albums/context/backfill/${encodeURIComponent(runId)}`,
     );
   }
 

@@ -9,7 +9,7 @@ import { fetchOpenDataSettings, updateOpenDataSettings } from "@/services/intern
 import SettingsRow from "./SettingsRow";
 
 export const OPEN_DATA_INTRO =
-  "Artist context from open sources: Wikipedia summaries, Wikidata and MusicBrainz identifiers, and freely licensed photos from Wikimedia Commons, always shown with their source and licence.";
+  "Artist and album context from open sources: Wikipedia summaries, Wikidata and MusicBrainz identifiers, and freely licensed artist photos from Wikimedia Commons, always shown with their source and licence.";
 
 /**
  * Settings → Open data (#1333). Off by default: nothing is fetched from these
@@ -37,8 +37,10 @@ export default function OpenDataSettingsSection(): React.JSX.Element {
         help={
           <>
             When on, <code>groovenet artists context-backfill</code> matches artists through the
-            Wikipedia links Discogs already lists. Turning it off stops every request; what was
-            already fetched stays on artist pages, where it can be hidden.
+            Wikipedia links Discogs already lists, then{" "}
+            <code>groovenet albums context-backfill</code> finds their albums in each artist&apos;s
+            Wikidata discography. Turning it off stops every request; what was already fetched stays
+            on artist and album pages, where it can be hidden.
             {isOwner ? null : " Only the owner profile can change this."}
           </>
         }

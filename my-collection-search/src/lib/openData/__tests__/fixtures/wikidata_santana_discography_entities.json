@@ -1,0 +1,5607 @@
+{
+  "entities": {
+    "Q439005": {
+      "type": "item",
+      "id": "Q439005",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Maria Maria"
+        },
+        "en": {
+          "language": "en",
+          "value": "Maria Maria"
+        },
+        "it": {
+          "language": "it",
+          "value": "Maria Maria"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Maria Maria"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Maria Maria"
+        },
+        "es": {
+          "language": "es",
+          "value": "Maria Maria"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 3988855,
+                  "id": "Q3988855"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "77715",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "8569a43e-43f3-3f60-b86d-a1526ab833d6",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "dewiki": {
+          "site": "dewiki",
+          "title": "Maria Maria"
+        },
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Maria Maria"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Maria Maria"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Maria Maria"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Maria Maria (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Maria Maria (canção de Santana)"
+        }
+      }
+    },
+    "Q284798": {
+      "type": "item",
+      "id": "Q284798",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Abraxas"
+        },
+        "en": {
+          "language": "en",
+          "value": "Abraxas"
+        },
+        "es": {
+          "language": "es",
+          "value": "Abraxas"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Abraxas"
+        },
+        "it": {
+          "language": "it",
+          "value": "Abraxas"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Abraxas"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Abraxas"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "43424c73-fc58-36b0-b9cf-f8b057ac0603",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "31598",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "dewiki": {
+          "site": "dewiki",
+          "title": "Abraxas (Album)"
+        },
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Abraxas (album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Abraxas (álbum)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Abraxas (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Abraxas (album)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Abraxas (álbum)"
+        }
+      }
+    },
+    "Q2918136": {
+      "type": "item",
+      "id": "Q2918136",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "The Woodstock Experience"
+        },
+        "en": {
+          "language": "en",
+          "value": "The Woodstock Experience"
+        },
+        "es": {
+          "language": "es",
+          "value": "The Woodstock Experience"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "The Woodstock Experience"
+        },
+        "it": {
+          "language": "it",
+          "value": "The Woodstock Experience"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "The Woodstock Experience"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "The Woodstock Experience"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "f214a662-aec9-4c4a-8aca-e5654db97b27",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "07b80794-df7d-4500-b6ce-ecafc9813fba",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "31a68cfb-822b-44e4-a400-32d631f7bd7e",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "320038",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "The Woodstock Experience"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "The Woodstock Experience"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "The Woodstock Experience"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "The Woodstock Experience"
+        }
+      }
+    },
+    "Q385033": {
+      "type": "item",
+      "id": "Q385033",
+      "labels": {
+        "it": {
+          "language": "it",
+          "value": "The Game of Love"
+        },
+        "en": {
+          "language": "en",
+          "value": "The Game of Love"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "The Game of Love"
+        },
+        "de": {
+          "language": "de",
+          "value": "The Game of Love"
+        },
+        "es": {
+          "language": "es",
+          "value": "The Game of Love"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "The Game of Love"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 234685,
+                  "id": "Q234685"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "ca7e010e-4850-3561-86fa-e125fd44e15c",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "152969",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "The Game of Love (Santana song)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "The Game of Love"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "The Game of Love"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "The Game of Love (Santana)"
+        }
+      }
+    },
+    "Q819127": {
+      "type": "item",
+      "id": "Q819127",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "Supernatural"
+        },
+        "de": {
+          "language": "de",
+          "value": "Supernatural"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Supernatural"
+        },
+        "en": {
+          "language": "en",
+          "value": "Supernatural"
+        },
+        "es": {
+          "language": "es",
+          "value": "Supernatural"
+        },
+        "it": {
+          "language": "it",
+          "value": "Supernatural"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 3108914,
+                  "id": "Q3108914"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "70e23797-9da2-33bb-be6f-a85e7b581b69",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "77696",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "dewiki": {
+          "site": "dewiki",
+          "title": "Supernatural (Album)"
+        },
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Supernatural (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Supernatural (álbum)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Supernatural (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Supernatural (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Supernatural (álbum de Santana)"
+        }
+      }
+    },
+    "Q2556831": {
+      "type": "item",
+      "id": "Q2556831",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "Shaman"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Shaman"
+        },
+        "en": {
+          "language": "en",
+          "value": "Shaman"
+        },
+        "it": {
+          "language": "it",
+          "value": "Shaman"
+        },
+        "de": {
+          "language": "de",
+          "value": "Shaman"
+        },
+        "es": {
+          "language": "es",
+          "value": "Shaman"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 3108914,
+                  "id": "Q3108914"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "61d34b6c-f1ff-3bf7-9e62-0bbde363a283",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "77693",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "dewiki": {
+          "site": "dewiki",
+          "title": "Shaman (Album)"
+        },
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Shaman (album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Shaman (álbum)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Shaman (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Shaman (album)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Shaman (álbum)"
+        }
+      }
+    },
+    "Q5169678": {
+      "type": "item",
+      "id": "Q5169678",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Corazón Espinado"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Corazón Espiñado"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Corazón Espinado"
+        },
+        "it": {
+          "language": "it",
+          "value": "Corazón espinado"
+        },
+        "es": {
+          "language": "es",
+          "value": "Corazón espinado"
+        },
+        "de": {
+          "language": "de",
+          "value": "Corazón Espinado"
+        }
+      },
+      "aliases": {
+        "es": [
+          {
+            "language": "es",
+            "value": "Corazon espinado"
+          }
+        ],
+        "en": [
+          {
+            "language": "en",
+            "value": "Corazon Espinado"
+          }
+        ],
+        "it": [
+          {
+            "language": "it",
+            "value": "Corazon espinado"
+          }
+        ]
+      },
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 584066,
+                  "id": "Q584066"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "77705",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "24d80b42-0a3a-46e8-b291-1558debaa28e",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Corazón Espinado"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Corazón espinado"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Corazón espinado"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Corazón Espinado"
+        }
+      }
+    },
+    "Q15977978": {
+      "type": "item",
+      "id": "Q15977978",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Corazón"
+        },
+        "en": {
+          "language": "en",
+          "value": "Corazón"
+        },
+        "es": {
+          "language": "es",
+          "value": "Corazón"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Corazón"
+        },
+        "it": {
+          "language": "it",
+          "value": "Corazón"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Corazón"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Corazón"
+        }
+      },
+      "aliases": {
+        "es": [
+          {
+            "language": "es",
+            "value": "Corazon"
+          }
+        ],
+        "it": [
+          {
+            "language": "it",
+            "value": "Corazon"
+          }
+        ],
+        "en": [
+          {
+            "language": "en",
+            "value": "Corazon"
+          }
+        ],
+        "fr": [
+          {
+            "language": "fr",
+            "value": "Corazon"
+          }
+        ]
+      },
+      "claims": {
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "7dd591ea-e6b4-44dd-a08a-3d8b8114f78d",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "687966",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Corazón (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Corazón (álbum de Santana)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Corazón (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Corazón (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Corazón (álbum)"
+        }
+      }
+    },
+    "Q2555210": {
+      "type": "item",
+      "id": "Q2555210",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "This Boy's Fire"
+        },
+        "en": {
+          "language": "en",
+          "value": "This Boy's Fire"
+        },
+        "it": {
+          "language": "it",
+          "value": "This Boy's Fire"
+        },
+        "de": {
+          "language": "de",
+          "value": "This Boy's Fire"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "This Boy's Fire"
+        },
+        "es": {
+          "language": "es",
+          "value": "This Boy's Fire"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 40715,
+                  "id": "Q40715"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 708231,
+                  "id": "Q708231"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "589732",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "538b6164-6171-46dc-9c46-ab55fd00a690",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "This Boy's Fire"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "This Boy's Fire"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "This Boy's Fire"
+        }
+      }
+    },
+    "Q671022": {
+      "type": "item",
+      "id": "Q671022",
+      "labels": {
+        "fr": {
+          "language": "fr",
+          "value": "Moonflower"
+        },
+        "en": {
+          "language": "en",
+          "value": "Moonflower"
+        },
+        "it": {
+          "language": "it",
+          "value": "Moonflower"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Moonflower"
+        },
+        "de": {
+          "language": "de",
+          "value": "Moonflower"
+        },
+        "es": {
+          "language": "es",
+          "value": "Moonflower"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "75b6c181-146e-3dec-b18e-9a7230b96ee7",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "37598",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Moonflower (album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Moonflower (álbum)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Moonflower (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Moonflower"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Moonflower"
+        }
+      }
+    },
+    "Q2449161": {
+      "type": "item",
+      "id": "Q2449161",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "All That I Am"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "All That I Am"
+        },
+        "es": {
+          "language": "es",
+          "value": "All That I Am"
+        },
+        "en": {
+          "language": "en",
+          "value": "All That I Am"
+        },
+        "it": {
+          "language": "it",
+          "value": "All That I Am"
+        },
+        "de": {
+          "language": "de",
+          "value": "All That I Am"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "f47c76c1-4cce-3fc8-9c08-bc94c07940fb",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "77700",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "All That I Am (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "All That I Am"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "All That I Am"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "All That I Am (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "All That I Am"
+        }
+      }
+    },
+    "Q978016": {
+      "type": "item",
+      "id": "Q978016",
+      "labels": {
+        "it": {
+          "language": "it",
+          "value": "Amigos"
+        },
+        "en": {
+          "language": "en",
+          "value": "Amigos"
+        },
+        "es": {
+          "language": "es",
+          "value": "Amigos"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Amigos"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Amigos"
+        },
+        "de": {
+          "language": "de",
+          "value": "Amigos"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "a283b3d8-0050-3681-93cf-a23dbc6570d8",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "31602",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Amigos (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Amigos (álbum de Santana)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Amigos"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Amigos (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Amigos (álbum de Santana)"
+        }
+      }
+    },
+    "Q2443739": {
+      "type": "item",
+      "id": "Q2443739",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "Festival"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Festival"
+        },
+        "en": {
+          "language": "en",
+          "value": "Festival"
+        },
+        "it": {
+          "language": "it",
+          "value": "Festival"
+        },
+        "de": {
+          "language": "de",
+          "value": "Festival"
+        },
+        "es": {
+          "language": "es",
+          "value": "Festival"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "d5f29850-40c4-33d2-b0d0-44eb96699b32",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "37592",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Festival (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Festival (álbum)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Festival (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Festival (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Festival (álbum)"
+        }
+      }
+    },
+    "Q2319825": {
+      "type": "item",
+      "id": "Q2319825",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "Santana III"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Santana III"
+        },
+        "en": {
+          "language": "en",
+          "value": "Santana"
+        },
+        "es": {
+          "language": "es",
+          "value": "Santana III"
+        },
+        "it": {
+          "language": "it",
+          "value": "Santana III"
+        },
+        "de": {
+          "language": "de",
+          "value": "Santana III"
+        }
+      },
+      "aliases": {
+        "it": [
+          {
+            "language": "it",
+            "value": "Santana 3"
+          }
+        ],
+        "es": [
+          {
+            "language": "es",
+            "value": "Santana"
+          }
+        ],
+        "en": [
+          {
+            "language": "en",
+            "value": "Santana III"
+          },
+          {
+            "language": "en",
+            "value": "Man with an Outstretched Hand"
+          }
+        ]
+      },
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "6258df90-78c7-3395-8830-e7b4328a002c",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "31601",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "dewiki": {
+          "site": "dewiki",
+          "title": "Santana III"
+        },
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Santana (1971 album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Santana III"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Santana III"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Santana III"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Santana III"
+        }
+      }
+    },
+    "Q1502152": {
+      "type": "item",
+      "id": "Q1502152",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Welcome"
+        },
+        "en": {
+          "language": "en",
+          "value": "Welcome"
+        },
+        "es": {
+          "language": "es",
+          "value": "Welcome"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Welcome"
+        },
+        "it": {
+          "language": "it",
+          "value": "Welcome"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Welcome"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "876c98fb-5404-3a66-8cbf-17d1e97d1c99",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "37603",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "dewiki": {
+          "site": "dewiki",
+          "title": "Welcome (Album)"
+        },
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Welcome (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Welcome (álbum de Santana)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Welcome (album de Santana)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Welcome (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Welcome (álbum)"
+        }
+      }
+    },
+    "Q1036227": {
+      "type": "item",
+      "id": "Q1036227",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Smooth"
+        },
+        "es": {
+          "language": "es",
+          "value": "Smooth"
+        },
+        "it": {
+          "language": "it",
+          "value": "Smooth"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Smooth"
+        },
+        "de": {
+          "language": "de",
+          "value": "Smooth"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Smooth (canção)"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 754094,
+                  "id": "Q754094"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "dewiki": {
+          "site": "dewiki",
+          "title": "Smooth (Lied)"
+        },
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Smooth (song)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Smooth"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Smooth (chanson)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Smooth (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Smooth (canção)"
+        }
+      }
+    },
+    "Q1765201": {
+      "type": "item",
+      "id": "Q1765201",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "Freedom"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Freedom"
+        },
+        "en": {
+          "language": "en",
+          "value": "Freedom"
+        },
+        "it": {
+          "language": "it",
+          "value": "Freedom"
+        },
+        "de": {
+          "language": "de",
+          "value": "Freedom"
+        },
+        "es": {
+          "language": "es",
+          "value": "Freedom"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "233d959e-f8aa-3016-bea7-c8a7fa0dedab",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "77708",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Freedom (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Freedom (álbum de Santana)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Freedom (album de Santana)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Freedom (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Freedom (álbum de Santana)"
+        }
+      }
+    },
+    "Q2719876": {
+      "type": "item",
+      "id": "Q2719876",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Marathon"
+        },
+        "en": {
+          "language": "en",
+          "value": "Marathon"
+        },
+        "es": {
+          "language": "es",
+          "value": "Marathon"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Marathon"
+        },
+        "it": {
+          "language": "it",
+          "value": "Marathon"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Marathon"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Marathon"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "9723bd80-8106-3ef1-8e85-3ed1067a1fae",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "37643",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Marathon (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Marathon (álbum)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Marathon (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Marathon (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Marathon (álbum)"
+        }
+      }
+    },
+    "Q1920700": {
+      "type": "item",
+      "id": "Q1920700",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Santana"
+        },
+        "en": {
+          "language": "en",
+          "value": "Santana"
+        },
+        "es": {
+          "language": "es",
+          "value": "Santana"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Santana"
+        },
+        "it": {
+          "language": "it",
+          "value": "Santana"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Santana"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Santana"
+        }
+      },
+      "aliases": {
+        "pt": [
+          {
+            "language": "pt",
+            "value": "Santana (álbum)"
+          }
+        ]
+      },
+      "claims": {
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "cbe55545-7a3e-3f8c-8c5f-33984a818e91",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "37570",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "dewiki": {
+          "site": "dewiki",
+          "title": "Santana (Album)"
+        },
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Santana (1969 album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Santana (álbum)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Santana (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Santana (album)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Santana (álbum)"
+        }
+      }
+    },
+    "Q2916027": {
+      "type": "item",
+      "id": "Q2916027",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "Santana's Greatest Hits"
+        },
+        "en": {
+          "language": "en",
+          "value": "Santana's Greatest Hits"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Santana's Greatest Hits"
+        },
+        "it": {
+          "language": "it",
+          "value": "Santana's Greatest Hits"
+        },
+        "de": {
+          "language": "de",
+          "value": "Santana's Greatest Hits"
+        },
+        "es": {
+          "language": "es",
+          "value": "Santana's Greatest Hits"
+        }
+      },
+      "aliases": {
+        "pt": [
+          {
+            "language": "pt",
+            "value": "Santana Greatest Hits"
+          }
+        ]
+      },
+      "claims": {
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "ea8ee7e6-297a-33ab-bbee-803c6f4785e4",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "37627",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Santana's Greatest Hits"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Santana's Greatest Hits"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Santana's Greatest Hits"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Santana's Greatest Hits"
+        }
+      }
+    },
+    "Q1035461": {
+      "type": "item",
+      "id": "Q1035461",
+      "labels": {
+        "fr": {
+          "language": "fr",
+          "value": "Caravanserai"
+        },
+        "en": {
+          "language": "en",
+          "value": "Caravanserai"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Caravanserai"
+        },
+        "de": {
+          "language": "de",
+          "value": "Caravanserai"
+        },
+        "it": {
+          "language": "it",
+          "value": "Caravanserai"
+        },
+        "es": {
+          "language": "es",
+          "value": "Caravanserai"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "5dc38932-b507-3bcd-94a9-3b39c1d96526",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "37589",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "dewiki": {
+          "site": "dewiki",
+          "title": "Caravanserai"
+        },
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Caravanserai (album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Caravanserai (álbum)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Caravanserai"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Caravanserai"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Caravanserai (álbum)"
+        }
+      }
+    },
+    "Q2307610": {
+      "type": "item",
+      "id": "Q2307610",
+      "labels": {
+        "es": {
+          "language": "es",
+          "value": "Into the Night"
+        },
+        "en": {
+          "language": "en",
+          "value": "Into the Night"
+        },
+        "it": {
+          "language": "it",
+          "value": "Into the Night"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Into the Night"
+        },
+        "de": {
+          "language": "de",
+          "value": "Into the Night"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 294723,
+                  "id": "Q294723"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Into the Night (Santana song)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Into the Night"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Into the Night (Santana)"
+        }
+      }
+    },
+    "Q1931607": {
+      "type": "item",
+      "id": "Q1931607",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "Guitar Heaven: The Greatest Guitar Classics of All Time"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Guitar Heaven: The Greatest Guitar Classics of All Time"
+        },
+        "en": {
+          "language": "en",
+          "value": "Guitar Heaven: The Greatest Guitar Classics of All Time"
+        },
+        "es": {
+          "language": "es",
+          "value": "Guitar Heaven ... The Greatest Guitar Classics of All Time"
+        },
+        "it": {
+          "language": "it",
+          "value": "Guitar Heaven: The Greatest Guitar Classics of All Time"
+        },
+        "de": {
+          "language": "de",
+          "value": "Guitar Heaven: The Greatest Guitar Classics of All Time"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "34c100e7-7d88-47cf-b5c4-a2b28bb90f20",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Guitar Heaven: The Greatest Guitar Classics of All Time"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Guitar Heaven ... The Greatest Guitar Classics of All Time"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Guitar Heaven: The Greatest Guitar Classics of All Time"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Guitar Heaven: The Greatest Guitar Classics of All Time"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Guitar Heaven: The Greatest Guitar Classics of All Time"
+        }
+      }
+    },
+    "Q616962": {
+      "type": "item",
+      "id": "Q616962",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Sacred Fire: Live in South America"
+        },
+        "it": {
+          "language": "it",
+          "value": "Sacred Fire: Live in South America"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Sacred Fire: Live in South America"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Sacred Fire: Live in South America"
+        },
+        "es": {
+          "language": "es",
+          "value": "Sacred Fire: Live in South America"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "b7cd5357-9813-3662-b0c0-ffed539f26aa",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "194580fb-0d64-4624-a444-529e5544416a",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Sacred Fire: Live in South America"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Sacred Fire: Live in South America"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Sacred Fire: Live in South America"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Sacred Fire: Live in South America"
+        }
+      }
+    },
+    "Q2720115": {
+      "type": "item",
+      "id": "Q2720115",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Shangó"
+        },
+        "en": {
+          "language": "en",
+          "value": "Shangó"
+        },
+        "es": {
+          "language": "es",
+          "value": "Shangó"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Shangó"
+        },
+        "it": {
+          "language": "it",
+          "value": "Shangó"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Shangó"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Shangó"
+        }
+      },
+      "aliases": {
+        "fr": [
+          {
+            "language": "fr",
+            "value": "Shango"
+          }
+        ],
+        "en": [
+          {
+            "language": "en",
+            "value": "Shango"
+          }
+        ],
+        "it": [
+          {
+            "language": "it",
+            "value": "Shango"
+          }
+        ],
+        "es": [
+          {
+            "language": "es",
+            "value": "Shango"
+          }
+        ]
+      },
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "3654ca27-635d-3740-99bd-ebba85f04f58",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "65814",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Shangó (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Shangó (álbum de Santana)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Shangó (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Shangó"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Shangó (álbum)"
+        }
+      }
+    },
+    "Q2895863": {
+      "type": "item",
+      "id": "Q2895863",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "The Essential Santana"
+        },
+        "en": {
+          "language": "en",
+          "value": "The Essential Santana"
+        },
+        "es": {
+          "language": "es",
+          "value": "The Essential Santana"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "The Essential Santana"
+        },
+        "it": {
+          "language": "it",
+          "value": "The Essential Santana"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "The Essential Santana"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "The Essential Santana"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "83bb8fa5-e464-3202-a344-5c896eb019ba",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "313174",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "The Essential Santana"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "The Essential Santana"
+        }
+      }
+    },
+    "Q7062851": {
+      "type": "item",
+      "id": "Q7062851",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Nothing at All"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Nothing at All"
+        },
+        "de": {
+          "language": "de",
+          "value": "Nothing at All"
+        },
+        "es": {
+          "language": "es",
+          "value": "Nothing at All"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 1955333,
+                  "id": "Q1955333"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Nothing at All (Santana song)"
+        }
+      }
+    },
+    "Q3788280": {
+      "type": "item",
+      "id": "Q3788280",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "I'm Feeling You"
+        },
+        "it": {
+          "language": "it",
+          "value": "I'm Feeling You"
+        },
+        "de": {
+          "language": "de",
+          "value": "I'm Feeling You"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "I'm Feeling You"
+        },
+        "es": {
+          "language": "es",
+          "value": "I'm Feeling You"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "I'm Feeling You"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "I'm Feeling You"
+        }
+      }
+    },
+    "Q2443425": {
+      "type": "item",
+      "id": "Q2443425",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Hold On"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Hold On"
+        },
+        "de": {
+          "language": "de",
+          "value": "Hold On"
+        },
+        "es": {
+          "language": "es",
+          "value": "Hold On"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Hold On (Ian Thomas song)"
+        }
+      }
+    },
+    "Q2719821": {
+      "type": "item",
+      "id": "Q2719821",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Milagro"
+        },
+        "en": {
+          "language": "en",
+          "value": "Milagro"
+        },
+        "es": {
+          "language": "es",
+          "value": "Milagro"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Milagro"
+        },
+        "it": {
+          "language": "it",
+          "value": "Milagro"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Milagro"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Milagro"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "0e6c6c9b-bf10-3466-9efa-2694ec677584",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "220618",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Milagro (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Milagro (álbum de Santana)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Milagro (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Milagro (album)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Milagro (álbum)"
+        }
+      }
+    },
+    "Q2719813": {
+      "type": "item",
+      "id": "Q2719813",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Spirits Dancing in the Flesh"
+        },
+        "en": {
+          "language": "en",
+          "value": "Spirits Dancing in the Flesh"
+        },
+        "es": {
+          "language": "es",
+          "value": "Spirits Dancing in the Flesh"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Spirits Dancing in the Flesh"
+        },
+        "it": {
+          "language": "it",
+          "value": "Spirits Dancing in the Flesh"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Spirits Dancing in the Flesh"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Spirits Dancing in the Flesh"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "536d1d19-f7ea-3c8c-9d5b-8cea6d4f606c",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "216705",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Spirits Dancing in the Flesh"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Spirits Dancing in the Flesh"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Spirits Dancing in the Flesh"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Spirits Dancing in the Flesh"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Spirits Dancing in the Flesh"
+        }
+      }
+    },
+    "Q63434977": {
+      "type": "item",
+      "id": "Q63434977",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Africa Speaks"
+        },
+        "en": {
+          "language": "en",
+          "value": "Africa Speaks"
+        },
+        "es": {
+          "language": "es",
+          "value": "Africa Speaks"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Africa Speaks"
+        },
+        "it": {
+          "language": "it",
+          "value": "Africa Speaks"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Africa Speaks"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Africa Speaks"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "9da2d91b-be94-4987-b578-beea325ffdda",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "1559443",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Africa Speaks (album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Africa Speaks"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Africa Speaks"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Africa Speaks"
+        }
+      }
+    },
+    "Q3811490": {
+      "type": "item",
+      "id": "Q3811490",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Just Feel Better"
+        },
+        "it": {
+          "language": "it",
+          "value": "Just Feel Better"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Just Feel Better"
+        },
+        "de": {
+          "language": "de",
+          "value": "Just Feel Better"
+        },
+        "es": {
+          "language": "es",
+          "value": "Just Feel Better"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 194045,
+                  "id": "Q194045"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "325674",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "43035d90-03e7-3c2f-ab39-a0477d43b94b",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Just Feel Better"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Just Feel Better"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Just Feel Better"
+        }
+      }
+    },
+    "Q4019651": {
+      "type": "item",
+      "id": "Q4019651",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Why Don't You & I"
+        },
+        "it": {
+          "language": "it",
+          "value": "Why Don't You and Me"
+        },
+        "de": {
+          "language": "de",
+          "value": "Why Don't You & I"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Why Don't You & I"
+        },
+        "es": {
+          "language": "es",
+          "value": "Why Don't You & I"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 520482,
+                  "id": "Q520482"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Why Don't You & I"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Why Don't You & I"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Why Don't You & I"
+        }
+      }
+    },
+    "Q2756606": {
+      "type": "item",
+      "id": "Q2756606",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Shape Shifter"
+        },
+        "en": {
+          "language": "en",
+          "value": "Shape Shifter"
+        },
+        "es": {
+          "language": "es",
+          "value": "Shape Shifter"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Shape Shifter"
+        },
+        "it": {
+          "language": "it",
+          "value": "Shape Shifter"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Shape Shifter"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Shape Shifter"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "32be5103-cf9a-47d3-9cf4-e90c51efcde0",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "441275",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Shape Shifter (album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Shape Shifter"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Shape Shifter (album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Shape Shifter"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Shape Shifter"
+        }
+      }
+    },
+    "Q2895589": {
+      "type": "item",
+      "id": "Q2895589",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Ceremony: Remixes & Rarities"
+        },
+        "en": {
+          "language": "en",
+          "value": "Ceremony: Remixes & Rarities"
+        },
+        "es": {
+          "language": "es",
+          "value": "Ceremony: Remixes & Rarities"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Ceremony: Remixes & Rarities"
+        },
+        "it": {
+          "language": "it",
+          "value": "Ceremony: Remixes & Rarities"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Ceremony: Remixes & Rarities"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Ceremony: Remixes & Rarities"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "a652c6af-8541-3fa9-b0cb-1d43737cdedc",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "246039",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Ceremony: Remixes & Rarities"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Ceremony: Remixes & Rarities"
+        }
+      }
+    },
+    "Q2720123": {
+      "type": "item",
+      "id": "Q2720123",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Beyond Appearances"
+        },
+        "en": {
+          "language": "en",
+          "value": "Beyond Appearances"
+        },
+        "es": {
+          "language": "es",
+          "value": "Beyond Appearances"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Beyond Appearances"
+        },
+        "it": {
+          "language": "it",
+          "value": "Beyond Appearances"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Beyond Appearances"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Beyond Appearances"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "74147aaa-dcb9-3401-919b-25a8bf7a7fa6",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "77703",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Beyond Appearances"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Beyond Appearances"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Beyond Appearances"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Beyond Appearances"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Beyond Appearances"
+        }
+      }
+    },
+    "Q5441426": {
+      "type": "item",
+      "id": "Q5441426",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Feels Like Fire"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Feels Like Fire"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Feels Like Fire"
+        },
+        "de": {
+          "language": "de",
+          "value": "Feels Like Fire"
+        },
+        "es": {
+          "language": "es",
+          "value": "Feels Like Fire"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 202550,
+                  "id": "Q202550"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Feels Like Fire"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Feels Like Fire"
+        }
+      }
+    },
+    "Q2550641": {
+      "type": "item",
+      "id": "Q2550641",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Lotus"
+        },
+        "en": {
+          "language": "en",
+          "value": "Lotus"
+        },
+        "es": {
+          "language": "es",
+          "value": "Lotus"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Lotus"
+        },
+        "it": {
+          "language": "it",
+          "value": "Lotus"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Lotus"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Lotus"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "cd69400e-b6fe-3a16-a9c7-ea94cd8cd9dd",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "101753",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Lotus (Santana album)"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Lotus (álbum de Santana)"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Lotus (album de Santana)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Lotus (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Lotus (álbum de Santana)"
+        }
+      }
+    },
+    "Q2309164": {
+      "type": "item",
+      "id": "Q2309164",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Borboletta"
+        },
+        "en": {
+          "language": "en",
+          "value": "Borboletta"
+        },
+        "es": {
+          "language": "es",
+          "value": "Borboletta"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Borboletta"
+        },
+        "it": {
+          "language": "it",
+          "value": "Borboletta"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Borboletta"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Borboletta"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "216bd1a1-6ea3-321d-8059-d1c994f7b593",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "31608",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Borboletta"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Borboletta"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Borboletta"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Borboletta"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Borboletta"
+        }
+      }
+    },
+    "Q108143876": {
+      "type": "item",
+      "id": "Q108143876",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Samba pa ti"
+        },
+        "de": {
+          "language": "de",
+          "value": "Samba pa ti"
+        },
+        "es": {
+          "language": "es",
+          "value": "Samba pa ti"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Samba pa ti"
+        },
+        "it": {
+          "language": "it",
+          "value": "Samba pa ti"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Samba pa ti"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "220614",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {}
+    },
+    "Q3735680": {
+      "type": "item",
+      "id": "Q3735680",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Evil Ways"
+        },
+        "it": {
+          "language": "it",
+          "value": "Evil Ways"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Evil Ways"
+        },
+        "de": {
+          "language": "de",
+          "value": "Evil Ways"
+        },
+        "es": {
+          "language": "es",
+          "value": "Evil Ways"
+        }
+      },
+      "aliases": {
+        "it": [
+          {
+            "language": "it",
+            "value": "Evil ways"
+          }
+        ]
+      },
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Evil Ways (Santana song)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Evil Ways"
+        }
+      }
+    },
+    "Q1931695": {
+      "type": "item",
+      "id": "Q1931695",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "Zebop!"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Zebop!"
+        },
+        "en": {
+          "language": "en",
+          "value": "Zebop!"
+        },
+        "it": {
+          "language": "it",
+          "value": "Zebop!"
+        },
+        "de": {
+          "language": "de",
+          "value": "Zebop!"
+        },
+        "es": {
+          "language": "es",
+          "value": "Zebop!"
+        }
+      },
+      "aliases": {
+        "fr": [
+          {
+            "language": "fr",
+            "value": "Zebop !"
+          },
+          {
+            "language": "fr",
+            "value": "Zebop"
+          }
+        ]
+      },
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "db3643f5-a930-324f-b2e0-2c736ce6311f",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "37649",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Zebop!"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Zebop!"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Zebop!"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Zebop!"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Zebop!"
+        }
+      }
+    },
+    "Q2917101": {
+      "type": "item",
+      "id": "Q2917101",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "Dance of the Rainbow Serpent"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Dance of the Rainbow Serpent"
+        },
+        "en": {
+          "language": "en",
+          "value": "Dance of the Rainbow Serpent"
+        },
+        "es": {
+          "language": "es",
+          "value": "Dance of the Rainbow Serpent"
+        },
+        "de": {
+          "language": "de",
+          "value": "Dance of the Rainbow Serpent"
+        },
+        "it": {
+          "language": "it",
+          "value": "Dance of the Rainbow Serpent"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "50417855-a658-3c1d-9a84-db88b392ab07",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "246041",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Dance of the Rainbow Serpent"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Dance of the Rainbow Serpent"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Dance of the Rainbow Serpent"
+        }
+      }
+    },
+    "Q23858799": {
+      "type": "item",
+      "id": "Q23858799",
+      "labels": {
+        "fr": {
+          "language": "fr",
+          "value": "The Best of Santana"
+        },
+        "en": {
+          "language": "en",
+          "value": "The Best of Santana"
+        },
+        "es": {
+          "language": "es",
+          "value": "The Best of Santana"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "frwiki": {
+          "site": "frwiki",
+          "title": "The Best of Santana"
+        }
+      }
+    },
+    "Q7262133": {
+      "type": "item",
+      "id": "Q7262133",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Put Your Lights On"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Put Your Lights On"
+        },
+        "de": {
+          "language": "de",
+          "value": "Put Your Lights On"
+        },
+        "es": {
+          "language": "es",
+          "value": "Put Your Lights On"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 453048,
+                  "id": "Q453048"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 134556,
+                  "id": "Q134556"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "3e2a7b34-b692-4b2a-aafd-39a821be172a",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Put Your Lights On"
+        }
+      }
+    },
+    "Q2735891": {
+      "type": "item",
+      "id": "Q2735891",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Ultimate Santana"
+        },
+        "es": {
+          "language": "es",
+          "value": "Ultimate Santana"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Ultimate Santana"
+        },
+        "it": {
+          "language": "it",
+          "value": "Ultimate Santana"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Ultimate Santana"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Ultimate Santana"
+        }
+      },
+      "aliases": {
+        "fr": [
+          {
+            "language": "fr",
+            "value": "Ultimate Santana Best of"
+          },
+          {
+            "language": "fr",
+            "value": "Album Ultimate Santana Best of"
+          }
+        ]
+      },
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "e5417609-11fe-34e0-afb6-c91696b3939c",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "360381",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Ultimate Santana"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Ultimate Santana"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Ultimate Santana"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Ultimate Santana"
+        }
+      }
+    },
+    "Q22905759": {
+      "type": "item",
+      "id": "Q22905759",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Santana IV"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Santana IV"
+        },
+        "it": {
+          "language": "it",
+          "value": "Santana IV"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Santana IV"
+        },
+        "es": {
+          "language": "es",
+          "value": "Santana IV"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P436": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P436",
+              "datavalue": {
+                "value": "6b34c665-c427-46f3-ab40-81d6eb8d7d74",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Santana IV"
+        },
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Santana IV"
+        },
+        "frwiki": {
+          "site": "frwiki",
+          "title": "Santana IV"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Santana IV"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Santana IV"
+        }
+      }
+    },
+    "Q25411997": {
+      "type": "item",
+      "id": "Q25411997",
+      "labels": {
+        "es": {
+          "language": "es",
+          "value": "Serie de colección – 15 auténticos éxitos"
+        },
+        "en": {
+          "language": "en",
+          "value": "Serie de colección – 15 auténticos éxitos"
+        },
+        "de": {
+          "language": "de",
+          "value": "Serie de colección – 15 auténticos éxitos"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Serie de colección – 15 auténticos éxitos"
+        },
+        "it": {
+          "language": "it",
+          "value": "Serie de colección – 15 auténticos éxitos"
+        },
+        "pt": {
+          "language": "pt",
+          "value": "Serie de colección – 15 auténticos éxitos"
+        }
+      },
+      "aliases": {
+        "en": [
+          {
+            "language": "en",
+            "value": "Serie de colección 15 auténticos éxitos"
+          },
+          {
+            "language": "en",
+            "value": "15 auténticos éxitos"
+          }
+        ],
+        "es": [
+          {
+            "language": "es",
+            "value": "Serie de colección 15 auténticos éxitos"
+          },
+          {
+            "language": "es",
+            "value": "15 auténticos éxitos"
+          }
+        ]
+      },
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P1954": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1954",
+              "datavalue": {
+                "value": "313176",
+                "type": "string"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "eswiki": {
+          "site": "eswiki",
+          "title": "Serie de colección 15 auténticos éxitos (álbum de Santana)"
+        }
+      }
+    },
+    "Q2895629": {
+      "type": "item",
+      "id": "Q2895629",
+      "labels": {
+        "pt": {
+          "language": "pt",
+          "value": "Love Songs"
+        },
+        "en": {
+          "language": "en",
+          "value": "Love Songs"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Love Songs"
+        },
+        "de": {
+          "language": "de",
+          "value": "Love Songs"
+        },
+        "es": {
+          "language": "es",
+          "value": "Love Songs"
+        },
+        "it": {
+          "language": "it",
+          "value": "Love Songs"
+        }
+      },
+      "aliases": {},
+      "claims": {
+        "P175": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P175",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 873384,
+                  "id": "Q873384"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Love Songs (Santana album)"
+        },
+        "itwiki": {
+          "site": "itwiki",
+          "title": "Love Songs (Santana)"
+        },
+        "ptwiki": {
+          "site": "ptwiki",
+          "title": "Love Songs (álbum de Santana)"
+        }
+      }
+    }
+  },
+  "success": 1
+}
