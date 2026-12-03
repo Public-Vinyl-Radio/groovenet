@@ -127,6 +127,38 @@ describe("TrackGenreRepository.resolveGenreRefs", () => {
   });
 });
 
+describe("TrackGenreRepository.resolveGenreRefsMany", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("does not query when every list is empty", async () => {
+    await expect(new TrackGenreRepository().resolveGenreRefsMany([[], []])).resolves.toEqual([
+      { ids: [], unknown: [] },
+      { ids: [], unknown: [] },
+    ]);
+    expect(dbQuery).not.toHaveBeenCalled();
+  });
+
+  it("resolves every list with one query, each as it would alone", async () => {
+    dbQuery.mockResolvedValue({
+      rows: [
+        { ref: CUMBIA, genre_id: CUMBIA, is_alias: false },
+        { ref: "salsa", genre_id: SALSA, is_alias: false },
+      ],
+    });
+    const result = await new TrackGenreRepository().resolveGenreRefsMany([
+      ["Salsa", CUMBIA, "Salsa"],
+      [],
+      ["Nope"],
+    ]);
+    expect(result).toEqual([
+      { ids: [SALSA, CUMBIA], unknown: [] },
+      { ids: [], unknown: [] },
+      { ids: [], unknown: ["Nope"] },
+    ]);
+    expect(dbQuery).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("TrackGenreRepository.replaceTrackGenres", () => {
   beforeEach(() => vi.resetAllMocks());
 

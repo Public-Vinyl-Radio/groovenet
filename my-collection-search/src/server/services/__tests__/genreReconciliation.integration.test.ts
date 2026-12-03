@@ -325,6 +325,82 @@ describe("local_tags reconciliation", () => {
     expect(proposals.map((p) => p.value_normalized)).toContain("cumbia");
   });
 
+  dbTest("decides a mixed batch with multi-row writes, in order, repeats included", async () => {
+    const cumbia = await proposalFor("cumbia");
+    const uplifting = await proposalFor("uplifting");
+    const junk = await proposalFor("recon junk");
+    const psych = await proposalFor("recon test psych");
+    const before = [cumbia, uplifting, junk, psych];
+    const salsa = await genreId("Salsa");
+    const latin = await genreId("Latin");
+
+    const result = await decideProposals([
+      // retarget by name: uuid[] through the multi-row write
+      { id: cumbia.id, target_genres: ["Salsa"], status: "accepted" },
+      { id: uplifting.id, status: "rejected" },
+      // a new genre, with a parent: the foreign-key column through the write
+      {
+        id: junk.id,
+        action: "new_genre",
+        proposed_genre_name: " Recon Test Batch ",
+        proposed_parent_id: latin,
+      },
+      // the same id again: sees the decision before it
+      { id: cumbia.id, target_genres: [salsa, "Cumbia"] },
+      { id: psych.id, proposed_genre_name: null, action: "drop" },
+    ]);
+
+    expect(result.proposals.map((p) => p.id)).toEqual([
+      cumbia.id,
+      uplifting.id,
+      junk.id,
+      cumbia.id,
+      psych.id,
+    ]);
+    expect(result.previous.map((p) => p.id)).toEqual(result.proposals.map((p) => p.id));
+    expect(result.previous[0]).toMatchObject({ target_genre_ids: cumbia.target_genre_ids });
+    expect(result.proposals[0]).toMatchObject({
+      status: "edited",
+      method: "manual",
+      target_genre_ids: [salsa],
+    });
+    // The repeat's "previous" is what the first decision left behind.
+    expect(result.previous[3]).toMatchObject({ target_genre_ids: [salsa], status: "edited" });
+    expect(result.proposals[3].target_genre_ids).toHaveLength(2);
+    expect(result.proposals[3].target_genres.map((g) => g.name)).toEqual(["Salsa", "Cumbia"]);
+    expect(result.proposals[1]).toMatchObject({ status: "rejected", method: "ai" });
+    expect(result.proposals[2]).toMatchObject({
+      action: "new_genre",
+      proposed_genre_name: "Recon Test Batch",
+      proposed_parent_id: latin,
+      status: "edited",
+    });
+    expect(result.proposals[4]).toMatchObject({ action: "drop", proposed_genre_name: null });
+
+    // An unknown parent fails the whole batch and writes nothing.
+    await expect(
+      decideProposals([
+        { id: uplifting.id, status: "accepted" },
+        { id: junk.id, proposed_parent_id: "00000000-0000-4000-8000-000000000000" },
+      ]),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(await proposalFor("uplifting")).toMatchObject({ status: "rejected" });
+
+    // Undo with each row's first snapshot (one write cannot hold a repeated
+    // id) puts every row back as it was.
+    await restoreProposals(result.previous.filter((p, i) => i !== 3));
+    for (const original of before) {
+      expect(await proposalFor(original.value_normalized)).toMatchObject({
+        status: original.status,
+        action: original.action,
+        method: original.method,
+        target_genre_ids: original.target_genre_ids,
+        proposed_genre_name: original.proposed_genre_name,
+        proposed_parent_id: original.proposed_parent_id,
+      });
+    }
+  });
+
   dbTest("matches spelling variants loosely, against the seeded taxonomy", async () => {
     const matches = await repo.resolveExactValues([
       "blues-rock",

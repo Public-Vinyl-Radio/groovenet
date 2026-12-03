@@ -312,30 +312,60 @@ const isForeignKeyError = (error: unknown) =>
  * transaction opens; an unknown one fails the whole batch.
  */
 export async function decideProposals(decisions: ProposalDecision[]): Promise<DecisionResult> {
+  // One query resolves every decision's genre names, so the batch size does
+  // not change the query count.
+  const withTargets = decisions
+    .map((decision, i) => ({ i, refs: decision.target_genres }))
+    .filter((entry): entry is { i: number; refs: string[] } => entry.refs !== undefined);
+  const resolved = await trackGenreRepository.resolveGenreRefsMany(
+    withTargets.map((entry) => entry.refs),
+  );
   const targetIds = new Map<number, string[]>();
-  for (const [i, decision] of decisions.entries()) {
-    if (decision.target_genres === undefined) continue;
-    const { ids, unknown } = await trackGenreRepository.resolveGenreRefs(decision.target_genres);
+  for (const [n, { i }] of withTargets.entries()) {
+    const { ids, unknown } = resolved[n];
     if (unknown.length)
       throw new GenreReconciliationError(`Unknown genres: ${unknown.join(", ")}`, 400);
     targetIds.set(i, ids);
   }
 
+  // A repeated id is decided in a later round, after the earlier decision on
+  // it, exactly as when decisions ran one by one: it sees that decision's
+  // result as its "previous". Without repeats there is one round.
+  const rounds: number[][] = [];
+  const seen = new Map<string, number>();
+  for (const [i, decision] of decisions.entries()) {
+    const round = seen.get(decision.id) ?? 0;
+    seen.set(decision.id, round + 1);
+    (rounds[round] ??= []).push(i);
+  }
+
   try {
     return await withDbTransaction(async (client) => {
-      const result: DecisionResult = { proposals: [], previous: [] };
-      for (const [i, decision] of decisions.entries()) {
-        const current = await repo.getProposal(decision.id, client);
-        if (!current) throw new GenreReconciliationError(`Proposal not found: ${decision.id}`, 404);
-        await repo.updateProposal(
-          decision.id,
-          patchFor(current, decision, targetIds.get(i)),
+      const proposals: Proposal[] = new Array(decisions.length);
+      const previous: ProposalSnapshot[] = new Array(decisions.length);
+      const current = new Map<string, Proposal>(
+        (await repo.getProposalsByIds([...seen.keys()], client)).map((p) => [p.id, p]),
+      );
+      for (const round of rounds) {
+        const states: ProposalSnapshot[] = [];
+        for (const i of round) {
+          const decision = decisions[i];
+          const before = current.get(decision.id);
+          if (!before)
+            throw new GenreReconciliationError(`Proposal not found: ${decision.id}`, 404);
+          const patch = patchFor(before, decision, targetIds.get(i));
+          previous[i] = snapshotOf(before);
+          states.push({ ...previous[i], ...patch });
+        }
+        await repo.restoreProposals(client, states);
+        const after = await repo.getProposalsByIds(
+          states.map((state) => state.id),
           client,
         );
-        result.previous.push(snapshotOf(current));
-        result.proposals.push((await repo.getProposal(decision.id, client))!);
+        for (const p of after) current.set(p.id, p);
+        for (const i of round) proposals[i] = current.get(decisions[i].id)!;
       }
-      return result;
+      return { proposals, previous };
     });
   } catch (error) {
     // proposed_parent_id is a foreign key: an unknown parent is the caller's.

@@ -108,9 +108,19 @@ export class TrackGenreRepository {
    * created here: an unknown name is reported, not added to the taxonomy.
    */
   async resolveGenreRefs(refs: string[]): Promise<ResolvedGenreRefs> {
-    if (refs.length === 0) return { ids: [], unknown: [] };
-    const ids = refs.filter((ref) => UUID_RE.test(ref)).map((ref) => ref.toLowerCase());
-    const names = refs.filter((ref) => !UUID_RE.test(ref)).map(normalizeGenreName);
+    return (await this.resolveGenreRefsMany([refs]))[0];
+  }
+
+  /**
+   * resolveGenreRefs for several lists at once, in one query however many
+   * lists there are. Results are in list order and each list resolves as it
+   * would alone.
+   */
+  async resolveGenreRefsMany(lists: string[][]): Promise<ResolvedGenreRefs[]> {
+    const all = lists.flat();
+    if (all.length === 0) return lists.map(() => ({ ids: [], unknown: [] }));
+    const ids = all.filter((ref) => UUID_RE.test(ref)).map((ref) => ref.toLowerCase());
+    const names = all.filter((ref) => !UUID_RE.test(ref)).map(normalizeGenreName);
 
     const { rows } = await dbQuery<{ ref: string; genre_id: string; is_alias: boolean }>(
       `
@@ -132,15 +142,17 @@ export class TrackGenreRepository {
       byRef.set(row.ref, row.genre_id);
     }
 
-    const resolved: string[] = [];
-    const unknown: string[] = [];
-    for (const ref of refs) {
-      const key = UUID_RE.test(ref) ? ref.toLowerCase() : normalizeGenreName(ref);
-      const genreId = byRef.get(key);
-      if (genreId === undefined) unknown.push(ref);
-      else if (!resolved.includes(genreId)) resolved.push(genreId);
-    }
-    return { ids: resolved, unknown };
+    return lists.map((refs) => {
+      const resolved: string[] = [];
+      const unknown: string[] = [];
+      for (const ref of refs) {
+        const key = UUID_RE.test(ref) ? ref.toLowerCase() : normalizeGenreName(ref);
+        const genreId = byRef.get(key);
+        if (genreId === undefined) unknown.push(ref);
+        else if (!resolved.includes(genreId)) resolved.push(genreId);
+      }
+      return { ids: resolved, unknown };
+    });
   }
 
   /**
