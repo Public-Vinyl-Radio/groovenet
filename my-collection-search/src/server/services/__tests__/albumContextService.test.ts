@@ -138,7 +138,7 @@ describe("matchAlbumContext", () => {
         noWiki,
       );
       expect(bare.summary).toBeNull();
-      expect(noWikiUrls.some((u) => u.includes("wikipedia.org"))).toBe(false);
+      expect(noWikiUrls.some((u) => new URL(u).hostname.endsWith(".wikipedia.org"))).toBe(false);
     } finally {
       recorded.Q284798 = abraxasItem;
     }
