@@ -139,20 +139,29 @@ describe("genreReconciliationRepository", () => {
     expect(dbQuery.mock.calls[2][0]).not.toContain("WHERE p.");
   });
 
-  it("gets and updates a proposal", async () => {
+  it("gets a proposal", async () => {
     dbQuery.mockResolvedValueOnce({ rows: [{ id: "p" }] }).mockResolvedValueOnce({ rows: [] });
     await expect(repo.getProposal("p")).resolves.toEqual({ id: "p" });
     await expect(repo.getProposal("gone")).resolves.toBeNull();
+  });
 
-    dbQuery.mockResolvedValueOnce({ rowCount: 1 }).mockResolvedValueOnce({});
-    await expect(
-      repo.updateProposal("p", { status: "edited", target_genre_ids: ["g"] }),
-    ).resolves.toBe(true);
-    expect(dbQuery.mock.calls[2]).toEqual([
-      expect.stringContaining("SET status = $2, target_genre_ids = $3::uuid[], updated_at = now()"),
-      ["p", "edited", ["g"]],
+  it("gets many proposals in one query, locking them in a transaction", async () => {
+    await expect(repo.getProposalsByIds([])).resolves.toEqual([]);
+    expect(dbQuery).not.toHaveBeenCalled();
+
+    dbQuery.mockResolvedValueOnce({ rows: [{ id: "a" }, { id: "b" }] });
+    await expect(repo.getProposalsByIds(["a", "b"])).resolves.toEqual([{ id: "a" }, { id: "b" }]);
+    expect(dbQuery).toHaveBeenCalledWith(expect.stringContaining("p.id = ANY($1::uuid[])"), [
+      ["a", "b"],
     ]);
-    await expect(repo.updateProposal("gone", {})).resolves.toBe(false);
+    expect(dbQuery.mock.calls[0][0]).not.toContain("FOR UPDATE");
+
+    const client = { query: vi.fn().mockResolvedValue({ rows: [{ id: "a" }] }) };
+    await expect(repo.getProposalsByIds(["a"], client as never)).resolves.toEqual([{ id: "a" }]);
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining("ORDER BY p.id FOR UPDATE OF p"),
+      [["a"]],
+    );
   });
 
   it("locks the approved proposals it applies", async () => {
@@ -182,25 +191,6 @@ describe("genreReconciliationRepository", () => {
     await repo.listProposals({ status: "pending", min_tracks: 5, limit: 10, offset: 0 });
     expect(dbQuery.mock.calls[0][0]).toContain("WHERE p.status = $1 AND p.track_count >= $2");
     expect(dbQuery.mock.calls[0][1]).toEqual(["pending", 5, 10, 0]);
-  });
-
-  it("locks and updates a proposal inside a transaction", async () => {
-    const client = {
-      query: vi
-        .fn()
-        .mockResolvedValueOnce({ rows: [{ id: "p" }] })
-        .mockResolvedValueOnce({ rowCount: 1 }),
-    };
-    await expect(repo.getProposal("p", client as never)).resolves.toEqual({ id: "p" });
-    expect(client.query.mock.calls[0][0]).toContain("FOR UPDATE OF p");
-    await expect(repo.updateProposal("p", { status: "accepted" }, client as never)).resolves.toBe(
-      true,
-    );
-    expect(client.query).toHaveBeenLastCalledWith(expect.stringContaining("SET status = $2"), [
-      "p",
-      "accepted",
-    ]);
-    expect(dbQuery).not.toHaveBeenCalled();
   });
 
   it("restores snapshots verbatim, skipping an empty list", async () => {

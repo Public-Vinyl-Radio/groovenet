@@ -14,13 +14,13 @@ const repo = vi.hoisted(() => ({
   updateRun: vi.fn(),
   finishRun: vi.fn(),
   getProposal: vi.fn(),
-  updateProposal: vi.fn(),
+  getProposalsByIds: vi.fn(),
   restoreProposals: vi.fn(),
   listProposalTracks: vi.fn(),
   listApprovedProposals: vi.fn(),
   listTrackGenreState: vi.fn(),
 }));
-const resolveGenreRefs = vi.hoisted(() => vi.fn());
+const resolveGenreRefsMany = vi.hoisted(() => vi.fn());
 const mapValuesWithAi = vi.hoisted(() => vi.fn());
 const query = vi.hoisted(() => vi.fn());
 const triggerGenreSimilarityRefresh = vi.hoisted(() => vi.fn());
@@ -29,7 +29,7 @@ vi.mock("@/server/repositories/genreReconciliationRepository", () => ({
   genreReconciliationRepository: repo,
 }));
 vi.mock("@/server/repositories/trackGenreRepository", () => ({
-  trackGenreRepository: { resolveGenreRefs },
+  trackGenreRepository: { resolveGenreRefsMany },
 }));
 vi.mock("@/server/genres/reconciliationAi", () => ({
   RECONCILIATION_BATCH_SIZE: 2,
@@ -50,7 +50,6 @@ import {
   executeRun,
   getCoverage,
   getRun,
-  GenreReconciliationError,
   planRun,
   startRun,
   updateProposal,
@@ -303,38 +302,55 @@ describe("getRun", () => {
   });
 });
 
+/** A tiny table: reads return stored rows, restoreProposals writes them. */
+function fakeProposalTable(ids: string[]) {
+  const rows = new Map(ids.map((id) => [id, proposal({ id, status: "pending", method: "ai" })]));
+  repo.getProposalsByIds.mockImplementation(async (wanted: string[]) =>
+    wanted.filter((id) => rows.has(id)).map((id) => ({ ...rows.get(id)! })),
+  );
+  repo.restoreProposals.mockImplementation(async (_c: unknown, states: Array<{ id: string }>) => {
+    for (const state of states)
+      rows.set(state.id, { ...rows.get(state.id)!, ...state } as Proposal);
+    return states.length;
+  });
+  return rows;
+}
+const written = () =>
+  repo.restoreProposals.mock.calls.flatMap((call: unknown[]) => call[1] as unknown[]);
+const refsResolver = (lists: string[][]) =>
+  lists.map((refs) => ({
+    ids: refs.filter((r) => r !== "Nope").map((r) => `id-${r}`),
+    unknown: refs.filter((r) => r === "Nope"),
+  }));
+
 describe("updateProposal", () => {
   beforeEach(() => {
-    repo.getProposal.mockResolvedValue(proposal({ status: "pending", method: "ai" }));
-    repo.updateProposal.mockResolvedValue(true);
+    fakeProposalTable(["p1"]);
+    resolveGenreRefsMany.mockImplementation(async (lists: string[][]) => refsResolver(lists));
   });
 
   it("accepts or rejects as proposed", async () => {
-    await updateProposal("p1", { status: "accepted" });
-    expect(repo.updateProposal).toHaveBeenCalledWith(
-      "p1",
-      { status: "accepted" },
-      expect.anything(),
-    );
+    const result = await updateProposal("p1", { status: "accepted" });
+    expect(written()).toEqual([expect.objectContaining({ id: "p1", status: "accepted" })]);
+    expect(result.status).toBe("accepted");
   });
 
   it("marks a changed proposal edited and manual, resolving genre names", async () => {
-    resolveGenreRefs.mockResolvedValue({ ids: ["g2"], unknown: [] });
     await updateProposal("p1", { target_genres: ["Salsa"], status: "accepted" });
-    expect(repo.updateProposal).toHaveBeenCalledWith(
-      "p1",
-      { target_genre_ids: ["g2"], method: "manual", status: "edited" },
-      expect.anything(),
-    );
+    expect(written()).toEqual([
+      expect.objectContaining({
+        target_genre_ids: ["id-Salsa"],
+        method: "manual",
+        status: "edited",
+      }),
+    ]);
   });
 
   it("lets an edit be parked as pending or rejected", async () => {
     await updateProposal("p1", { action: "drop", status: "rejected" });
-    expect(repo.updateProposal).toHaveBeenCalledWith(
-      "p1",
-      { action: "drop", method: "manual", status: "rejected" },
-      expect.anything(),
-    );
+    expect(written()).toEqual([
+      expect.objectContaining({ action: "drop", method: "manual", status: "rejected" }),
+    ]);
   });
 
   it("edits a new genre, trimming the name", async () => {
@@ -343,55 +359,52 @@ describe("updateProposal", () => {
       proposed_genre_name: " Chicha ",
       proposed_parent_id: "g1",
     });
-    expect(repo.updateProposal).toHaveBeenCalledWith(
-      "p1",
+    expect(written()).toEqual([
       expect.objectContaining({
         proposed_genre_name: "Chicha",
         proposed_parent_id: "g1",
         status: "edited",
       }),
-      expect.anything(),
-    );
+    ]);
   });
 
-  it("touches nothing but the timestamp when given nothing", async () => {
+  it("keeps the row as it was when given nothing", async () => {
     await updateProposal("p1", {});
-    expect(repo.updateProposal).toHaveBeenCalledWith("p1", {}, expect.anything());
+    expect(written()).toEqual([
+      expect.objectContaining({ id: "p1", status: "pending", method: "ai", action: "map" }),
+    ]);
   });
 
   it("clears a proposed genre name with null", async () => {
     await updateProposal("p1", { proposed_genre_name: null });
-    expect(repo.updateProposal).toHaveBeenCalledWith(
-      "p1",
+    expect(written()).toEqual([
       expect.objectContaining({ proposed_genre_name: null, status: "edited" }),
-      expect.anything(),
-    );
+    ]);
   });
 
   it("rejects unknown genres and incomplete proposals", async () => {
-    resolveGenreRefs.mockResolvedValue({ ids: [], unknown: ["Nope"] });
     await expect(updateProposal("p1", { target_genres: ["Nope"] })).rejects.toThrow(
       "Unknown genres: Nope",
     );
-    resolveGenreRefs.mockResolvedValue({ ids: [], unknown: [] });
     await expect(updateProposal("p1", { target_genres: [] })).rejects.toThrow(
       "at least one target",
     );
     await expect(
       updateProposal("p1", { action: "new_genre", proposed_genre_name: "  " }),
     ).rejects.toThrow("needs proposed_genre_name");
-    expect(repo.updateProposal).not.toHaveBeenCalled();
+    expect(repo.restoreProposals).not.toHaveBeenCalled();
   });
 
   it("returns 404 for a missing proposal", async () => {
-    repo.getProposal.mockResolvedValue(null);
-    await expect(updateProposal("p1", { status: "accepted" })).rejects.toBeInstanceOf(
-      GenreReconciliationError,
-    );
+    repo.getProposalsByIds.mockResolvedValue([]);
+    await expect(updateProposal("p1", { status: "accepted" })).rejects.toMatchObject({
+      status: 404,
+      message: "Proposal not found",
+    });
   });
 
   it("turns a missing parent into a 400, and passes other errors on", async () => {
-    repo.updateProposal.mockRejectedValueOnce(Object.assign(new Error("fk"), { code: "23503" }));
+    repo.restoreProposals.mockRejectedValueOnce(Object.assign(new Error("fk"), { code: "23503" }));
     await expect(
       updateProposal("p1", {
         action: "new_genre",
@@ -399,7 +412,7 @@ describe("updateProposal", () => {
         proposed_parent_id: "gone",
       }),
     ).rejects.toMatchObject({ status: 400 });
-    repo.updateProposal.mockRejectedValueOnce(new Error("boom"));
+    repo.restoreProposals.mockRejectedValueOnce(new Error("boom"));
     await expect(updateProposal("p1", { status: "accepted" })).rejects.toThrow("boom");
   });
 });
@@ -631,33 +644,34 @@ describe("getCoverage", () => {
 
 describe("decideProposals", () => {
   beforeEach(() => {
-    repo.getProposal.mockImplementation(async (id: string) =>
-      proposal({ id, status: "pending", method: "ai" }),
-    );
-    repo.updateProposal.mockResolvedValue(true);
+    resolveGenreRefsMany.mockImplementation(async (lists: string[][]) => refsResolver(lists));
   });
 
   it("writes every decision in one transaction and returns before and after", async () => {
-    resolveGenreRefs.mockResolvedValue({ ids: ["g2"], unknown: [] });
+    fakeProposalTable(["a", "b"]);
     const result = await decideProposals([
       { id: "a", status: "accepted" },
       { id: "b", target_genres: ["Salsa"] },
     ]);
-    expect(resolveGenreRefs).toHaveBeenCalledTimes(1);
-    expect(repo.getProposal).toHaveBeenCalledWith("a", expect.objectContaining({ query }));
-    expect(repo.updateProposal).toHaveBeenNthCalledWith(
-      1,
-      "a",
-      { status: "accepted" },
-      expect.anything(),
+    expect(resolveGenreRefsMany).toHaveBeenCalledWith([["Salsa"]]);
+    expect(repo.getProposalsByIds).toHaveBeenCalledWith(
+      ["a", "b"],
+      expect.objectContaining({ query }),
     );
-    expect(repo.updateProposal).toHaveBeenNthCalledWith(
-      2,
-      "b",
-      { target_genre_ids: ["g2"], method: "manual", status: "edited" },
-      expect.anything(),
-    );
-    expect(result.proposals.map((p) => p.id)).toEqual(["a", "b"]);
+    expect(repo.restoreProposals).toHaveBeenCalledTimes(1);
+    expect(repo.restoreProposals).toHaveBeenCalledWith(expect.objectContaining({ query }), [
+      expect.objectContaining({ id: "a", status: "accepted", method: "ai" }),
+      expect.objectContaining({
+        id: "b",
+        target_genre_ids: ["id-Salsa"],
+        method: "manual",
+        status: "edited",
+      }),
+    ]);
+    expect(result.proposals.map((p) => [p.id, p.status])).toEqual([
+      ["a", "accepted"],
+      ["b", "edited"],
+    ]);
     expect(result.previous).toEqual([
       {
         id: "a",
@@ -672,28 +686,92 @@ describe("decideProposals", () => {
     ]);
   });
 
+  it("makes the same number of queries for 1 decision and for 500", async () => {
+    const counts: number[] = [];
+    for (const size of [1, 500]) {
+      vi.clearAllMocks();
+      const ids = Array.from({ length: size }, (_, i) => `p${i}`);
+      fakeProposalTable(ids);
+      resolveGenreRefsMany.mockImplementation(async (lists: string[][]) => refsResolver(lists));
+      const result = await decideProposals(
+        ids.map((id, i) => (i % 2 ? { id, status: "rejected" } : { id, target_genres: ["Salsa"] })),
+      );
+      expect(result.proposals.map((p) => p.id)).toEqual(ids);
+      expect(result.previous.map((p) => p.id)).toEqual(ids);
+      counts.push(
+        resolveGenreRefsMany.mock.calls.length +
+          repo.getProposalsByIds.mock.calls.length +
+          repo.restoreProposals.mock.calls.length,
+      );
+    }
+    expect(counts).toEqual([4, 4]);
+  });
+
+  it("returns results in decision order whatever order the database answers in", async () => {
+    const rows = fakeProposalTable(["a", "b", "c"]);
+    repo.getProposalsByIds.mockImplementation(async (wanted: string[]) =>
+      [...wanted].reverse().map((id) => ({ ...rows.get(id)! })),
+    );
+    const result = await decideProposals([
+      { id: "c", status: "accepted" },
+      { id: "a", status: "rejected" },
+      { id: "b", status: "accepted" },
+    ]);
+    expect(result.proposals.map((p) => [p.id, p.status])).toEqual([
+      ["c", "accepted"],
+      ["a", "rejected"],
+      ["b", "accepted"],
+    ]);
+    expect(result.previous.map((p) => p.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("applies a repeated id after the earlier decision on it, as one by one would", async () => {
+    fakeProposalTable(["a", "b"]);
+    const result = await decideProposals([
+      { id: "a", status: "accepted" },
+      { id: "b", status: "accepted" },
+      { id: "a", action: "drop", status: "rejected" },
+    ]);
+    // Two rounds: the repeat is written after the first decision on "a".
+    expect(repo.restoreProposals).toHaveBeenCalledTimes(2);
+    expect(result.previous.map((p) => [p.id, p.status])).toEqual([
+      ["a", "pending"],
+      ["b", "pending"],
+      ["a", "accepted"],
+    ]);
+    expect(result.proposals.map((p) => [p.id, p.status, p.action])).toEqual([
+      ["a", "accepted", "map"],
+      ["b", "accepted", "map"],
+      ["a", "rejected", "drop"],
+    ]);
+  });
+
   it("writes nothing when a genre name is unknown", async () => {
-    resolveGenreRefs.mockResolvedValue({ ids: [], unknown: ["Nope"] });
     await expect(
       decideProposals([
         { id: "a", status: "accepted" },
         { id: "b", target_genres: ["Nope"] },
       ]),
     ).rejects.toMatchObject({ status: 400 });
-    expect(repo.getProposal).not.toHaveBeenCalled();
+    expect(repo.getProposalsByIds).not.toHaveBeenCalled();
+    expect(repo.restoreProposals).not.toHaveBeenCalled();
   });
 
-  it("names the missing proposal in a batch", async () => {
-    repo.getProposal
-      .mockResolvedValueOnce(proposal())
-      .mockResolvedValueOnce(proposal())
-      .mockResolvedValueOnce(null);
+  it("names the missing proposal and writes nothing", async () => {
+    fakeProposalTable(["a"]);
     await expect(
       decideProposals([
         { id: "a", status: "accepted" },
         { id: "gone", status: "accepted" },
       ]),
-    ).rejects.toThrow("Proposal not found: gone");
+    ).rejects.toMatchObject({ status: 404, message: "Proposal not found: gone" });
+    expect(repo.restoreProposals).not.toHaveBeenCalled();
+  });
+
+  it("decides nothing for an empty batch", async () => {
+    fakeProposalTable([]);
+    await expect(decideProposals([])).resolves.toEqual({ proposals: [], previous: [] });
+    expect(repo.restoreProposals).not.toHaveBeenCalled();
   });
 });
 

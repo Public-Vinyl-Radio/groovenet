@@ -398,28 +398,30 @@ export class GenreReconciliationRepository {
     return { proposals: rows, total: count.rows[0].total };
   }
 
-  /** With a transaction client, the row is locked until it commits. */
-  async getProposal(id: string, client?: PoolClient): Promise<Proposal | null> {
-    const { rows } = client
-      ? await client.query<Proposal>(`${PROPOSAL_SELECT} WHERE p.id = $1 FOR UPDATE OF p`, [id])
-      : await dbQuery<Proposal>(`${PROPOSAL_SELECT} WHERE p.id = $1`, [id]);
+  async getProposal(id: string): Promise<Proposal | null> {
+    const { rows } = await dbQuery<Proposal>(`${PROPOSAL_SELECT} WHERE p.id = $1`, [id]);
     return rows[0] ?? null;
   }
 
-  async updateProposal(id: string, patch: ProposalPatch, client?: PoolClient): Promise<boolean> {
-    const entries = Object.entries(patch).filter(([, value]) => value !== undefined);
-    const sets = entries.map(([column], i) =>
-      column === "target_genre_ids" ? `${column} = $${i + 2}::uuid[]` : `${column} = $${i + 2}`,
-    );
-    const sql = `UPDATE genre_reconciliation_proposals SET ${[...sets, "updated_at = now()"].join(", ")} WHERE id = $1`;
-    const params = [id, ...entries.map(([, value]) => value)];
-    const { rowCount } = client ? await client.query(sql, params) : await dbQuery(sql, params);
-    return (rowCount ?? 0) > 0;
+  /**
+   * getProposal for many ids in one query, in no particular order (callers
+   * key by id). With a transaction client the rows are locked, in id order so
+   * two batches cannot deadlock.
+   */
+  async getProposalsByIds(ids: string[], client?: PoolClient): Promise<Proposal[]> {
+    if (ids.length === 0) return [];
+    const where = " WHERE p.id = ANY($1::uuid[])";
+    const { rows } = client
+      ? await client.query<Proposal>(`${PROPOSAL_SELECT}${where} ORDER BY p.id FOR UPDATE OF p`, [
+          ids,
+        ])
+      : await dbQuery<Proposal>(`${PROPOSAL_SELECT}${where}`, [ids]);
+    return rows;
   }
 
   /**
    * Puts proposals back exactly as `snapshots` describe them: undo for a
-   * review decision. Returns how many still existed.
+   * review decision, and the one multi-row write a batch of decisions makes. Returns how many still existed.
    */
   async restoreProposals(client: PoolClient, snapshots: ProposalSnapshot[]): Promise<number> {
     if (snapshots.length === 0) return 0;
