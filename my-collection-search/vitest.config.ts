@@ -10,6 +10,8 @@ export default defineConfig({
     environmentOptions: {
       jsdom: { url: "http://localhost" },
     },
+    // Testing Library's async-query timeout; see the file for why.
+    setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts"],
     coverage: {
       provider: "v8",

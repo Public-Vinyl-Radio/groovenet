@@ -96,7 +96,7 @@ function renderPanel(items: Track[] = tracks) {
 
 /** The desktop card whose body starts with the given heading text. */
 async function findDesktopCard(heading: string) {
-  const text = await screen.findByText(heading, {}, { timeout: 2000 });
+  const text = await screen.findByText(heading);
   return text.closest("div")!;
 }
 

@@ -283,7 +283,7 @@ describe("RankingSettingsSection", () => {
     await user.click(within(editor).getByRole("slider", { name: "BPM window" }));
     await user.keyboard("{ArrowRight}");
     expect(within(editor).getByText("±5")).toBeTruthy();
-    await waitFor(() => expect(mocks.preview).toHaveBeenCalled(), { timeout: 2000 });
+    await waitFor(() => expect(mocks.preview).toHaveBeenCalled());
     expect(mocks.preview.mock.calls.at(-1)?.[1]).not.toHaveProperty("base");
     await user.click(within(list()).getByRole("button", { name: "Old" }));
     const save = within(screen.getByTestId("ranking-editor")).getByRole("button", { name: "Save" });
@@ -308,7 +308,7 @@ describe("RankingSettingsSection", () => {
 
   it("previews the draft on a played seed, failures last", async () => {
     const { user } = renderWithProviders(<RankingSettingsSection />);
-    await waitFor(() => expect(mocks.preview).toHaveBeenCalled(), { timeout: 2000 });
+    await waitFor(() => expect(mocks.preview).toHaveBeenCalled());
     const [seedRef, config] = mocks.preview.mock.calls[0];
     expect(seedRef).toEqual({ track_id: "s1", friend_id: 6 });
     expect(config).toMatchObject({ id: "7", weights: mine.weights });
@@ -331,17 +331,13 @@ describe("RankingSettingsSection", () => {
   it("says when there is nothing to preview or the preview fails", async () => {
     mocks.preview.mockResolvedValueOnce({ seedTrackId: "s1", seedFriendId: 6, candidates: [] });
     renderWithProviders(<RankingSettingsSection />);
-    expect(
-      await screen.findByText("No suggestions for this seed.", {}, { timeout: 2000 }),
-    ).toBeTruthy();
+    expect(await screen.findByText("No suggestions for this seed.")).toBeTruthy();
   });
 
   it("reports a failed preview", async () => {
     mocks.preview.mockRejectedValue(new Error("boom"));
     renderWithProviders(<RankingSettingsSection />);
-    expect(
-      await screen.findByText("Could not load the preview.", {}, { timeout: 2000 }),
-    ).toBeTruthy();
+    expect(await screen.findByText("Could not load the preview.")).toBeTruthy();
   });
 
   it("asks for spins when there is no seed", async () => {
