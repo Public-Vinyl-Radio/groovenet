@@ -9,6 +9,7 @@ import { ViewModeSwitch } from "@/components/layout/ListHeader";
 import type { TrackViewMode } from "@/hooks/useTrackViewMode";
 import ChoreCard from "./ChoreCard";
 import ShelfCode from "./ShelfCode";
+import StackItemMenu, { type StackItemActions } from "./StackItemMenu";
 
 export type ChoreRowData = {
   key: string;
@@ -23,6 +24,8 @@ export type ChoreRowData = {
   meta?: string;
   /** No sleeve logged: the row shows a "Sleeve unknown" status tag. */
   sleeveUnknown: boolean;
+  /** The record's slot in the pulled stack (#1010); only stack rows have one. */
+  itemId?: number;
 };
 
 const RowButton = chakra("button");
@@ -80,12 +83,17 @@ export function ChoreRow({
   row,
   checked,
   onToggle,
+  itemActions,
 }: {
   row: ChoreRowData;
   checked: boolean;
   onToggle: (key: string) => void;
+  /** The ⋯ menu, for a record in the pulled stack. */
+  itemActions?: StackItemActions;
 }) {
   const hasExtras = !!row.meta || row.sleeveUnknown;
+  const showMenu = itemActions !== undefined && row.itemId !== undefined;
+  const menuArea = showMenu ? " menu" : "";
   return (
     <Box
       as="li"
@@ -121,14 +129,14 @@ export function ChoreRow({
         columnGap={{ base: 3, md: "14px" }}
         rowGap="2px"
         gridTemplateColumns={{
-          base: "22px 44px minmax(0, 1fr)",
-          md: "22px 44px minmax(0, 1fr) auto",
+          base: showMenu ? "22px 44px minmax(0, 1fr) 44px" : "22px 44px minmax(0, 1fr)",
+          md: showMenu ? "22px 44px minmax(0, 1fr) auto 44px" : "22px 44px minmax(0, 1fr) auto",
         }}
         gridTemplateAreas={{
           base: hasExtras
-            ? `"check cover title" "check cover artist" "check cover meta"`
-            : `"check cover title" "check cover artist"`,
-          md: `"check cover title meta" "check cover artist meta"`,
+            ? `"check cover title${menuArea}" "check cover artist${menuArea}" "check cover meta${menuArea}"`
+            : `"check cover title${menuArea}" "check cover artist${menuArea}"`,
+          md: `"check cover title meta${menuArea}" "check cover artist meta${menuArea}"`,
         }}
       >
         <Tick checked={checked} />
@@ -176,6 +184,11 @@ export function ChoreRow({
             {row.sleeveUnknown && <SleeveChip />}
           </Flex>
         )}
+        {showMenu && (
+          <Box gridArea="menu" gridRow={{ base: "1 / -1", md: "1 / -1" }} alignSelf="center">
+            <StackItemMenu itemId={row.itemId!} title={row.title} actions={itemActions!} />
+          </Box>
+        )}
       </Box>
     </Box>
   );
@@ -196,6 +209,8 @@ type Props = {
   more?: { label: string; onClick: () => void; loading?: boolean };
   /** A List/Grid switch in the header, and the layout it picks. */
   view?: { mode: TrackViewMode; onChange: (mode: TrackViewMode) => void };
+  /** The ⋯ menu on each row that has a stack slot (the pulled stack, #1010). */
+  itemActions?: StackItemActions;
 };
 
 /**
@@ -213,6 +228,7 @@ export default function ChoreGroup({
   onToggleSection,
   more,
   view,
+  itemActions,
 }: Props) {
   if (rows.length === 0) return null;
   const keys = rows.map((row) => row.key);
@@ -301,13 +317,20 @@ export default function ChoreGroup({
               row={row}
               checked={selected.has(row.key)}
               onToggle={onToggle}
+              itemActions={itemActions}
             />
           ))}
         </Box>
       ) : (
         <Box as="ul" listStyleType="none" m={0} p={0}>
           {rows.map((row) => (
-            <ChoreRow key={row.key} row={row} checked={selected.has(row.key)} onToggle={onToggle} />
+            <ChoreRow
+              key={row.key}
+              row={row}
+              checked={selected.has(row.key)}
+              onToggle={onToggle}
+              itemActions={itemActions}
+            />
           ))}
         </Box>
       )}

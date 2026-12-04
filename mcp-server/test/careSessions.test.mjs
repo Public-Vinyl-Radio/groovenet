@@ -56,6 +56,7 @@ describe("care session tools over MCP stdio", { timeout: 15_000 }, () => {
         if (route === "GET /api/record-care/stacks")
           send({ items: openStacks, limit: 20, offset: 0 });
         else if (route === "POST /api/record-care/stacks") send({ stack, created: true });
+        else if (route === "POST /api/record-actions") send({ action: { id: 9 }, copy: { id: 7 } });
         else if (route === "DELETE /api/record-care/stacks/31")
           send({ stack: { ...stack, status: "discarded" }, success: true });
         else if (route === "POST /api/record-care/sessions")
@@ -163,6 +164,54 @@ describe("care session tools over MCP stdio", { timeout: 15_000 }, () => {
       action_types: ["inspected"],
       source: "mcp",
     });
+  });
+
+  it("logs an estimate, for one record and for a batch, and exact sends no precision", async () => {
+    const estimated = {
+      occurred_at: "2025-03",
+      occurred_at_precision: "month",
+    };
+    await call("log_record_action", { release_id: "123", action_type: "cleaned", ...estimated });
+    assert.deepEqual(lastBody(), {
+      friend_id: 1,
+      action_type: "cleaned",
+      release_id: "123",
+      occurred_at: "2025-03",
+      occurred_at_precision: "month",
+    });
+
+    await call("log_care_session", {
+      copies: [{ copy_id: 7 }],
+      action_types: ["cleaned"],
+      occurred_at: "2024-01",
+      occurred_at_precision: "year",
+    });
+    assert.deepEqual(lastBody(), {
+      friend_id: 1,
+      copies: [{ copy_id: 7 }],
+      action_types: ["cleaned"],
+      source: "mcp",
+      occurred_at: "2024-01",
+      occurred_at_precision: "year",
+    });
+
+    await call("log_record_action", {
+      release_id: "123",
+      action_type: "cleaned",
+      occurred_at: "2025-03-04T00:00:00.000Z",
+      occurred_at_precision: "exact",
+    });
+    assert.equal("occurred_at_precision" in lastBody(), false);
+
+    const { tools } = await client.listTools();
+    for (const name of ["log_record_action", "log_care_session"]) {
+      const tool = tools.find((t) => t.name === name);
+      assert.deepEqual(tool.inputSchema.properties.occurred_at_precision.enum, [
+        "exact",
+        "month",
+        "year",
+      ]);
+    }
   });
 
   it("rejects both or neither of stack and copies, and unknown stacks", async () => {

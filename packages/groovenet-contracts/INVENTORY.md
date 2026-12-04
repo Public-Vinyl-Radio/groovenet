@@ -167,6 +167,8 @@ is closed; #606 owns them (its album half is migrated).
 | POST | `/api/record-care/sessions/{id}/void` | record care | contracts |  |
 | GET | `/api/record-care/stacks` | record care | contracts |  |
 | POST | `/api/record-care/stacks` | record care | contracts |  |
+| POST | `/api/record-care/stacks/{id}/items/{itemId}/replace` | record care | contracts |  |
+| POST | `/api/record-care/stacks/{id}/replace` | record care | contracts |  |
 | DELETE | `/api/record-care/stacks/{id}` | record care | contracts |  |
 | GET | `/api/record-care/stacks/{id}` | record care | contracts |  |
 | GET | `/api/record-copies` | record care | contracts |  |

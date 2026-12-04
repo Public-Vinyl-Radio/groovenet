@@ -5,6 +5,7 @@ import { Box, chakra, Flex, Text } from "@chakra-ui/react";
 import Artwork from "@/components/player/Artwork";
 import { StatusTag } from "@/components/ui/RoleTags";
 import ShelfCode from "./ShelfCode";
+import StackItemMenu, { type StackItemActions } from "./StackItemMenu";
 import type { ChoreRowData } from "./ChoreGroup";
 
 const CardButton = chakra("button");
@@ -45,16 +46,19 @@ function Tick({ checked }: { checked: boolean }) {
  * One record of the pulled stack as a card: the shelf code large at the top, the
  * cover, title, artist and sleeve status. The whole card is the checkbox (an
  * overlay button), so the "No ID" link above it stays separately clickable.
- * The footer row has room at its end for a ⋯ menu (#1010).
+ * A record in the pulled stack has a ⋯ menu at the end of the footer row (#1010).
  */
 export default function ChoreCard({
   row,
   checked,
   onToggle,
+  itemActions,
 }: {
   row: ChoreRowData;
   checked: boolean;
   onToggle: (key: string) => void;
+  /** The ⋯ menu, for a record in the pulled stack. */
+  itemActions?: StackItemActions;
 }) {
   return (
     <Box
@@ -109,7 +113,9 @@ export default function ChoreCard({
         ) : (
           <span />
         )}
-        {/* #1010: the ⋯ menu goes here, with pointer-events back on. */}
+        {itemActions && row.itemId !== undefined && (
+          <StackItemMenu itemId={row.itemId} title={row.title} actions={itemActions} />
+        )}
       </Flex>
     </Box>
   );

@@ -82,10 +82,17 @@ it("ranks spins by count and recency, pages only backlog A–Z and keeps unpaged
   );
 });
 it("pace counts each live copy's first non-voided cleaning once in 28 days", () => {
-  expect(cleaningHistorySql).toContain("min(ra.occurred_at)");
+  expect(cleaningHistorySql).toContain("ORDER BY ra.occurred_at, ra.id LIMIT 1");
   expect(cleaningHistorySql).toContain("count(first_cleaned)::int AS cleaned");
   expect(cleaningHistorySql).toContain("interval '28 days'");
   expect(cleaningHistorySql).toContain("first_cleaned <= $2");
+});
+it("counts an estimated first clean as cleaned but not as recent, cleaning days or pace", () => {
+  expect(cleaningHistorySql).toContain("ra.occurred_at_precision <> 'exact' AS estimated");
+  const recent = cleaningHistorySql.match(/AND NOT first_cleaned_estimated/g) ?? [];
+  expect(recent).toHaveLength(3);
+  expect(cleaningHistorySql).toContain("count(first_cleaned)::int AS cleaned");
+  expect(careThisMonthSql).toContain("ra.occurred_at_precision = 'exact'");
 });
 
 it("reads open stack items, resolving implicit refs to a newly materialized default", async () => {

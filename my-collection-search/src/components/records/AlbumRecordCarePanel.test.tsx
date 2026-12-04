@@ -56,6 +56,7 @@ const cleaned = {
   details: { method: "vacuum" as const },
   voided_at: null,
   created_at: daysAgo(400),
+  occurred_at_precision: "exact" as const,
 };
 
 function listCopies(items: unknown[]) {
@@ -292,6 +293,22 @@ describe("copy history", () => {
 
     await user.click(toggle);
     expect(screen.queryByText("Cleaned · Vacuum machine")).toBeNull();
+  });
+
+  it('shows an estimated action as "~Mar 2025 · estimated" (#1010)', async () => {
+    api.listRecordActions.mockResolvedValue({
+      items: [
+        {
+          ...cleaned,
+          occurred_at: "2025-03-01T12:00:00.000Z",
+          occurred_at_precision: "month" as const,
+        },
+      ],
+      limit: 100,
+      offset: 0,
+    });
+    await openHistory();
+    expect(await screen.findByText("~Mar 2025 · estimated")).toBeTruthy();
   });
 
   it("says when nothing is logged, and shows a load failure", async () => {

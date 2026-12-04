@@ -1,6 +1,11 @@
 // The log care modal's rules and the care log's wording (#944), kept pure so
 // they can be tested on their own.
-import { recordCareSessionCreateSchema } from "@groovenet/contracts";
+import {
+  estimatedOccurredAt,
+  estimatedPeriodLabel,
+  recordCareSessionCreateSchema,
+  type RecordActionPrecision,
+} from "@groovenet/contracts";
 import type { CleaningMethod, RecordActionType, SleeveType } from "@/lib/recordCare";
 import { RECORD_ACTION_TYPES } from "@/lib/recordCare";
 import type {
@@ -18,6 +23,12 @@ export type LogCareFormState = {
   types: RecordActionType[];
   /** A `datetime-local` value, in the viewer's time zone. */
   occurredAtInput: string;
+  /** exact uses `occurredAtInput`; month and year are an estimate (#1010). */
+  precision: RecordActionPrecision;
+  /** "2025-03", for a month estimate. */
+  estimatedMonth: string;
+  /** "2025", for a year estimate. */
+  estimatedYear: string;
   /** Empty when no method was chosen ("Not recorded"); only a cleaning has one. */
   method: CleaningMethod | "";
   /** Only a sleeve change sends one; empty until chosen. */
@@ -28,10 +39,14 @@ export type LogCareFormState = {
 export function initialLogCareState(
   defaultSleeve: SleeveType,
   now: Date = new Date(),
+  precision: RecordActionPrecision = "exact",
 ): LogCareFormState {
   return {
     types: ["cleaned"],
     occurredAtInput: formatDateTimeLocalInput(now),
+    precision,
+    estimatedMonth: now.toISOString().slice(0, 7),
+    estimatedYear: String(now.getUTCFullYear()),
     method: "",
     sleeveType: defaultSleeve,
     notes: "",
@@ -55,10 +70,20 @@ export type LogCareErrors = Partial<Record<LogCareField, string>>;
  * `refineRecordCareSessionCreate`'s: a type at least, a date, and a sleeve for
  * (and only for) a sleeve change. The method is dropped without a cleaning.
  */
-export function logCareFormErrors(state: LogCareFormState): LogCareErrors {
+export function logCareFormErrors(state: LogCareFormState, now: Date = new Date()): LogCareErrors {
   const errors: LogCareErrors = {};
   if (state.types.length === 0) errors.care = "Choose at least one kind of care.";
-  if (!state.occurredAtInput || Number.isNaN(new Date(state.occurredAtInput).getTime())) {
+  if (state.precision === "month") {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(state.estimatedMonth)) {
+      errors.when = "Choose the month.";
+    } else if (state.estimatedMonth > now.toISOString().slice(0, 7)) {
+      errors.when = "That month hasn't happened yet.";
+    }
+  } else if (state.precision === "year") {
+    const year = Number(state.estimatedYear);
+    if (!/^\d{4}$/.test(state.estimatedYear) || year < 1900) errors.when = "Choose the year.";
+    else if (year > now.getUTCFullYear()) errors.when = "That year hasn't happened yet.";
+  } else if (!state.occurredAtInput || Number.isNaN(new Date(state.occurredAtInput).getTime())) {
     errors.when = "Choose when it happened.";
   }
   if (state.types.includes("sleeved") && !state.sleeveType) {
@@ -70,6 +95,25 @@ export function logCareFormErrors(state: LogCareFormState): LogCareErrors {
 /** A pulled stack, or an ad-hoc selection of copies. */
 export type LogCareTarget =
   { stack_id: number } | { copies: NonNullable<RecordCareSessionCreate["copies"]> };
+
+/** An estimate is sent as the start of its period; an exact time as typed. */
+function occurredAtFields(
+  state: LogCareFormState,
+): Pick<RecordCareSessionCreate, "occurred_at" | "occurred_at_precision"> {
+  if (state.precision === "month") {
+    return {
+      occurred_at: estimatedOccurredAt(`${state.estimatedMonth}-01T12:00:00Z`, "month"),
+      occurred_at_precision: "month",
+    };
+  }
+  if (state.precision === "year") {
+    return {
+      occurred_at: estimatedOccurredAt(`${state.estimatedYear}-01-01T12:00:00Z`, "year"),
+      occurred_at_precision: "year",
+    };
+  }
+  return { occurred_at: new Date(state.occurredAtInput).toISOString() };
+}
 
 /**
  * The POST body, without `friend_id`. Fields the chosen types do not take are
@@ -83,7 +127,7 @@ export function buildLogCareBody(
   return {
     ...target,
     action_types: state.types,
-    occurred_at: new Date(state.occurredAtInput).toISOString(),
+    ...occurredAtFields(state),
     ...(notes ? { notes } : {}),
     ...(state.types.includes("sleeved") && state.sleeveType
       ? { sleeve_type: state.sleeveType }
@@ -98,6 +142,16 @@ export function buildLogCareBody(
 export function logCareBodyError(body: Omit<RecordCareSessionCreate, "friend_id">): string | null {
   const parsed = recordCareSessionCreateSchema.safeParse({ friend_id: 0, ...body });
   return parsed.success ? null : parsed.error.issues[0].message;
+}
+
+/** "~Mar 2025 · estimated" for an estimate; the usual time otherwise. */
+export function careLogWhenLabel(
+  entry: Pick<RecordCareLogEntry, "occurred_at" | "occurred_at_precision">,
+  timeZone: string,
+  now?: Date,
+): string {
+  const period = estimatedPeriodLabel(entry.occurred_at, entry.occurred_at_precision);
+  return period ? `~${period} · estimated` : careLogWhen(entry.occurred_at, timeZone, now);
 }
 
 /** "STACK 2 · 10 RECORDS", or "3 RECORDS" for an ad-hoc selection. */

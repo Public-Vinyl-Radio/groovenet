@@ -54,6 +54,7 @@ import {
   ALBUM_NOT_FOUND,
   DEFAULT_COPY_HAS_SIBLINGS,
   RECORD_COPY_NOT_FOUND,
+  ESTIMATE_IN_FUTURE,
   RecordCareService,
 } from "../recordCareService";
 
@@ -129,6 +130,7 @@ describe("RecordCareService", () => {
         friend_id: 7,
         action_type: "cleaned",
         occurred_at: "2026-10-01T12:00:00.000Z",
+        occurred_at_precision: "exact",
         notes: undefined,
         sleeve_type: null,
         details: { method: "ultrasonic" },
@@ -173,7 +175,43 @@ describe("RecordCareService", () => {
 
       await service.logAction({ friend_id: 7, copy_id: 3, action_type: "inspected" });
 
-      expect(mocks.insertAction.mock.calls[0][1].occurred_at).toBeInstanceOf(Date);
+      const input = mocks.insertAction.mock.calls[0][1];
+      expect(Math.abs(Date.now() - new Date(input.occurred_at).getTime())).toBeLessThan(5000);
+      expect(input.occurred_at_precision).toBe("exact");
+    });
+
+    it("stores a month estimate at the start of its month, noon UTC", async () => {
+      mocks.findCopyForUpdate.mockResolvedValue(copyRow());
+      mocks.insertAction.mockResolvedValue(actionRow());
+      mocks.refreshCareState.mockResolvedValue(copyRow());
+
+      await service.logAction({
+        friend_id: 7,
+        copy_id: 3,
+        action_type: "cleaned",
+        occurred_at: "2025-03-17T23:30:00-08:00",
+        occurred_at_precision: "month",
+      });
+
+      expect(mocks.insertAction.mock.calls[0][1]).toMatchObject({
+        occurred_at: "2025-03-01T12:00:00.000Z",
+        occurred_at_precision: "month",
+      });
+    });
+
+    it("refuses an estimate for a period that has not begun", async () => {
+      mocks.findCopyForUpdate.mockResolvedValue(copyRow());
+
+      await expect(
+        service.logAction({
+          friend_id: 7,
+          copy_id: 3,
+          action_type: "cleaned",
+          occurred_at: "2999-01-01T00:00:00Z",
+          occurred_at_precision: "year",
+        }),
+      ).rejects.toThrow(ESTIMATE_IN_FUTURE);
+      expect(mocks.insertAction).not.toHaveBeenCalled();
     });
 
     it("refuses a release that is not in the collection", async () => {

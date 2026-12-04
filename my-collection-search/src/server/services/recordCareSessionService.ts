@@ -4,8 +4,11 @@ import {
   sessionActionFor,
   type RecordAction,
   type RecordActionDetails,
+  type RecordActionPrecision,
   type RecordActionType,
   type RecordCareCopyRef,
+  type RecordCareItemRemovalReason,
+  type RecordCareStackItem,
   type RecordCareLogEntry,
   type RecordCareSession,
   type RecordCareSessionStatus,
@@ -21,6 +24,7 @@ import {
 } from "@/server/repositories/recordActionRepository";
 import {
   recordCareSessionRepository,
+  type RecordCareItemRecord,
   type RecordCareSessionItemInput,
   type RecordCareSessionRow,
   type RecordCareStackItemRow,
@@ -46,6 +50,7 @@ export const STACK_NOT_OPEN = "The stack is not open";
 export const SESSION_NOT_LOGGED = "The session has no logged care to undo";
 export const ANOTHER_STACK_OPEN = "Another stack is open; log or clear it first";
 export const NOTHING_TO_PULL = "Every record in the queue has been cleaned";
+export const STACK_ITEM_NOT_FOUND = "Stack item not found";
 
 export type PullStackInput = {
   friend_id: number;
@@ -60,10 +65,30 @@ export type LogSessionInput = {
   copies?: RecordCareCopyRef[];
   action_types: RecordActionType[];
   occurred_at?: string;
+  occurred_at_precision?: RecordActionPrecision;
   notes?: string | null;
   sleeve_type?: SleeveType;
   details?: RecordActionDetails;
   source?: RecordCareSource;
+};
+
+export type ReplaceItemsInput = {
+  friend_id: number;
+  stack_id: number;
+  item_ids: number[];
+  reason: RecordCareItemRemovalReason;
+  action_types?: Array<"cleaned" | "sleeved">;
+  occurred_at?: string;
+  occurred_at_precision?: RecordActionPrecision;
+  notes?: string | null;
+  sleeve_type?: SleeveType;
+  source?: RecordCareSource;
+};
+
+export type ReplaceItemsResult = {
+  stack: RecordCareSession;
+  replacements: RecordCareStackItem[];
+  session_id: number | null;
 };
 
 export type SessionMutationResult = {
@@ -76,6 +101,13 @@ function toIsoOrNull(value: Date | string | null): string | null {
   return value == null ? null : new Date(value).toISOString();
 }
 
+function normalizeItem({
+  session_id: _sessionId,
+  ...item
+}: RecordCareStackItemRow): RecordCareStackItem {
+  return { ...item, last_cleaned_at: toIsoOrNull(item.last_cleaned_at) };
+}
+
 function normalizeSession(
   row: RecordCareSessionRow,
   items: RecordCareStackItemRow[],
@@ -85,12 +117,7 @@ function normalizeSession(
     created_at: new Date(row.created_at).toISOString(),
     logged_at: toIsoOrNull(row.logged_at),
     voided_at: toIsoOrNull(row.voided_at),
-    items: items
-      .filter((item) => item.session_id === row.id)
-      .map(({ session_id: _sessionId, ...item }) => ({
-        ...item,
-        last_cleaned_at: toIsoOrNull(item.last_cleaned_at),
-      })),
+    items: items.filter((item) => item.session_id === row.id).map(normalizeItem),
   };
 }
 
@@ -220,53 +247,7 @@ export class RecordCareSessionService {
         await this.assertAlbumsExist(input.friend_id, items);
       }
 
-      // A copy ref and a release ref can name the same default copy.
-      const resolved = await this.materialise(client, input.friend_id, items);
-      const releaseOf = new Map(resolved.map((id, index) => [id, items[index].release_id]));
-      const copyIds = [...releaseOf.keys()];
-      if (adHocItems) {
-        await recordCareSessionRepository.insertItems(
-          client,
-          session.id,
-          copyIds.map((copyId) => ({ release_id: releaseOf.get(copyId)!, copy_id: copyId })),
-        );
-      }
-
-      // Lock every copy in id order first, so two batches over overlapping
-      // copies queue rather than deadlock.
-      for (const copyId of [...new Set(copyIds)].sort((a, b) => a - b)) {
-        const locked = await recordCopyRepository.findCopyForUpdate(
-          client,
-          copyId,
-          input.friend_id,
-        );
-        if (!locked) throw new Error(RECORD_COPY_NOT_FOUND);
-      }
-
-      const occurredAt = input.occurred_at ?? new Date().toISOString();
-      const types = RECORD_ACTION_TYPES.filter((type) => input.action_types.includes(type));
-      const actions: RecordActionRow[] = [];
-      const copies = new Map<number, RecordCopyRow>();
-      for (const copyId of copyIds) {
-        for (const type of types) {
-          const written = await recordCareService.logActionInTransaction(client, {
-            ...sessionActionFor({ ...input, occurred_at: occurredAt }, type),
-            friend_id: input.friend_id,
-            copy_id: copyId,
-            session_id: session.id,
-            source,
-          });
-          actions.push(written.action);
-          copies.set(copyId, written.copy);
-        }
-      }
-
-      const logged = await recordCareSessionRepository.markLogged(client, session.id, source);
-      return {
-        session: await this.loadSession(client, logged),
-        actions,
-        copies: [...copies.values()],
-      };
+      return this.writeBatch(client, input, session, items, adHocItems !== null);
     });
 
     return {
@@ -327,6 +308,191 @@ export class RecordCareSessionService {
           copies: result.copies.map(normalizeCopy),
         }
       : null;
+  }
+
+  /**
+   * Write one action per copy per type under `session`, then mark it logged.
+   * The write half of a batch log, shared by an open stack, an ad-hoc
+   * selection and an already-done replacement (#1010). `recordItems` stores the
+   * copies on a session that has none yet (an ad-hoc one).
+   */
+  private async writeBatch(
+    client: Queryable,
+    input: Pick<
+      LogSessionInput,
+      | "friend_id"
+      | "action_types"
+      | "occurred_at"
+      | "occurred_at_precision"
+      | "notes"
+      | "sleeve_type"
+      | "details"
+      | "source"
+    >,
+    session: RecordCareSessionRow,
+    items: RecordCareSessionItemInput[],
+    recordItems: boolean,
+  ): Promise<{ session: RecordCareSession; actions: RecordActionRow[]; copies: RecordCopyRow[] }> {
+    const source = input.source ?? "api";
+    // A copy ref and a release ref can name the same default copy.
+    const resolved = await this.materialise(client, input.friend_id, items);
+    const releaseOf = new Map(resolved.map((id, index) => [id, items[index].release_id]));
+    const copyIds = [...releaseOf.keys()];
+    if (recordItems) {
+      await recordCareSessionRepository.insertItems(
+        client,
+        session.id,
+        copyIds.map((copyId) => ({ release_id: releaseOf.get(copyId)!, copy_id: copyId })),
+      );
+    }
+
+    // Lock every copy in id order first, so two batches over overlapping
+    // copies queue rather than deadlock.
+    for (const copyId of [...new Set(copyIds)].sort((a, b) => a - b)) {
+      const locked = await recordCopyRepository.findCopyForUpdate(client, copyId, input.friend_id);
+      if (!locked) throw new Error(RECORD_COPY_NOT_FOUND);
+    }
+
+    const occurredAt = input.occurred_at ?? new Date().toISOString();
+    const types = RECORD_ACTION_TYPES.filter((type) => input.action_types.includes(type));
+    const actions: RecordActionRow[] = [];
+    const copies = new Map<number, RecordCopyRow>();
+    for (const copyId of copyIds) {
+      for (const type of types) {
+        const written = await recordCareService.logActionInTransaction(client, {
+          ...sessionActionFor({ ...input, occurred_at: occurredAt }, type),
+          friend_id: input.friend_id,
+          copy_id: copyId,
+          session_id: session.id,
+          source,
+        });
+        actions.push(written.action);
+        copies.set(copyId, written.copy);
+      }
+    }
+
+    const logged = await recordCareSessionRepository.markLogged(client, session.id, source);
+    return {
+      session: await this.loadSession(client, logged),
+      actions,
+      copies: [...copies.values()],
+    };
+  }
+
+  /**
+   * Take records out of an open stack (#1010) and fill the freed slots with
+   * the next records in queue order. `done` first logs their care under an
+   * ad-hoc session, with the date given (usually an estimate); `skipped` logs
+   * nothing. The records leave the stack either way, and the replacements
+   * exclude everything the stack has ever held, so a skipped record does not
+   * come straight back (it returns to the queue once the stack is done).
+   * The stack keeps its size until the queue runs out; one left with nothing
+   * is cleared.
+   *
+   * Safe to repeat: the stack is locked, and an item already removed is left
+   * as it was. When every named item was removed already, nothing is logged
+   * and the earlier result is returned. Null when the stack is not the
+   * friend's.
+   */
+  async replaceItems(input: ReplaceItemsInput): Promise<ReplaceItemsResult | null> {
+    const wanted = [...new Set(input.item_ids)];
+    return withDbTransaction(async (client) => {
+      await recordCareSessionRepository.lockFriendStacks(client, input.friend_id);
+      const stack = await recordCareSessionRepository.findSession(
+        client,
+        input.stack_id,
+        input.friend_id,
+        { forUpdate: true },
+      );
+      if (!stack || stack.stack_no === null) return null;
+
+      const found = await recordCareSessionRepository.lockItems(client, stack.id, wanted);
+      if (found.length !== wanted.length) throw new Error(STACK_ITEM_NOT_FOUND);
+
+      const live = found.filter((item) => item.removed_at === null);
+      if (live.length === 0) return this.earlierReplacement(client, stack, found);
+      if (stack.status !== "open") throw new Error(STACK_NOT_OPEN);
+
+      let loggedSessionId: number | null = null;
+      if (input.reason === "done") {
+        const refs = live.map((item) => ({ release_id: item.release_id, copy_id: item.copy_id }));
+        await this.assertAlbumsExist(input.friend_id, refs);
+        const source = input.source ?? "api";
+        const adHoc = await recordCareSessionRepository.insertSession(client, {
+          friend_id: input.friend_id,
+          stack_no: null,
+          source,
+        });
+        const logged = await this.writeBatch(
+          client,
+          { ...input, action_types: input.action_types!, source },
+          adHoc,
+          refs,
+          true,
+        );
+        loggedSessionId = logged.session.id;
+      }
+
+      const candidates = (
+        await flattenedRecordCareQueue(
+          input.friend_id,
+          new Date(),
+          await recordCareSessionRepository.allItemCopies(client, stack.id),
+        )
+      ).slice(0, live.length);
+
+      await recordCareSessionRepository.markItemsRemoved(
+        client,
+        live.map((item) => item.id),
+        input.reason,
+        loggedSessionId,
+      );
+      const replacementIds: number[] = [];
+      for (const [index, candidate] of candidates.entries()) {
+        replacementIds.push(
+          await recordCareSessionRepository.insertReplacementItem(
+            client,
+            stack.id,
+            { release_id: candidate.release_id, copy_id: candidate.copy_id },
+            live[index].id,
+          ),
+        );
+      }
+
+      // A stack with nothing left to do would otherwise sit open and empty.
+      const left = await recordCareSessionRepository.countLiveItems(client, stack.id);
+      const current =
+        left === 0 ? await recordCareSessionRepository.markDiscarded(client, stack.id) : stack;
+      return {
+        stack: await this.loadSession(client, current),
+        replacements: await this.itemsById(client, input.friend_id, replacementIds),
+        session_id: loggedSessionId,
+      };
+    });
+  }
+
+  /** The result of a replacement that already happened, rebuilt from the stored links. */
+  private async earlierReplacement(
+    client: Queryable,
+    stack: RecordCareSessionRow,
+    removed: RecordCareItemRecord[],
+  ): Promise<ReplaceItemsResult> {
+    const replacementIds = removed.flatMap((item) => item.replacement_item_id ?? []);
+    return {
+      stack: await this.loadSession(client, stack),
+      replacements: await this.itemsById(client, stack.friend_id, replacementIds),
+      session_id:
+        removed.find((item) => item.removed_session_id !== null)?.removed_session_id ?? null,
+    };
+  }
+
+  private async itemsById(
+    client: Queryable,
+    friendId: number,
+    ids: number[],
+  ): Promise<RecordCareStackItem[]> {
+    const rows = await recordCareSessionRepository.listItemsByIds(client, friendId, ids);
+    return rows.map(normalizeItem);
   }
 
   /** The care log feed, newest first. */

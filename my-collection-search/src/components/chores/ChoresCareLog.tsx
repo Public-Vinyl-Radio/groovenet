@@ -10,7 +10,7 @@ import type {
   RecordCareProgressResponse,
 } from "@/services/internalApi/recordCare";
 import { SourceTag, StatusTag } from "@/components/ui/RoleTags";
-import { careLogHeadline, careLogWhen, careSourceBadge } from "./careLog";
+import { careLogHeadline, careLogWhenLabel, careSourceBadge } from "./careLog";
 
 const plural = (n: number, word: string) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "S"}`;
@@ -110,8 +110,8 @@ export function CareLogEntryCard({
         {...mono}
         fontSize="11px"
       >
-        <Text as="span" flex="1" minW={0} fontWeight="semibold" truncate>
-          {careLogWhen(entry.occurred_at, timeZone, now)}
+        <Text as="span" flex="1" minW={0} fontWeight="semibold" truncate textTransform="uppercase">
+          {careLogWhenLabel(entry, timeZone, now)}
         </Text>
         {entry.voided && (
           <StatusTag tone="neutral" flexShrink={0}>

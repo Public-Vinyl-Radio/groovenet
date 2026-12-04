@@ -28,12 +28,31 @@ describe("RecordActionRepository", () => {
       7,
       "cleaned",
       "2026-09-30T19:00:00.000Z",
+      "exact",
       null,
       null,
       '{"method":"ultrasonic"}',
       null,
       "api",
     ]);
+  });
+
+  it("stores an estimate's precision", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ id: 1 }] });
+
+    await repo.insertAction(
+      { query },
+      {
+        copy_id: 3,
+        friend_id: 7,
+        action_type: "cleaned",
+        occurred_at: "2025-03-01T12:00:00.000Z",
+        occurred_at_precision: "month",
+      },
+    );
+
+    expect(query.mock.calls[0][0]).toContain("occurred_at_precision");
+    expect(query.mock.calls[0][1].slice(3, 5)).toEqual(["2025-03-01T12:00:00.000Z", "month"]);
   });
 
   it("records the session and source when given", async () => {
@@ -131,6 +150,6 @@ describe("RecordActionRepository.findAction", () => {
       },
     );
 
-    expect(query.mock.calls[0][1].slice(4)).toEqual(["Flattened", null, "{}", null, "api"]);
+    expect(query.mock.calls[0][1].slice(5)).toEqual(["Flattened", null, "{}", null, "api"]);
   });
 });

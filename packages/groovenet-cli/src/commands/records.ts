@@ -1,8 +1,10 @@
 import { Command, InvalidArgumentError } from "commander";
 import { GroovenetClient, loadConfig } from "@groovenet/client";
+import { estimatedPeriodLabel } from "@groovenet/contracts";
 import type {
   CleaningMethod,
   RecordActionInput,
+  RecordActionPrecision,
   RecordActionType,
   RecordCareProgressResponse,
   RecordCareQueueItem,
@@ -24,6 +26,7 @@ const cleaningMethods: CleaningMethod[] = [
   "ultrasonic",
   "other",
 ];
+const precisions: RecordActionPrecision[] = ["exact", "month", "year"];
 const careStatuses: RecordCareStatus[] = ["never_cleaned", "overdue", "needs_sleeve"];
 
 function choice<T extends string>(values: readonly T[]) {
@@ -87,7 +90,29 @@ const common = <T extends Command>(command: T): T =>
     .option("--friend-id <id>", "Collection owner", positiveInt)
     .option("--json", "Output raw API response as JSON") as T;
 
-type LogOptions = Common & { copy?: number; at?: string; method?: CleaningMethod; note?: string };
+type LogOptions = Common & {
+  copy?: number;
+  at?: string;
+  precision?: RecordActionPrecision;
+  method?: CleaningMethod;
+  note?: string;
+};
+
+/**
+ * `occurred_at_precision` for an estimate, which needs `--at` to say when
+ * ("--at 2025-03 --precision month"); nothing for an exact time.
+ */
+function precisionFields(opts: LogOptions): { occurred_at_precision?: RecordActionPrecision } {
+  if (!opts.precision || opts.precision === "exact") return {};
+  if (!opts.at) throw new Error(`--precision ${opts.precision} needs --at to say when.`);
+  return { occurred_at_precision: opts.precision };
+}
+
+/** "2026-03-01T12:00:00.000Z" as "~Mar 2026 (estimated)"; an exact time as it is. */
+function whenLabel(occurredAt: string, precision: RecordActionPrecision): string {
+  const period = estimatedPeriodLabel(occurredAt, precision);
+  return period ? `~${period} (estimated)` : occurredAt;
+}
 export function actionInput(
   release: string,
   actionType: RecordActionInput["action_type"],
@@ -99,6 +124,7 @@ export function actionInput(
     action_type: actionType,
     ...(opts.copy ? { copy_id: opts.copy } : { release_id: release }),
     ...(opts.at ? { occurred_at: opts.at } : {}),
+    ...precisionFields(opts),
     ...(opts.note ? { notes: opts.note } : {}),
     ...(sleeveType ? { sleeve_type: sleeveType } : {}),
     ...(opts.method ? { details: { method: opts.method } } : {}),
@@ -109,6 +135,11 @@ function actionOptions(command: Command): Command {
   return common(command)
     .option("--copy <id>", "Physical copy ID", positiveInt)
     .option("--at <date>", "When the action happened", dateOption)
+    .option(
+      "--precision <precision>",
+      "How exactly --at is known: exact, or month or year for an estimate (--at 2025-03 --precision month)",
+      choice(precisions),
+    )
     .option("--note <text>", "Action notes");
 }
 
@@ -189,6 +220,7 @@ async function logStack(
     action_types: actionTypes,
     source: "cli",
     ...(opts.at ? { occurred_at: opts.at } : {}),
+    ...precisionFields(opts),
     ...(opts.note ? { notes: opts.note } : {}),
     ...(sleeveType ? { sleeve_type: sleeveType } : {}),
     ...(opts.method ? { details: { method: opts.method } } : {}),
@@ -397,7 +429,7 @@ export function addRecordsCommands(program: Command): void {
             e.session_id ?? "—",
             e.action_id ?? "—",
             e.stack_no ?? "—",
-            e.occurred_at,
+            whenLabel(e.occurred_at, e.occurred_at_precision),
             e.source,
             e.action_types.join(" + "),
             e.record_count,
@@ -518,7 +550,7 @@ export function addRecordsCommands(program: Command): void {
             result.items.map((a) => [
               a.id,
               a.action_type,
-              a.occurred_at,
+              whenLabel(a.occurred_at, a.occurred_at_precision),
               a.sleeve_type ?? a.details.method ?? "—",
               a.notes ?? "—",
               a.voided_at ?? "—",

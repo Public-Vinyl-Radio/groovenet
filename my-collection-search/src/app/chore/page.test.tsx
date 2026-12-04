@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import {
   logEntryFixture,
@@ -22,6 +22,8 @@ const api = vi.hoisted(() => ({
   listRecordCareLog: vi.fn(),
   logRecordCareSession: vi.fn(),
   voidRecordCareSession: vi.fn(),
+  replaceRecordCareStackItem: vi.fn(),
+  replaceRecordCareStackItems: vi.fn(),
 }));
 vi.mock("@/services/internalApi/recordCare", () => api);
 const toaster = vi.hoisted(() => ({ create: vi.fn() }));
@@ -585,6 +587,294 @@ describe("Chores page", () => {
         "Couldn't save: Record copy not found",
       );
       expect(api.listRecordCareLog).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("taking records out of the pulled stack (#1010)", () => {
+    const replaced = (stack: ReturnType<typeof stackFixture>, session_id: number | null = 70) => ({
+      stack,
+      replacements: [],
+      session_id,
+    });
+    const openStack = (releases: number[]) => {
+      const stack = stackFixture(releases);
+      api.listRecordCareStacks.mockResolvedValue({ ...noStack, items: [stack] });
+      return stack;
+    };
+    const menu = async (
+      user: { click: (el: Element) => Promise<void> },
+      album: string,
+      item: RegExp,
+    ) => {
+      await user.click(await screen.findByRole("button", { name: `Actions for ${album}` }));
+      await user.click(await screen.findByRole("menuitem", { name: item }));
+    };
+    const dialog = () => screen.getByRole("dialog");
+    const month = (value: string) =>
+      fireEvent.change(within(dialog()).getByLabelText("Month"), { target: { value } });
+
+    it("skips a record, refills the stack and keeps the whole stack selected", async () => {
+      const stack = openStack([6, 7]);
+      const refilled = { ...stack, items: [stack.items[1], { ...stack.items[0], id: 300 }] };
+      api.replaceRecordCareStackItem.mockResolvedValue({
+        ...replaced(refilled, null),
+        replacements: [refilled.items[1]],
+      });
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      api.listRecordCareStacks.mockResolvedValue({ ...noStack, items: [refilled] });
+      await menu(user, "Album 6", /Skip for now/);
+
+      expect(api.replaceRecordCareStackItem).toHaveBeenCalledWith(50, 100, {
+        friend_id: 7,
+        reason: "skipped",
+      });
+      expect(toaster.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Skipped for now",
+          description: "The next record in the queue took its place.",
+        }),
+      );
+      await waitFor(() =>
+        expect(within(bar()).getAllByText(/STACK 2 · 2/).length).toBeGreaterThan(0),
+      );
+    });
+
+    it("says so when the queue had nothing to fill the slot", async () => {
+      openStack([6, 7]);
+      api.replaceRecordCareStackItem.mockResolvedValue(replaced(stackFixture([7]), null));
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      await menu(user, "Album 6", /Skip for now/);
+
+      await waitFor(() =>
+        expect(toaster.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            description: "The queue has nothing left to fill the slot.",
+          }),
+        ),
+      );
+    });
+
+    it("toasts a failed skip and leaves the stack alone", async () => {
+      openStack([6, 7]);
+      api.replaceRecordCareStackItem.mockRejectedValue(new Error("stack is not open"));
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      await menu(user, "Album 6", /Skip for now/);
+
+      await waitFor(() =>
+        expect(toaster.create).toHaveBeenCalledWith({
+          title: "Couldn't skip",
+          description: "stack is not open",
+          type: "error",
+        }),
+      );
+      expect(checked(/Album 6/)).toBe(true);
+    });
+
+    it("marks one record already done around a month, then offers UNDO", async () => {
+      const stack = openStack([6, 7]);
+      api.replaceRecordCareStackItem.mockResolvedValue(replaced(stackFixture([7])));
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      await menu(user, "Album 6", /Already done/);
+      expect(within(dialog()).getByText("ALREADY DONE · 1 RECORD")).toBeTruthy();
+      expect(within(dialog()).getByText("Album 6")).toBeTruthy();
+      month("2025-03");
+      await user.click(within(dialog()).getByRole("button", { name: "SLEEVE CHANGE" }));
+      await user.click(within(dialog()).getByRole("button", { name: /^SAVE FOR 1/ }));
+
+      expect(api.replaceRecordCareStackItem).toHaveBeenCalledWith(stack.id, 100, {
+        friend_id: 7,
+        reason: "done",
+        action_types: ["cleaned", "sleeved"],
+        occurred_at: "2025-03-01T12:00:00.000Z",
+        occurred_at_precision: "month",
+        sleeve_type: "poly",
+      });
+      expect(api.logRecordCareSession).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(toaster.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Marked as done",
+          description: "Logged as estimated. It counts as done, not as recent activity.",
+        }),
+      );
+    });
+
+    it("an exact date is marked done with no estimate note", async () => {
+      openStack([6, 7]);
+      api.replaceRecordCareStackItem.mockResolvedValue(replaced(stackFixture([7])));
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      await menu(user, "Album 6", /Already done/);
+      await user.selectOptions(within(dialog()).getByLabelText("How exactly"), "exact");
+      await user.click(within(dialog()).getByRole("button", { name: /^SAVE FOR 1/ }));
+
+      await waitFor(() =>
+        expect(toaster.create).toHaveBeenCalledWith({
+          title: "Marked as done",
+          description: undefined,
+          type: "success",
+        }),
+      );
+      expect(api.replaceRecordCareStackItem.mock.calls[0][2]).not.toHaveProperty(
+        "occurred_at_precision",
+      );
+    });
+
+    it("keeps the form open with the reason when the save fails", async () => {
+      openStack([6, 7]);
+      api.replaceRecordCareStackItem.mockRejectedValue(
+        new Error("An estimated date cannot be in the future"),
+      );
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      await menu(user, "Album 6", /Already done/);
+      await user.click(within(dialog()).getByRole("button", { name: /^SAVE FOR 1/ }));
+
+      expect(await within(dialog()).findByRole("alert")).toHaveProperty(
+        "textContent",
+        "Couldn't save: An estimated date cannot be in the future",
+      );
+    });
+
+    it("closes the form without saving", async () => {
+      openStack([6, 7]);
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      await menu(user, "Album 6", /Already done/);
+      await user.click(within(dialog()).getByRole("button", { name: "CANCEL" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(api.replaceRecordCareStackItem).not.toHaveBeenCalled();
+    });
+
+    it("backfills the whole stack at once with one date", async () => {
+      const stack = openStack([6, 7]);
+      api.replaceRecordCareStackItems.mockResolvedValue(replaced({ ...stack, items: [] }));
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      await user.click(within(bar()).getByRole("button", { name: "ALREADY DONE" }));
+      expect(within(dialog()).getByText("ALREADY DONE · 2 RECORDS")).toBeTruthy();
+      await user.selectOptions(within(dialog()).getByLabelText("How exactly"), "year");
+      fireEvent.change(within(dialog()).getByLabelText("Year"), { target: { value: "2024" } });
+      await user.click(within(dialog()).getByRole("button", { name: /^SAVE FOR 2/ }));
+
+      expect(api.replaceRecordCareStackItems).toHaveBeenCalledWith(stack.id, {
+        friend_id: 7,
+        reason: "done",
+        item_ids: [100, 101],
+        action_types: ["cleaned"],
+        occurred_at: "2024-01-01T12:00:00.000Z",
+        occurred_at_precision: "year",
+      });
+      expect(api.replaceRecordCareStackItem).not.toHaveBeenCalled();
+      expect(api.logRecordCareSession).not.toHaveBeenCalled();
+    });
+
+    it("backfills a pick of one stack record plus others: the stack first, the rest as an estimate", async () => {
+      const stack = openStack([6, 7]);
+      api.replaceRecordCareStackItems.mockResolvedValue(replaced(stackFixture([7])));
+      api.logRecordCareSession.mockResolvedValue({
+        session: { ...stackFixture([4]), id: 81, stack_no: null, status: "logged" },
+        actions: [],
+        copies: [],
+      });
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      // Out of the whole stack's selection: keep Album 6, add Album 4, drop Album 7.
+      await user.click(checkbox(/Album 7/));
+      await user.click(checkbox(/Album 4/));
+      await user.click(within(bar()).getByRole("button", { name: "ALREADY DONE" }));
+      expect(within(dialog()).getByText("ALREADY DONE · 2 RECORDS")).toBeTruthy();
+      month("2025-03");
+      await user.click(within(dialog()).getByRole("button", { name: /^SAVE FOR 2/ }));
+
+      await waitFor(() => expect(api.logRecordCareSession).toHaveBeenCalled());
+      expect(api.replaceRecordCareStackItems).toHaveBeenCalledWith(
+        stack.id,
+        expect.objectContaining({
+          reason: "done",
+          item_ids: [100],
+          occurred_at_precision: "month",
+        }),
+      );
+      expect(api.logRecordCareSession).toHaveBeenCalledWith({
+        friend_id: 7,
+        copies: [{ release_id: "rel-4" }],
+        action_types: ["cleaned"],
+        occurred_at: "2025-03-01T12:00:00.000Z",
+        occurred_at_precision: "month",
+      });
+      await waitFor(() => expect(checked(/Album 4/)).toBe(false));
+    });
+
+    it("carries a note, and logs a record that has a real copy by its copy id", async () => {
+      api.getRecordCareQueue.mockResolvedValue(queueFixture({ spun: [], fresh: [], backlog: [4] }));
+      const queue = await api.getRecordCareQueue();
+      queue.backlog.items[0].copy_id = 9;
+      api.logRecordCareSession.mockResolvedValue({
+        session: { ...stackFixture([4]), id: 81, stack_no: null, status: "logged" },
+        actions: [],
+        copies: [],
+      });
+      const { user } = renderWithProviders(<ChorePage />);
+      await screen.findByRole("checkbox", { name: /Album 4/ });
+
+      await user.click(checkbox(/Album 4/));
+      await user.click(within(bar()).getByRole("button", { name: "ALREADY DONE" }));
+      await user.type(within(dialog()).getByLabelText("NOTE"), "Before Chores");
+      await user.click(within(dialog()).getByRole("button", { name: /^SAVE FOR 1/ }));
+
+      expect(api.logRecordCareSession).toHaveBeenCalledWith(
+        expect.objectContaining({ copies: [{ copy_id: 9 }], notes: "Before Chores" }),
+      );
+      await waitFor(() => expect(checked(/Album 4/)).toBe(false));
+    });
+
+    it("estimates records that are not in a stack on their own", async () => {
+      api.logRecordCareSession.mockResolvedValue({
+        session: { ...stackFixture([4]), id: 81, stack_no: null, status: "logged" },
+        actions: [],
+        copies: [],
+      });
+      const { user } = await renderPage();
+
+      await user.click(checkbox(/Album 4/));
+      await user.click(within(bar()).getByRole("button", { name: "ALREADY DONE" }));
+      await user.click(within(dialog()).getByRole("button", { name: /^SAVE FOR 1/ }));
+
+      expect(api.replaceRecordCareStackItems).not.toHaveBeenCalled();
+      expect(api.logRecordCareSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          copies: [{ release_id: "rel-4" }],
+          occurred_at_precision: "month",
+        }),
+      );
+    });
+
+    it("clears the selection of a stack that emptied", async () => {
+      const stack = openStack([6]);
+      api.replaceRecordCareStackItem.mockResolvedValue({
+        ...replaced({ ...stack, status: "discarded", items: [] }),
+      });
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      await menu(user, "Album 6", /Skip for now/);
+
+      await waitFor(() => expect(checked(/Album 6/)).toBe(false));
     });
   });
 });

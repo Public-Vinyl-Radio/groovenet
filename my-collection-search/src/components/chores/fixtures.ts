@@ -80,6 +80,7 @@ export function stackFixture(releases: number[], stackNo = 2): RecordCareSession
     logged_at: null,
     voided_at: null,
     items: releases.map((n, position) => ({
+      id: 100 + position,
       position,
       copy_id: null,
       release_id: `rel-${n}`,
@@ -106,6 +107,7 @@ export function logEntryFixture(extra: Partial<RecordCareLogEntry> = {}): Record
     sleeve_type: null,
     notes: null,
     occurred_at: "2026-11-01T18:09:00Z",
+    occurred_at_precision: "exact",
     voided: false,
     thumbnails: [],
     ...extra,

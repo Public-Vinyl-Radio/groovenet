@@ -2,6 +2,7 @@ import { coverUrlSql } from "@/server/repositories/coverUrlSql";
 import { dbQuery } from "@/lib/serverDb";
 import type {
   RecordActionType,
+  RecordCareItemRemovalReason,
   RecordCareLogEntry,
   RecordCareSession,
   RecordCareSessionStatus,
@@ -25,12 +26,52 @@ export type RecordCareStackItemRow = Omit<RecordCareStackItem, "last_cleaned_at"
   last_cleaned_at: Date | string | null;
 };
 
+/** A stack item as stored, removed or not; `copy_id` null is the implicit default copy. */
+export type RecordCareItemRecord = {
+  id: number;
+  session_id: number;
+  position: number;
+  release_id: string;
+  copy_id: number | null;
+  removed_at: Date | string | null;
+  removed_reason: RecordCareItemRemovalReason | null;
+  removed_session_id: number | null;
+  replacement_item_id: number | null;
+};
+
 export type RecordCareLogRow = Omit<RecordCareLogEntry, "occurred_at" | "action_types"> & {
   occurred_at: Date | string;
   action_types: RecordActionType[];
 };
 
 export type RecordCareSessionItemInput = { release_id: string; copy_id: number | null };
+
+// A stack item with its album and the copy's care state. An item still
+// pointing at an implicit default copy shows the default copy if logging has
+// since made it real. The caller adds the WHERE and ORDER BY.
+const ITEMS_SELECT = `
+  SELECT
+    i.id,
+    i.session_id,
+    i.position,
+    COALESCE(i.copy_id, d.id) AS copy_id,
+    i.release_id,
+    a.title AS album_title,
+    a.artist AS album_artist,
+    CASE WHEN a.release_id IS NULL THEN NULL ELSE ${coverUrlSql("a", true)} END
+      AS album_thumbnail,
+    a.library_identifier,
+    COALESCE(c.inner_sleeve_type, d.inner_sleeve_type) AS inner_sleeve_type,
+    COALESCE(c.last_cleaned_at, d.last_cleaned_at) AS last_cleaned_at
+  FROM record_care_session_items i
+  LEFT JOIN record_copies c ON c.id = i.copy_id
+  LEFT JOIN record_copies d
+    ON i.copy_id IS NULL
+   AND d.friend_id = $1
+   AND d.release_id = i.release_id
+   AND d.is_default
+   AND d.deleted_at IS NULL
+  LEFT JOIN albums a ON a.friend_id = $1 AND a.release_id = i.release_id`;
 
 // The pool, for reads outside a transaction.
 const pool: Queryable = { query: dbQuery } as unknown as Queryable;
@@ -139,9 +180,10 @@ export class RecordCareSessionRepository {
   }
 
   /**
-   * The sessions' copies in stack order, with the album and the copy's care
-   * state. An item still pointing at an implicit default copy shows the
-   * default copy if logging has since made it real.
+   * The sessions' live copies in stack order, with the album and the copy's
+   * care state. An item still pointing at an implicit default copy shows the
+   * default copy if logging has since made it real. Items taken out of a stack
+   * (#1010) are not part of it any more.
    */
   async listItems(
     client: Queryable | null,
@@ -150,34 +192,121 @@ export class RecordCareSessionRepository {
   ): Promise<RecordCareStackItemRow[]> {
     if (sessionIds.length === 0) return [];
     const { rows } = await (client ?? pool).query<RecordCareStackItemRow>(
-      `
-      SELECT
-        i.session_id,
-        i.position,
-        COALESCE(i.copy_id, d.id) AS copy_id,
-        i.release_id,
-        a.title AS album_title,
-        a.artist AS album_artist,
-        CASE WHEN a.release_id IS NULL THEN NULL ELSE ${coverUrlSql("a", true)} END
-          AS album_thumbnail,
-        a.library_identifier,
-        COALESCE(c.inner_sleeve_type, d.inner_sleeve_type) AS inner_sleeve_type,
-        COALESCE(c.last_cleaned_at, d.last_cleaned_at) AS last_cleaned_at
-      FROM record_care_session_items i
-      LEFT JOIN record_copies c ON c.id = i.copy_id
-      LEFT JOIN record_copies d
-        ON i.copy_id IS NULL
-       AND d.friend_id = $1
-       AND d.release_id = i.release_id
-       AND d.is_default
-       AND d.deleted_at IS NULL
-      LEFT JOIN albums a ON a.friend_id = $1 AND a.release_id = i.release_id
-      WHERE i.session_id = ANY($2::int[])
-      ORDER BY i.session_id, i.position
-      `,
+      `${ITEMS_SELECT}
+      WHERE i.session_id = ANY($2::int[]) AND i.removed_at IS NULL
+      ORDER BY i.session_id, i.position`,
       [friendId, sessionIds],
     );
     return rows;
+  }
+
+  /** Items by id, removed or not: what a repeated replacement reports. */
+  async listItemsByIds(
+    client: Queryable,
+    friendId: number,
+    itemIds: number[],
+  ): Promise<RecordCareStackItemRow[]> {
+    if (itemIds.length === 0) return [];
+    const { rows } = await client.query<RecordCareStackItemRow>(
+      `${ITEMS_SELECT}
+      WHERE i.id = ANY($2::int[])
+      ORDER BY i.position`,
+      [friendId, itemIds],
+    );
+    return rows;
+  }
+
+  /** The stack's named items, locked, whether removed or not. */
+  async lockItems(
+    client: Queryable,
+    sessionId: number,
+    itemIds: number[],
+  ): Promise<RecordCareItemRecord[]> {
+    const { rows } = await client.query<RecordCareItemRecord>(
+      `SELECT id, session_id, position, release_id, copy_id, removed_at, removed_reason,
+              removed_session_id, replacement_item_id
+       FROM record_care_session_items
+       WHERE session_id = $1 AND id = ANY($2::int[])
+       ORDER BY position
+       FOR UPDATE`,
+      [sessionId, itemIds],
+    );
+    return rows;
+  }
+
+  /**
+   * Every copy the stack has ever held, removed ones too: a replacement never
+   * offers one of them again, whatever care was logged for it. An item on an
+   * implicit default copy is listed both as stored (null) and as the real
+   * copy, because the queue is read on another connection that may not yet see
+   * the copy this transaction made real.
+   */
+  async allItemCopies(
+    client: Queryable,
+    sessionId: number,
+  ): Promise<Array<{ copy_id: number | null; release_id: string }>> {
+    const { rows } = await client.query<{ copy_id: number | null; release_id: string }>(
+      `SELECT i.copy_id, i.release_id
+       FROM record_care_session_items i
+       WHERE i.session_id = $1
+       UNION
+       SELECT c.id, i.release_id
+       FROM record_care_session_items i
+       JOIN record_care_sessions s ON s.id = i.session_id
+       JOIN record_copies c
+         ON i.copy_id IS NULL AND c.friend_id = s.friend_id AND c.release_id = i.release_id
+        AND c.is_default AND c.deleted_at IS NULL
+       WHERE i.session_id = $1`,
+      [sessionId],
+    );
+    return rows;
+  }
+
+  /** Take items out of the stack, keeping them as history. */
+  async markItemsRemoved(
+    client: Queryable,
+    itemIds: number[],
+    reason: RecordCareItemRemovalReason,
+    loggedSessionId: number | null,
+  ): Promise<void> {
+    await client.query(
+      `UPDATE record_care_session_items
+       SET removed_at = NOW(), removed_reason = $2, removed_session_id = $3
+       WHERE id = ANY($1::int[])`,
+      [itemIds, reason, loggedSessionId],
+    );
+  }
+
+  /** Add a record to the end of the stack's slots; returns its item id. */
+  async insertReplacementItem(
+    client: Queryable,
+    sessionId: number,
+    item: RecordCareSessionItemInput,
+    replacesItemId: number,
+  ): Promise<number> {
+    const { rows } = await client.query<{ id: number }>(
+      `WITH added AS (
+         INSERT INTO record_care_session_items (session_id, position, release_id, copy_id)
+         SELECT $1::int, COALESCE(MAX(position), -1) + 1, $2::varchar, $3::int
+         FROM record_care_session_items WHERE session_id = $1::int
+         RETURNING id
+       ), linked AS (
+         UPDATE record_care_session_items SET replacement_item_id = (SELECT id FROM added)
+         WHERE id = $4
+       )
+       SELECT id FROM added`,
+      [sessionId, item.release_id, item.copy_id, replacesItemId],
+    );
+    return rows[0].id;
+  }
+
+  async countLiveItems(client: Queryable, sessionId: number): Promise<number> {
+    const { rows } = await client.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM record_care_session_items
+       WHERE session_id = $1 AND removed_at IS NULL`,
+      [sessionId],
+    );
+    return rows[0].count;
   }
 
   /** Logged: stamped, un-voided, and credited to the source that logged it. */
@@ -239,6 +368,7 @@ export class RecordCareSessionRepository {
         MAX(ra.sleeve_type) AS sleeve_type,
         MAX(ra.notes) AS notes,
         MAX(ra.occurred_at) AS occurred_at,
+        MAX(ra.occurred_at_precision) AS occurred_at_precision,
         s.voided_at IS NOT NULL AS voided,
         array_agg(DISTINCT ra.copy_id) AS copy_ids,
         s.id AS tiebreak
@@ -252,7 +382,7 @@ export class RecordCareSessionRepository {
       SELECT
         'action', NULL, ra.id, NULL, ra.source,
         ARRAY[ra.action_type]::varchar[], 1, ra.details->>'method', ra.sleeve_type, ra.notes,
-        ra.occurred_at, ra.voided_at IS NOT NULL, ARRAY[ra.copy_id], ra.id
+        ra.occurred_at, ra.occurred_at_precision, ra.voided_at IS NOT NULL, ARRAY[ra.copy_id], ra.id
       FROM record_actions ra
       WHERE ra.friend_id = $1 AND ra.session_id IS NULL
     `;
@@ -263,7 +393,8 @@ export class RecordCareSessionRepository {
         WITH entries AS (${entriesSql})
         SELECT
           e.kind, e.session_id, e.action_id, e.stack_no, e.source, e.action_types,
-          e.record_count, e.method, e.sleeve_type, e.notes, e.occurred_at, e.voided,
+          e.record_count, e.method, e.sleeve_type, e.notes, e.occurred_at,
+          e.occurred_at_precision, e.voided,
           ARRAY(
             SELECT cover FROM (
               SELECT ${coverUrlSql("a", true)} AS cover, a.artist, a.title

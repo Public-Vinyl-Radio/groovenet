@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   recordActionCreateObjectSchema,
   recordActionDetailsSchema,
+  recordActionPrecisionSchema,
   recordActionSchema,
   recordActionTypeSchema,
   recordCareSourceSchema,
@@ -16,16 +17,30 @@ import {
 // copies are cleaned; logged as an ad-hoc selection it has no number. Undo
 // voids the session's actions and reopens a stack.
 //
+// A record can be taken out of an open stack (#1010), either because its care
+// was already done (logged with an estimated date) or because it is skipped for
+// now. A freed slot is refilled from the queue.
+//
 // The status enum mirrors a CHECK constraint in the app's
-// `migrations/1793600000000_add-record-care-sessions.js`.
+// `migrations/1793600000000_add-record-care-sessions.js`; the removal reasons
+// mirror one in `1796900000000_estimated-record-care.js`.
 
 export const recordCareSessionStatusSchema = z.enum(["open", "logged", "discarded"]);
 export const RECORD_CARE_SESSION_STATUSES = recordCareSessionStatusSchema.options;
+
+export const recordCareItemRemovalReasonSchema = z.enum(["done", "skipped"]);
+export const RECORD_CARE_ITEM_REMOVAL_REASONS = recordCareItemRemovalReasonSchema.options;
+/** What "already done" can record: a cleaning, a sleeving, or both. */
+export const recordCareAlreadyDoneTypeSchema = z.enum(["cleaned", "sleeved"]);
 
 const dateTime = () => z.string().meta({ format: "date-time" });
 
 /** One copy in a stack; `copy_id` null is the release's implicit default copy. */
 export const recordCareStackItemSchema = z.object({
+  id: z.number().int().meta({
+    description:
+      "Stable id of this slot's record, for replacing it; a replacement is a new item with its own id",
+  }),
   position: z.number().int(),
   copy_id: z
     .number()
@@ -87,6 +102,21 @@ export const recordCareSessionMutationResponseSchema = z.object({
   copies: z.array(recordCopySchema),
 });
 
+/**
+ * A record taken out of a stack and the records that now fill its slots. A
+ * repeat of the same request returns the same result and changes nothing.
+ */
+export const recordCareStackReplaceResponseSchema = z.object({
+  stack: recordCareSessionSchema,
+  replacements: z.array(recordCareStackItemSchema).meta({
+    description:
+      "The records that took the freed slots, in queue order; fewer than were removed once the queue runs out",
+  }),
+  session_id: z.number().int().nullable().meta({
+    description: "The ad-hoc session the already-done care was logged under; null when skipped",
+  }),
+});
+
 export const recordCareSessionVoidResponseSchema = recordCareSessionMutationResponseSchema.extend({
   success: z.boolean(),
 });
@@ -111,6 +141,9 @@ export const recordCareLogEntrySchema = z.object({
   sleeve_type: sleeveTypeSchema.nullable(),
   notes: z.string().nullable(),
   occurred_at: dateTime(),
+  occurred_at_precision: recordActionPrecisionSchema.meta({
+    description: "month or year: occurred_at is an estimate, the start of that period (UTC)",
+  }),
   voided: z.boolean(),
   thumbnails: z.array(z.string()).meta({ description: "Up to ten covers" }),
 });
@@ -162,6 +195,7 @@ export const recordCareSessionCreateObjectSchema = z.object({
   copies: copiesField.optional().meta({ description: "An ad-hoc selection, instead of a stack" }),
   action_types: z.array(recordActionTypeSchema).min(1),
   occurred_at: recordActionCreateObjectSchema.shape.occurred_at,
+  occurred_at_precision: recordActionCreateObjectSchema.shape.occurred_at_precision,
   notes: z.string().nullable().optional(),
   sleeve_type: sleeveTypeSchema
     .optional()
@@ -175,7 +209,7 @@ export const recordCareSessionCreateObjectSchema = z.object({
 type RecordCareSessionCreateFields = z.infer<typeof recordCareSessionCreateObjectSchema>;
 type SessionActionFields = Pick<
   RecordCareSessionCreateFields,
-  "occurred_at" | "notes" | "sleeve_type" | "details"
+  "occurred_at" | "occurred_at_precision" | "notes" | "sleeve_type" | "details"
 >;
 
 /**
@@ -190,6 +224,7 @@ export function sessionActionFor<T extends SessionActionFields>(
   return {
     action_type: actionType,
     occurred_at: value.occurred_at,
+    occurred_at_precision: value.occurred_at_precision,
     notes: value.notes,
     sleeve_type: actionType === "sleeved" ? value.sleeve_type : undefined,
     details: actionType === "cleaned" ? value.details : undefined,
@@ -238,6 +273,94 @@ export const recordCareSessionCreateSchema = recordCareSessionCreateObjectSchema
   refineRecordCareSessionCreate,
 );
 
+/**
+ * Take a record out of an open stack. `done` logs the care under an ad-hoc
+ * session, with the date given (an estimate, usually); `skipped` logs nothing.
+ * Either way the freed slot is refilled from the queue.
+ */
+export const recordCareItemReplaceObjectSchema = z.object({
+  friend_id: z.number().int(),
+  reason: recordCareItemRemovalReasonSchema,
+  action_types: z
+    .array(recordCareAlreadyDoneTypeSchema)
+    .min(1)
+    .optional()
+    .meta({ description: "For done: cleaned, sleeved or both" }),
+  occurred_at: recordActionCreateObjectSchema.shape.occurred_at,
+  occurred_at_precision: recordActionCreateObjectSchema.shape.occurred_at_precision,
+  notes: z.string().nullable().optional(),
+  sleeve_type: sleeveTypeSchema
+    .optional()
+    .meta({ description: "For done: required when sleeved is included, and only then" }),
+  source: recordCareSourceSchema.optional().meta({ description: "Defaults to api" }),
+});
+
+/** The same, for several of a stack's items at once. */
+export const recordCareStackReplaceObjectSchema = recordCareItemReplaceObjectSchema.extend({
+  item_ids: z.array(z.number().int()).min(1).max(200).meta({ description: "Stack item ids" }),
+});
+
+type RecordCareItemReplaceFields = z.infer<typeof recordCareItemReplaceObjectSchema>;
+
+export function refineRecordCareItemReplace(
+  value: RecordCareItemReplaceFields,
+  ctx: z.RefinementCtx,
+): void {
+  if (value.reason === "skipped") {
+    for (const field of [
+      "action_types",
+      "occurred_at",
+      "occurred_at_precision",
+      "notes",
+      "sleeve_type",
+    ] as const) {
+      if (value[field] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: `${field} is only for an already-done record`,
+        });
+      }
+    }
+    return;
+  }
+  if (value.action_types === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["action_types"],
+      message: "action_types is required for an already-done record",
+    });
+    return;
+  }
+  if (value.occurred_at === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["occurred_at"],
+      message: "occurred_at is required for an already-done record",
+    });
+  }
+  // The batch log's rules apply unchanged: types, sleeve, and the date.
+  refineRecordCareSessionCreate(
+    {
+      friend_id: value.friend_id,
+      copies: [{ copy_id: 0 }],
+      action_types: value.action_types,
+      occurred_at: value.occurred_at,
+      occurred_at_precision: value.occurred_at_precision,
+      notes: value.notes,
+      sleeve_type: value.sleeve_type,
+    },
+    ctx,
+  );
+}
+
+export const recordCareItemReplaceSchema = recordCareItemReplaceObjectSchema.superRefine(
+  refineRecordCareItemReplace,
+);
+export const recordCareStackReplaceSchema = recordCareStackReplaceObjectSchema.superRefine(
+  refineRecordCareItemReplace,
+);
+
 export const recordCareSessionVoidSchema = z.object({ friend_id: z.number().int() });
 
 export const recordCareStackListQuerySchema = z.object({
@@ -269,6 +392,10 @@ export type RecordCareLogResponse = z.infer<typeof recordCareLogResponseSchema>;
 export type RecordCareCopyRef = z.infer<typeof recordCareCopyRefSchema>;
 export type RecordCareStackPull = z.infer<typeof recordCareStackPullSchema>;
 export type RecordCareSessionCreate = z.infer<typeof recordCareSessionCreateSchema>;
+export type RecordCareItemRemovalReason = z.infer<typeof recordCareItemRemovalReasonSchema>;
+export type RecordCareStackReplaceResponse = z.infer<typeof recordCareStackReplaceResponseSchema>;
+export type RecordCareItemReplace = z.infer<typeof recordCareItemReplaceSchema>;
+export type RecordCareStackReplace = z.infer<typeof recordCareStackReplaceSchema>;
 export type RecordCareSessionVoid = z.infer<typeof recordCareSessionVoidSchema>;
 export type RecordCareStackListQuery = z.infer<typeof recordCareStackListQuerySchema>;
 export type RecordCareLogQuery = z.infer<typeof recordCareLogQuerySchema>;
@@ -285,7 +412,10 @@ export const recordCareSessionJsonSchemas = {
   RecordCareSessionVoidResponse: z.toJSONSchema(recordCareSessionVoidResponseSchema),
   RecordCareLogEntry: z.toJSONSchema(recordCareLogEntrySchema),
   RecordCareLogResponse: z.toJSONSchema(recordCareLogResponseSchema),
+  RecordCareStackReplaceResponse: z.toJSONSchema(recordCareStackReplaceResponseSchema),
   RecordCareStackPull: z.toJSONSchema(recordCareStackPullSchema, { io: "input" }),
   RecordCareSessionCreate: z.toJSONSchema(recordCareSessionCreateSchema, { io: "input" }),
+  RecordCareItemReplace: z.toJSONSchema(recordCareItemReplaceSchema, { io: "input" }),
+  RecordCareStackReplace: z.toJSONSchema(recordCareStackReplaceSchema, { io: "input" }),
   RecordCareSessionVoid: z.toJSONSchema(recordCareSessionVoidSchema, { io: "input" }),
 };

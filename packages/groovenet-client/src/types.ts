@@ -448,7 +448,10 @@ export type {
 
 // Care stacks and batch logs (#941).
 export type {
+  RecordActionPrecision,
   RecordCareCopyRef,
+  RecordCareItemRemovalReason,
+  RecordCareItemReplace,
   RecordCareLogEntry,
   RecordCareLogQuery,
   RecordCareLogResponse,
@@ -464,6 +467,8 @@ export type {
   RecordCareStackListResponse,
   RecordCareStackPull,
   RecordCareStackPullResponse,
+  RecordCareStackReplace,
+  RecordCareStackReplaceResponse,
   RecordCareStackResponse,
 } from "@groovenet/contracts";
 

@@ -45,4 +45,21 @@ describe("ChoresSelectionBar", () => {
     await user.click(screen.getByRole("button", { name: "LOG CARE →" }));
     expect(onLogCare).toHaveBeenCalled();
   });
+
+  it("offers ALREADY DONE for the selection (#1010), and only with a handler", async () => {
+    const onAlreadyDone = vi.fn();
+    const { user, rerender } = renderWithProviders(
+      <ChoresSelectionBar
+        selected={3}
+        stackNo={null}
+        onClear={vi.fn()}
+        onAlreadyDone={onAlreadyDone}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "ALREADY DONE" }));
+    expect(onAlreadyDone).toHaveBeenCalled();
+
+    rerender(<ChoresSelectionBar selected={3} stackNo={null} onClear={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "ALREADY DONE" })).toBeNull();
+  });
 });

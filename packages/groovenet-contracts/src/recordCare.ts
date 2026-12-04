@@ -17,6 +17,13 @@ export const cleaningMethodSchema = z.enum([
   "ultrasonic",
   "other",
 ]);
+/**
+ * How exactly `occurred_at` is known (#1010). `exact` is a recorded time; `month`
+ * and `year` are an estimate ("around March 2025") stored as the start of that
+ * period at noon UTC, so the same month reads the same in every time zone.
+ * Mirrors a CHECK in `1796900000000_estimated-record-care.js`.
+ */
+export const recordActionPrecisionSchema = z.enum(["exact", "month", "year"]);
 export const recordCareStatusSchema = z.enum(["never_cleaned", "overdue", "needs_sleeve"]);
 /** A sleeve, or "unknown" for copies with none logged. */
 export const recordSleeveFilterSchema = z.union([sleeveTypeSchema, z.literal("unknown")]);
@@ -29,6 +36,7 @@ const dateTime = () => z.string().meta({ format: "date-time" });
 
 export const SLEEVE_TYPES = sleeveTypeSchema.options;
 export const RECORD_ACTION_TYPES = recordActionTypeSchema.options;
+export const RECORD_ACTION_PRECISIONS = recordActionPrecisionSchema.options;
 export const CLEANING_METHODS = cleaningMethodSchema.options;
 export const RECORD_CARE_STATUSES = recordCareStatusSchema.options;
 export const RECORD_CARE_SOURCES = recordCareSourceSchema.options;
@@ -79,6 +87,10 @@ export const recordActionSchema = z.object({
   friend_id: z.number().int(),
   action_type: recordActionTypeSchema,
   occurred_at: dateTime(),
+  occurred_at_precision: recordActionPrecisionSchema.meta({
+    description:
+      "exact for a recorded time; month or year for an estimate, with occurred_at at the start of that period (noon UTC)",
+  }),
   notes: z.string().nullable().meta({ example: "Two passes, air dried overnight." }),
   sleeve_type: sleeveTypeSchema.nullable().meta({ description: "Set only on a sleeved action" }),
   details: recordActionDetailsSchema,
@@ -218,9 +230,15 @@ export const recordActionCreateObjectSchema = z.object({
   copy_id: z.number().int().optional(),
   release_id: z.string().min(1).optional(),
   action_type: recordActionTypeSchema,
-  occurred_at: timestampSchema
-    .optional()
-    .meta({ format: "date-time", description: "Defaults to now; may be backdated" }),
+  occurred_at: timestampSchema.optional().meta({
+    format: "date-time",
+    description:
+      "Defaults to now; may be backdated. Required for a month or year estimate, where only its UTC year (and month) count",
+  }),
+  occurred_at_precision: recordActionPrecisionSchema.optional().meta({
+    description:
+      "Defaults to exact. month or year marks the action estimated: stored at the start of that period, counted toward totals and first cleaned, left out of recent activity and streaks",
+  }),
   notes: z.string().nullable().optional(),
   sleeve_type: sleeveTypeSchema
     .optional()
@@ -241,6 +259,17 @@ export function refineRecordActionCreate(
   if ((value.copy_id === undefined) === (value.release_id === undefined)) {
     ctx.addIssue({ code: "custom", message: "Provide exactly one of copy_id or release_id" });
   }
+  if (
+    value.occurred_at_precision !== undefined &&
+    value.occurred_at_precision !== "exact" &&
+    value.occurred_at === undefined
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["occurred_at"],
+      message: "occurred_at is required for a month or year estimate",
+    });
+  }
   if ((value.action_type === "sleeved") !== (value.sleeve_type !== undefined)) {
     ctx.addIssue({
       code: "custom",
@@ -259,6 +288,50 @@ export function refineRecordActionCreate(
 
 export const recordActionCreateSchema =
   recordActionCreateObjectSchema.superRefine(refineRecordActionCreate);
+
+/**
+ * The stored `occurred_at` for a timestamp at a precision: unchanged when
+ * exact, else the start of its UTC month or year at noon UTC. Noon keeps the
+ * date the same in every zone from UTC-12 to UTC+11, which a midnight would not.
+ */
+export function estimatedOccurredAt(
+  occurredAt: string | Date,
+  precision: RecordActionPrecision = "exact",
+): string {
+  const at = new Date(occurredAt);
+  if (precision === "exact") return at.toISOString();
+  const month = precision === "month" ? at.getUTCMonth() : 0;
+  return new Date(Date.UTC(at.getUTCFullYear(), month, 1, 12)).toISOString();
+}
+
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/**
+ * "Mar 2025" for a month estimate, "2025" for a year one, null when exact.
+ * Read in UTC, as estimates are stored.
+ */
+export function estimatedPeriodLabel(
+  occurredAt: string | Date,
+  precision: RecordActionPrecision,
+): string | null {
+  if (precision === "exact") return null;
+  const at = new Date(occurredAt);
+  const year = at.getUTCFullYear();
+  return precision === "year" ? String(year) : `${MONTH_NAMES[at.getUTCMonth()]} ${year}`;
+}
 
 // Query strings: these describe the coerced wire values. The app's route
 // schemas keep their own text coercion and defaults.
@@ -290,6 +363,7 @@ export const recordCareSummaryQuerySchema = recordCareQuerySchema.pick({
 
 export type SleeveType = z.infer<typeof sleeveTypeSchema>;
 export type RecordActionType = z.infer<typeof recordActionTypeSchema>;
+export type RecordActionPrecision = z.infer<typeof recordActionPrecisionSchema>;
 export type CleaningMethod = z.infer<typeof cleaningMethodSchema>;
 export type RecordCareStatus = z.infer<typeof recordCareStatusSchema>;
 export type RecordCareSource = z.infer<typeof recordCareSourceSchema>;
@@ -327,6 +401,7 @@ export type RecordActionCreate =
 export const recordCareJsonSchemas = {
   SleeveType: z.toJSONSchema(sleeveTypeSchema),
   RecordActionType: z.toJSONSchema(recordActionTypeSchema),
+  RecordActionPrecision: z.toJSONSchema(recordActionPrecisionSchema),
   CleaningMethod: z.toJSONSchema(cleaningMethodSchema),
   RecordCareStatus: z.toJSONSchema(recordCareStatusSchema),
   RecordCareSource: z.toJSONSchema(recordCareSourceSchema),

@@ -20,6 +20,7 @@ const action = {
   copy_id: 7,
   action_type: "cleaned",
   occurred_at: "2026-09-01T00:00:00.000Z",
+  occurred_at_precision: "exact",
   notes: null,
   sleeve_type: null,
   details: {},
@@ -47,6 +48,7 @@ const api = {
 };
 
 const stackItem = {
+  id: 21,
   position: 1,
   copy_id: null,
   release_id: "123",
@@ -185,6 +187,7 @@ describe("records commands", () => {
           sleeve_type: "poly",
           notes: null,
           occurred_at: "2026-10-04T00:00:00.000Z",
+          occurred_at_precision: "exact",
           voided: true,
           thumbnails: [],
         },
@@ -200,6 +203,7 @@ describe("records commands", () => {
           sleeve_type: null,
           notes: null,
           occurred_at: "2026-10-05T00:00:00.000Z",
+          occurred_at_precision: "month",
           voided: false,
           thumbnails: [],
         },
@@ -250,6 +254,84 @@ describe("records commands", () => {
       details: { method: "ultrasonic" },
     });
     expect(JSON.parse(raw.join(""))).toEqual({ action, copy });
+  });
+
+  it("logs an estimate: --precision month needs --at and is sent as month", async () => {
+    await parse("clean", "123", "--at", "2025-03", "--precision", "month", "--json");
+    expect(api.logRecordAction).toHaveBeenCalledWith({
+      friend_id: 2,
+      release_id: "123",
+      action_type: "cleaned",
+      occurred_at: "2025-03-01T00:00:00.000Z",
+      occurred_at_precision: "month",
+    });
+
+    api.logRecordAction.mockClear();
+    await parse("sleeve", "123", "poly", "--at", "2024", "--precision", "year", "--json");
+    expect(api.logRecordAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        occurred_at: "2024-01-01T00:00:00.000Z",
+        occurred_at_precision: "year",
+      }),
+    );
+
+    // An exact time sends no precision at all.
+    api.logRecordAction.mockClear();
+    await parse("clean", "123", "--at", "2026-09-01", "--precision", "exact", "--json");
+    expect(api.logRecordAction.mock.calls[0][0]).not.toHaveProperty("occurred_at_precision");
+  });
+
+  it("refuses an estimate with no date, and an unknown precision", async () => {
+    await parse("clean", "123", "--precision", "month");
+    expect(process.exitCode).toBe(1);
+    expect(api.logRecordAction).not.toHaveBeenCalled();
+    await expect(parse("clean", "123", "--at", "2025-03", "--precision", "week")).rejects.toThrow();
+  });
+
+  it("estimates a whole stack", async () => {
+    await parse("clean", "--stack", "2", "--at", "2025", "--precision", "year");
+    expect(api.logRecordCareSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stack_id: 31,
+        occurred_at: "2025-01-01T00:00:00.000Z",
+        occurred_at_precision: "year",
+      }),
+    );
+  });
+
+  it('shows an estimate as "~Mar 2025 (estimated)" in the care log and history', async () => {
+    api.listRecordCareLog.mockResolvedValueOnce({
+      items: [
+        {
+          session_id: 8,
+          action_id: null,
+          stack_no: null,
+          occurred_at: "2025-03-01T12:00:00.000Z",
+          occurred_at_precision: "month",
+          source: "web",
+          action_types: ["cleaned"],
+          record_count: 1,
+          method: null,
+          sleeve_type: null,
+          notes: null,
+          voided: false,
+        },
+      ],
+      total: 1,
+    });
+    await parse("sessions");
+    expect(output.join("\n")).toContain("~Mar 2025 (estimated)");
+
+    output.length = 0;
+    api.listRecordActions.mockResolvedValueOnce({
+      items: [
+        { ...action, occurred_at: "2024-01-01T12:00:00.000Z", occurred_at_precision: "year" },
+      ],
+      limit: 50,
+      offset: 0,
+    });
+    await parse("history", "7");
+    expect(output.join("\n")).toContain("~2024 (estimated)");
   });
 
   it("rejects an invalid care date before sending a request", async () => {

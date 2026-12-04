@@ -38,7 +38,9 @@ import { useUsername } from "@/providers/UsernameProvider";
 import type {
   RecordCareQueueItem,
   RecordCareSessionCreate,
+  RecordCareStackReplaceResponse,
 } from "@/services/internalApi/recordCare";
+import type { StackItemActions } from "@/components/chores/StackItemMenu";
 
 // Backlog rows per "more"; the queue asks for a longer page each time.
 const BACKLOG_PAGE = 20;
@@ -92,6 +94,19 @@ function Notice({ role, children }: { role?: "alert"; children: React.ReactNode 
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+type DoneTarget = {
+  /** Slots of the pulled stack. */
+  itemIds: number[];
+  /** Selection keys of those slots, and of the other records. */
+  keys: string[];
+  /** Selection keys of the records outside the stack. */
+  otherKeys: string[];
+  /** Records outside the stack, logged as an ad-hoc estimate. */
+  copies: Array<{ copy_id: number } | { release_id: string }>;
+  /** Opened from one record's ⋯ menu: the item endpoint applies. */
+  single: boolean;
+};
+
 /** Chores (#943): clean and sleeve the whole library, one stack of ten at a time. */
 function ChorePageContent() {
   const { friend, isHydrated } = useUsername();
@@ -113,10 +128,20 @@ function ChorePageContent() {
     { friend_id: friendId, limit: CARE_LOG_LIMIT },
     { enabled },
   );
-  const { pullStack, discardStack, pullPending, discardPending } =
-    useRecordCareStackMutations(friendId);
+  const {
+    pullStack,
+    discardStack,
+    replaceItem,
+    replaceItems,
+    replacePending,
+    pullPending,
+    discardPending,
+  } = useRecordCareStackMutations(friendId);
   const { logSession, voidSession, voidPending } = useRecordCareSessionMutations(friendId);
   const [logOpen, setLogOpen] = React.useState(false);
+  // The Already done form (#1010): stack slots to take out, and any other
+  // selected copies to log as estimated care on their own.
+  const [doneTarget, setDoneTarget] = React.useState<DoneTarget | null>(null);
   // Only the log saved on this visit can be undone from the column.
   const [justSavedId, setJustSavedId] = React.useState<number | null>(null);
   const [undoError, setUndoError] = React.useState<string | null>(null);
@@ -131,10 +156,16 @@ function ChorePageContent() {
   // Shelf order (#1009); which records are in the stack is the server's choice.
   const stackRows = React.useMemo(
     () =>
-      sortByShelfCode(stack?.items ?? [], (item) => item.library_identifier).map((item) =>
-        toRow(stackItemRow(item), friendId),
-      ),
+      sortByShelfCode(stack?.items ?? [], (item) => item.library_identifier).map((item) => ({
+        ...toRow(stackItemRow(item), friendId),
+        itemId: item.id,
+      })),
     [stack, friendId],
+  );
+  // A record's slot in the pulled stack, by its selection key.
+  const itemIdByKey = React.useMemo(
+    () => new Map((stack?.items ?? []).map((item) => [rowKey(item), item.id])),
+    [stack],
   );
   const stackKeys = React.useMemo(
     () => new Set(stack?.items.map((item) => rowKey(item)) ?? []),
@@ -204,6 +235,113 @@ function ChorePageContent() {
       }
     }
     setSelected(new Set());
+  };
+
+  // After records leave the stack: they leave the selection too, and a stack
+  // that was selected whole stays selected whole with its replacements.
+  const afterReplace = (result: RecordCareStackReplaceResponse, removedKeys: string[]) => {
+    const wholeStack = selectedStack !== null;
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const key of removedKeys) next.delete(key);
+      if (!wholeStack) return next;
+      return result.stack.status === "open"
+        ? new Set(result.stack.items.map((item) => rowKey(item)))
+        : new Set();
+    });
+    restoredStackId.current = result.stack.id;
+  };
+
+  const skip = async (itemId: number) => {
+    // The menu is only on the pulled stack's records.
+    const open = stack!;
+    try {
+      const result = await replaceItem({ stackId: open.id, itemId, body: { reason: "skipped" } });
+      afterReplace(
+        result,
+        open.items.filter((item) => item.id === itemId).map((item) => rowKey(item)),
+      );
+      toaster.create({
+        title: "Skipped for now",
+        description:
+          result.replacements.length > 0
+            ? "The next record in the queue took its place."
+            : "The queue has nothing left to fill the slot.",
+        type: "info",
+      });
+    } catch (error) {
+      toaster.create({ title: "Couldn't skip", description: errorText(error), type: "error" });
+    }
+  };
+
+  const openDone = (itemId: number) => {
+    const keys = stack!.items.filter((item) => item.id === itemId).map((item) => rowKey(item));
+    setDoneTarget({ itemIds: [itemId], keys, otherKeys: [], copies: [], single: true });
+  };
+
+  // The selection bar's ALREADY DONE: stack slots and any other selected records.
+  const openBulkDone = () => {
+    const keys = [...selected];
+    const inStack = keys.filter((key) => itemIdByKey.has(key));
+    const others = keys.filter((key) => !itemIdByKey.has(key));
+    setDoneTarget({
+      itemIds: inStack.map((key) => itemIdByKey.get(key)!),
+      keys: inStack,
+      otherKeys: others,
+      copies: others.map(copyRefFromKey),
+      single: keys.length === 1 && inStack.length === 1,
+    });
+  };
+
+  const saveDone = async (body: Omit<RecordCareSessionCreate, "friend_id">) => {
+    const target = doneTarget!;
+    const fields = {
+      action_types: body.action_types.filter(
+        (type): type is "cleaned" | "sleeved" => type === "cleaned" || type === "sleeved",
+      ),
+      occurred_at: body.occurred_at,
+      ...(body.occurred_at_precision ? { occurred_at_precision: body.occurred_at_precision } : {}),
+      ...(body.notes ? { notes: body.notes } : {}),
+      ...(body.sleeve_type ? { sleeve_type: body.sleeve_type } : {}),
+    };
+    let sessionId: number | null = null;
+    // The stack's slots first: repeating them is safe, so a retry after the
+    // other records fail does not log these twice.
+    if (target.itemIds.length > 0) {
+      const result = target.single
+        ? await replaceItem({
+            stackId: stack!.id,
+            itemId: target.itemIds[0],
+            body: { reason: "done", ...fields },
+          })
+        : await replaceItems({
+            stackId: stack!.id,
+            body: { reason: "done", item_ids: target.itemIds, ...fields },
+          });
+      sessionId = result.session_id;
+      afterReplace(result, target.keys);
+      setDoneTarget({ ...target, itemIds: [], keys: [], single: false });
+    }
+    if (target.copies.length > 0) {
+      const result = await logSession({ copies: target.copies, ...fields });
+      sessionId = result.session.id;
+      setSelected((current) => {
+        const next = new Set(current);
+        for (const ref of target.copies) {
+          next.delete("copy_id" in ref ? `copy:${ref.copy_id}` : `release:${ref.release_id}`);
+        }
+        return next;
+      });
+    }
+    setJustSavedId(sessionId);
+    setUndoError(null);
+    toaster.create({
+      title: "Marked as done",
+      description: body.occurred_at_precision
+        ? "Logged as estimated. It counts as done, not as recent activity."
+        : undefined,
+      type: "success",
+    });
   };
 
   const save = async (body: Omit<RecordCareSessionCreate, "friend_id">) => {
@@ -320,6 +458,12 @@ function ChorePageContent() {
     ? { stack_id: selectedStack.id }
     : { copies: [...selected].map(copyRefFromKey) };
 
+  const itemActions: StackItemActions = {
+    onDone: openDone,
+    onSkip: (itemId) => void skip(itemId),
+    busy: replacePending,
+  };
+
   let groups: React.ReactNode;
   if (queueQuery.error) {
     groups = (
@@ -352,6 +496,7 @@ function ChorePageContent() {
             reason="Up next, in queue order."
             rows={stackRows}
             view={{ mode: stackView.viewMode, onChange: stackView.setViewMode }}
+            itemActions={itemActions}
             {...shared}
           />
         )}
@@ -445,6 +590,7 @@ function ChorePageContent() {
           onClear={() => void clear()}
           clearing={discardPending}
           onLogCare={() => setLogOpen(true)}
+          onAlreadyDone={openBulkDone}
         />
       </Stack>
 
@@ -468,6 +614,24 @@ function ChorePageContent() {
           undoError={undoError}
         />
       </Box>
+
+      <LogCareDialog
+        mode="done"
+        open={doneTarget !== null}
+        onOpenChange={() => setDoneTarget(null)}
+        stackNo={null}
+        target={{ copies: doneTarget?.copies ?? [] }}
+        records={
+          doneTarget
+            ? [...doneTarget.keys, ...doneTarget.otherKeys].flatMap(
+                (key) => rowsByKey.get(key) ?? [],
+              )
+            : []
+        }
+        count={doneTarget ? doneTarget.keys.length + doneTarget.copies.length : 0}
+        defaultSleeve={summaryQuery.data?.needs_sleeve_type ?? DEFAULT_TARGET_SLEEVE}
+        onSave={saveDone}
+      />
 
       <LogCareDialog
         open={logOpen}

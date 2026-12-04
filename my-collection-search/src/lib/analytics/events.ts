@@ -267,6 +267,19 @@ export type AnalyticsEvents = {
     session_id: number;
     stack_no: number | null;
   };
+  record_care_stack_item_replaced: ServerSource & {
+    stack_no: number | null;
+    reason: "done" | "skipped";
+    precision: "exact" | "month" | "year";
+    replaced: number;
+  };
+  record_care_stack_items_replaced: ServerSource & {
+    stack_no: number | null;
+    reason: "done" | "skipped";
+    precision: "exact" | "month" | "year";
+    removed: number;
+    replaced: number;
+  };
   record_care_session_logged: ServerSource & {
     session_id: number;
     stack_no: number | null;

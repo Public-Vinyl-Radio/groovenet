@@ -37,6 +37,7 @@ const action = {
   friend_id: 7,
   action_type: "sleeved",
   occurred_at: TS,
+  occurred_at_precision: "exact",
   notes: null,
   sleeve_type: "poly-rice-paper-poly",
   details: {},

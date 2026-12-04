@@ -275,4 +275,120 @@ describe("LogCareDialog", () => {
         .value,
     ).toBe("");
   });
+
+  describe("Already done (#1010)", () => {
+    const copies = [{ copy_id: 3 }, { release_id: "rel-2" }];
+    const renderDone = (props: Props = {}) =>
+      renderDialog({
+        mode: "done",
+        stackNo: null,
+        target: { copies },
+        records: records(2),
+        count: 2,
+        ...props,
+      });
+
+    it("titles itself, offers only cleaned and sleeved, and has no method", () => {
+      renderDone();
+      expect(within(dialog()).getByText("ALREADY DONE · 2 RECORDS")).toBeTruthy();
+      expect(toggle("CLEANED")).toBeTruthy();
+      expect(toggle("SLEEVE CHANGE")).toBeTruthy();
+      expect(within(dialog()).queryByRole("button", { name: "INSPECTED" })).toBeNull();
+      expect(within(dialog()).queryByRole("button", { name: "REPAIRED" })).toBeNull();
+      expect(within(dialog()).queryByLabelText("METHOD")).toBeNull();
+    });
+
+    it("saves a month estimate with its precision, and says it is logged as estimated", async () => {
+      const { user, onSave } = renderDone();
+      expect(within(dialog()).getByLabelText("How exactly")).toHaveProperty("value", "month");
+      expect(within(dialog()).getByText(/Logged as estimated/)).toBeTruthy();
+
+      fireEvent.change(within(dialog()).getByLabelText("Month"), { target: { value: "2025-03" } });
+      await user.type(within(dialog()).getByLabelText("NOTE"), "Before Chores");
+      await user.click(save());
+
+      expect(onSave).toHaveBeenCalledWith({
+        copies,
+        action_types: ["cleaned"],
+        occurred_at: "2025-03-01T12:00:00.000Z",
+        occurred_at_precision: "month",
+        notes: "Before Chores",
+      });
+    });
+
+    it("asks for the sleeve only when sleeving, and saves a year", async () => {
+      const { user, onSave } = renderDone();
+      expect(within(dialog()).queryByLabelText("SLEEVE")).toBeNull();
+
+      await user.click(toggle("SLEEVE CHANGE"));
+      await user.selectOptions(within(dialog()).getByLabelText("SLEEVE"), "poly");
+      await user.selectOptions(within(dialog()).getByLabelText("How exactly"), "year");
+      fireEvent.change(within(dialog()).getByLabelText("Year"), { target: { value: "2024" } });
+      await user.click(save());
+
+      expect(onSave).toHaveBeenCalledWith({
+        copies,
+        action_types: ["cleaned", "sleeved"],
+        occurred_at: "2024-01-01T12:00:00.000Z",
+        occurred_at_precision: "year",
+        sleeve_type: "poly",
+      });
+    });
+
+    it("takes an exact date too, with no estimate note and no precision sent", async () => {
+      const { user, onSave } = renderDone();
+      await user.selectOptions(within(dialog()).getByLabelText("How exactly"), "exact");
+      expect(within(dialog()).queryByText(/Logged as estimated/)).toBeNull();
+      await user.click(save());
+
+      expect((onSave as ReturnType<typeof vi.fn>).mock.calls[0][0]).not.toHaveProperty(
+        "occurred_at_precision",
+      );
+    });
+
+    it("refuses a month that has not happened, and one left empty, without saving", async () => {
+      const { user, onSave } = renderDone();
+      const month = within(dialog()).getByLabelText("Month");
+      fireEvent.change(month, { target: { value: "2999-01" } });
+      await user.click(save());
+      expect(within(dialog()).getByText("That month hasn't happened yet.")).toBeTruthy();
+
+      fireEvent.change(month, { target: { value: "" } });
+      await user.click(save());
+      expect(within(dialog()).getByText("Choose the month.")).toBeTruthy();
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it("keeps the estimate fields until the form is reopened, which resets them", async () => {
+      const { user, rerender, onSave } = renderDone();
+      await user.selectOptions(within(dialog()).getByLabelText("How exactly"), "year");
+      rerender(
+        <LogCareDialog
+          open={false}
+          mode="done"
+          stackNo={null}
+          target={{ copies }}
+          records={records(2)}
+          count={2}
+          defaultSleeve="poly"
+          onSave={onSave}
+          onOpenChange={vi.fn()}
+        />,
+      );
+      rerender(
+        <LogCareDialog
+          open
+          mode="done"
+          stackNo={null}
+          target={{ copies }}
+          records={records(2)}
+          count={2}
+          defaultSleeve="poly"
+          onSave={onSave}
+          onOpenChange={vi.fn()}
+        />,
+      );
+      expect(within(dialog()).getByLabelText("How exactly")).toHaveProperty("value", "month");
+    });
+  });
 });

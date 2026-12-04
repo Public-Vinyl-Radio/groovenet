@@ -131,4 +131,46 @@ describe("ChoreGroup", () => {
       true,
     );
   });
+
+  describe("the ⋯ menu of a pulled stack's records (#1010)", () => {
+    const stackRows: ChoreRowData[] = rows.map((row, i) => ({ ...row, itemId: 40 + i }));
+    const actions = () => ({ onDone: vi.fn(), onSkip: vi.fn() });
+
+    it.each([
+      ["list", undefined],
+      ["grid", { mode: "card" as const, onChange: vi.fn() }],
+    ])("opens Already done and Skip for now from a %s record", async (_name, view) => {
+      const itemActions = actions();
+      const { user } = renderGroup({ rows: stackRows, itemActions, view });
+
+      expect(screen.getAllByRole("button", { name: /^Actions for / })).toHaveLength(2);
+      await user.click(screen.getByRole("button", { name: "Actions for ATF" }));
+      await user.click(await screen.findByRole("menuitem", { name: /Already done/ }));
+      expect(itemActions.onDone).toHaveBeenCalledWith(41);
+
+      await user.click(screen.getByRole("button", { name: "Actions for Innerspeaker" }));
+      await user.click(await screen.findByRole("menuitem", { name: /Skip for now/ }));
+      expect(itemActions.onSkip).toHaveBeenCalledWith(40);
+    });
+
+    it("does not toggle the record when its menu is used", async () => {
+      const { user, onToggle } = renderGroup({ rows: stackRows, itemActions: actions() });
+      await user.click(screen.getByRole("button", { name: "Actions for ATF" }));
+      expect(onToggle).not.toHaveBeenCalled();
+    });
+
+    it("has no menu without actions, or for a record with no slot", () => {
+      renderGroup({ rows: stackRows });
+      expect(screen.queryByRole("button", { name: /^Actions for / })).toBeNull();
+      renderGroup({ rows, itemActions: actions() });
+      expect(screen.queryByRole("button", { name: /^Actions for / })).toBeNull();
+    });
+
+    it("waits while an action is in flight", () => {
+      renderGroup({ rows: stackRows, itemActions: { ...actions(), busy: true } });
+      for (const button of screen.getAllByRole("button", { name: /^Actions for / })) {
+        expect(button).toHaveProperty("disabled", true);
+      }
+    });
+  });
 });

@@ -112,6 +112,7 @@ describe("chores wording", () => {
 
   it("turns a stack item into a row, naming a departed album", () => {
     const item = {
+      id: 1,
       position: 0,
       copy_id: null,
       release_id: "r",

@@ -19,6 +19,12 @@ const mocks = vi.hoisted(() => ({
   markVoided: vi.fn(),
   markDiscarded: vi.fn(),
   careLog: vi.fn(),
+  lockItems: vi.fn(),
+  allItemCopies: vi.fn(),
+  markItemsRemoved: vi.fn(),
+  insertReplacementItem: vi.fn(),
+  countLiveItems: vi.fn(),
+  listItemsByIds: vi.fn(),
   flattenedQueue: vi.fn(),
   logActionInTransaction: vi.fn(),
   voidActionInTransaction: vi.fn(),
@@ -55,6 +61,12 @@ vi.mock("@/server/repositories/recordCareSessionRepository", () => ({
     markVoided: mocks.markVoided,
     markDiscarded: mocks.markDiscarded,
     careLog: mocks.careLog,
+    lockItems: mocks.lockItems,
+    allItemCopies: mocks.allItemCopies,
+    markItemsRemoved: mocks.markItemsRemoved,
+    insertReplacementItem: mocks.insertReplacementItem,
+    countLiveItems: mocks.countLiveItems,
+    listItemsByIds: mocks.listItemsByIds,
   },
 }));
 vi.mock("@/server/services/recordCareService", async (importOriginal) => ({
@@ -72,6 +84,7 @@ import {
   RECORD_CARE_SESSION_NOT_FOUND,
   RecordCareSessionService,
   SESSION_NOT_LOGGED,
+  STACK_ITEM_NOT_FOUND,
   STACK_NOT_OPEN,
   defaultStackCandidates,
 } from "../recordCareSessionService";
@@ -95,6 +108,7 @@ function sessionRow(overrides: Record<string, unknown> = {}) {
 
 function itemRow(overrides: Record<string, unknown> = {}) {
   return {
+    id: 21,
     session_id: 5,
     position: 0,
     copy_id: 3,
@@ -196,6 +210,7 @@ describe("RecordCareSessionService", () => {
       expect(result.stack).toMatchObject({ stack_no: 3, created_at: ISO, logged_at: null });
       expect(result.stack.items).toEqual([
         {
+          id: 21,
           position: 0,
           copy_id: 3,
           release_id: "rel-a",
@@ -531,6 +546,198 @@ describe("RecordCareSessionService", () => {
       await expect(service.voidSession(5, 7)).rejects.toThrow(ANOTHER_STACK_OPEN);
 
       expect(mocks.voidActionInTransaction).not.toHaveBeenCalled();
+    });
+  });
+  describe("replaceItems", () => {
+    const stored = (overrides: Record<string, unknown> = {}) => ({
+      id: 21,
+      session_id: 5,
+      position: 0,
+      release_id: "rel-a",
+      copy_id: 3,
+      removed_at: null,
+      removed_reason: null,
+      removed_session_id: null,
+      replacement_item_id: null,
+      ...overrides,
+    });
+    const skip = { friend_id: 7, stack_id: 5, item_ids: [21], reason: "skipped" as const };
+    const done = {
+      ...skip,
+      reason: "done" as const,
+      action_types: ["cleaned" as const, "sleeved" as const],
+      occurred_at: "2025-03-01T12:00:00.000Z",
+      occurred_at_precision: "month" as const,
+      sleeve_type: "poly" as const,
+      source: "web" as const,
+    };
+
+    beforeEach(() => {
+      mocks.findSession.mockResolvedValue(sessionRow());
+      mocks.lockItems.mockResolvedValue([stored()]);
+      mocks.allItemCopies.mockResolvedValue([{ copy_id: 3, release_id: "rel-a" }]);
+      mocks.flattenedQueue.mockResolvedValue([
+        { release_id: "rel-b", copy_id: null },
+        { release_id: "rel-c", copy_id: 9 },
+      ]);
+      mocks.insertReplacementItem.mockResolvedValue(30);
+      mocks.countLiveItems.mockResolvedValue(2);
+      mocks.listItemsByIds.mockResolvedValue([itemRow({ id: 30, position: 5 })]);
+    });
+
+    it("skips: removes the item, logs nothing and refills the slot from the queue", async () => {
+      const result = await service.replaceItems(skip);
+
+      expect(mocks.lockFriendStacks).toHaveBeenCalledWith(client, 7);
+      expect(mocks.insertSession).not.toHaveBeenCalled();
+      expect(mocks.logActionInTransaction).not.toHaveBeenCalled();
+      // Everything the stack ever held is excluded from the candidates.
+      expect(mocks.flattenedQueue).toHaveBeenCalledWith(7, expect.any(Date), [
+        { copy_id: 3, release_id: "rel-a" },
+      ]);
+      expect(mocks.markItemsRemoved).toHaveBeenCalledWith(client, [21], "skipped", null);
+      expect(mocks.insertReplacementItem).toHaveBeenCalledWith(
+        client,
+        5,
+        { release_id: "rel-b", copy_id: null },
+        21,
+      );
+      expect(result).toMatchObject({
+        session_id: null,
+        stack: { id: 5, status: "open" },
+        replacements: [{ id: 30, release_id: "rel-a" }],
+      });
+      expect(mocks.markDiscarded).not.toHaveBeenCalled();
+    });
+
+    it("done: logs an ad-hoc session with the estimate before removing the item", async () => {
+      mocks.insertSession.mockResolvedValue(sessionRow({ id: 8, stack_no: null }));
+      mocks.markLogged.mockResolvedValue(sessionRow({ id: 8, stack_no: null, status: "logged" }));
+      mocks.logActionInTransaction.mockImplementation(
+        async (_c: unknown, input: { copy_id: number; action_type: string }) => ({
+          action: actionRow(1, input.copy_id),
+          copy: copyRow(input.copy_id),
+        }),
+      );
+
+      const result = await service.replaceItems(done);
+
+      expect(mocks.insertSession).toHaveBeenCalledWith(client, {
+        friend_id: 7,
+        stack_no: null,
+        source: "web",
+      });
+      expect(mocks.logActionInTransaction.mock.calls.map(([, input]) => input)).toEqual([
+        expect.objectContaining({
+          action_type: "cleaned",
+          occurred_at: "2025-03-01T12:00:00.000Z",
+          occurred_at_precision: "month",
+          session_id: 8,
+          source: "web",
+        }),
+        expect.objectContaining({ action_type: "sleeved", sleeve_type: "poly" }),
+      ]);
+      expect(mocks.markItemsRemoved).toHaveBeenCalledWith(client, [21], "done", 8);
+      expect(result?.session_id).toBe(8);
+    });
+
+    it("done: credits the api when no source is given", async () => {
+      mocks.insertSession.mockResolvedValue(sessionRow({ id: 8, stack_no: null }));
+      mocks.markLogged.mockResolvedValue(sessionRow({ id: 8, stack_no: null, status: "logged" }));
+      mocks.logActionInTransaction.mockImplementation(
+        async (_c: unknown, input: { copy_id: number }) => ({
+          action: actionRow(1, input.copy_id),
+          copy: copyRow(input.copy_id),
+        }),
+      );
+
+      await service.replaceItems({ ...done, source: undefined });
+
+      expect(mocks.insertSession).toHaveBeenCalledWith(client, {
+        friend_id: 7,
+        stack_no: null,
+        source: "api",
+      });
+    });
+
+    it("done: refuses a record whose album has left", async () => {
+      mocks.lockItems.mockResolvedValue([stored({ copy_id: null })]);
+      mocks.getAlbumByReleaseAndFriend.mockResolvedValue(null);
+
+      await expect(service.replaceItems(done)).rejects.toThrow(ALBUM_NOT_FOUND);
+      expect(mocks.markItemsRemoved).not.toHaveBeenCalled();
+    });
+
+    it("keeps the stack small when the queue runs out, and clears one left empty", async () => {
+      mocks.flattenedQueue.mockResolvedValue([]);
+      mocks.countLiveItems.mockResolvedValue(0);
+      mocks.markDiscarded.mockResolvedValue(sessionRow({ status: "discarded" }));
+      mocks.listItemsByIds.mockResolvedValue([]);
+
+      const result = await service.replaceItems(skip);
+
+      expect(mocks.insertReplacementItem).not.toHaveBeenCalled();
+      expect(mocks.markDiscarded).toHaveBeenCalledWith(client, 5);
+      expect(result).toMatchObject({ replacements: [], stack: { status: "discarded" } });
+    });
+
+    it("fills only as many slots as were freed, one per removed item", async () => {
+      mocks.lockItems.mockResolvedValue([stored(), stored({ id: 22, position: 1 })]);
+      mocks.insertReplacementItem.mockResolvedValueOnce(30).mockResolvedValueOnce(31);
+
+      await service.replaceItems({ ...skip, item_ids: [21, 22, 21] });
+
+      expect(mocks.lockItems).toHaveBeenCalledWith(client, 5, [21, 22]);
+      expect(
+        mocks.insertReplacementItem.mock.calls.map((call) => [call[2].release_id, call[3]]),
+      ).toEqual([
+        ["rel-b", 21],
+        ["rel-c", 22],
+      ]);
+    });
+
+    it("repeats safely: an item already removed is reported as it was, nothing logged", async () => {
+      mocks.lockItems.mockResolvedValue([
+        stored({
+          removed_at: NOW,
+          removed_reason: "done",
+          removed_session_id: 8,
+          replacement_item_id: 30,
+        }),
+      ]);
+
+      const result = await service.replaceItems(done);
+
+      expect(mocks.insertSession).not.toHaveBeenCalled();
+      expect(mocks.markItemsRemoved).not.toHaveBeenCalled();
+      expect(mocks.listItemsByIds).toHaveBeenCalledWith(client, 7, [30]);
+      expect(result).toMatchObject({ session_id: 8, replacements: [{ id: 30 }] });
+    });
+
+    it("repeats safely after a skip, with no session to report", async () => {
+      mocks.lockItems.mockResolvedValue([stored({ removed_at: NOW, removed_reason: "skipped" })]);
+      mocks.listItemsByIds.mockResolvedValue([]);
+
+      await expect(service.replaceItems(skip)).resolves.toMatchObject({
+        session_id: null,
+        replacements: [],
+      });
+    });
+
+    it("is null for a stack that is not the friend's or is an ad-hoc log", async () => {
+      mocks.findSession.mockResolvedValueOnce(null);
+      await expect(service.replaceItems(skip)).resolves.toBeNull();
+      mocks.findSession.mockResolvedValueOnce(sessionRow({ stack_no: null }));
+      await expect(service.replaceItems(skip)).resolves.toBeNull();
+    });
+
+    it("refuses an item that is not in the stack, and a stack that is not open", async () => {
+      mocks.lockItems.mockResolvedValueOnce([]);
+      await expect(service.replaceItems(skip)).rejects.toThrow(STACK_ITEM_NOT_FOUND);
+
+      mocks.findSession.mockResolvedValueOnce(sessionRow({ status: "logged" }));
+      await expect(service.replaceItems(skip)).rejects.toThrow(STACK_NOT_OPEN);
+      expect(mocks.markItemsRemoved).not.toHaveBeenCalled();
     });
   });
 });
