@@ -2940,3 +2940,52 @@ describe("artist open data (#1333)", () => {
     expect(requestMock).toHaveBeenLastCalledWith(call("GET", "/albums/context/backfill/a%2Fb"));
   });
 });
+
+describe("album extracted facts (#1334)", () => {
+  const call = (method: string, url: string, data?: unknown) => ({
+    method,
+    url,
+    data,
+    params: undefined,
+  });
+  it("calls the local-model routes", async () => {
+    const client = clientReturning({ run_id: "r" });
+    await client.getLocalModelSettings();
+    expect(requestMock).toHaveBeenLastCalledWith(call("GET", "/settings/local-model"));
+    await client.updateLocalModelSettings(true);
+    expect(requestMock).toHaveBeenLastCalledWith(
+      call("PUT", "/settings/local-model", { enabled: true }),
+    );
+    await client.getAlbumExtractedFacts("1/x", 6);
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/albums/1%2Fx/extracted-facts",
+      data: undefined,
+      params: { friend_id: 6 },
+    });
+    await client.updateAlbumExtractedFact("1/x", 6, 3, { hidden: true });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "PATCH",
+      url: "/albums/1%2Fx/extracted-facts/3",
+      data: { hidden: true },
+      params: { friend_id: 6 },
+    });
+    await client.estimateAlbumFactsBackfill();
+    await client.estimateAlbumFactsBackfill({ friend_id: 6, limit: 5, force: true });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/albums/extracted-facts/backfill/estimate",
+      data: undefined,
+      params: { friend_id: 6, limit: 5, release_id: undefined, force: true },
+    });
+    await client.startAlbumFactsBackfill();
+    expect(requestMock).toHaveBeenLastCalledWith(
+      call("POST", "/albums/extracted-facts/backfill", {}),
+    );
+    await client.startAlbumFactsBackfill({ friend_id: 6, limit: 2 });
+    await client.getAlbumFactsBackfillRun("a/b");
+    expect(requestMock).toHaveBeenLastCalledWith(
+      call("GET", "/albums/extracted-facts/backfill/a%2Fb"),
+    );
+  });
+});

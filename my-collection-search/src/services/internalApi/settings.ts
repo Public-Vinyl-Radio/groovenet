@@ -229,3 +229,19 @@ export async function updateOpenDataSettings(
     body: JSON.stringify({ enabled }),
   });
 }
+
+/** Local-model fact extraction (#1334): the setting, the model, and why it can't run. */
+export async function fetchLocalModelSettings(): Promise<
+  import("@groovenet/contracts").LocalModelSettings
+> {
+  return http("/api/settings/local-model");
+}
+export async function updateLocalModelSettings(
+  enabled: boolean,
+): Promise<import("@groovenet/contracts").LocalModelSettings> {
+  return http("/api/settings/local-model", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+}

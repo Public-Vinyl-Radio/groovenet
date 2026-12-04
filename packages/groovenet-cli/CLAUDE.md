@@ -25,6 +25,7 @@ config              set | show
 tracks              search | show | update | missing-apple-music | deleted
                     restore | recommend | similar-identity | similar-vibe
 albums              list | show | about | about-backfill | context | context-backfill
+                    facts | extract-facts
                     update | download | delete
 playlists           list | show | check | create [--private] | visibility | set-tracks
                     generate | log-spins
@@ -45,6 +46,7 @@ player              start | stop | play | pause | next | prev | seek | volume
                     (bare `player` opens the lazy-loaded Ink TUI)
 status              (no subcommands — one-line segment for tmux / status bars)
 now-playing         enable | disable | status (macOS login item for the Now Playing helper)
+local-model         [on | off] (local-model fact extraction setting, #1334)
 ```
 
 **Every command takes `--json`.** Use it for anything programmatic — the default

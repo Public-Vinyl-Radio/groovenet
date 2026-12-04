@@ -1,0 +1,223 @@
+{
+  "release_id": 1065960,
+  "model": "qwen3.5:9b-q4_K_M",
+  "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "system_prompt_sha256": "014c106060ee1e3ff7b8b4c72a99dd88432f9b6118ba2068315f2a5a9da86fd7",
+  "input_hash": "93aa0289269c360b6b52c5160e5375eb6daa30976ae0cfebf074bf2d5e420cb5",
+  "duration_ms": 16343,
+  "inputs": {
+    "title": "Abraxas",
+    "artist": "Santana",
+    "sources": [
+      {
+        "id": "notes",
+        "source": "discogs_notes",
+        "name": null,
+        "url": null,
+        "text": "Columbia Records Pressing Plant, Santa Maria pressing, as indicated by the \"S\" in the runouts. Sleeve variation with \"All tunes Petra Music - BMI, except ...\" on back of sleeve. Similar to release 18302275, but that release indicates \"All tunes Petra Music - Ascap ...\" on back of sleeve.\n\nMatte gatefold sleeve.\n\nOriginal copies include a poster.\n\nSome copies may have a 'hype sticker', with a Time Magazine quote, applied directly to the front cover (see images), obscuring the exposed breasts of the Mati Klarwein cover art (presumably to appease some retailers).\n\nRecorded at: Wally Heider Recording Studio, San Francisco. Track A4 recorded at Pacific Recording, San Mateo.\n\nAll tunes Petra Music - BMI except Black Magic Woman - Murbo Music Publ., Inc. BMI Gypsy Queen - Pab Music Corp. BMI;\nOye Somo Va - Planetary Music Pub. Corp. ASCAP\n\nRunouts are etched, except the Customatrix 'o' symbol is stamped.\nVariant 6, 8 & 11, side A strings feature a scratched out digit, represented by a #.\nVariant 9 side A string features a crossed out A."
+      },
+      {
+        "id": "album_wikipedia",
+        "source": "wikipedia_album",
+        "name": null,
+        "url": "https://en.wikipedia.org/wiki/Abraxas_(album)",
+        "text": "Abraxas is the second studio album by the American rock band Santana. It was released on September 23, 1970, by Columbia Records and became the band's first album to top the Billboard 200 in the United States. In 2020, Rolling Stone magazine ranked the album number 334 on its list of the \"500 Greatest Albums of All Time\"."
+      },
+      {
+        "id": "artist_wikipedia_1",
+        "source": "wikipedia_artist",
+        "name": "Santana",
+        "url": "https://en.wikipedia.org/wiki/Santana_(band)",
+        "text": "Santana is an American rock band formed in San Francisco, California, in 1966 by Mexican-American guitarist Carlos Santana. The band has had various recording and performing line-ups in its history, with Santana being the only consistent member. After signing with Columbia Records, the band's appearance at the Woodstock Festival in 1969 increased their profile and they went on to record the critically acclaimed and commercially successful albums Santana (1969), Abraxas (1970) and Santana III (1971). These were recorded by the group's \"classic\" line-up, comprising organist and lead vocalist Gregg Rolie, percussionists José \"Chepito\" Areas and Michael Carabello, drummer Michael Shrieve and bassist David Brown. Hit songs of this period include \"Evil Ways\" (1970), \"Black Magic Woman\" (1970), \"Oye Como Va\" (1971) and the instrumental \"Samba Pa Ti\" (1970)."
+      }
+    ],
+    "known": {
+      "genres": ["Rock", "Latin"],
+      "styles": ["Fusion", "Hard Rock", "Psychedelic Rock"],
+      "year": "1970",
+      "original_year": 1970,
+      "label": "Columbia",
+      "country": "US",
+      "format": "Vinyl",
+      "credits": [
+        {
+          "name": "Santana",
+          "role": "Arranged By"
+        },
+        {
+          "name": "MATI",
+          "role": "Artwork"
+        },
+        {
+          "name": "Dave Brown",
+          "role": "Bass Guitar"
+        },
+        {
+          "name": "Mike Carabello",
+          "role": "Congas"
+        },
+        {
+          "name": "Mike Shrieve",
+          "role": "Drums"
+        },
+        {
+          "name": "David Brown",
+          "role": "Engineer"
+        },
+        {
+          "name": "John Fiore",
+          "role": "Engineer"
+        },
+        {
+          "name": "Bob Venosa",
+          "role": "Graphics"
+        },
+        {
+          "name": "Gregg Rolie",
+          "role": "Keyboards"
+        },
+        {
+          "name": "Gregg Rolie",
+          "role": "Vocals"
+        },
+        {
+          "name": "Carlos Santana",
+          "role": "Lead Guitar"
+        },
+        {
+          "name": "Carlos Santana",
+          "role": "Vocals"
+        },
+        {
+          "name": "Stan Moon Marcum",
+          "role": "Management"
+        },
+        {
+          "name": "Marian Schmidt",
+          "role": "Photography By"
+        },
+        {
+          "name": "Joan Chase",
+          "role": "Photography By"
+        },
+        {
+          "name": "Fred Catero",
+          "role": "Producer"
+        },
+        {
+          "name": "Santana",
+          "role": "Producer"
+        },
+        {
+          "name": "Annie Rudder",
+          "role": "Supervised By"
+        },
+        {
+          "name": "Jose Areas",
+          "role": "Timbales"
+        },
+        {
+          "name": "Jose Areas",
+          "role": "Congas"
+        },
+        {
+          "name": "Michael Carabello",
+          "role": "Written By"
+        },
+        {
+          "name": "Gabor Szabo",
+          "role": "Written By"
+        },
+        {
+          "name": "Peter Green",
+          "role": "Written By"
+        },
+        {
+          "name": "Rico Reyes",
+          "role": "Vocals"
+        },
+        {
+          "name": "Tito Puente",
+          "role": "Written By"
+        },
+        {
+          "name": "Alberto Gianquinto",
+          "role": "Piano"
+        },
+        {
+          "name": "Alberto Gianquinto",
+          "role": "Written By"
+        },
+        {
+          "name": "Carlos Santana",
+          "role": "Written By"
+        },
+        {
+          "name": "C. Areas",
+          "role": "Arranged By"
+        },
+        {
+          "name": "Chepito Areas",
+          "role": "Written By"
+        },
+        {
+          "name": "Gregg Rolie",
+          "role": "Written By"
+        },
+        {
+          "name": "Gregg Rolie",
+          "role": "Arranged By"
+        },
+        {
+          "name": "Carlos Santana",
+          "role": "Arranged By"
+        },
+        {
+          "name": "Carlos Santana",
+          "role": "Written By"
+        },
+        {
+          "name": "Gregg Rolie",
+          "role": "Written By"
+        },
+        {
+          "name": "C. Areas",
+          "role": "Arranged By"
+        },
+        {
+          "name": "M. Carabello",
+          "role": "Arranged By"
+        },
+        {
+          "name": "Rico Reyes",
+          "role": "Arranged By"
+        },
+        {
+          "name": "Rico Reyes",
+          "role": "Vocals"
+        },
+        {
+          "name": "Rico Reyes",
+          "role": "Percussion"
+        },
+        {
+          "name": "Chepito Areas",
+          "role": "Written By"
+        }
+      ],
+      "companies": [
+        "Petra Music",
+        "Murbo Music Publishers Inc.",
+        "Pab Music Corp.",
+        "Columbia Records",
+        "Planetary Music Publ. Corp.",
+        "CBS Inc.",
+        "Wally Heider Studios",
+        "Pacific Recording Studios",
+        "Customatrix",
+        "Columbia Records Pressing Plant, Santa Maria"
+      ]
+    }
+  },
+  "content": "{\n  \"facts\": [\n    {\n      \"field\": \"region\",\n      \"value\": \"San Francisco\",\n      \"source\": \"notes\",\n      \"passage\": \"Recorded at: Wally Heider Recording Studio, San Francisco.\"\n    },\n    {\n      \"field\": \"region\",\n      \"value\": \"San Mateo\",\n      \"source\": \"notes\",\n      \"passage\": \"Track A4 recorded at Pacific Recording, San Mateo.\"\n    },\n    {\n      \"field\": \"notable\",\n      \"value\": \"The band's first album to top the Billboard 200 in the United States.\",\n      \"source\": \"album_wikipedia\",\n      \"passage\": \"It was released on September 23, 1970, by Columbia Records and became the band's first album to top the Billboard 200 in the United States.\"\n    },\n    {\n      \"field\": \"notable\",\n      \"value\": \"Ranked number 334 on Rolling Stone magazine's list of the \\\"500 Greatest Albums of All Time\\\" in 2020.\",\n      \"source\": \"album_wikipedia\",\n      \"passage\": \"In 2020, Rolling Stone magazine ranked the album number 334 on its list of the \\\"500 Greatest Albums of All Time\\\".\"\n    },\n    {\n      \"field\": \"notable\",\n      \"value\": \"Some copies feature a 'hype sticker' with a Time Magazine quote applied to the front cover.\",\n      \"source\": \"notes\",\n      \"passage\": \"Some copies may have a 'hype sticker', with a Time Magazine quote, applied directly to the front cover (see images), obscuring the exposed breasts of the Mati Klarwein cover art (presumably to appease some retailers).\"\n    }\n  ]\n}"
+}

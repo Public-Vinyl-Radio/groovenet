@@ -488,7 +488,7 @@ jobs:
         run: npm --workspace mcp-server test
 
       - name: Test evaluation harnesses (#379, #382, #409, #424, #1170, #1196, #1218, #1338)
-        run: node --test evaluations/379/*.test.mjs evaluations/382/*.test.mjs evaluations/409/*.test.mjs evaluations/424/*.test.mjs evaluations/1170/*.test.mjs evaluations/1196/*.test.mjs evaluations/1218/*.test.mjs evaluations/1217/*.test.mjs evaluations/1338/*.test.mjs
+        run: node --test evaluations/379/*.test.mjs evaluations/382/*.test.mjs evaluations/409/*.test.mjs evaluations/424/*.test.mjs evaluations/1170/*.test.mjs evaluations/1196/*.test.mjs evaluations/1218/*.test.mjs evaluations/1217/*.test.mjs evaluations/1338/*.test.mjs evaluations/1334/*.test.mjs
 
       - name: Upload CLI coverage to Codecov
         uses: codecov/codecov-action@v7
@@ -758,6 +758,11 @@ jobs:
 
       - name: Run album facts integration tests
         run: npm run test:album-facts
+        env:
+          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
+
+      - name: Run local-model album facts integration tests
+        run: npm run test:album-extracted-facts
         env:
           DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
 

@@ -31,6 +31,10 @@ vi.mock("./LibrariesSettingsSection", () => ({
   ),
   LIBRARIES_INTRO: "The Discogs collections GrooveNet syncs.",
 }));
+vi.mock("./LocalModelSettingsSection", () => ({
+  default: () => "local model section",
+  LOCAL_MODEL_INTRO: "Album facts from a local model.",
+}));
 vi.mock("./RankingSettingsSection", () => ({
   default: () => "ranking section",
   RANKING_INTRO: "How suggestions are ranked.",
@@ -62,7 +66,7 @@ describe("SettingsShell on desktop", () => {
     ).toEqual([
       ["You", ["Appearance", "Profiles", "API tokens"]],
       ["Library", ["Libraries", "Ranking"]],
-      ["Services", ["Apple Music", "AI metadata", "Integrations", "Open data"]],
+      ["Services", ["Apple Music", "AI metadata", "Integrations", "Open data", "Local model"]],
       ["About", ["About GrooveNet"]],
     ]);
   });
@@ -134,6 +138,7 @@ describe("SettingsShell on desktop", () => {
     ["appearance", "appearance section"],
     ["about", "about section"],
     ["ai-metadata", "ai prompt section"],
+    ["local-model", "local model section"],
   ] as const)("renders %s's own section", (id, text) => {
     renderWithProviders(<SettingsShell section={id} />);
     expect(screen.getByText(text)).toBeTruthy();

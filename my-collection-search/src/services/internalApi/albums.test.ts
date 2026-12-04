@@ -9,6 +9,8 @@ import {
   getAlbumYourCopy,
   searchAlbums,
   updateAlbumWikipedia,
+  getAlbumExtractedFacts,
+  updateAlbumExtractedFact,
 } from "./albums";
 
 describe("searchAlbums", () => {
@@ -123,6 +125,22 @@ describe("getAlbumYourCopy (#1332)", () => {
     expect(await getAlbumYourCopy("1/2", 6)).toEqual({ events: [] });
     expect(httpMock).toHaveBeenCalledWith("/api/albums/1%2F2/your-copy?friend_id=6", {
       method: "GET",
+    });
+  });
+});
+
+describe("extracted facts (#1334)", () => {
+  beforeEach(() => httpMock.mockReset().mockResolvedValue({}));
+  it("reads and changes one fact", async () => {
+    await getAlbumExtractedFacts("1/2", 6);
+    expect(httpMock).toHaveBeenLastCalledWith("/api/albums/1%2F2/extracted-facts?friend_id=6", {
+      method: "GET",
+    });
+    await updateAlbumExtractedFact("1/2", 6, 3, { value: null });
+    expect(httpMock).toHaveBeenLastCalledWith("/api/albums/1%2F2/extracted-facts/3?friend_id=6", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ value: null }),
     });
   });
 });

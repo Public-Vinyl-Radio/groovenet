@@ -1,0 +1,66 @@
+{
+  "release_id": 28308157,
+  "model": "qwen3.5:9b-q4_K_M",
+  "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "system_prompt_sha256": "014c106060ee1e3ff7b8b4c72a99dd88432f9b6118ba2068315f2a5a9da86fd7",
+  "input_hash": "8d8d85a4c31c9060a380ec469627b7d4db6979d310fcf4160d80ccd7afb7f05f",
+  "duration_ms": 2289,
+  "inputs": {
+    "title": "Eternamente",
+    "artist": "Hermanos Gutiérrez",
+    "sources": [
+      {
+        "id": "notes",
+        "source": "discogs_notes",
+        "name": null,
+        "url": null,
+        "text": "On first shrinkwrap sticker:\nEdición Limitada\nLo Mejor de \"8 Años, El Camino de mi Alma, Hoy como Ayer, Hijos del Sol y Esperanza\" (2017-2021) en... \nEternamente LP-8290 Hermanos Gutiérrez\n\nOn second shrinkwrap sticker:\nLimited colored vinyl Desert Dust\n\nCatalog numbers:\n- LP-8290 : on shrinkwrap sticker\n- HG8290: on spine and barcode sticker\n- LP - HG8290: on back cover and vinyl labels\n\n© 2021 Hermanos Gutiérrez\n\nNote: Dave Hofmann credited as Dave Hofman on back cover"
+      }
+    ],
+    "known": {
+      "genres": ["Latin", "Folk, World, & Country"],
+      "styles": [],
+      "year": "2023",
+      "original_year": 2021,
+      "label": "Not On Label",
+      "country": "Switzerland",
+      "format": "Vinyl",
+      "credits": [
+        {
+          "name": "Hermanos Gutiérrez",
+          "role": "Design Concept"
+        },
+        {
+          "name": "Ismael Shuma Pérez",
+          "role": "Illustration"
+        },
+        {
+          "name": "Dave Hofmann",
+          "role": "Mastered By"
+        },
+        {
+          "name": "Balint Dobozi",
+          "role": "Recording Supervisor"
+        },
+        {
+          "name": "Alejandro Gutiérrez",
+          "role": "Written By"
+        },
+        {
+          "name": "Alejandro Gutiérrez",
+          "role": "Arranged By"
+        },
+        {
+          "name": "Estevan Gutiérrez",
+          "role": "Written By"
+        },
+        {
+          "name": "Estevan Gutiérrez",
+          "role": "Arranged By"
+        }
+      ],
+      "companies": ["Hermanos Gutiérrez", "Memphis Record Pressing", "GZ Media"]
+    }
+  },
+  "content": "{\n  \"facts\": []\n}"
+}

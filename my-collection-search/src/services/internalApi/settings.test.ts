@@ -96,4 +96,15 @@ describe("open data settings", () => {
       body: '{"enabled":true}',
     });
   });
+  it("reads and switches the local-model setting (#1334)", async () => {
+    const { fetchLocalModelSettings, updateLocalModelSettings } = await import("./settings");
+    await fetchLocalModelSettings();
+    expect(httpMock).toHaveBeenLastCalledWith("/api/settings/local-model");
+    await updateLocalModelSettings(false);
+    expect(httpMock).toHaveBeenLastCalledWith("/api/settings/local-model", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: '{"enabled":false}',
+    });
+  });
 });

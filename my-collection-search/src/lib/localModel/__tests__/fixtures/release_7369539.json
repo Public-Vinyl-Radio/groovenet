@@ -1,0 +1,218 @@
+{
+  "release_id": 7369539,
+  "model": "qwen3.5:9b-q4_K_M",
+  "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "system_prompt_sha256": "014c106060ee1e3ff7b8b4c72a99dd88432f9b6118ba2068315f2a5a9da86fd7",
+  "input_hash": "d594912f6233fe6e76ab4dfa1e780d65329ed451d281f18688cd516be32101e7",
+  "duration_ms": 3171,
+  "inputs": {
+    "title": "Electric Eye",
+    "artist": "Prodigal",
+    "sources": [
+      {
+        "id": "notes",
+        "source": "discogs_notes",
+        "name": null,
+        "url": null,
+        "text": "The runout groove on side B contains a Commodore 64 program in BASIC.\n\n℗ © 1984 Heartland Records Co.\n\nElectrosound Pressing variant of this Hub-Servall press.\n\nCustom inner sleeve contains lyrics/credits/artwork\n\nThis entire album was recorded and mixed in the Full Sail \"Dream Machine\" 24 track mobile.\n\nConcert sound engineering: Moonlight Sound\n\nTrack B6 is not listed on sleeve or labels"
+      }
+    ],
+    "known": {
+      "genres": ["Rock"],
+      "styles": ["AOR", "Pop Rock"],
+      "year": "1984",
+      "original_year": 1984,
+      "label": "Heartland Records (2)",
+      "country": "US",
+      "format": "Vinyl",
+      "credits": [
+        {
+          "name": "Prodigal",
+          "role": "Arranged By"
+        },
+        {
+          "name": "A.I.R. Studio",
+          "role": "Artwork"
+        },
+        {
+          "name": "Mike Wilson",
+          "role": "Bass"
+        },
+        {
+          "name": "Loyd Boldman",
+          "role": "Design Concept"
+        },
+        {
+          "name": "Dave Workman",
+          "role": "Design"
+        },
+        {
+          "name": "Loyd Boldman",
+          "role": "Design"
+        },
+        {
+          "name": "Dave Workman",
+          "role": "Drums"
+        },
+        {
+          "name": "Dave Workman",
+          "role": "Vocals"
+        },
+        {
+          "name": "Gary (Platinum) Platt",
+          "role": "Effects"
+        },
+        {
+          "name": "Brad Kuenning",
+          "role": "Engineer"
+        },
+        {
+          "name": "Paul Thompson",
+          "role": "Engineer"
+        },
+        {
+          "name": "Rytt Hershberg",
+          "role": "Engineer"
+        },
+        {
+          "name": "The Malone Group",
+          "role": "Graphics"
+        },
+        {
+          "name": "Rick Fields",
+          "role": "Guitar"
+        },
+        {
+          "name": "Rick Fields",
+          "role": "Vocals"
+        },
+        {
+          "name": "Loyd Boldman",
+          "role": "Keyboards"
+        },
+        {
+          "name": "Loyd Boldman",
+          "role": "Vocals"
+        },
+        {
+          "name": "Mike Fuller",
+          "role": "Mastered By"
+        },
+        {
+          "name": "Gary Platt",
+          "role": "Mixed By"
+        },
+        {
+          "name": "Luther Blue",
+          "role": "Photography By"
+        },
+        {
+          "name": "Gary Kessler",
+          "role": "Photography By"
+        },
+        {
+          "name": "Jon Phelps",
+          "role": "Producer"
+        },
+        {
+          "name": "Greg McNeily",
+          "role": "Recorded By"
+        },
+        {
+          "name": "Paul Thompson",
+          "role": "Sounds"
+        },
+        {
+          "name": "Paul Thompson",
+          "role": "Engineer"
+        },
+        {
+          "name": "Workman",
+          "role": "Written By"
+        },
+        {
+          "name": "Boldman",
+          "role": "Written By"
+        },
+        {
+          "name": "Loyd",
+          "role": "Lead Vocals"
+        },
+        {
+          "name": "Rick",
+          "role": "Lead Vocals"
+        },
+        {
+          "name": "Loyd",
+          "role": "Lead Vocals"
+        },
+        {
+          "name": "Dave",
+          "role": "Lead Vocals"
+        },
+        {
+          "name": "Loyd",
+          "role": "Lead Vocals"
+        },
+        {
+          "name": "Frank Morgan",
+          "role": "Guest"
+        },
+        {
+          "name": "Judy Garland",
+          "role": "Guest"
+        },
+        {
+          "name": "Dave",
+          "role": "Lead Vocals"
+        },
+        {
+          "name": "Loyd",
+          "role": "Lead Vocals"
+        },
+        {
+          "name": "Rick",
+          "role": "Lead Vocals"
+        },
+        {
+          "name": "Loyd",
+          "role": "Lead Vocals"
+        },
+        {
+          "name": "Rick \"Zoot\" Fields",
+          "role": "Saxophone"
+        },
+        {
+          "name": "St. Michael's Laundry Choir",
+          "role": "Voice"
+        },
+        {
+          "name": "Loyd",
+          "role": "Narrator"
+        },
+        {
+          "name": "Loyd",
+          "role": "Vocals"
+        },
+        {
+          "name": "Dave",
+          "role": "Lead Vocals"
+        },
+        {
+          "name": "Dave",
+          "role": "Acoustic Guitar"
+        }
+      ],
+      "companies": [
+        "The Full Sail Dream Machine",
+        "Moonlight Sound",
+        "Criteria Recording Studios",
+        "Electrosound Group Midwest, Inc.",
+        "The Benson Company, Inc.",
+        "Between The Lines Music",
+        "Heartland Records Company"
+      ]
+    }
+  },
+  "content": "{\n  \"facts\": []\n}"
+}

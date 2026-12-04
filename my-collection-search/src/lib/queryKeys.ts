@@ -18,12 +18,16 @@ export const queryKeys = {
   /** Album context from open sources (#1371): changes only on a backfill or a hide. */
   albumContext: (releaseId: string, friendId: number) =>
     ["album", releaseId, friendId, "context"] as const,
+  /** Facts a local model extracted (#1334): change only on a backfill or the owner's edit. */
+  albumExtractedFacts: (releaseId: string, friendId: number) =>
+    ["album", releaseId, friendId, "extracted-facts"] as const,
   playlistRoot: () => ["playlist"] as const,
   playlistTracksRoot: () => ["playlist-tracks"] as const,
   homeRoot: () => ["home"] as const,
   recentAlbums: (friendId?: number) => ["albums", "recent", friendId ?? null] as const,
   integrations: () => ["settings", "integrations"] as const,
   openData: () => ["settings", "open-data"] as const,
+  localModel: () => ["settings", "local-model"] as const,
   appearance: () => ["settings", "appearance"] as const,
   defaultLibrary: () => ["settings", "default-library"] as const,
   aiPromptSettings: (friend_id?: number) => ["settings", "ai-prompt", friend_id ?? null] as const,

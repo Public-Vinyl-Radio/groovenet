@@ -714,3 +714,35 @@ Albums whose artist isn't matched yet are counted as waiting and picked up by
 a later run. The owner can hide an album's summary on the album page; it stays
 hidden through re-fetches. The album page also links each album artist's
 Bandcamp page from their Discogs links, never fetching it.
+
+### Album facts from a local model (#1334)
+
+Opt-in, off by default, and only with a local [Ollama](https://ollama.com):
+set `OLLAMA_URL` (loopback or a private-network address; from Docker,
+`http://host.docker.internal:11434`) and optionally `OLLAMA_MODEL` (default
+`qwen3.5:9b-q4_K_M`), then turn it on in **Settings → Local model** or:
+
+```sh
+groovenet local-model on                                     # owner only
+groovenet albums extract-facts --friend-id 6 --estimate-only # pending albums and time, no model call
+groovenet albums extract-facts --friend-id 6 --limit 10      # prints the estimate, then runs
+groovenet albums extract-facts --friend-id 6                 # the rest; rerun to resume
+groovenet albums facts 1065960                               # each fact with its source passage
+groovenet albums extract-facts --album 1065960 --force       # one album again, even if unchanged
+```
+
+The model reads the text already stored for the album (Discogs release notes,
+the album's and its artists' Wikipedia summaries) and is told what Discogs
+already says (genres, styles, year, label, country, format, companies,
+credits). It fills `scene`, `region`, `vocals`, `instrumentation` and
+`notable`, each citing a source and a passage. Code then keeps only facts whose
+passage is found in that source and supports the value, and drops anything
+that restates the Discogs metadata, names a studio or plant as an instrument,
+reads a region off a pressing or copyright line, or gives DJ advice. Empty is
+the normal answer for short notes.
+
+Results are stored per Discogs release with the model, its digest, the prompt
+hash and options; a rerun with the same inputs, model and prompt calls nothing.
+The estimate is the median model time of the last 50 albums. On the album page
+each value shows its passage on hover or tap; the owner can edit, reset or hide
+a fact, and that survives re-extraction.

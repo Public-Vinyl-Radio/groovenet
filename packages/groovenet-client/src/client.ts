@@ -1,4 +1,10 @@
 import type {
+  AlbumExtractedFacts,
+  AlbumFactsBackfillEstimate,
+  AlbumFactsBackfillRequest,
+  AlbumFactsBackfillRun,
+  ExtractedFactUpdate,
+  LocalModelSettings,
   AlbumContext,
   AlbumContextBackfillRequest,
   AlbumContextBackfillRun,
@@ -578,6 +584,66 @@ export class GroovenetClient {
     return this.request<AlbumContextBackfillRun>(
       "GET",
       `/albums/context/backfill/${encodeURIComponent(runId)}`,
+    );
+  }
+
+  /** Whether album text may go to the local model (#1334), which model, and why not. */
+  async getLocalModelSettings(): Promise<LocalModelSettings> {
+    return this.request<LocalModelSettings>("GET", "/settings/local-model");
+  }
+  /** Turn local-model fact extraction on or off (owner only). */
+  async updateLocalModelSettings(enabled: boolean): Promise<LocalModelSettings> {
+    return this.request<LocalModelSettings>("PUT", "/settings/local-model", { enabled });
+  }
+  /** Facts a local model extracted from the album's text, each with its source passage. */
+  async getAlbumExtractedFacts(releaseId: string, friendId: number): Promise<AlbumExtractedFacts> {
+    return this.request<AlbumExtractedFacts>(
+      "GET",
+      `/albums/${encodeURIComponent(releaseId)}/extracted-facts`,
+      undefined,
+      { friend_id: friendId },
+    );
+  }
+  /** Edit, reset (`value: null`) or hide one extracted fact for every library (owner only). */
+  async updateAlbumExtractedFact(
+    releaseId: string,
+    friendId: number,
+    factId: number,
+    change: ExtractedFactUpdate,
+  ): Promise<AlbumExtractedFacts> {
+    return this.request<AlbumExtractedFacts>(
+      "PATCH",
+      `/albums/${encodeURIComponent(releaseId)}/extracted-facts/${factId}`,
+      change,
+      { friend_id: friendId },
+    );
+  }
+  /** What an extraction run would do and how long it should take; calls no model. */
+  async estimateAlbumFactsBackfill(
+    request: AlbumFactsBackfillRequest = {},
+  ): Promise<AlbumFactsBackfillEstimate> {
+    return this.request<AlbumFactsBackfillEstimate>(
+      "GET",
+      "/albums/extracted-facts/backfill/estimate",
+      undefined,
+      {
+        friend_id: request.friend_id,
+        limit: request.limit,
+        release_id: request.release_id,
+        force: request.force,
+      },
+    );
+  }
+  /** Start an opt-in extraction run; refused while the setting is off or Ollama is unavailable. */
+  async startAlbumFactsBackfill(
+    request: AlbumFactsBackfillRequest = {},
+  ): Promise<AlbumFactsBackfillRun> {
+    return this.request<AlbumFactsBackfillRun>("POST", "/albums/extracted-facts/backfill", request);
+  }
+  async getAlbumFactsBackfillRun(runId: string): Promise<AlbumFactsBackfillRun> {
+    return this.request<AlbumFactsBackfillRun>(
+      "GET",
+      `/albums/extracted-facts/backfill/${encodeURIComponent(runId)}`,
     );
   }
 

@@ -12,28 +12,40 @@ export const OPEN_DATA_OFF_MESSAGE =
 export const OPEN_DATA_LOCK = "artistcontext:lock";
 const LEASE_SECONDS = 120;
 
-export async function acquireOpenDataLease(redis: Redis, id: string): Promise<boolean> {
-  return Boolean(await redis.set(OPEN_DATA_LOCK, id, "EX", LEASE_SECONDS, "NX"));
+/**
+ * `lock` defaults to the open-data lock; the local-model backfill (#1334) takes
+ * its own, since it sends nothing outside and may run beside an open-data run.
+ */
+export async function acquireOpenDataLease(
+  redis: Redis,
+  id: string,
+  lock = OPEN_DATA_LOCK,
+): Promise<boolean> {
+  return Boolean(await redis.set(lock, id, "EX", LEASE_SECONDS, "NX"));
 }
 
-export async function releaseOpenDataLease(redis: Redis, id: string): Promise<void> {
+export async function releaseOpenDataLease(
+  redis: Redis,
+  id: string,
+  lock = OPEN_DATA_LOCK,
+): Promise<void> {
   await redis.eval(
     "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
     1,
-    OPEN_DATA_LOCK,
+    lock,
     id,
   );
 }
 
 /** Renews the lease every 30 s; `lost()` turns true once another holder has it or Redis fails. */
-export function keepOpenDataLease(redis: Redis, id: string) {
+export function keepOpenDataLease(redis: Redis, id: string, lock = OPEN_DATA_LOCK) {
   let lost = false;
   const timer = setInterval(() => {
     void redis
       .eval(
         "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('expire', KEYS[1], 120) else return 0 end",
         1,
-        OPEN_DATA_LOCK,
+        lock,
         id,
       )
       .then((renewed) => {
@@ -44,11 +56,15 @@ export function keepOpenDataLease(redis: Redis, id: string) {
       });
   }, 30000);
   return {
-    lost: async () => lost || (await redis.get(OPEN_DATA_LOCK)) !== id,
+    lost: async () => lost || (await redis.get(lock)) !== id,
     stop: () => clearInterval(timer),
   };
 }
 
-export async function holdsOpenDataLease(redis: Redis, id: string): Promise<boolean> {
-  return (await redis.get(OPEN_DATA_LOCK)) === id;
+export async function holdsOpenDataLease(
+  redis: Redis,
+  id: string,
+  lock = OPEN_DATA_LOCK,
+): Promise<boolean> {
+  return (await redis.get(lock)) === id;
 }
