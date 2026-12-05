@@ -28,6 +28,7 @@ export default function LinkCandidateDetails({
   showLink = false,
   provider = "YouTube",
   coverOptional = false,
+  titleLines = 2,
 }: {
   candidate: LinkCandidate;
   /** The track's own length, for the mismatch flag. */
@@ -38,6 +39,8 @@ export default function LinkCandidateDetails({
   provider?: string;
   /** Leaves out the cover's placeholder when there is no image, to keep a row compact. */
   coverOptional?: boolean;
+  /** How many lines of the title show before an ellipsis. */
+  titleLines?: 1 | 2;
 }) {
   const meta = [candidate.channel, candidate.album].filter(Boolean).join(" · ");
   const mismatch = durationMismatch(candidate.duration, trackSeconds);
@@ -47,7 +50,7 @@ export default function LinkCandidateDetails({
         <Cover src={candidate.thumbnail} alt={candidate.title} size="40px" />
       )}
       <Box flex={1} minW={0}>
-        <Text fontSize="sm" fontWeight="medium" lineClamp={2} title={candidate.title}>
+        <Text fontSize="sm" fontWeight="medium" lineClamp={titleLines} title={candidate.title}>
           {candidate.title}
         </Text>
         <Flex align="center" gap={2} wrap="wrap">

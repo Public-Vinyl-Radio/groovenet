@@ -12,6 +12,7 @@ import {
   initialRows,
   markAiFailed,
   rowNeedsReview,
+  rowSettled,
 } from "../albumEnrichment";
 
 const ALL = { llm: true, appleMusic: true, youtube: true, fetchAudio: false };
@@ -337,5 +338,32 @@ describe("the owner's own search", () => {
       appleMusicInclude: true,
     });
     expect(applyAppleSearch(excluded, "a", [], true).a.draft.appleMusicInclude).toBe(false);
+  });
+});
+
+describe("rowSettled", () => {
+  const tracks = [track("a", "First")];
+  const settled = () => {
+    const row = initialRows(tracks, LINKS).a;
+    return {
+      ...row,
+      apple: { ...row.apple, confidence: "high" as const, loading: false },
+      youtube: { ...row.youtube, confidence: "high" as const, loading: false },
+    };
+  };
+
+  it("is true for an included, confident row with nothing loading", () => {
+    expect(rowSettled(settled(), LINKS)).toBe(true);
+  });
+
+  it("is false when excluded, loading, or in need of a check", () => {
+    expect(rowSettled({ ...settled(), include: false }, LINKS)).toBe(false);
+    expect(rowSettled({ ...settled(), ai: "loading" }, LINKS)).toBe(false);
+    const row = settled();
+    expect(rowSettled({ ...row, apple: { ...row.apple, loading: true } }, LINKS)).toBe(false);
+    expect(rowSettled({ ...row, youtube: { ...row.youtube, loading: true } }, LINKS)).toBe(false);
+    expect(rowSettled({ ...row, youtube: { ...row.youtube, confidence: "low" } }, LINKS)).toBe(
+      false,
+    );
   });
 });

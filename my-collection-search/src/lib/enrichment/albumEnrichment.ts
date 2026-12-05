@@ -368,6 +368,16 @@ export function rowNeedsReview(row: AlbumRow, types: EnrichmentTypes): boolean {
   );
 }
 
+/**
+ * Whether a row is finished and confident: included, nothing loading and
+ * nothing to check. The album view collapses such rows to one line.
+ */
+export function rowSettled(row: AlbumRow, types: EnrichmentTypes): boolean {
+  if (!row.include) return false;
+  if (row.ai === "loading" || row.apple.loading || row.youtube.loading) return false;
+  return !rowNeedsReview(row, types);
+}
+
 /** Marks a row's link as the owner's choice, so it no longer needs review. */
 export function chooseLink(
   rows: AlbumRows,

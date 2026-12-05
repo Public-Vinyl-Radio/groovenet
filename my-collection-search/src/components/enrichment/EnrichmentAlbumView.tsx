@@ -46,6 +46,7 @@ import {
   initialRows,
   markAiFailed,
   rowNeedsReview,
+  rowSettled,
   type AlbumRow,
   type AlbumRows,
   type LinkConfidence,
@@ -103,7 +104,6 @@ function LinkSelect({
   trackSeconds,
   onSearch,
   onChange,
-  onIncludeChange,
 }: {
   label: string;
   value: string;
@@ -116,11 +116,11 @@ function LinkSelect({
   /** Searches with the owner's own text; false when nothing was found. */
   onSearch?: (query: string) => Promise<boolean>;
   onChange: (url: string) => void;
-  onIncludeChange: (include: boolean) => void;
 }) {
   const flagged = include && (confidence === "low" || confidence === "none");
   const [open, setOpen] = useState(false);
-  const selected = options.find((option) => option.url === value);
+  // "Don't change" is a row that is not included; it has no candidate.
+  const selected = include ? options.find((option) => option.url === value) : undefined;
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -138,15 +138,6 @@ function LinkSelect({
   return (
     <Box>
       <Flex align="center" gap={2} minW={0} wrap="wrap" rowGap={1}>
-        <Checkbox.Root
-          size="sm"
-          checked={include}
-          onCheckedChange={(e) => onIncludeChange(!!e.checked)}
-          aria-label={`Include ${label}`}
-        >
-          <Checkbox.HiddenInput />
-          <Checkbox.Control />
-        </Checkbox.Root>
         <Text
           fontSize="xs"
           color="fg.muted"
@@ -180,7 +171,6 @@ function LinkSelect({
                   h="auto"
                   py={1}
                   justifyContent="space-between"
-                  disabled={!include}
                   textAlign="left"
                   fontWeight="normal"
                 >
@@ -188,11 +178,12 @@ function LinkSelect({
                     <LinkCandidateDetails
                       candidate={toCandidate(selected)}
                       trackSeconds={trackSeconds}
+                      titleLines={1}
                       coverOptional
                     />
                   ) : (
                     <Text fontSize="sm" flex={1}>
-                      None
+                      Don&apos;t change
                     </Text>
                   )}
                   <FiChevronDown />
@@ -244,7 +235,7 @@ function LinkSelect({
                                   coverOptional
                                 />
                               ) : (
-                                <Text fontSize="sm">None</Text>
+                                <Text fontSize="sm">Don&apos;t change</Text>
                               )}
                             </Flex>
                           );
@@ -283,8 +274,9 @@ function LinkSelect({
                 </Popover.Positioner>
               </Portal>
             </Popover.Root>
-            {selected?.url && (
-              <Box order={{ base: 2, md: 0 }}>
+            {/* Fixed-width slots keep every row's picker the same width. */}
+            <Box order={{ base: 2, md: 0 }} w="20px" flexShrink={0}>
+              {selected?.url && (
                 <Link
                   href={selected.url}
                   target="_blank"
@@ -293,15 +285,15 @@ function LinkSelect({
                 >
                   <FiExternalLink />
                 </Link>
-              </Box>
-            )}
-            <Box order={{ base: 3, md: 0 }}>
+              )}
+            </Box>
+            <Box order={{ base: 3, md: 0 }} w="76px" display="flex" justifyContent="flex-end">
               {flagged ? (
                 <StatusTag tone="missing" size="xs">
                   {CONFIDENCE_LABEL[confidence]}
                 </StatusTag>
               ) : (
-                <MetaTag size="xs">{CONFIDENCE_LABEL[confidence]}</MetaTag>
+                <MetaTag size="xs">{include ? CONFIDENCE_LABEL[confidence] : "Unchanged"}</MetaTag>
               )}
             </Box>
           </>
@@ -315,12 +307,17 @@ function AlbumTrackRow({
   track,
   row,
   types,
+  collapsed,
+  onExpand,
   onChange,
   onSearch,
 }: {
   track: Track;
   row: AlbumRow;
   types: EnrichmentTypes;
+  /** A settled row shows as one line until the owner asks to review it. */
+  collapsed: boolean;
+  onExpand: () => void;
   onChange: (update: (row: AlbumRow) => AlbumRow) => void;
   onSearch: (kind: "apple" | "youtube", query: string) => Promise<boolean>;
 }) {
@@ -332,6 +329,58 @@ function AlbumTrackRow({
       draft: { ...current.draft, ...patch },
     }));
   const needsReview = rowNeedsReview(row, types);
+  // A collapsed row is confident, so each source it enriches has its chosen option.
+  const chipFor = (kind: "apple" | "youtube", label: string, url: string) =>
+    row[kind].options.filter((o) => o.url === url).map((option) => ({ label, option }));
+  if (collapsed) {
+    const chips = [
+      ...(types.appleMusic ? chipFor("apple", "Apple Music", row.draft.appleMusicUrl) : []),
+      ...(types.youtube ? chipFor("youtube", "YouTube", row.draft.youtubeUrl) : []),
+    ];
+    return (
+      <Box
+        as="li"
+        listStyleType="none"
+        px={3}
+        py={2}
+        borderBottomWidth="rule"
+        borderColor="border"
+        data-testid={`album-row-${track.track_id}`}
+      >
+        <Flex align="center" gap={2}>
+          <Checkbox.Root
+            size="sm"
+            checked={row.include}
+            onCheckedChange={(e) => onChange((current) => ({ ...current, include: !!e.checked }))}
+            aria-label={`Include ${track.title}`}
+          >
+            <Checkbox.HiddenInput />
+            <Checkbox.Control />
+          </Checkbox.Root>
+          {track.position ? <MetaTag size="xs">{String(track.position)}</MetaTag> : null}
+          <Text fontWeight="semibold" fontSize="sm" lineClamp={1} flex={1} title={track.title}>
+            {track.title}
+          </Text>
+          {chips.map(({ label, option }) => (
+            <Cover
+              key={label}
+              src={option.thumbnail}
+              alt={`${label}: ${option.title ?? option.label}`}
+              size="24px"
+            />
+          ))}
+          <Box display={{ base: "none", md: "block" }}>
+            <StatusTag tone="success" size="xs">
+              Ready
+            </StatusTag>
+          </Box>
+          <Button size="xs" variant="ghost" aria-label={`Review ${track.title}`} onClick={onExpand}>
+            Review
+          </Button>
+        </Flex>
+      </Box>
+    );
+  }
   return (
     <Box
       as="li"
@@ -437,7 +486,6 @@ function AlbumTrackRow({
               trackSeconds={track.duration_seconds}
               onSearch={(query) => onSearch("apple", query)}
               onChange={(url) => onChange((current) => chooseLinkRow(current, "apple", url))}
-              onIncludeChange={(include) => setDraft({ appleMusicInclude: include })}
             />
           )}
           {types.youtube && (
@@ -451,7 +499,6 @@ function AlbumTrackRow({
               trackSeconds={track.duration_seconds}
               onSearch={(query) => onSearch("youtube", query)}
               onChange={(url) => onChange((current) => chooseLinkRow(current, "youtube", url))}
-              onIncludeChange={(include) => setDraft({ youtubeInclude: include })}
             />
           )}
         </Flex>
@@ -480,11 +527,16 @@ export default function EnrichmentAlbumView({
   const [rows, setRows] = useState<AlbumRows>(() => initialRows(tracks, enrichmentTypes));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<Record<string, string>>({});
+  // Rows the owner has opened or edited stay open, even once nothing needs checking.
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const [onlyCheck, setOnlyCheck] = useState(false);
   const started = useRef({ ai: false, links: false });
   const first = tracks[0];
 
-  const updateRow = (trackId: string, update: (row: AlbumRow) => AlbumRow) =>
+  const updateRow = (trackId: string, update: (row: AlbumRow) => AlbumRow) => {
+    setOpened((current) => ({ ...current, [trackId]: true }));
     setRows((current) => ({ ...current, [trackId]: update(current[trackId]) }));
+  };
 
   // One AI call for the whole album, once the library's preamble has loaded.
   useEffect(() => {
@@ -674,7 +726,12 @@ export default function EnrichmentAlbumView({
           <Flex gap={2} mt={1} wrap="wrap">
             <MetaTag size="sm">{`${tracks.length} tracks`}</MetaTag>
             {toCheck.length > 0 ? (
-              <StatusTag tone="missing" size="sm">{`${toCheck.length} to check`}</StatusTag>
+              <>
+                <StatusTag tone="missing" size="sm">{`${toCheck.length} to check`}</StatusTag>
+                <Button size="xs" variant="outline" onClick={() => setOnlyCheck((v) => !v)}>
+                  {onlyCheck ? "Show all tracks" : `Only show ${toCheck.length} to check`}
+                </Button>
+              </>
             ) : (
               <StatusTag tone="success" size="sm">
                 Nothing to check
@@ -694,22 +751,30 @@ export default function EnrichmentAlbumView({
         m={0}
         p={0}
       >
-        {tracks.map((track) => (
-          <React.Fragment key={track.track_id}>
-            <AlbumTrackRow
-              track={track}
-              row={rows[track.track_id]}
-              types={enrichmentTypes}
-              onChange={(update) => updateRow(track.track_id, update)}
-              onSearch={(kind, query) => searchLinks(track.track_id, kind, query)}
-            />
-            {failed[track.track_id] && rows[track.track_id]?.include && (
-              <Text as="li" listStyleType="none" px={3} pb={2} fontSize="xs" color="fg.error">
-                {failed[track.track_id]}
-              </Text>
-            )}
-          </React.Fragment>
-        ))}
+        {tracks.map((track) => {
+          const row = rows[track.track_id];
+          const collapsed =
+            rowSettled(row, enrichmentTypes) && !opened[track.track_id] && !failed[track.track_id];
+          if (collapsed && onlyCheck) return null;
+          return (
+            <React.Fragment key={track.track_id}>
+              <AlbumTrackRow
+                track={track}
+                row={row}
+                types={enrichmentTypes}
+                collapsed={collapsed}
+                onExpand={() => setOpened((current) => ({ ...current, [track.track_id]: true }))}
+                onChange={(update) => updateRow(track.track_id, update)}
+                onSearch={(kind, query) => searchLinks(track.track_id, kind, query)}
+              />
+              {failed[track.track_id] && rows[track.track_id]?.include && (
+                <Text as="li" listStyleType="none" px={3} pb={2} fontSize="xs" color="fg.error">
+                  {failed[track.track_id]}
+                </Text>
+              )}
+            </React.Fragment>
+          );
+        })}
       </Box>
 
       <Flex justify="flex-end" gap={3} pb={6} align="center">
