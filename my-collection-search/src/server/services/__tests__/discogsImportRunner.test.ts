@@ -720,6 +720,27 @@ describe("runDiscogsImport — resume and checkpoints (#1182)", () => {
     expect(savedIds().at(-1)).toEqual(["1"]);
   });
 
+  it("deletes files only after the DB cleanup, and goes on past one already gone", async () => {
+    manifest.getManifestReleaseIds.mockReturnValue(["1", "100", "101"]);
+    discogs.getCollectionPage.mockResolvedValue(page([1]));
+    manifest.deleteRelease.mockReturnValueOnce(false).mockReturnValueOnce(true);
+    cleanup.cleanupDiscogsReleases.mockResolvedValueOnce({
+      friendId: 1,
+      deletedTracksCount: 4,
+      deletedAlbumsCount: 2,
+      keptReleaseIds: [],
+    });
+
+    const body = await runSync();
+
+    expect(manifest.deleteRelease.mock.calls.map((c) => (c as unknown[])[1])).toEqual([
+      "100",
+      "101",
+    ]);
+    expect(body).not.toContain("Error deleting releases");
+    expect(savedIds().at(-1)).toEqual(["1"]);
+  });
+
   it("names an Error from the DB cleanup", async () => {
     manifest.getManifestReleaseIds.mockReturnValue(["100"]);
     discogs.getCollectionPage.mockResolvedValue(page([]));

@@ -106,4 +106,15 @@ describe("useUpdateLibrarySettings (#1384)", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(flag(2)).toBe(false);
   });
+
+  it("saves with nothing cached yet, and has nothing to put back on failure", async () => {
+    api.updateLibrarySettings.mockRejectedValue(new Error("nope"));
+    api.fetchLibraries.mockReturnValue(new Promise(() => {}));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useUpdateLibrarySettings(), { wrapper: wrapper(client) });
+    act(() => result.current.mutate({ friendId: 2, importWantlist: true }));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(api.updateLibrarySettings).toHaveBeenCalledWith(2, { import_wantlist: true });
+    expect(client.getQueryData(queryKeys.libraries())).toBeUndefined();
+  });
 });
