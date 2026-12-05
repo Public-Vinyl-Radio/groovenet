@@ -5,12 +5,12 @@ import { vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
-import YouTubeCandidateDetails from "../YouTubeCandidateDetails";
+import LinkCandidateDetails from "../LinkCandidateDetails";
 
-describe("YouTubeCandidateDetails", () => {
+describe("LinkCandidateDetails", () => {
   it("shows title, channel, album, both lengths and the link", () => {
     renderWithProviders(
-      <YouTubeCandidateDetails
+      <LinkCandidateDetails
         candidate={{
           url: "https://yt/1",
           title: "Song",
@@ -32,7 +32,7 @@ describe("YouTubeCandidateDetails", () => {
     const onCard = vi.fn();
     renderWithProviders(
       <div onClick={onCard}>
-        <YouTubeCandidateDetails candidate={{ title: "Song", url: "https://yt/1" }} showLink />
+        <LinkCandidateDetails candidate={{ title: "Song", url: "https://yt/1" }} showLink />
       </div>,
     );
     await userEvent.click(screen.getByRole("link", { name: "Open Song on YouTube" }));
@@ -40,14 +40,14 @@ describe("YouTubeCandidateDetails", () => {
   });
 
   it("omits what is unknown, including the link without one", () => {
-    renderWithProviders(<YouTubeCandidateDetails candidate={{ title: "Bare" }} showLink />);
+    renderWithProviders(<LinkCandidateDetails candidate={{ title: "Bare" }} showLink />);
     expect(screen.getByText("Bare")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.queryByText(/\d:\d\d/)).toBeNull();
   });
 
   it("shows the length alone when the track has none", () => {
-    renderWithProviders(<YouTubeCandidateDetails candidate={{ title: "T", duration: 61 }} />);
+    renderWithProviders(<LinkCandidateDetails candidate={{ title: "T", duration: 61 }} />);
     expect(screen.getByText("1:01")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
   });

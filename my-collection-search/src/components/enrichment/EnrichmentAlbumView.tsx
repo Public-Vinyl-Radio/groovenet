@@ -14,7 +14,7 @@ import {
 import ArtistLink from "@/components/ArtistLink";
 import AlbumLink from "@/components/AlbumLink";
 import Cover from "@/components/Cover";
-import YouTubeCandidateDetails from "@/components/enrichment/YouTubeCandidateDetails";
+import LinkCandidateDetails from "@/components/enrichment/LinkCandidateDetails";
 import GenrePicker from "@/components/GenrePicker";
 import { MetaTag, StatusTag } from "@/components/ui/RoleTags";
 import { toaster } from "@/components/ui/toaster";
@@ -93,7 +93,7 @@ function LinkSelect({
   confidence: LinkConfidence;
   loading: boolean;
   include: boolean;
-  /** The track's own length, to flag a YouTube candidate of a different one. */
+  /** The track's own length, to flag a candidate of a different one. */
   trackSeconds?: number | null;
   onChange: (url: string) => void;
   onIncludeChange: (include: boolean) => void;
@@ -147,18 +147,19 @@ function LinkSelect({
         )}
       </Flex>
       {chosen && (
-        <Box mt={1} ml="100px" data-testid="chosen-details">
-          <YouTubeCandidateDetails
+        <Box mt={1} ml="100px" data-testid={`chosen-${label}`}>
+          <LinkCandidateDetails
             candidate={{
               url: chosen.url,
               title: chosen.title as string,
-              channel: chosen.channel,
+              channel: chosen.channel ?? chosen.artist,
               thumbnail: chosen.thumbnail,
               album: chosen.album,
               duration: chosen.duration,
             }}
             trackSeconds={trackSeconds}
             showLink
+            provider={label}
           />
         </Box>
       )}
@@ -287,6 +288,7 @@ function AlbumTrackRow({
               confidence={row.apple.confidence}
               loading={row.apple.loading}
               include={row.draft.appleMusicInclude}
+              trackSeconds={track.duration_seconds}
               onChange={(url) => onChange((current) => chooseLinkRow(current, "apple", url))}
               onIncludeChange={(include) => setDraft({ appleMusicInclude: include })}
             />

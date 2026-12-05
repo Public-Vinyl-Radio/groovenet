@@ -18,20 +18,23 @@ export type YouTubeCandidate = {
 };
 
 /**
- * What identifies a YouTube candidate: thumbnail, full title (two lines),
+ * What identifies a YouTube or Apple Music candidate: thumbnail, full title (two lines),
  * channel, album and length, the length flagged when it is well off the
  * track's. Shared by the single-track step and the album rows.
  */
-export default function YouTubeCandidateDetails({
+export default function LinkCandidateDetails({
   candidate,
   trackSeconds,
   showLink = false,
+  provider = "YouTube",
 }: {
   candidate: YouTubeCandidate;
   /** The track's own length, for the mismatch flag. */
   trackSeconds?: number | null;
   /** Adds an open-in-new-tab link to the video. */
   showLink?: boolean;
+  /** Names the link's target, e.g. "Apple Music". */
+  provider?: string;
 }) {
   const meta = [candidate.channel, candidate.album].filter(Boolean).join(" · ");
   const mismatch = durationMismatch(candidate.duration, trackSeconds);
@@ -66,7 +69,7 @@ export default function YouTubeCandidateDetails({
           href={candidate.url}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`Open ${candidate.title} on YouTube`}
+          aria-label={`Open ${candidate.title} on ${provider}`}
           onClick={(e) => e.stopPropagation()}
         >
           <FiExternalLink />

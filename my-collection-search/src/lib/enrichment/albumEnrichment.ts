@@ -28,6 +28,8 @@ export type LinkOption = {
   label: string;
   title?: string;
   channel?: string;
+  /** Apple Music's artist; a YouTube candidate has a channel instead. */
+  artist?: string;
   thumbnail?: string;
   /** Where a YouTube candidate came from. */
   source?: "search" | "discogs";
@@ -84,7 +86,15 @@ export function appleOption(result: AppleMusicResult | null | undefined): LinkOp
   const time = seconds
     ? ` · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
     : "";
-  return { url: result.url, label: `${result.title ?? "Untitled"}${time}` };
+  return {
+    url: result.url,
+    label: `${result.title ?? "Untitled"}${time}`,
+    title: result.title,
+    artist: result.artist,
+    album: result.album,
+    thumbnail: result.artwork?.replace("{w}", "120").replace("{h}", "120"),
+    duration: seconds ?? undefined,
+  };
 }
 
 export function initialRows(tracks: RowTrack[], types: EnrichmentTypes): AlbumRows {

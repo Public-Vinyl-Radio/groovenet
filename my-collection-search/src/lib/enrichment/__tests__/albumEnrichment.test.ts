@@ -95,9 +95,22 @@ describe("Apple Music", () => {
   const albumTrack = { id: "s1", title: "First", url: "https://am/1", duration: 125_000 };
 
   it("labels an option with its duration", () => {
-    expect(appleOption(albumTrack)).toEqual({ url: "https://am/1", label: "First · 2:05" });
+    expect(appleOption(albumTrack)).toMatchObject({
+      url: "https://am/1",
+      label: "First · 2:05",
+      title: "First",
+      duration: 125,
+    });
+    expect(
+      appleOption({
+        ...albumTrack,
+        artist: "Artist",
+        album: "LP",
+        artwork: "https://a/{w}x{h}.jpg",
+      }),
+    ).toMatchObject({ artist: "Artist", album: "LP", thumbnail: "https://a/120x120.jpg" });
     expect(appleOption({ id: "x" })).toBeNull();
-    expect(appleOption({ id: "y", url: "u" })).toEqual({ url: "u", label: "Untitled" });
+    expect(appleOption({ id: "y", url: "u" })).toMatchObject({ url: "u", label: "Untitled" });
   });
 
   it("pre-selects a match and leaves existing links alone", () => {

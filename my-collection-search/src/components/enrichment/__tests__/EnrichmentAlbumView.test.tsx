@@ -412,7 +412,7 @@ describe("EnrichmentAlbumView (#1390)", () => {
       ],
     });
     renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
-    const details = await within(row("a1")).findByTestId("chosen-details");
+    const details = await within(row("a1")).findByTestId("chosen-YouTube");
     expect(within(details).getByText("First (Extended Dub Mix)")).toBeTruthy();
     expect(within(details).getByText("Artist - Topic · The LP")).toBeTruthy();
     expect(within(details).getByText("6:40 (track 3:20)")).toBeTruthy();
@@ -422,13 +422,40 @@ describe("EnrichmentAlbumView (#1390)", () => {
     ).toHaveProperty("href", "https://yt/v");
   });
 
+  it("shows the matched Apple Music track's cover, artist, album and a link", async () => {
+    api.matchAppleMusicAlbum.mockResolvedValue({
+      album: { id: "1", title: "Album", artist: "Artist" },
+      matches: [
+        {
+          track_id: "a1",
+          result: {
+            ...appleTrack("s1", "First"),
+            artist: "Artist",
+            album: "The LP",
+            artwork: "https://a/{w}x{h}.jpg",
+          },
+          confidence: "high",
+        },
+      ],
+      tracks: [],
+    });
+    renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
+    const details = await within(row("a1")).findByTestId("chosen-Apple Music");
+    expect(within(details).getByText("Artist · The LP")).toBeTruthy();
+    expect(within(details).getByText("3:20 (track 3:20)")).toBeTruthy();
+    expect(within(details).getByRole("link", { name: "Open First on Apple Music" })).toHaveProperty(
+      "href",
+      "https://am/s1",
+    );
+  });
+
   it("shows no details for a bare current link or an excluded YouTube row", async () => {
     renderView(vi.fn(), {
       tracks: [track("a1", "First", { youtube_url: "https://yt/1" })],
       enrichmentTypes: { ...ALL, llm: false },
     });
     await within(row("a1")).findByLabelText("YouTube");
-    expect(within(row("a1")).queryByTestId("chosen-details")).toBeNull();
+    expect(within(row("a1")).queryByTestId("chosen-YouTube")).toBeNull();
   });
 
   it("picks a YouTube video by hand", async () => {
