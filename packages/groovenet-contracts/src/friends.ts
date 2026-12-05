@@ -26,7 +26,25 @@ export const libraryWithStatsSchema = friendSchema.extend({
   release_count: z.number().int().nonnegative(),
   /** When its manifest was last written by a sync; null before the first sync. */
   last_synced_at: z.string().nullable(),
+  /** Whether its Discogs import also reads the wantlist (#1384). Off by default. */
+  import_wantlist: z.boolean(),
 });
+
+/** Per-library settings (#1384), changed on Settings → Libraries. */
+export const librarySettingsSchema = z.object({
+  friend_id: z.number().int(),
+  import_wantlist: z.boolean(),
+});
+
+export const librarySettingsUpdateSchema = z
+  .object({
+    import_wantlist: z.boolean().meta({
+      description:
+        "Read the Discogs wantlist on each import: wanted releases come in as `wanted` albums.",
+    }),
+  })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, { message: "Nothing to update" });
 
 export const librariesListResponseSchema = z.object({
   results: z.array(libraryWithStatsSchema),
@@ -53,6 +71,8 @@ export type Friend = z.infer<typeof friendSchema>;
 export type FriendListResponse = z.infer<typeof friendListResponseSchema>;
 export type LibraryWithStats = z.infer<typeof libraryWithStatsSchema>;
 export type LibrariesListResponse = z.infer<typeof librariesListResponseSchema>;
+export type LibrarySettings = z.infer<typeof librarySettingsSchema>;
+export type LibrarySettingsUpdate = z.infer<typeof librarySettingsUpdateSchema>;
 export type FriendCreate = z.infer<typeof friendCreateSchema>;
 export type FriendCreateResponse = z.infer<typeof friendCreateResponseSchema>;
 export type DefaultLibrarySettings = z.infer<typeof defaultLibrarySettingsSchema>;
@@ -68,6 +88,8 @@ export const friendJsonSchemas = {
   FriendListResponse: z.toJSONSchema(friendListResponseSchema),
   LibraryWithStats: z.toJSONSchema(libraryWithStatsSchema),
   LibrariesListResponse: z.toJSONSchema(librariesListResponseSchema),
+  LibrarySettings: z.toJSONSchema(librarySettingsSchema),
+  LibrarySettingsUpdate: z.toJSONSchema(librarySettingsUpdateSchema, { io: "input" }),
   FriendCreate: z.toJSONSchema(friendCreateSchema, { io: "input" }),
   FriendCreateResponse: z.toJSONSchema(friendCreateResponseSchema),
   DefaultLibrarySettings: z.toJSONSchema(defaultLibrarySettingsSchema),

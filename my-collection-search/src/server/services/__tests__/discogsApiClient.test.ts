@@ -6,6 +6,7 @@ vi.mock("@/services/http", () => ({ http: (...a: unknown[]) => http(...a) }));
 import {
   getMasterYear,
   getReleaseDetails,
+  getWantlistPage,
   hasDiscogsToken,
   lookupDiscogsUser,
 } from "../discogsApiClient";
@@ -201,4 +202,38 @@ it("authenticates artist requests when configured and retries through the shared
     vi.useRealTimers();
     vi.unstubAllEnvs();
   }
+});
+
+describe("getWantlistPage() (#1384)", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("asks for one page of the user's wants", async () => {
+    http.mockResolvedValue({ wants: [], pagination: { page: 2, pages: 2 } });
+    await expect(getWantlistPage("dj friend", 2, 50)).resolves.toEqual({
+      wants: [],
+      pagination: { page: 2, pages: 2 },
+    });
+    expect(http.mock.calls[0][0]).toBe(
+      "https://api.discogs.com/users/dj%20friend/wants?page=2&per_page=50",
+    );
+  });
+
+  it("retries a 429 after the backoff, then returns the page", async () => {
+    const sleep = vi.fn(async () => {});
+    http
+      .mockImplementationOnce(async () => {
+        throw Object.assign(new Error("HTTP 429"), { status: 429 });
+      })
+      .mockResolvedValueOnce({ wants: [], pagination: { page: 1, pages: 1 } });
+    await getWantlistPage("dj", undefined, undefined, { sleep });
+    expect(sleep).toHaveBeenCalledWith(5_000);
+    expect(http.mock.calls[1][0]).toContain("page=1&per_page=100");
+  });
+
+  it("throws a private wantlist's 403", async () => {
+    http.mockImplementation(async () => {
+      throw Object.assign(new Error("HTTP 403"), { status: 403 });
+    });
+    await expect(getWantlistPage("dj")).rejects.toThrow("HTTP 403");
+  });
 });

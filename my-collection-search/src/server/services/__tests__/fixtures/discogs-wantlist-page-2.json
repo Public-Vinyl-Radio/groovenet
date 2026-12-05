@@ -1,0 +1,18 @@
+{
+  "_comment": "Hand-built from the documented GET /users/{username}/wants shape (#1384).",
+  "pagination": { "page": 2, "pages": 2, "per_page": 2, "items": 3, "urls": {} },
+  "wants": [
+    {
+      "id": 1384003,
+      "resource_url": "https://api.discogs.com/releases/1384003",
+      "rating": 7,
+      "date_added": "not a date",
+      "basic_information": {
+        "id": 1384003,
+        "title": "Odd Values",
+        "year": 0,
+        "artists": [{ "name": "Example Artist", "id": 5001 }]
+      }
+    }
+  ]
+}

@@ -492,3 +492,27 @@ describe("getAllTracksFromManifests()", () => {
     expect(tracks).toEqual([]);
   });
 });
+
+// ─── wantlist manifest (#1384) ────────────────────────────────────────────────
+
+describe("wantlist manifest", () => {
+  it("lives beside the collection's, under a name getManifestFiles never reads", () => {
+    expect(mod.getWantlistManifestPath("owner")).toBe(path.join(exportsDir, "wantlist.json"));
+    expect(mod.getWantlistManifestPath("bad/user")).toBe(
+      path.join(exportsDir, "wantlist_bad_user.json"),
+    );
+    mod.saveManifest(mod.getWantlistManifestPath("owner"), ["1"]);
+    mod.saveManifest(mod.getWantlistManifestPath("friend1"), ["2"]);
+    expect(mod.getManifestFiles()).toEqual([]);
+  });
+
+  it("reads its release IDs, empty when missing or unreadable", () => {
+    expect(mod.getWantlistManifestReleaseIds("owner")).toEqual([]);
+    writeJson(mod.getWantlistManifestPath("owner"), { releaseIds: [10, "11"] });
+    expect(mod.getWantlistManifestReleaseIds("owner")).toEqual(["10", "11"]);
+    fs.writeFileSync(mod.getWantlistManifestPath("friend1"), "{", "utf8");
+    expect(mod.getWantlistManifestReleaseIds("friend1")).toEqual([]);
+    writeJson(mod.getWantlistManifestPath("friend2"), { releaseIds: "nope" });
+    expect(mod.getWantlistManifestReleaseIds("friend2")).toEqual([]);
+  });
+});

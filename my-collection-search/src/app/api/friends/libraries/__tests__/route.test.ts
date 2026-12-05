@@ -13,7 +13,14 @@ describe("GET /api/friends/libraries", () => {
       account_username: "owner",
       discogs_token_set: true,
       results: [
-        { id: 1, username: "owner", is_account: true, release_count: 4, last_synced_at: null },
+        {
+          id: 1,
+          username: "owner",
+          is_account: true,
+          release_count: 4,
+          last_synced_at: null,
+          import_wantlist: true,
+        },
       ],
     };
     listLibraries.mockResolvedValue(body);

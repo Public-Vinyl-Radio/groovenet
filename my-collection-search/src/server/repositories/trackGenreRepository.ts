@@ -18,7 +18,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * Select-list expression giving a track row its taxonomy genres as a JSON
  * array (never null), so reads carry them without a second round trip.
  * Also the album-level fields every track read carries: the album's effective
- * genres and styles, and its `original_year` (#1338).
+ * genres and styles, its `original_year` (#1338) and its ownership (#1384).
  * `alias` is the `tracks` alias in the surrounding query.
  */
 export function trackGenresSelectSql(alias = "t", sourceAlias = alias): string {
@@ -34,7 +34,11 @@ export function trackGenresSelectSql(alias = "t", sourceAlias = alias): string {
   ), '[]'::json) AS track_genres,
   ${effectiveAlbumValuesSql(alias, "genres", `${sourceAlias}.genres`)} AS album_genres,
   ${effectiveAlbumValuesSql(alias, "styles", `${sourceAlias}.styles`)} AS album_styles,
-  ${trackOriginalYearSql(alias)} AS original_year`;
+  ${trackOriginalYearSql(alias)} AS original_year,
+  (
+    SELECT al.ownership FROM albums al
+    WHERE al.release_id = ${alias}.release_id AND al.friend_id = ${alias}.friend_id
+  ) AS album_ownership`;
 }
 
 /**

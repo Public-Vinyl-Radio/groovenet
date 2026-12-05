@@ -8,12 +8,16 @@ export class FriendRepository {
   }
 
   /** Every library with the albums it holds in Postgres, newest first like `listFriends`. */
-  async listFriendsWithReleaseCounts(): Promise<Array<Friend & { release_count: number }>> {
-    const result = await dbQuery<Friend & { release_count: number }>(
-      `SELECT f.id, f.username, COUNT(a.release_id)::int AS release_count
+  async listFriendsWithReleaseCounts(): Promise<
+    Array<Friend & { release_count: number; import_wantlist: boolean }>
+  > {
+    const result = await dbQuery<Friend & { release_count: number; import_wantlist: boolean }>(
+      `SELECT f.id, f.username, COUNT(a.release_id)::int AS release_count,
+              COALESCE(s.import_wantlist, false) AS import_wantlist
        FROM friends f
        LEFT JOIN albums a ON a.friend_id = f.id
-       GROUP BY f.id, f.username, f.added_at
+       LEFT JOIN library_settings s ON s.friend_id = f.id
+       GROUP BY f.id, f.username, f.added_at, s.import_wantlist
        ORDER BY f.added_at DESC`,
     );
     return result.rows;

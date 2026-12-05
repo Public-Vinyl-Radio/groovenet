@@ -37,11 +37,13 @@ const mocks = vi.hoisted(() => ({
   updateIsPending: false,
   toast: vi.fn(),
   lookup: vi.fn(),
+  settingsMutate: vi.fn(),
 }));
 
 vi.mock("@/hooks/useLibraries", () => ({
   useLibrariesQuery: () => mocks.libraries,
   useDiscogsUserLookup: (username: string | null) => mocks.lookup(username),
+  useUpdateLibrarySettings: () => ({ mutate: mocks.settingsMutate }),
 }));
 vi.mock("@/providers/UsernameProvider", () => ({
   useUsername: () => ({
@@ -102,6 +104,7 @@ const LIBRARIES: LibrariesListResponse = {
       is_account: true,
       release_count: 412,
       last_synced_at: "2026-10-01T12:00:00.000Z",
+      import_wantlist: false,
     },
     {
       id: 2,
@@ -109,6 +112,7 @@ const LIBRARIES: LibrariesListResponse = {
       is_account: false,
       release_count: 1233,
       last_synced_at: null,
+      import_wantlist: false,
     },
   ],
 };
@@ -417,6 +421,60 @@ describe("LibrariesSettingsSection: remove", () => {
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(mocks.handleRemoveFriend).not.toHaveBeenCalled();
+  });
+});
+
+describe("LibrariesSettingsSection: Import wantlist (#1384)", () => {
+  const wantlistSwitch = (name: string) =>
+    within(row(name)).getByRole("checkbox", {
+      name: "Import wantlist",
+      hidden: true,
+    }) as HTMLInputElement;
+
+  it("is offered on every library, off by default, and saves the library's choice", async () => {
+    const { user } = renderWithProviders(<Section />);
+    expect(wantlistSwitch("owner").checked).toBe(false);
+    expect(wantlistSwitch("collector-2").checked).toBe(false);
+    await user.click(wantlistSwitch("collector-2"));
+    expect(mocks.settingsMutate).toHaveBeenCalledWith(
+      { friendId: 2, importWantlist: true },
+      expect.objectContaining({ onError: expect.any(Function) }),
+    );
+  });
+
+  it("shows a library that has it on, and says when a save fails", async () => {
+    mocks.libraries = {
+      data: {
+        ...LIBRARIES,
+        results: LIBRARIES.results.map((l) => (l.id === 1 ? { ...l, import_wantlist: true } : l)),
+      },
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    const { user } = renderWithProviders(<Section />);
+    expect(wantlistSwitch("owner").checked).toBe(true);
+    await user.click(wantlistSwitch("owner"));
+    expect(mocks.settingsMutate).toHaveBeenCalledWith(
+      { friendId: 1, importWantlist: false },
+      expect.anything(),
+    );
+    const { onError } = mocks.settingsMutate.mock.calls[0][1] as { onError: (e: Error) => void };
+    onError(new Error("nope"));
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "error", description: "nope" }),
+    );
+  });
+
+  it("can't be switched on before the account's first sync", () => {
+    mocks.libraries = {
+      data: { account_username: "owner", discogs_token_set: true, results: [] },
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    renderWithProviders(<Section />);
+    expect(wantlistSwitch("owner").disabled).toBe(true);
   });
 });
 

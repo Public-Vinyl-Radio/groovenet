@@ -12,6 +12,7 @@ import { DEFAULT_ALBUM_SORT } from "./AlbumSortMenu";
 import type { GenreFilterRef } from "@/lib/trackFilterSpec";
 import type { ArtistFilterRef } from "@/api-contract/schemas";
 import { yearRangeFromParams } from "@/lib/trackFilters";
+import { parseOwnershipFilter } from "@/lib/albumOwnership";
 
 export default function AlbumSearchResults({
   friendId,
@@ -46,6 +47,8 @@ export default function AlbumSearchResults({
   const similarExclude = searchParams.getAll("similar_exclude");
   const artists = searchParams.getAll("artist");
   const years = yearRangeFromParams(searchParams);
+  // Ownership (#1384): absent means the server's default, owned + wanted.
+  const ownership = parseOwnershipFilter(searchParams.getAll("ownership")).ownership;
 
   const { data, albumRefs, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, error } =
     useAlbumsInfiniteQuery({
@@ -61,6 +64,7 @@ export default function AlbumSearchResults({
       ...(includeSimilar ? { include_similar: true } : {}),
       ...(similarExclude.length > 0 ? { similar_exclude: similarExclude } : {}),
       ...(artists.length > 0 ? { artist: artists } : {}),
+      ...(ownership?.length ? { ownership } : {}),
     });
 
   const addedGenres = data?.pages[0]?.added_genres ?? [];

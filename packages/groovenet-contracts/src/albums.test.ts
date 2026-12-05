@@ -25,11 +25,33 @@ import {
   albumSearchResponseSchema,
   albumTaxonomyOverridesSchema,
 } from "./albums.js";
+import { ALBUM_OWNERSHIPS, albumOwnershipSchema } from "./ownership.js";
 
 const album = { release_id: "123", friend_id: 1, title: "T", artist: "A" };
 const uuid = "5b2d6f3a-7c1e-4d0a-9f2e-3a1b2c3d4e5f";
 
 describe("album contracts", () => {
+  it("carries ownership on albums and as a search filter (#1384)", () => {
+    const album = albumSchema.parse({
+      release_id: "1",
+      friend_id: 1,
+      title: "T",
+      artist: "A",
+      ownership: "wanted",
+      wanted_at: "2026-01-02T00:00:00.000Z",
+      passed_at: null,
+    });
+    expect(album.ownership).toBe("wanted");
+    expect(albumSchema.safeParse({ ...album, ownership: "borrowed" }).success).toBe(false);
+    expect(albumSearchQuerySchema.parse({ ownership: ["owned", "passed"] }).ownership).toEqual([
+      "owned",
+      "passed",
+    ]);
+    expect(albumSearchQuerySchema.safeParse({ ownership: ["sold"] }).success).toBe(false);
+    expect(ALBUM_OWNERSHIPS).toEqual(["owned", "wanted", "passed"]);
+    expect(albumOwnershipSchema.options).toEqual([...ALBUM_OWNERSHIPS]);
+  });
+
   it("accepts minimal and fully populated albums, keeping extra columns", () => {
     expect(albumSchema.parse(album)).toEqual(album);
     const full = albumSchema.parse({

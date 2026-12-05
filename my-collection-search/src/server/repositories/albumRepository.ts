@@ -3,6 +3,7 @@ import { albumTaxonomySelectSql } from "@/lib/genres/albumTaxonomySql";
 import type { AlbumTaxonomyOverrides } from "@/api-contract/schemas";
 import { dbQuery } from "@/lib/serverDb";
 import type { PoolClient } from "pg";
+import type { AlbumOwnership } from "@groovenet/contracts";
 import {
   hasVectorsSelectSql,
   trackGenresSelectSql,
@@ -41,7 +42,13 @@ export type AlbumUpsertInput = Pick<
   | "purchase_price"
   | "condition"
   | "library_identifier"
->;
+> & {
+  /**
+   * Only on insert (#1384): a wanted release comes in as `wanted`. A
+   * re-upsert never changes it; the import's ownership sync does.
+   */
+  ownership?: AlbumOwnership;
+};
 
 export type DiscogsCollectionRepair = {
   release_id: string;
@@ -202,12 +209,13 @@ export class AlbumRepository {
         album_thumbnail, discogs_url, date_added, date_changed,
         track_count, label, catalog_number, country, format,
         album_notes, album_rating, purchase_price, condition, library_identifier,
-        discogs_art_url
+        discogs_art_url, ownership
       )
       VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
         $17, $18, $19, $20, $21,
-        CASE WHEN $8::text ~ '^https?://' THEN $8::text END
+        CASE WHEN $8::text ~ '^https?://' THEN $8::text END,
+        COALESCE($22::text, 'owned')
       )
       ON CONFLICT (release_id, friend_id)
       DO UPDATE SET
@@ -254,6 +262,7 @@ export class AlbumRepository {
         album.purchase_price ?? null,
         album.condition ?? null,
         album.library_identifier ?? null,
+        album.ownership ?? null,
       ],
     );
 
@@ -765,10 +774,11 @@ export class AlbumRepository {
     ]);
   }
 
+  /** Collection cleanup: deletes only `owned` albums, never wanted or passed ones (#1384). */
   async deleteAlbumsByFriendAndReleaseIds(friendId: number, releaseIds: string[]): Promise<number> {
     if (releaseIds.length === 0) return 0;
     const result = await dbQuery(
-      "DELETE FROM albums WHERE friend_id = $1 AND release_id = ANY($2::text[])",
+      "DELETE FROM albums WHERE friend_id = $1 AND release_id = ANY($2::text[]) AND ownership = 'owned'",
       [friendId, releaseIds],
     );
     return result.rowCount ?? 0;

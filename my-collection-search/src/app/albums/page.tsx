@@ -48,8 +48,17 @@ import { useUsername } from "@/providers/UsernameProvider";
 import EmptyLibrary from "@/components/onboarding/EmptyLibrary";
 import { useLibraryEmpty } from "@/hooks/useLibraryEmpty";
 import { yearRangeFromParams, yearRangeLabel } from "@/lib/trackFilters";
+import {
+  DEFAULT_OWNERSHIP_FILTER,
+  isDefaultOwnershipFilter,
+  ownershipChipLabel,
+  parseOwnershipFilter,
+  toggleOwnership,
+  type AlbumOwnership,
+} from "@/lib/albumOwnership";
 
 const YEAR_CHIP_KEY = "year";
+const OWNERSHIP_CHIP_KEY = "ownership";
 
 function AlbumsPageContent() {
   const searchParams = useSearchParams();
@@ -86,6 +95,12 @@ function AlbumsPageContent() {
   const years = yearRangeFromParams(searchParams);
   const yearLabel = yearRangeLabel(years.year_min, years.year_max);
   const yearChips = yearLabel ? [{ key: YEAR_CHIP_KEY, label: yearLabel, active: true }] : [];
+  // Ownership (#1384), linkable as `?ownership=wanted`; absent is owned + wanted.
+  const ownership =
+    parseOwnershipFilter(searchParams.getAll("ownership")).ownership ?? DEFAULT_OWNERSHIP_FILTER;
+  const ownershipChips = isDefaultOwnershipFilter(ownership)
+    ? []
+    : [{ key: OWNERSHIP_CHIP_KEY, label: ownershipChipLabel(ownership), active: true }];
   const [filterArtists, setFilterArtists] = React.useState<ArtistFilterRef[]>([]);
   const { known: knownArtists, remember: rememberArtist } = useArtistNames(filterArtists);
   const [filtersOpen, setFiltersOpen] = React.useState(false);
@@ -110,6 +125,7 @@ function AlbumsPageContent() {
     artists.forEach((slug) => params.append("artist", slug));
     if (years.year_min !== undefined) params.set("year_min", String(years.year_min));
     if (years.year_max !== undefined) params.set("year_max", String(years.year_max));
+    if (!isDefaultOwnershipFilter(ownership)) params.set("ownership", ownership.join(","));
     return params;
   };
 
@@ -122,9 +138,18 @@ function AlbumsPageContent() {
     params.delete("artist");
     params.delete("year_min");
     params.delete("year_max");
+    params.delete("ownership");
     router.replace(`/albums?${params.toString()}`);
   };
-  const filterCount = missingChips.length + genres.length + artists.length + yearChips.length;
+  const filterCount =
+    missingChips.length + genres.length + artists.length + yearChips.length + ownershipChips.length;
+
+  const setOwnership = (next: readonly AlbumOwnership[]) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (isDefaultOwnershipFilter(next)) params.delete("ownership");
+    else params.set("ownership", next.join(","));
+    router.replace(`/albums?${params.toString()}`);
+  };
 
   const setYears = ({ min, max }: { min?: number; max?: number }) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -189,6 +214,10 @@ function AlbumsPageContent() {
       setYears({});
       return;
     }
+    if (key === OWNERSHIP_CHIP_KEY) {
+      setOwnership(DEFAULT_OWNERSHIP_FILTER);
+      return;
+    }
     const genreSlug = genreSlugFromChipKey(key);
     if (genreSlug !== null) {
       setGenres(genres.filter((slug) => slug !== genreSlug));
@@ -230,6 +259,8 @@ function AlbumsPageContent() {
     onToggleMissing: handleAlbumFilterToggle,
     years: { min: years.year_min, max: years.year_max },
     onYearsChange: setYears,
+    ownership,
+    onToggleOwnership: (value) => setOwnership(toggleOwnership(ownership, value)),
     activeCount: filterCount,
     resultCount: total,
     onReset: clearAll,
@@ -324,6 +355,7 @@ function AlbumsPageContent() {
                 ...addedGenreChips(addedGenres ?? []),
                 ...artistFilterChips(artists, knownArtists),
                 ...yearChips,
+                ...ownershipChips,
                 ...missingChips,
               ]}
               onToggle={handleAlbumFilterToggle}

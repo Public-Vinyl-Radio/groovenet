@@ -35,6 +35,18 @@ export const discogsImportSchema = z.object({
   added: z.number().int().nonnegative(),
   removed: z.number().int().nonnegative(),
   failed_releases: z.number().int().nonnegative(),
+  wants_found: z.number().int().nonnegative().nullable().optional().meta({
+    description: "Releases on the Discogs wantlist; null when the wantlist was not read (#1384).",
+  }),
+  wanted: z.number().int().nonnegative().optional().meta({
+    description: "Albums that became `wanted`: new wants, and passed or sold ones wanted again.",
+  }),
+  promoted: z.number().int().nonnegative().optional().meta({
+    description: "Wanted or passed albums now in the collection, so `owned`.",
+  }),
+  passed: z.number().int().nonnegative().optional().meta({
+    description: "Wanted albums taken off the wantlist without being bought.",
+  }),
   last_error: z.string().nullable(),
   attempts: z
     .number()

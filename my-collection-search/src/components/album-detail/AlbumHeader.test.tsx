@@ -198,3 +198,16 @@ describe("AlbumHeader", () => {
     expect(onLogSpin).toHaveBeenCalled();
   });
 });
+
+describe("AlbumHeader ownership (#1384)", () => {
+  it("badges a wanted or passed album, never an owned one", () => {
+    const { unmount } = renderHeader({ album: album({ ownership: "wanted" }) });
+    expect(screen.getByTestId("ownership-tag").textContent).toBe("Wanted");
+    unmount();
+    const passed = renderHeader({ album: album({ ownership: "passed" }) });
+    expect(screen.getByTestId("ownership-tag").textContent).toBe("Passed");
+    passed.unmount();
+    renderHeader({ album: album({ ownership: "owned" }) });
+    expect(screen.queryByTestId("ownership-tag")).toBeNull();
+  });
+});

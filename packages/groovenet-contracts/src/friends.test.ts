@@ -8,6 +8,8 @@ import {
   friendJsonSchemas,
   friendListResponseSchema,
   librariesListResponseSchema,
+  librarySettingsSchema,
+  librarySettingsUpdateSchema,
 } from "./friends.js";
 
 describe("friend and library settings contracts", () => {
@@ -53,7 +55,14 @@ describe("friend and library settings contracts", () => {
       account_username: null,
       discogs_token_set: false,
       results: [
-        { id: 1, username: "owner", is_account: true, release_count: 4, last_synced_at: null },
+        {
+          id: 1,
+          username: "owner",
+          is_account: true,
+          release_count: 4,
+          last_synced_at: null,
+          import_wantlist: false,
+        },
       ],
     };
     expect(librariesListResponseSchema.parse(body)).toEqual(body);
@@ -68,5 +77,18 @@ describe("friend and library settings contracts", () => {
       "account_username",
       "discogs_token_set",
     ]);
+  });
+
+  it("validates per-library settings and rejects an empty update", () => {
+    expect(librarySettingsSchema.parse({ friend_id: 3, import_wantlist: true })).toEqual({
+      friend_id: 3,
+      import_wantlist: true,
+    });
+    expect(librarySettingsUpdateSchema.parse({ import_wantlist: false })).toEqual({
+      import_wantlist: false,
+    });
+    expect(librarySettingsUpdateSchema.safeParse({}).success).toBe(false);
+    expect(librarySettingsUpdateSchema.safeParse({ import_wantlist: "yes" }).success).toBe(false);
+    expect(friendJsonSchemas.LibrarySettingsUpdate.additionalProperties).toBeUndefined();
   });
 });

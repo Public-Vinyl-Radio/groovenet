@@ -1,10 +1,10 @@
 import { Command } from "commander";
 import { GroovenetClient, loadConfig } from "@groovenet/client";
-import type { Album } from "@groovenet/client";
+import type { Album, AlbumOwnership } from "@groovenet/client";
 import Table from "cli-table3";
 import chalk from "chalk";
 import { albumYears, printJson, printSuccess, printError, printTracks } from "../output.js";
-import { collectOption, intOption } from "../options.js";
+import { collectOption, intOption, ownershipOption } from "../options.js";
 import { readlineAsk, type Ask } from "./setsReview.js";
 import { runAlbumAbout, runAlbumAboutBackfill } from "./albumsAbout.js";
 import { addAlbumContextCommands } from "./albumsContext.js";
@@ -42,8 +42,9 @@ function printAlbums(albums: Album[], json: boolean): void {
       chalk.cyan("Pressing"),
       chalk.cyan("Tracks"),
       chalk.cyan("Rating"),
+      chalk.cyan("Ownership"),
     ],
-    colWidths: [12, 32, 22, 6, 10, 7, 7],
+    colWidths: [12, 32, 22, 6, 10, 7, 7, 11],
     wordWrap: true,
   });
   for (const a of albums) {
@@ -57,6 +58,7 @@ function printAlbums(albums: Album[], json: boolean): void {
       pressing ?? "",
       a.track_count,
       a.album_rating != null ? `★${a.album_rating}` : "-",
+      a.ownership ?? "",
     ]);
   }
   console.log(table.toString());
@@ -128,6 +130,11 @@ export function addAlbumsCommands(program: Command): void {
       "Genre slug or name, including its subgenres; repeat for several (any of them)",
       collectOption,
     )
+    .option(
+      "--ownership <list>",
+      "Comma list of owned, wanted (on your Discogs wantlist) and passed; default owned,wanted",
+      ownershipOption,
+    )
     .option("--json", "Output as JSON")
     .action(
       async (
@@ -140,6 +147,7 @@ export function addAlbumsCommands(program: Command): void {
           genre?: string[];
           yearMin?: number;
           yearMax?: number;
+          ownership?: AlbumOwnership[];
           json?: boolean;
         },
       ) => {
@@ -154,6 +162,7 @@ export function addAlbumsCommands(program: Command): void {
             offset: opts.offset,
             friend_id: opts.friendId,
             genre: opts.genre,
+            ownership: opts.ownership,
           });
           if (opts.json) {
             printJson(result);
@@ -189,6 +198,8 @@ export function addAlbumsCommands(program: Command): void {
         }
         const a = detail.album;
         console.log(chalk.bold(a.title) + chalk.gray(` — ${a.artist}`));
+        // Wanted or passed (#1384): on, or taken off, the Discogs wantlist.
+        if (a.ownership) console.log(`Ownership: ${a.ownership}`);
         const { year, pressing } = albumYears(a);
         if (year) {
           const manual = a.original_year_source === "manual" ? " (set by hand)" : "";

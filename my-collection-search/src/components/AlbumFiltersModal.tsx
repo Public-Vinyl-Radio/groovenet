@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/RetroModalParts";
 import type { MissingFilterOption } from "@/lib/trackFilters";
 import { YearFields } from "@/components/AttributeFilter";
+import { ALBUM_OWNERSHIPS, OWNERSHIP_LABELS, type AlbumOwnership } from "@/lib/albumOwnership";
 
 /** The album missing checks; each key is its URL parameter, as before #447. */
 export const ALBUM_MISSING_OPTIONS: MissingFilterOption[] = [
@@ -44,6 +45,12 @@ export type AlbumFilterControls = {
   /** The original-year range (#1338); its section shows only when the page wires one. */
   years?: { min?: number; max?: number };
   onYearsChange?: (next: { min?: number; max?: number }) => void;
+  /**
+   * Which ownerships to show (#1384): owned and wanted by default, passed only
+   * when chosen. Its section shows only when the page wires one.
+   */
+  ownership?: readonly AlbumOwnership[];
+  onToggleOwnership?: (ownership: AlbumOwnership) => void;
   /** Filters on; Reset is disabled at zero. */
   activeCount: number;
   /** Albums for the current search and filters, shown on the primary button; null until known. */
@@ -61,7 +68,7 @@ export function showAlbumsLabel(count: number | null): string {
   return count === null ? "Show albums" : `Show ${albumCountLabel(count)}`;
 }
 
-/** Genre, with its tags and Include similar, then artist, year and the missing checks: the body of the modal and the panel. */
+/** Genre, with its tags and Include similar, then artist, ownership, year and the missing checks: the body of the modal and the panel. */
 export function AlbumFilterSections({
   genres,
   onAddGenre,
@@ -73,6 +80,8 @@ export function AlbumFilterSections({
   onToggleMissing,
   years,
   onYearsChange,
+  ownership,
+  onToggleOwnership,
   first = true,
 }: AlbumFilterControls & {
   /** False when another section sits above (the phone modal's Sort by). */
@@ -92,6 +101,27 @@ export function AlbumFilterSections({
       </Section>
 
       {artistFilter && <ArtistFilterSection {...artistFilter} />}
+
+      {ownership && onToggleOwnership && (
+        <Section label="Ownership">
+          <Box display="flex" flexWrap="wrap" gap={2} role="group" aria-label="Ownership">
+            {ALBUM_OWNERSHIPS.map((value) => {
+              const checked = ownership.includes(value);
+              return (
+                <ChipToggle
+                  key={value}
+                  checked={checked}
+                  // At least one stays on: no ownership at all would list nothing.
+                  disabled={checked && ownership.length === 1}
+                  onClick={() => onToggleOwnership(value)}
+                >
+                  {OWNERSHIP_LABELS[value]}
+                </ChipToggle>
+              );
+            })}
+          </Box>
+        </Section>
+      )}
 
       {years && onYearsChange && (
         <Section label="Year">

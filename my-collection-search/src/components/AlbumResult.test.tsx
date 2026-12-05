@@ -537,3 +537,28 @@ describe("AlbumResult card titles", () => {
     },
   );
 });
+
+describe("AlbumResult ownership (#1384)", () => {
+  it("badges a wanted album's card and a passed album's row, and leaves an owned one plain", () => {
+    const { unmount } = renderWithProviders(
+      <AlbumResult album={{ ...full, ownership: "wanted" }} />,
+    );
+    expect(screen.getByTestId("ownership-tag").textContent).toBe("Wanted");
+    unmount();
+
+    renderWithProviders(
+      <AlbumTable>
+        <AlbumResult album={{ ...full, ownership: "passed" }} layout="row" />
+        <AlbumResult album={{ ...full, release_id: "own", ownership: "owned" }} layout="row" />
+      </AlbumTable>,
+    );
+    const [passed, owned] = screen.getAllByTestId("album-row");
+    expect(passed.querySelector("[data-testid=ownership-tag]")?.textContent).toBe("Passed");
+    expect(owned.querySelector("[data-testid=ownership-tag]")).toBeNull();
+  });
+
+  it("badges the compact tile too", () => {
+    renderWithProviders(<AlbumResult album={{ ...full, ownership: "wanted" }} size="compact" />);
+    expect(screen.getByTestId("ownership-tag").textContent).toBe("Wanted");
+  });
+});

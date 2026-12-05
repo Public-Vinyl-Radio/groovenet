@@ -228,7 +228,7 @@ describe("upsertAlbumRecord()", () => {
     expect(sql).not.toContain("COALESCE(EXCLUDED.album_notes");
   });
 
-  it("passes all 21 values in the correct order", async () => {
+  it("passes all 22 values in the correct order", async () => {
     const client = makeClient();
     client.query.mockResolvedValue({ rows: [makeAlbum()] });
 
@@ -259,10 +259,41 @@ describe("upsertAlbumRecord()", () => {
     await makeRepo().upsertAlbumRecord(client as any, album as any);
 
     const params = client.query.mock.calls[0][1];
-    expect(params).toHaveLength(21);
+    expect(params).toHaveLength(22);
     expect(params[0]).toBe("r1");
     expect(params[1]).toBe(2);
     expect(params[11]).toBe(4);
+    // No ownership given: the insert defaults to owned (#1384).
+    expect(params[21]).toBeNull();
+  });
+
+  it("inserts a wanted release as wanted, and never changes ownership on conflict (#1384)", async () => {
+    const client = makeClient();
+    client.query.mockResolvedValue({ rows: [makeAlbum()] });
+
+    await makeRepo().upsertAlbumRecord(
+      client as any,
+      {
+        release_id: "r1",
+        friend_id: 2,
+        title: "T",
+        artist: "A",
+        track_count: 1,
+        ownership: "wanted",
+      } as any,
+    );
+
+    const [sql, params] = client.query.mock.calls[0];
+    expect(params[21]).toBe("wanted");
+    expect(sql).toContain("COALESCE($22::text, 'owned')");
+    expect(sql.split("DO UPDATE SET")[1]).not.toContain("ownership");
+  });
+
+  it("deletes only owned albums in the collection cleanup (#1384)", async () => {
+    dbQuery.mockResolvedValueOnce({ rowCount: 1 });
+    expect(await makeRepo().deleteAlbumsByFriendAndReleaseIds(2, ["r1", "r2"])).toBe(1);
+    expect(dbQuery.mock.calls[0][0]).toContain("ownership = 'owned'");
+    expect(await makeRepo().deleteAlbumsByFriendAndReleaseIds(2, [])).toBe(0);
   });
 });
 

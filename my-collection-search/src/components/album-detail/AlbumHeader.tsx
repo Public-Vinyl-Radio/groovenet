@@ -6,6 +6,7 @@ import { Box, Button, Flex, Popover, RatingGroup, Text } from "@chakra-ui/react"
 import { FaPlay } from "react-icons/fa";
 import { FiDisc, FiFileText, FiPlus } from "react-icons/fi";
 import ArtistLink from "@/components/ArtistLink";
+import { OwnershipTag } from "@/components/OwnershipTag";
 import { GenreBadgeList } from "@/components/GenreBadge";
 import { discogsGenreBadges } from "@/lib/genres/links";
 import { useGenreLookup } from "@/hooks/useGenreTaxonomyQuery";
@@ -224,27 +225,31 @@ export default function AlbumHeader({
             </Box>
 
             <Flex direction="column" gap="4px" minW={0} flex={1} css={{ [wide]: { gap: "6px" } }}>
-              <Text
-                {...labelText}
-                fontWeight="medium"
-                fontSize="11px"
-                lineHeight="16px"
-                css={{ [wide]: { fontSize: "12px" } }}
-              >
-                Album · Vinyl
-                {idOrCatalog && (
-                  <>
-                    {" · "}
-                    <Text
-                      as="span"
-                      fontWeight="bold"
-                      color={album.library_identifier ? "accent.fg" : undefined}
-                    >
-                      {idOrCatalog}
-                    </Text>
-                  </>
-                )}
-              </Text>
+              <Flex alignItems="center" gap={2} flexWrap="wrap">
+                <Text
+                  {...labelText}
+                  fontWeight="medium"
+                  fontSize="11px"
+                  lineHeight="16px"
+                  css={{ [wide]: { fontSize: "12px" } }}
+                >
+                  Album · Vinyl
+                  {idOrCatalog && (
+                    <>
+                      {" · "}
+                      <Text
+                        as="span"
+                        fontWeight="bold"
+                        color={album.library_identifier ? "accent.fg" : undefined}
+                      >
+                        {idOrCatalog}
+                      </Text>
+                    </>
+                  )}
+                </Text>
+                {/* Wanted or passed (#1384); an owned record needs no badge. */}
+                <OwnershipTag ownership={album.ownership} />
+              </Flex>
               <Flex alignItems="center" gap={2.5} minW={0}>
                 <Text
                   fontWeight="medium"

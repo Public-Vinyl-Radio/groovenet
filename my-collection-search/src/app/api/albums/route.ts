@@ -14,6 +14,7 @@ import { withDbTransaction } from "@/lib/serverDb";
 import { albumRepository } from "@/server/repositories/albumRepository";
 import { resolveGenreFilter, unknownGenresError } from "@/server/genres/genreFilter";
 import { resolveArtistFilter, unknownArtistsError } from "@/server/artists/artistFilter";
+import { parseOwnershipFilter } from "@/lib/albumOwnership";
 
 import { AlbumOverrideError, resolveAlbumOverrides } from "@/server/genres/albumOverrides";
 import { syncIdentityEmbeddings } from "@/server/services/trackEmbeddingSyncService";
@@ -56,6 +57,16 @@ export async function GET(request: NextRequest) {
     }
     if (yearMin.data !== undefined && yearMax.data !== undefined && yearMin.data > yearMax.data) {
       return NextResponse.json({ error: "year_min must not exceed year_max" }, { status: 400 });
+    }
+    // Ownership (#1384): comma-separated or repeated; omitted is owned + wanted.
+    const ownershipFilter = parseOwnershipFilter(searchParams.getAll("ownership"));
+    if (ownershipFilter.invalid.length > 0) {
+      return NextResponse.json(
+        {
+          error: `Unknown ownership: ${ownershipFilter.invalid.join(", ")}. Use owned, wanted or passed.`,
+        },
+        { status: 400 },
+      );
     }
     const friendId = searchParams.get("friend_id");
 
@@ -100,6 +111,7 @@ export async function GET(request: NextRequest) {
       yearMax: yearMax.data,
       genreFilter: genreResolution.filter,
       artistIds: artistResolution.ids,
+      ownership: ownershipFilter.ownership ?? undefined,
     });
     const addedGenres = genreResolution.added ?? [];
     const { albums: credited } = await withArtistCredits(

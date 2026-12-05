@@ -2,7 +2,7 @@
 import React from "react";
 import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
 import { PaletteScopeControls } from "@/test/PaletteScopeControls";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -13,6 +13,7 @@ const library = vi.hoisted(() => ({
 
 const paletteMocks = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   params: new URLSearchParams(
     "sort=year_desc&genre=cumbia&genre=salsa&artist=mirlos&missing_audio=1",
   ),
@@ -20,7 +21,7 @@ const paletteMocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => paletteMocks.params,
-  useRouter: () => ({ push: paletteMocks.push, replace: vi.fn() }),
+  useRouter: () => ({ push: paletteMocks.push, replace: paletteMocks.replace }),
 }));
 vi.mock("@/providers/UsernameProvider", () => ({
   useUsername: () => ({ friend: library.friend, isHydrated: true }),
@@ -31,7 +32,23 @@ vi.mock("@/components/onboarding/EmptyLibrary", () => ({
 }));
 vi.mock("@/hooks/useGenreTaxonomyQuery", () => ({ useGenreTaxonomyQuery: () => ({ genres: [] }) }));
 vi.mock("@/components/AlbumSearchResults", () => ({ default: () => <div>results</div> }));
-vi.mock("@/components/FilterChips", () => ({ default: () => null }));
+vi.mock("@/components/FilterChips", () => ({
+  default: ({
+    chips,
+    onToggle,
+  }: {
+    chips: { key: string; label: string }[];
+    onToggle: (key: string) => void;
+  }) => (
+    <div data-testid="chips">
+      {chips.map((chip) => (
+        <button key={chip.key} onClick={() => onToggle(chip.key)}>
+          {`chip:${chip.label}`}
+        </button>
+      ))}
+    </div>
+  ),
+}));
 vi.mock("@/components/GenreFilter", () => ({
   default: () => null,
   IncludeSimilarToggle: () => null,
@@ -42,6 +59,24 @@ vi.mock("@/components/GenreFilter", () => ({
   genreSlugFromChipKey: () => null,
   includeSimilarChips: () => [],
   similarGenreIdFromChipKey: () => null,
+}));
+
+// The phone modal, reduced to its ownership and reset controls (always mounted here).
+vi.mock("@/components/AlbumFiltersModal", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/AlbumFiltersModal")>()),
+  default: ({
+    onToggleOwnership,
+    onReset,
+  }: {
+    onToggleOwnership?: (o: "owned" | "wanted" | "passed") => void;
+    onReset: () => void;
+  }) => (
+    <div>
+      <button onClick={() => onToggleOwnership?.("passed")}>toggle passed</button>
+      <button onClick={() => onToggleOwnership?.("owned")}>toggle owned</button>
+      <button onClick={onReset}>reset filters</button>
+    </div>
+  ),
 }));
 
 import AlbumsPage from "./page";
@@ -108,4 +143,50 @@ it("scoped album search preserves sort and filters", async () => {
   expect(url.searchParams.getAll("genre")).toEqual(["cumbia", "salsa"]);
   expect(url.searchParams.get("artist")).toBe("mirlos");
   expect(url.searchParams.get("missing_audio")).toBe("1");
+});
+
+describe("AlbumsPage ownership filter (#1384)", () => {
+  const initial = paletteMocks.params;
+  const lastReplace = () =>
+    new URL(paletteMocks.replace.mock.calls.at(-1)![0], "http://localhost").searchParams;
+
+  beforeEach(() => paletteMocks.replace.mockReset());
+  afterEach(() => {
+    paletteMocks.params = initial;
+  });
+
+  it("shows no chip for the default, owned and wanted", async () => {
+    renderWithProviders(<AlbumsPage />);
+    await screen.findByTestId("chips");
+    expect(screen.queryByText(/^chip:(Owned|Wanted|All)/)).toBeNull();
+  });
+
+  it("names a chosen ownership in a chip that resets it, and keeps it on a new search", async () => {
+    paletteMocks.params = new URLSearchParams("ownership=wanted,passed&missing_audio=1");
+    const { user } = renderWithProviders(
+      <CommandPaletteProvider>
+        <AlbumsPage />
+        <PaletteScopeControls />
+      </CommandPaletteProvider>,
+    );
+    await user.click(await screen.findByText("chip:Wanted + passed"));
+    expect(lastReplace().has("ownership")).toBe(false);
+    expect(lastReplace().get("missing_audio")).toBe("1");
+
+    await user.click(screen.getByText("Run scoped search"));
+    const url = new URL(paletteMocks.push.mock.calls.at(-1)![0], "http://localhost");
+    expect(url.searchParams.get("ownership")).toBe("wanted,passed");
+  });
+
+  it("toggles ownership from the filters and clears it with the rest", async () => {
+    paletteMocks.params = new URLSearchParams("ownership=owned,wanted,passed");
+    const { user } = renderWithProviders(<AlbumsPage />);
+    expect(await screen.findByText("chip:All ownership")).toBeTruthy();
+    await user.click(screen.getByText("toggle passed"));
+    expect(lastReplace().has("ownership")).toBe(false);
+    await user.click(screen.getByText("toggle owned"));
+    expect(lastReplace().get("ownership")).toBe("wanted,passed");
+    await user.click(screen.getByText("reset filters"));
+    expect(lastReplace().has("ownership")).toBe(false);
+  });
 });

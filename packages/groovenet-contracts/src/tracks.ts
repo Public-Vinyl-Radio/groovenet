@@ -4,6 +4,7 @@ import {
   artistFilterQueryShape,
   artistFilterResponseShape,
 } from "./artistCredits.js";
+import { albumOwnershipSchema } from "./ownership.js";
 
 /** A taxonomy genre as linked to a track, with its parent for display (#371). */
 export const trackGenreSchema = z.object({
@@ -228,6 +229,8 @@ const trackShape = z.object({
   year: z.union([z.string(), z.number()]).nullable().optional(),
   /** The album's original year (#1338), null when not known; see the album's `original_year`. */
   original_year: z.number().int().nullable().optional(),
+  /** Its album's ownership (#1384); null when the track has no album row. */
+  album_ownership: albumOwnershipSchema.nullable().optional(),
   styles: z.array(z.string()).nullable().optional(),
   genres: z.array(z.string()).nullable().optional(),
   album_genres: z.array(z.string()).optional(),

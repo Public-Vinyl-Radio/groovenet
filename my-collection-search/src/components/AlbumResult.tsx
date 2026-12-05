@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import NextLink from "next/link";
 import { Box, Flex, Table, Text, Link, useBreakpointValue } from "@chakra-ui/react";
 import { CountTag, MetaTag, StatusTag } from "@/components/ui/RoleTags";
+import { OwnershipTag } from "@/components/OwnershipTag";
 import { Album } from "@/types/track";
 import { useUpdateAlbumMutation } from "@/hooks/useAlbumsQuery";
 import { useAlbum } from "@/hooks/useAlbum";
@@ -304,11 +305,14 @@ function FullAlbumResult({
           </Flex>
         </Table.Cell>
         <Table.Cell {...cell}>
-          {resolvedAlbum.library_identifier && (
-            <MetaTag variant="id" size="sm" whiteSpace="nowrap">
-              {resolvedAlbum.library_identifier}
-            </MetaTag>
-          )}
+          <Flex gap={1.5} flexWrap="wrap" align="center">
+            {resolvedAlbum.library_identifier && (
+              <MetaTag variant="id" size="sm" whiteSpace="nowrap">
+                {resolvedAlbum.library_identifier}
+              </MetaTag>
+            )}
+            <OwnershipTag ownership={resolvedAlbum.ownership} />
+          </Flex>
         </Table.Cell>
         <Table.Cell
           {...cell}
@@ -411,6 +415,7 @@ function FullAlbumResult({
           color="fg.muted"
           whiteSpace="nowrap"
         >
+          <OwnershipTag ownership={resolvedAlbum.ownership} size="xs" />
           {libraryId}
           {trackCount > 0 && <Text as="span">{tracksText}</Text>}
           {resolvedAlbum.catalog_number && (
@@ -508,6 +513,11 @@ function CompactAlbumCard({ album, meta }: { album: Album; meta?: React.ReactNod
           >
             {album.artist}
           </Text>
+          {album.ownership && album.ownership !== "owned" && (
+            <Flex as="span" mt="4px">
+              <OwnershipTag ownership={album.ownership} size="xs" />
+            </Flex>
+          )}
           {meta !== undefined ? (
             <Flex as="span" data-testid="album-card-meta" mt="6px" align="center" gap="4px">
               {meta}

@@ -4,14 +4,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const api = vi.hoisted(() => ({ fetchLibraries: vi.fn(), lookupDiscogsUser: vi.fn() }));
-vi.mock("@/services/internalApi/friends", () => ({ fetchLibraries: api.fetchLibraries }));
+const api = vi.hoisted(() => ({
+  fetchLibraries: vi.fn(),
+  lookupDiscogsUser: vi.fn(),
+  updateLibrarySettings: vi.fn(),
+}));
+vi.mock("@/services/internalApi/friends", () => ({
+  fetchLibraries: api.fetchLibraries,
+  updateLibrarySettings: api.updateLibrarySettings,
+}));
 vi.mock("@/services/internalApi/discogs", () => ({ lookupDiscogsUser: api.lookupDiscogsUser }));
 
-import { useDiscogsUserLookup, useLibrariesQuery } from "./useLibraries";
+import { useDiscogsUserLookup, useLibrariesQuery, useUpdateLibrarySettings } from "./useLibraries";
+import { queryKeys } from "@/lib/queryKeys";
 
-function wrapper() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function wrapper(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   function Wrapper({ children }: { children: React.ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
@@ -56,5 +63,47 @@ describe("useDiscogsUserLookup", () => {
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(api.lookupDiscogsUser).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useUpdateLibrarySettings (#1384)", () => {
+  const listed = {
+    account_username: "owner",
+    discogs_token_set: true,
+    results: [
+      { id: 1, username: "owner", import_wantlist: false },
+      { id: 2, username: "friend", import_wantlist: false },
+    ],
+  };
+  const setup = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(queryKeys.libraries(), listed);
+    api.fetchLibraries.mockResolvedValue(listed);
+    const hook = renderHook(() => useUpdateLibrarySettings(), { wrapper: wrapper(client) });
+    const flag = (id: number) =>
+      (client.getQueryData(queryKeys.libraries()) as typeof listed).results.find((l) => l.id === id)
+        ?.import_wantlist;
+    return { ...hook, flag };
+  };
+
+  it("saves the library's choice and moves the switch at once", async () => {
+    let resolve: (v: unknown) => void = () => {};
+    api.updateLibrarySettings.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { result, flag } = setup();
+    act(() => result.current.mutate({ friendId: 2, importWantlist: true }));
+    await waitFor(() => expect(flag(2)).toBe(true));
+    expect(flag(1)).toBe(false);
+    expect(api.updateLibrarySettings).toHaveBeenCalledWith(2, { import_wantlist: true });
+    resolve({ friend_id: 2, import_wantlist: true });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+
+  it("puts the switch back when the save fails", async () => {
+    api.updateLibrarySettings.mockRejectedValue(new Error("nope"));
+    api.fetchLibraries.mockReturnValue(new Promise(() => {}));
+    const { result, flag } = setup();
+    act(() => result.current.mutate({ friendId: 2, importWantlist: true }));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(flag(2)).toBe(false);
   });
 });

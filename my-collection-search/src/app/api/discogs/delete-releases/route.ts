@@ -26,19 +26,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const deletedFiles: string[] = [];
-    const failedDeletes: string[] = [];
-    // Step 1: Delete local JSON files
-    for (const releaseId of releaseIds) {
-      const success = deleteRelease(username, releaseId);
-      if (success) {
-        deletedFiles.push(releaseId);
-      } else {
-        failedDeletes.push(releaseId);
-      }
-    }
-
-    // Step 2: Update manifest - move to deletedReleaseIds
+    // Step 1: Update manifest - move to deletedReleaseIds
     const manifestPath = getManifestPath(username);
     const currentIds = getManifestReleaseIds(username);
     const remainingIds = currentIds.filter((id) => !releaseIds.includes(id));
@@ -62,8 +50,22 @@ export async function POST(request: NextRequest) {
     const allDeletedIds = [...existingDeletedIds, ...releaseIds];
     saveManifest(manifestPath, remainingIds, allDeletedIds);
 
-    // Step 3: Delete from PostgreSQL
+    // Step 2: Delete from PostgreSQL. Wanted and passed albums are kept
+    // (#1384), and so are their saved release files.
     const cleanup = await cleanupDiscogsReleases(username, releaseIds);
+    const kept = new Set(cleanup.keptReleaseIds);
+
+    // Step 3: Delete local JSON files
+    const deletedFiles: string[] = [];
+    const failedDeletes: string[] = [];
+    for (const releaseId of releaseIds) {
+      if (kept.has(releaseId)) continue;
+      if (deleteRelease(username, releaseId)) {
+        deletedFiles.push(releaseId);
+      } else {
+        failedDeletes.push(releaseId);
+      }
+    }
 
     return NextResponse.json({
       message: `Deleted ${releaseIds.length} releases`,
@@ -71,6 +73,7 @@ export async function POST(request: NextRequest) {
       failedDeletes,
       deletedTrackIds: cleanup.deletedTrackIds,
       deletedFromDb: cleanup.deletedTracksCount,
+      keptReleaseIds: cleanup.keptReleaseIds,
     });
   } catch (e) {
     const err = e instanceof Error ? e : new Error(String(e));

@@ -65,6 +65,15 @@ describe("track contracts", () => {
     expect(trackSchema.parse({ ...track, bpm: 120, year: "1974", position: "A1" }).bpm).toBe(120);
   });
 
+  it("carries its album's ownership (#1384)", () => {
+    const base = track;
+    expect(trackSchema.parse({ ...base, album_ownership: "wanted" }).album_ownership).toBe(
+      "wanted",
+    );
+    expect(trackSchema.parse({ ...base, album_ownership: null }).album_ownership).toBeNull();
+    expect(trackSchema.safeParse({ ...base, album_ownership: "lent" }).success).toBe(false);
+  });
+
   it("requires the identifying fields and valid genre links", () => {
     expect(trackSchema.safeParse({ ...track, friend_id: undefined }).success).toBe(false);
     expect(

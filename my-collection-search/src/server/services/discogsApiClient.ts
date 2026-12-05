@@ -35,6 +35,21 @@ export async function getCollectionPage(username: string, page: number = 1, perP
   });
 }
 
+/** One entry of a Discogs wantlist (`GET /users/{username}/wants`). */
+export type DiscogsWant = {
+  id: number;
+  date_added?: string;
+  /** 1–5; 0 means no rating. */
+  rating?: number;
+  notes?: string | null;
+  basic_information: { id: number; master_id?: number | null; title?: string };
+};
+
+export type DiscogsWantlistPage = {
+  wants: DiscogsWant[];
+  pagination: { page: number; pages: number; items?: number };
+};
+
 /** Waits before each retry of a rate-limited (429) release fetch, when Discogs sends no Retry-After. */
 export const RELEASE_RETRY_BACKOFF_MS = [5_000, 10_000, 20_000];
 /** The longest Retry-After honoured, so an absurd value can't stall a sync. */
@@ -77,6 +92,23 @@ export async function getReleaseDetails(
 ): Promise<DiscogsReleaseDetails> {
   return getWithRetry<DiscogsReleaseDetails>(
     `https://api.discogs.com/releases/${releaseId}`,
+    sleep,
+  );
+}
+
+/**
+ * One page of a user's wantlist (#1384), retried on a 429 like release
+ * fetches. Wantlists can be private: a 403 or 404 throws, and the import then
+ * leaves ownership alone rather than treating every want as removed.
+ */
+export async function getWantlistPage(
+  username: string,
+  page: number = 1,
+  perPage = 100,
+  { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {},
+): Promise<DiscogsWantlistPage> {
+  return getWithRetry<DiscogsWantlistPage>(
+    `https://api.discogs.com/users/${encodeURIComponent(username)}/wants?page=${page}&per_page=${perPage}`,
     sleep,
   );
 }

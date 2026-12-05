@@ -59,6 +59,15 @@ describe("AlbumSearchResults genre filter (#375)", () => {
     mocks.searchParams = new URLSearchParams();
     renderWithProviders(<AlbumSearchResults friendId={6} />);
     expect(mocks.useAlbumsInfiniteQuery.mock.calls[0][0]).not.toHaveProperty("genre");
+    expect(mocks.useAlbumsInfiniteQuery.mock.calls[0][0]).not.toHaveProperty("ownership");
+  });
+
+  it("searches by the ownership in the URL (#1384)", () => {
+    mocks.searchParams = new URLSearchParams("ownership=passed,owned");
+    renderWithProviders(<AlbumSearchResults friendId={6} />);
+    expect(mocks.useAlbumsInfiniteQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ ownership: ["owned", "passed"] }),
+    );
   });
 });
 

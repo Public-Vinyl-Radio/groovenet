@@ -610,6 +610,16 @@ describe("GroovenetClient album endpoints", () => {
     expect(requestMock.mock.calls[0][0].params).toMatchObject({ year_min: 1955, year_max: 1962 });
   });
 
+  it("searchAlbums forwards ownership as one comma list, and omits an empty one (#1384)", async () => {
+    const client = clientReturning({ albums: [], total: 0 });
+
+    await client.searchAlbums({ ownership: ["owned", "wanted"] });
+    await client.searchAlbums({ ownership: [] });
+
+    expect(requestMock.mock.calls[0][0].params.ownership).toBe("owned,wanted");
+    expect(requestMock.mock.calls[1][0].params).not.toHaveProperty("ownership");
+  });
+
   it("searchAlbums omits friend_id when it is null", async () => {
     const client = clientReturning({ albums: [], total: 0 });
 

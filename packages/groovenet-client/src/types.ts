@@ -3,6 +3,7 @@
 
 import type {
   AlbumEntity,
+  AlbumOwnership,
   PlaylistOptimizerMode,
   RankingApplied,
   RankingRef,
@@ -10,7 +11,7 @@ import type {
   TrackSearchMode,
 } from "@groovenet/contracts";
 
-export type { AlbumEntity as Album, TrackEntity as Track, TrackSearchMode };
+export type { AlbumEntity as Album, AlbumOwnership, TrackEntity as Track, TrackSearchMode };
 
 // Track job and lifecycle payloads (#606).
 export type {
@@ -246,6 +247,11 @@ export interface AlbumSearchQuery {
   /** Inclusive bounds on the original year (from the Discogs master), else the pressing year. */
   year_min?: number;
   year_max?: number;
+  /**
+   * Which ownerships to list (#1384): `owned`, `wanted` (on the Discogs
+   * wantlist) and `passed` (taken off it). Omitted, the server lists owned and wanted.
+   */
+  ownership?: AlbumOwnership[];
 }
 
 export interface SimilarTrack extends Record<string, unknown> {
