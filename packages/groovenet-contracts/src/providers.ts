@@ -240,6 +240,10 @@ export const youtubeVideoSchema = z.object({
   url: z.string(),
   channel: z.string(),
   thumbnail: z.string().optional(),
+  /** Album of an auto-generated "Topic" upload, parsed from its description. */
+  album: z.string().optional(),
+  /** Length in seconds, from `videos.list`; absent when that call failed. */
+  duration: z.number().optional(),
 });
 export const providerYouTubeMusicSearchResponseSchema = z.object({
   results: z.array(youtubeVideoSchema),

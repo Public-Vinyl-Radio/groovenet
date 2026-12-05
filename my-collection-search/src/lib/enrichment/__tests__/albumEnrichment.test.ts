@@ -8,9 +8,11 @@ import {
   applyYouTubeSearch,
   appleOption,
   chooseLink,
+  durationMismatch,
   initialRows,
   markAiFailed,
   rowNeedsReview,
+  rowSettled,
 } from "../albumEnrichment";
 
 const ALL = { llm: true, appleMusic: true, youtube: true, fetchAudio: false };
@@ -94,9 +96,22 @@ describe("Apple Music", () => {
   const albumTrack = { id: "s1", title: "First", url: "https://am/1", duration: 125_000 };
 
   it("labels an option with its duration", () => {
-    expect(appleOption(albumTrack)).toEqual({ url: "https://am/1", label: "First · 2:05" });
+    expect(appleOption(albumTrack)).toMatchObject({
+      url: "https://am/1",
+      label: "First · 2:05",
+      title: "First",
+      duration: 125,
+    });
+    expect(
+      appleOption({
+        ...albumTrack,
+        artist: "Artist",
+        album: "LP",
+        artwork: "https://a/{w}x{h}.jpg",
+      }),
+    ).toMatchObject({ artist: "Artist", album: "LP", thumbnail: "https://a/120x120.jpg" });
     expect(appleOption({ id: "x" })).toBeNull();
-    expect(appleOption({ id: "y", url: "u" })).toEqual({ url: "u", label: "Untitled" });
+    expect(appleOption({ id: "y", url: "u" })).toMatchObject({ url: "u", label: "Untitled" });
   });
 
   it("pre-selects a match and leaves existing links alone", () => {
@@ -236,5 +251,119 @@ describe("sparse data (#1390)", () => {
       "Discogs: https://yt/u",
       "Discogs: Artist - Other",
     ]);
+  });
+});
+
+describe("YouTube option details", () => {
+  it("keeps thumbnail, channel, album and duration from a search", () => {
+    const tracks = [track("a", "First")];
+    const rows = applyYouTubeSearch(initialRows(tracks, LINKS), "a", [
+      {
+        title: "First",
+        channel: "Artist - Topic",
+        url: "https://yt/1",
+        thumbnail: "https://i/1.jpg",
+        album: "LP",
+        duration: 201,
+      },
+    ]);
+    expect(rows.a.youtube.options[0]).toEqual({
+      url: "https://yt/1",
+      label: "First · Artist - Topic",
+      title: "First",
+      channel: "Artist - Topic",
+      thumbnail: "https://i/1.jpg",
+      source: "search",
+      album: "LP",
+      duration: 201,
+    });
+  });
+
+  it("marks Discogs videos with their source and duration", () => {
+    const tracks = [track("a", "First", { duration_seconds: 500 })];
+    const { rows } = applyDiscogsVideos(initialRows(tracks, LINKS), tracks, [
+      { url: "https://yt/g", title: "First Live", duration: 30 },
+      { url: "https://yt/h" },
+    ]);
+    expect(rows.a.youtube.options).toEqual([
+      expect.objectContaining({
+        url: "https://yt/g",
+        title: "First Live",
+        source: "discogs",
+        duration: 30,
+      }),
+      expect.objectContaining({ url: "https://yt/h", title: "https://yt/h", duration: undefined }),
+    ]);
+  });
+
+  it("flags a duration more than 10% off the track's", () => {
+    expect(durationMismatch(200, 200)).toBe(false);
+    expect(durationMismatch(219, 200)).toBe(false);
+    expect(durationMismatch(222, 200)).toBe(true);
+    expect(durationMismatch(150, 200)).toBe(true);
+    expect(durationMismatch(undefined, 200)).toBe(false);
+    expect(durationMismatch(200, null)).toBe(false);
+  });
+});
+
+describe("the owner's own search", () => {
+  const tracks = [track("a", "First", { duration_seconds: 500 })];
+
+  it("replaces a YouTube guess with the top result and re-includes the link", () => {
+    const { rows } = applyDiscogsVideos(initialRows(tracks, LINKS), tracks, [
+      { url: "https://yt/g", title: "First Live", duration: 30 },
+    ]);
+    const excluded = {
+      ...rows,
+      a: { ...rows.a, draft: { ...rows.a.draft, youtubeInclude: false } },
+    };
+    const results = [{ title: "Mine", url: "https://yt/mine" }];
+    expect(applyYouTubeSearch(excluded, "a", results).a.draft.youtubeUrl).toBe("https://yt/g");
+    const searched = applyYouTubeSearch(excluded, "a", results, true);
+    expect(searched.a.draft).toMatchObject({ youtubeUrl: "https://yt/mine", youtubeInclude: true });
+    // Nothing found leaves the include flag alone.
+    expect(applyYouTubeSearch(excluded, "a", [], true).a.draft.youtubeInclude).toBe(false);
+  });
+
+  it("re-includes an Apple Music link when its search finds something", () => {
+    const rows = initialRows(tracks, LINKS);
+    const excluded = {
+      ...rows,
+      a: { ...rows.a, draft: { ...rows.a.draft, appleMusicInclude: false } },
+    };
+    const result = { id: "s", title: "Mine", url: "https://am/mine" };
+    expect(applyAppleSearch(excluded, "a", [result]).a.draft.appleMusicInclude).toBe(false);
+    expect(applyAppleSearch(excluded, "a", [result], true).a.draft).toMatchObject({
+      appleMusicUrl: "https://am/mine",
+      appleMusicInclude: true,
+    });
+    expect(applyAppleSearch(excluded, "a", [], true).a.draft.appleMusicInclude).toBe(false);
+  });
+});
+
+describe("rowSettled", () => {
+  const tracks = [track("a", "First")];
+  const settled = () => {
+    const row = initialRows(tracks, LINKS).a;
+    return {
+      ...row,
+      apple: { ...row.apple, confidence: "high" as const, loading: false },
+      youtube: { ...row.youtube, confidence: "high" as const, loading: false },
+    };
+  };
+
+  it("is true for an included, confident row with nothing loading", () => {
+    expect(rowSettled(settled(), LINKS)).toBe(true);
+  });
+
+  it("is false when excluded, loading, or in need of a check", () => {
+    expect(rowSettled({ ...settled(), include: false }, LINKS)).toBe(false);
+    expect(rowSettled({ ...settled(), ai: "loading" }, LINKS)).toBe(false);
+    const row = settled();
+    expect(rowSettled({ ...row, apple: { ...row.apple, loading: true } }, LINKS)).toBe(false);
+    expect(rowSettled({ ...row, youtube: { ...row.youtube, loading: true } }, LINKS)).toBe(false);
+    expect(rowSettled({ ...row, youtube: { ...row.youtube, confidence: "low" } }, LINKS)).toBe(
+      false,
+    );
   });
 });

@@ -11,6 +11,7 @@ import {
   videoTrackTitle,
   type MatchConfidence,
 } from "@/lib/enrichment/albumTrackMatch";
+import { youtubeThumbnail } from "@/lib/youtubeVideo";
 import type { EnrichmentDraft } from "@/lib/enrichment/trackChanges";
 
 /**
@@ -22,7 +23,33 @@ import type { EnrichmentDraft } from "@/lib/enrichment/trackChanges";
 /** Where a link came from: already on the track, a confident match, a guess, or nothing. */
 export type LinkConfidence = MatchConfidence | "existing";
 
-export type LinkOption = { url: string; label: string };
+/** One choice for a link. The details are only known for some sources. */
+export type LinkOption = {
+  url: string;
+  label: string;
+  title?: string;
+  channel?: string;
+  /** Apple Music's artist; a YouTube candidate has a channel instead. */
+  artist?: string;
+  thumbnail?: string;
+  /** Where a YouTube candidate came from. */
+  source?: "search" | "discogs";
+  album?: string;
+  /** Seconds. */
+  duration?: number;
+};
+
+/** How far a candidate's length may stray from the track's before it is flagged. */
+const DURATION_TOLERANCE = 0.1;
+
+/** Whether a candidate is more than ~10% longer or shorter than the track. */
+export function durationMismatch(
+  candidateSeconds: number | null | undefined,
+  trackSeconds: number | null | undefined,
+): boolean {
+  if (!candidateSeconds || !trackSeconds) return false;
+  return Math.abs(candidateSeconds - trackSeconds) / trackSeconds > DURATION_TOLERANCE;
+}
 
 export type AiState = "off" | "loading" | "done" | "unsure" | "error";
 
@@ -60,7 +87,15 @@ export function appleOption(result: AppleMusicResult | null | undefined): LinkOp
   const time = seconds
     ? ` · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
     : "";
-  return { url: result.url, label: `${result.title ?? "Untitled"}${time}` };
+  return {
+    url: result.url,
+    label: `${result.title ?? "Untitled"}${time}`,
+    title: result.title,
+    artist: result.artist,
+    album: result.album,
+    thumbnail: result.artwork?.replace("{w}", "120").replace("{h}", "120"),
+    duration: seconds ?? undefined,
+  };
 }
 
 export function initialRows(tracks: RowTrack[], types: EnrichmentTypes): AlbumRows {
@@ -88,7 +123,9 @@ export function initialRows(tracks: RowTrack[], types: EnrichmentTypes): AlbumRo
       },
       youtube: {
         confidence: youtubeUrl ? "existing" : "none",
-        options: youtubeUrl ? [{ url: youtubeUrl, label: "Current link" }] : [],
+        options: youtubeUrl
+          ? [{ url: youtubeUrl, label: "Current link", thumbnail: youtubeThumbnail(youtubeUrl) }]
+          : [],
         loading: types.youtube && !youtubeUrl,
       },
     };
@@ -167,6 +204,8 @@ export function applyAppleSearch(
   rows: AlbumRows,
   trackId: string,
   results: AppleMusicResult[] | null,
+  /** The owner's own search: a top result re-includes the link. */
+  override = false,
 ): AlbumRows {
   const row = rows[trackId];
   if (!row) return rows;
@@ -177,7 +216,11 @@ export function applyAppleSearch(
     ...rows,
     [trackId]: {
       ...row,
-      draft: { ...row.draft, appleMusicUrl: top?.url ?? row.draft.appleMusicUrl },
+      draft: {
+        ...row.draft,
+        appleMusicUrl: top?.url ?? row.draft.appleMusicUrl,
+        appleMusicInclude: override && top ? true : row.draft.appleMusicInclude,
+      },
       apple: { confidence: top ? "low" : "none", options, loading: false },
     },
   };
@@ -213,10 +256,17 @@ export function applyDiscogsVideos(
         typeof video.duration === "number" ? video.duration : Number(video.duration) || null,
     })),
   );
-  const allOptions = usable.map((video) => ({
-    url: videoUrl(video),
-    label: `Discogs: ${video.title ?? videoUrl(video)}`,
-  }));
+  const allOptions: LinkOption[] = usable.map((video) => {
+    const seconds = typeof video.duration === "number" ? video.duration : Number(video.duration);
+    return {
+      url: videoUrl(video),
+      label: `Discogs: ${video.title ?? videoUrl(video)}`,
+      title: video.title ?? videoUrl(video),
+      thumbnail: youtubeThumbnail(videoUrl(video)),
+      source: "discogs",
+      duration: seconds > 0 ? seconds : undefined,
+    };
+  });
   const unmatched: string[] = [];
   pending.forEach((track, i) => {
     const row = next[track.track_id];
@@ -245,7 +295,18 @@ export function applyDiscogsVideos(
 export function applyYouTubeSearch(
   rows: AlbumRows,
   trackId: string,
-  results: { url?: string; title: string; channel?: string }[] | null,
+  results:
+    | {
+        url?: string;
+        title: string;
+        channel?: string;
+        thumbnail?: string;
+        album?: string;
+        duration?: number;
+      }[]
+    | null,
+  /** The owner's own search: its top result replaces a guess and re-includes the link. */
+  override = false,
 ): AlbumRows {
   const row = rows[trackId];
   if (!row) return rows;
@@ -257,11 +318,17 @@ export function applyYouTubeSearch(
         ? {
             url: result.url,
             label: `${result.title}${result.channel ? ` · ${result.channel}` : ""}`,
+            title: result.title,
+            channel: result.channel,
+            thumbnail: result.thumbnail,
+            source: "search",
+            album: result.album,
+            duration: result.duration,
           }
         : null,
     );
   }
-  const keepGuess = row.youtube.confidence === "low" && row.draft.youtubeUrl;
+  const keepGuess = !override && row.youtube.confidence === "low" && row.draft.youtubeUrl;
   const top = results?.find((result) => result.url)?.url ?? "";
   return {
     ...rows,
@@ -270,6 +337,7 @@ export function applyYouTubeSearch(
       draft: {
         ...row.draft,
         youtubeUrl: keepGuess ? row.draft.youtubeUrl : top || row.draft.youtubeUrl,
+        youtubeInclude: override && top ? true : row.draft.youtubeInclude,
       },
       youtube: {
         confidence: keepGuess || top ? "low" : "none",
@@ -298,6 +366,16 @@ export function rowNeedsReview(row: AlbumRow, types: EnrichmentTypes): boolean {
     row.draft.youtubeInclude &&
     (row.youtube.confidence === "low" || row.youtube.confidence === "none")
   );
+}
+
+/**
+ * Whether a row is finished and confident: included, nothing loading and
+ * nothing to check. The album view collapses such rows to one line.
+ */
+export function rowSettled(row: AlbumRow, types: EnrichmentTypes): boolean {
+  if (!row.include) return false;
+  if (row.ai === "loading" || row.apple.loading || row.youtube.loading) return false;
+  return !rowNeedsReview(row, types);
 }
 
 /** Marks a row's link as the owner's choice, so it no longer needs review. */
