@@ -4,8 +4,12 @@ name: PR Title
 # the PR title becomes the commit message on main that release-please parses to
 # decide the next version. A non-conventional title = no version bump.
 
+# `pull_request`, not `pull_request_target`: GitHub now blocks
+# `pull_request_target` on public repositories by default (startup_failure).
+# This job only reads the PR title with a read-only token, so it needs nothing
+# that `pull_request_target` grants.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
