@@ -1,3 +1,4 @@
+import { visibleTrackSql } from "@/lib/albumOwnership";
 import { effectiveAlbumTaxonomySql } from "@/lib/genres/albumTaxonomySql";
 import { dbQuery, withDbTransaction } from "@/lib/serverDb";
 import type { GenreFilter, GenreFilterRef } from "@/lib/trackFilterSpec";
@@ -61,7 +62,7 @@ export class GenreRepository {
             FILTER (WHERE t.release_id IS NOT NULL) AS album_count
         FROM track_genres tg
         JOIN tracks t ON t.track_id = tg.track_id AND t.friend_id = tg.friend_id
-        WHERE t.deleted_at IS NULL
+        WHERE t.deleted_at IS NULL AND ${visibleTrackSql("t")}
         GROUP BY tg.genre_id
       ) c ON c.genre_id = g.id
       LEFT JOIN (

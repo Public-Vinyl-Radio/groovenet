@@ -46,6 +46,7 @@ export type RecommendationCandidateRow = {
   mood_relaxed: number | null;
   mood_aggressive: number | null;
   album_thumbnail: string | null;
+  album_ownership?: "owned" | "wanted" | "passed";
 };
 
 type RecommendationCandidateRowRaw = Omit<RecommendationCandidateRow, "distance"> & {
@@ -65,11 +66,13 @@ type SimilarityParams = {
    * The seed may come from another library either way.
    */
   libraryFriendId?: number;
+  includeWanted?: boolean;
 };
 
 const CANDIDATE_COLUMNS = `
           t.track_id,
           t.friend_id,
+          COALESCE(a.ownership, 'owned') AS album_ownership,
           t.title,
           t.artist,
           t.album,
@@ -154,7 +157,7 @@ export class RecommendationRepository {
   async findTrackRow(seed: SeedTrackPair): Promise<RecommendationCandidateRow | null> {
     const result = await dbQuery<RecommendationCandidateRowRaw>(
       `SELECT ${CANDIDATE_COLUMNS}, 0 AS distance
-       FROM tracks t
+       FROM tracks t LEFT JOIN albums a ON a.friend_id = t.friend_id AND a.release_id = t.release_id
        WHERE t.track_id = $1 AND t.friend_id = $2 AND t.deleted_at IS NULL`,
       [seed.trackId, seed.friendId],
     );
@@ -224,10 +227,12 @@ export class RecommendationRepository {
             ${vector} <=> $1::vector(${params.dims}) AS distance
           FROM track_embeddings te
           JOIN tracks t ON te.track_id = t.track_id AND te.friend_id = t.friend_id
+          LEFT JOIN albums a ON a.friend_id = t.friend_id AND a.release_id = t.release_id
           WHERE te.embedding_type = '${kind}'
             AND te.model = $5
             AND te.template_version = $6
             AND NOT (te.track_id = $2 AND te.friend_id = $3)
+            AND ${params.includeWanted ? "a.ownership IS DISTINCT FROM 'passed'" : "COALESCE(a.ownership, 'owned') = 'owned'"}
             AND t.deleted_at IS NULL
             ${library}
           ORDER BY (${vector} <=> $1::vector(${params.dims}))${orderSuffix}
@@ -287,6 +292,7 @@ export class RecommendationRepository {
             ${vector} <=> ${seedVector} AS distance
           FROM track_embeddings te
           JOIN tracks t ON te.track_id = t.track_id AND te.friend_id = t.friend_id
+          LEFT JOIN albums a ON a.friend_id = t.friend_id AND a.release_id = t.release_id
           CROSS JOIN seed_embedding se
           WHERE te.embedding_type = '${kind}'
             AND te.model = $${modelParamIndex} AND te.template_version = $${modelParamIndex + 1}
@@ -296,6 +302,7 @@ export class RecommendationRepository {
               FROM seeds s
               WHERE s.track_id = te.track_id AND s.friend_id = te.friend_id
             )
+            AND ${params.includeWanted ? "a.ownership IS DISTINCT FROM 'passed'" : "COALESCE(a.ownership, 'owned') = 'owned'"}
             AND t.deleted_at IS NULL
             ${library}
           ORDER BY (${vector} <=> ${seedVector})${orderSuffix}

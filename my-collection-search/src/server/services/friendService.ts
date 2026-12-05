@@ -6,6 +6,7 @@ import { getManifestLastSynced } from "@/server/services/discogsManifestService"
 export type LibraryWithStats = Friend & {
   is_account: boolean;
   release_count: number;
+  has_albums?: boolean;
   last_synced_at: string | null;
   import_wantlist: boolean;
 };

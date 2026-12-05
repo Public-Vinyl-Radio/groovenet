@@ -42,6 +42,12 @@ export function formatPlaylistCheck(check: PlaylistCheckResult): string[] {
     lines.push(chalk.red(`  Not found, skipped: ${check.unresolved_track_ids.join(", ")}`));
   }
 
+  if (check.outside_collection.length) {
+    heading("Tracks outside your vinyl collection", check.outside_collection.length);
+    for (const track of check.outside_collection)
+      lines.push(`  #${track.position} ${track.track_id}`);
+  }
+
   const jumpAt = new Map(check.bpm.jumps.map((j) => [j.to_position, j.delta]));
   heading(`BPM jumps above ${check.bpm.threshold}`, check.bpm.jumps.length);
   if (check.bpm.curve.length > 0) {

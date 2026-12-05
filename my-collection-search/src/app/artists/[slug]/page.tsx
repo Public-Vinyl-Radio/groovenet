@@ -263,7 +263,10 @@ function ArtistContent({
           borderColor="border.ink"
           boxShadow="md"
         >
-          <Stat label="Albums" value={(counts.albums + counts.appears_on).toLocaleString()} />
+          <Stat
+            label="Albums (including wanted)"
+            value={(counts.albums + counts.appears_on).toLocaleString()}
+          />
           <Stat label="Tracks" value={counts.tracks.toLocaleString()} />
           <Stat label="Spins" value={counts.spins.toLocaleString()} />
           <Stat label="Years" value={years} />

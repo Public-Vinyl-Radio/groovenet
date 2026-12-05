@@ -257,7 +257,13 @@ function AlbumDetailContent() {
         css={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 480px), 1fr))" }}
       >
         <AlbumSpinPanel releaseId={releaseId} friendId={friendId} albumTitle={album.title} />
-        <AlbumRecordCarePanel releaseId={releaseId} friendId={friendId} albumTitle={album.title} />
+        {(album.ownership ?? "owned") === "owned" && (
+          <AlbumRecordCarePanel
+            releaseId={releaseId}
+            friendId={friendId}
+            albumTitle={album.title}
+          />
+        )}
       </Box>
 
       <SpinFormDialog

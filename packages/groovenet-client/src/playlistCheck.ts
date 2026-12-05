@@ -5,7 +5,7 @@ export const DEFAULT_BPM_JUMP_THRESHOLD = 8;
 
 /** The fields of a track the check reads; a full `Track` satisfies it. */
 export type CheckableTrack = Pick<Track, "track_id" | "bpm" | "key" | "duration_seconds"> &
-  Partial<Pick<Track, "title" | "artist">>;
+  Partial<Pick<Track, "title" | "artist" | "album_ownership">>;
 
 export interface PlaylistCheckOptions {
   /** Adjacent BPM differences strictly above this are flagged. */
@@ -57,6 +57,7 @@ export interface SideOrderViolation {
 }
 
 export interface PlaylistCheck {
+  outside_collection: { position: number; track_id: string }[];
   track_count: number;
   total_duration_seconds: number;
   /** Positions (1-based) of tracks with no usable duration; not in the total. */
@@ -193,6 +194,7 @@ export function checkPlaylist(
 ): PlaylistCheck {
   const threshold = options.bpmJumpThreshold ?? DEFAULT_BPM_JUMP_THRESHOLD;
 
+  const outsideCollection: PlaylistCheck["outside_collection"] = [];
   let total = 0;
   const missingDuration: number[] = [];
   const curve: BpmPoint[] = [];
@@ -202,6 +204,9 @@ export function checkPlaylist(
 
   tracks.forEach((track, i) => {
     const position = i + 1;
+    if (track.album_ownership === "wanted" || track.album_ownership === "passed") {
+      outsideCollection.push({ position, track_id: track.track_id });
+    }
     if (typeof track.duration_seconds === "number" && track.duration_seconds > 0)
       total += track.duration_seconds;
     else missingDuration.push(position);
@@ -286,6 +291,7 @@ export function checkPlaylist(
   }
 
   return {
+    outside_collection: outsideCollection,
     track_count: tracks.length,
     total_duration_seconds: total,
     missing_duration: missingDuration,
@@ -294,6 +300,7 @@ export function checkPlaylist(
     repeated_releases: repeated,
     side_order_violations: violations,
     ok:
+      outsideCollection.length === 0 &&
       jumps.length === 0 &&
       clashes.length === 0 &&
       repeated.length === 0 &&

@@ -38,7 +38,9 @@ describe("listFriendsWithReleaseCounts()", () => {
     expect(await makeRepo().listFriendsWithReleaseCounts()).toEqual(rows);
     const sql = dbQuery.mock.calls[0][0] as string;
     expect(sql).toContain("LEFT JOIN albums a ON a.friend_id = f.id");
-    expect(sql).toContain("COUNT(a.release_id)::int AS release_count");
+    expect(sql).toContain(
+      "COUNT(a.release_id) FILTER (WHERE a.ownership = 'owned')::int AS release_count",
+    );
   });
 });
 

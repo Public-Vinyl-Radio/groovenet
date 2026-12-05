@@ -28,6 +28,7 @@ export interface AlbumFormData {
 
 interface AlbumFormProps {
   value: AlbumFormData;
+  owned?: boolean;
   onChange: (data: AlbumFormData) => void;
   taxonomyEditor?: React.ReactNode;
   /** The original year from the Discogs master, shown as what an empty field means. */
@@ -37,7 +38,13 @@ interface AlbumFormProps {
 const CONDITIONS = ["", "Mint", "Near Mint", "Very Good", "Good", "Fair", "Poor"];
 const FORMATS = ["", "Vinyl", "CD", "Digital", "Cassette", "Other"];
 
-export default function AlbumForm({ value, onChange, taxonomyEditor, masterYear }: AlbumFormProps) {
+export default function AlbumForm({
+  value,
+  onChange,
+  taxonomyEditor,
+  masterYear,
+  owned = true,
+}: AlbumFormProps) {
   const handleChange = (field: keyof AlbumFormData, val: string | number | string[]) => {
     onChange({ ...value, [field]: val });
   };
@@ -127,12 +134,14 @@ export default function AlbumForm({ value, onChange, taxonomyEditor, masterYear 
       <Box>
         <SectionHeading mb={3}>Collection Details</SectionHeading>
         <Grid templateColumns={{ base: "1fr", md: "1fr 1fr" }} gap={4}>
-          <LabeledInput
-            label="Library Identifier"
-            value={value.library_identifier}
-            onChange={(e) => handleChange("library_identifier", e.target.value)}
-            placeholder="LP001"
-          />
+          {owned && (
+            <LabeledInput
+              label="Library Identifier"
+              value={value.library_identifier}
+              onChange={(e) => handleChange("library_identifier", e.target.value)}
+              placeholder="LP001"
+            />
+          )}
           <LabeledInput
             label="Purchase Price"
             value={value.purchase_price}

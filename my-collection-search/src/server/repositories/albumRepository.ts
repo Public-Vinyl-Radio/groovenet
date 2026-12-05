@@ -199,7 +199,7 @@ export class AlbumRepository {
         album_rating = COALESCE(EXCLUDED.album_rating, albums.album_rating),
         purchase_price = COALESCE(EXCLUDED.purchase_price, albums.purchase_price),
         condition = COALESCE(EXCLUDED.condition, albums.condition),
-        library_identifier = COALESCE(EXCLUDED.library_identifier, albums.library_identifier),
+        library_identifier = CASE WHEN albums.ownership = 'owned' THEN COALESCE(EXCLUDED.library_identifier, albums.library_identifier) END,
       `;
 
     const result = await db.query(
@@ -261,7 +261,7 @@ export class AlbumRepository {
         album.album_rating ?? null,
         album.purchase_price ?? null,
         album.condition ?? null,
-        album.library_identifier ?? null,
+        album.ownership && album.ownership !== "owned" ? null : (album.library_identifier ?? null),
         album.ownership ?? null,
       ],
     );
@@ -372,7 +372,9 @@ export class AlbumRepository {
       paramIndex += 1;
     }
     if (library_identifier !== undefined) {
-      updates.push(`library_identifier = $${paramIndex}`);
+      updates.push(
+        `library_identifier = CASE WHEN ownership = 'owned' THEN $${paramIndex} ELSE NULL END`,
+      );
       values.push(library_identifier);
       paramIndex += 1;
     }

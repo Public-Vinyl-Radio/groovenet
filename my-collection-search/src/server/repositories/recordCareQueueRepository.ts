@@ -78,6 +78,7 @@ FROM record_care_session_items i
 JOIN record_care_sessions s ON s.id = i.session_id
 LEFT JOIN record_copies c ON i.copy_id IS NULL AND c.friend_id = s.friend_id
   AND c.release_id = i.release_id AND c.is_default AND c.deleted_at IS NULL
+JOIN albums a ON a.friend_id = s.friend_id AND a.release_id = i.release_id AND a.ownership = 'owned'
 WHERE s.friend_id = $1 AND s.status = 'open'
 ORDER BY i.position`;
 
@@ -89,6 +90,8 @@ SELECT count(DISTINCT ra.copy_id)::int AS records, count(DISTINCT s.id)::int AS 
 FROM record_care_sessions s
 JOIN record_actions ra ON ra.session_id = s.id AND ra.voided_at IS NULL
   AND ra.occurred_at_precision = 'exact'
+JOIN record_copies c ON c.id = ra.copy_id
+JOIN albums a ON a.friend_id = c.friend_id AND a.release_id = c.release_id AND a.ownership = 'owned'
 WHERE s.friend_id = $1 AND s.status = 'logged' AND s.voided_at IS NULL
   AND s.logged_at >= ($2::date::timestamp AT TIME ZONE $3)
   AND s.logged_at < (($2::date + interval '1 month') AT TIME ZONE $3)`;

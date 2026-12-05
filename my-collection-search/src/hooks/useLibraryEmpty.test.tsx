@@ -5,7 +5,7 @@ import { renderHook } from "@testing-library/react";
 const state = vi.hoisted(() => ({
   friend: null as { id: number } | null,
   hydrated: true,
-  results: undefined as { id: number; release_count: number }[] | undefined,
+  results: undefined as { id: number; release_count: number; has_albums?: boolean }[] | undefined,
 }));
 vi.mock("@/providers/UsernameProvider", () => ({
   useUsername: () => ({ friend: state.friend, isHydrated: state.hydrated }),
@@ -38,6 +38,11 @@ describe("useLibraryEmpty", () => {
   it("is empty when the selected library holds no albums", () => {
     state.results = [{ id: 7, release_count: 0 }];
     expect(renderHook(() => useLibraryEmpty()).result.current).toBe("empty");
+  });
+
+  it("lets a viewer browse catalogued albums with an empty shelf", () => {
+    state.results = [{ id: 7, release_count: 0, has_albums: true }];
+    expect(renderHook(() => useLibraryEmpty()).result.current).toBe("ready");
   });
 
   it("is ready when the selected library has albums", () => {

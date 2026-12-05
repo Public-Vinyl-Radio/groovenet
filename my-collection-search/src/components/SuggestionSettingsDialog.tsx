@@ -1,5 +1,8 @@
 "use client";
 
+import { useHousehold } from "@/providers/HouseholdProvider";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { profilesApi } from "@/services/internalApi/profiles";
 import React from "react";
 import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
 import { FiSliders } from "react-icons/fi";
@@ -37,6 +40,28 @@ const SCOPE_LABELS: Record<RecommendationScope, string> = {
   all: "All libraries",
 };
 
+export function IncludeWantedSetting() {
+  const current = useHousehold().data?.current;
+  const queryClient = useQueryClient();
+  const preference = useMutation({
+    mutationFn: profilesApi.setIncludeWanted,
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+  if (!current) return null;
+  return (
+    <Box as="label" p="14px">
+      <input
+        type="checkbox"
+        checked={!!current.include_wanted}
+        disabled={preference.isPending}
+        onChange={(event) => preference.mutate(event.target.checked)}
+      />{" "}
+      Include wanted
+      {preference.isError && <Text role="alert">Couldn’t save this preference.</Text>}
+    </Box>
+  );
+}
+
 /**
  * A suggestion list's settings (#1231, #1233): Ranking and Libraries in a
  * `RetroDialog`, kept out of the space above the list: the track page's phone list and the
@@ -56,6 +81,7 @@ export default function SuggestionSettingsDialog({
   return (
     <RetroDialog open={open} onOpenChange={onOpenChange} title={title}>
       <Flex direction="column">
+        <IncludeWantedSetting />
         {ranking && (
           <Box p="14px" data-testid="suggestion-settings-ranking">
             <RankingProfilePicker

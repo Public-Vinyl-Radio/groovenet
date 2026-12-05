@@ -1,3 +1,4 @@
+import { visibleTrackSql } from "@/lib/albumOwnership";
 import type { ArtistListItem } from "@/api-contract/schemas";
 import { normaliseArtistName } from "@/lib/artists/normalization";
 import { dbQuery } from "@/lib/serverDb";
@@ -61,14 +62,14 @@ export class ArtistListRepository {
       WITH alb AS (
         SELECT aa.artist_id, count(DISTINCT a.id)::integer AS n
         FROM album_artists aa JOIN albums a ON a.id = aa.album_id
-        ${friend ? `WHERE a.friend_id = ${friend}` : ""}
+        WHERE a.ownership <> 'passed' ${friend ? `AND a.friend_id = ${friend}` : ""}
         GROUP BY aa.artist_id
       ),
       trk AS (
         SELECT ta.artist_id, count(*)::integer AS n
         FROM (SELECT DISTINCT artist_id, track_id, friend_id FROM track_artists) ta
         JOIN tracks t ON t.track_id = ta.track_id AND t.friend_id = ta.friend_id
-        WHERE t.deleted_at IS NULL ${friend ? `AND t.friend_id = ${friend}` : ""}
+        WHERE t.deleted_at IS NULL AND ${visibleTrackSql("t")} ${friend ? `AND t.friend_id = ${friend}` : ""}
         GROUP BY ta.artist_id
       ),
       matched AS (

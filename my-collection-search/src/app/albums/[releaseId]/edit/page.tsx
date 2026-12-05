@@ -326,6 +326,7 @@ function EditAlbumContent() {
         <AlbumForm
           value={albumForm}
           onChange={setAlbumForm}
+          owned={(album?.ownership ?? "owned") === "owned"}
           masterYear={album?.original_year_source === "master" ? album.original_year : null}
           taxonomyEditor={
             <AlbumTaxonomyEditor

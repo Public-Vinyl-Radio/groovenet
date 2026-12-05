@@ -16,6 +16,9 @@ export const userRepository = {
       [username || "Owner", username],
     );
   },
+  async setIncludeWanted(id: string, includeWanted: boolean): Promise<void> {
+    await dbQuery("UPDATE users SET include_wanted = $2 WHERE id = $1", [id, includeWanted]);
+  },
   async list(): Promise<User[]> {
     const { rows } = await dbQuery<User>(
       "SELECT * FROM users ORDER BY is_owner DESC, created_at, id",

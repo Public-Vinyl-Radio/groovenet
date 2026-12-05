@@ -1,3 +1,4 @@
+import { visibleTrackSql } from "@/lib/albumOwnership";
 import { trackSearchGetQuerySchema } from "@/api-contract/schemas";
 import {
   attributeFilterClauses,
@@ -38,6 +39,7 @@ export function buildTrackSearchWhere(input: {
   attributes: TrackAttributeFilters;
 }): TrackSearchWhere {
   const result = parseTrackFilter(input.filter);
+  result.where.push(visibleTrackSql("t"));
   const bind = (value: unknown) => {
     result.params.push(value);
     return `$${result.params.length}`;

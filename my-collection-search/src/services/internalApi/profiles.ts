@@ -8,6 +8,8 @@ const send = (method: string, body: unknown) => ({
   body: JSON.stringify(body),
 });
 export const profilesApi = {
+  setIncludeWanted: (include_wanted: boolean) =>
+    http("/api/profiles", send("PUT", { include_wanted })),
   list: () => http<ProfilesResponse>("/api/profiles"),
   select: (user_id: string) => http("/api/profiles/select", send("POST", { user_id })),
   create: (name: string, tailscale_login: string | null) =>

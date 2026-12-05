@@ -4,6 +4,7 @@ const repo = vi.hoisted(() => ({
   list: vi.fn(),
   create: vi.fn(),
   rename: vi.fn(),
+  setIncludeWanted: vi.fn(),
   tokens: vi.fn(),
   createToken: vi.fn(),
   revokeToken: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("../currentUser", () => auth);
 import {
   createProfile,
   renameProfile,
+  setSuggestionPreference,
   listProfiles,
   chooseProfile,
   listTokens,
@@ -41,6 +43,16 @@ beforeEach(() => {
   repo.rename.mockResolvedValue(owner);
 });
 describe("profile and token routes", () => {
+  it("saves the current listener’s preference and requires a selected profile", async () => {
+    auth.getCurrentUser.mockResolvedValue({ ...owner, is_owner: false });
+    expect(await (await setSuggestionPreference(req({ include_wanted: true }))).json()).toEqual({
+      include_wanted: true,
+    });
+    expect(repo.setIncludeWanted).toHaveBeenCalledWith(id, true);
+    expect((await setSuggestionPreference(req({ include_wanted: "yes" }))).status).toBe(400);
+    auth.getCurrentUser.mockResolvedValue(null);
+    expect((await setSuggestionPreference(req({ include_wanted: false }))).status).toBe(403);
+  });
   it("lists public profile identities and reports selection without leaking mappings", async () => {
     const res = await listProfiles(req());
     expect(res.headers.get("Cache-Control")).toBe("no-store");

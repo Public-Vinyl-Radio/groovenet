@@ -1,3 +1,4 @@
+import { ownedAlbumSql } from "@/lib/albumOwnership";
 import { coverUrlSql } from "@/server/repositories/coverUrlSql";
 import { dbQuery } from "@/lib/serverDb";
 import type { RecordCareItem, RecordCareSummary, RecordCopy } from "@groovenet/contracts";
@@ -75,8 +76,11 @@ export const CARE_SCOPE_SQL = `
     ON c.friend_id = a.friend_id
    AND c.release_id = a.release_id
    AND c.deleted_at IS NULL
-  WHERE a.friend_id = $1
+  WHERE a.friend_id = $1 AND ${ownedAlbumSql("a")}
 `;
+
+const ownedCopyAlbum = `EXISTS (SELECT 1 FROM albums a WHERE a.friend_id = c.friend_id
+  AND a.release_id = c.release_id AND ${ownedAlbumSql("a")})`;
 
 export class RecordCopyRepository {
   async listCopies(friendId: number, releaseId?: string): Promise<RecordCopyRow[]> {
@@ -88,8 +92,8 @@ export class RecordCopyRepository {
     }
     const { rows } = await dbQuery<RecordCopyRow>(
       `
-      SELECT * FROM record_copies
-      WHERE friend_id = $1 AND deleted_at IS NULL ${releaseClause}
+      SELECT * FROM record_copies c
+      WHERE ${ownedCopyAlbum} AND friend_id = $1 AND deleted_at IS NULL ${releaseClause}
       ORDER BY release_id ASC, is_default DESC, id ASC
       `,
       params,
@@ -117,9 +121,9 @@ export class RecordCopyRepository {
     friendId: number,
     options: { includeDeleted?: boolean } = {},
   ): Promise<RecordCopyRow | null> {
-    const liveClause = options.includeDeleted ? "" : "AND deleted_at IS NULL";
+    const liveClause = options.includeDeleted ? "" : `AND ${ownedCopyAlbum} AND deleted_at IS NULL`;
     const { rows } = await client.query<RecordCopyRow>(
-      `SELECT * FROM record_copies
+      `SELECT * FROM record_copies c
        WHERE id = $1 AND friend_id = $2 ${liveClause}
        FOR UPDATE`,
       [copyId, friendId],

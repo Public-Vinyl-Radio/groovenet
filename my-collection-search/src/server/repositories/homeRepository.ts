@@ -1,3 +1,4 @@
+import { ownedAlbumSql, ownedTrackSql } from "@/lib/albumOwnership";
 import { coverUrlSql } from "@/server/repositories/coverUrlSql";
 import type { HomeResponse } from "@groovenet/contracts";
 import { dbQuery } from "@/lib/serverDb";
@@ -17,7 +18,7 @@ export function newArrivalsPredicate(alias: string, now: string): string {
 
 export const homeArrivalsSql = `WITH arrivals AS MATERIALIZED (
   SELECT release_id, title, artist, ${coverUrlSql("a", true)} AS thumbnail, date_added, album_rating
-  FROM albums a WHERE friend_id = $1
+  FROM albums a WHERE friend_id = $1 AND ${ownedAlbumSql("a")}
     AND ${newArrivalsPredicate("a", "$2")}
 ), ranked AS (
   SELECT a.release_id, a.title, a.artist, a.thumbnail, a.date_added AT TIME ZONE 'UTC' AS date_added, a.album_rating, (
@@ -31,9 +32,9 @@ SELECT (SELECT count(*)::int FROM arrivals WHERE album_rating IS NULL) AS unrate
     FROM (SELECT * FROM ranked ORDER BY play_count, date_added DESC, release_id LIMIT 5) r), '[]'::jsonb) AS items`;
 
 export const homeAttentionSql = `SELECT
-  (SELECT count(*)::int FROM tracks WHERE friend_id = $1
+  (SELECT count(*)::int FROM tracks t WHERE friend_id = $1 AND ${ownedTrackSql("t")}
     AND (local_audio_url IS NULL OR local_audio_url = '')) AS missing_audio,
-  (SELECT count(*)::int FROM tracks WHERE friend_id = $1
+  (SELECT count(*)::int FROM tracks t WHERE friend_id = $1 AND ${ownedTrackSql("t")}
     AND (bpm IS NULL OR key IS NULL)) AS missing_bpm_or_key`;
 
 // A library's playlists are those holding its tracks, and only the ones the
@@ -61,8 +62,8 @@ COALESCE((SELECT jsonb_agg(r ORDER BY created_at DESC, id DESC) FROM (
   CROSS JOIN LATERAL (${totals}) stats
 ) r), '[]'::jsonb) AS recent`;
 export const homeCountsSql = `SELECT
-  (SELECT count(*)::int FROM tracks WHERE friend_id = $1) AS tracks,
-  (SELECT count(*)::int FROM albums WHERE friend_id = $1) AS albums,
+  (SELECT count(*)::int FROM tracks t WHERE friend_id = $1 AND ${ownedTrackSql("t")}) AS tracks,
+  (SELECT count(*)::int FROM albums a WHERE friend_id = $1 AND ${ownedAlbumSql("a")}) AS albums,
   (SELECT count(*)::int FROM playlists p WHERE ${member}) AS playlists`;
 
 export const homeRepository = {

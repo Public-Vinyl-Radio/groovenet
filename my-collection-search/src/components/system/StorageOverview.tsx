@@ -155,7 +155,7 @@ export default function StorageOverview() {
             <Tile
               label="LOCAL FILES"
               value={String(data.totals.files)}
-              detail={`of ${data.totals.tracks} tracks`}
+              detail={`of ${data.totals.tracks} tracks (all ownerships)`}
             />
             <Tile label="TOTAL SIZE" value={formatBytes(data.totals.size_bytes)} />
             <Tile label="LOSSLESS FILES" value={String(data.totals.lossless_files)} />

@@ -1,3 +1,4 @@
+import { ownedTrackSql } from "@/lib/albumOwnership";
 import { dbQuery } from "@/lib/serverDb";
 import type {
   FingerprintIdentity,
@@ -165,8 +166,9 @@ export class FingerprintRepository {
     const params: Array<string | number> = [filters.fingerprint_type, filters.fingerprint_version];
     let query = `
       SELECT ${ROW_COLUMNS}
-      FROM track_fingerprints
+      FROM track_fingerprints f
       WHERE fingerprint_type = $1 AND fingerprint_version = $2
+        AND EXISTS (SELECT 1 FROM tracks t WHERE t.friend_id = f.friend_id AND t.track_id = f.track_id AND ${ownedTrackSql("t")})
     `;
 
     if (filters.friend_id !== undefined) {
@@ -316,6 +318,7 @@ export class FingerprintRepository {
       identity.fingerprint_version,
     ];
     const where = [
+      ownedTrackSql("t"),
       "t.deleted_at IS NULL",
       "t.local_audio_url IS NOT NULL",
       "t.local_audio_url <> ''",
@@ -423,7 +426,11 @@ export class FingerprintRepository {
    */
   async countUnindexableTracks(scope: FingerprintIndexScope): Promise<number> {
     const params: Array<string | number> = [];
-    const where = ["deleted_at IS NULL", "(local_audio_url IS NULL OR local_audio_url = '')"];
+    const where = [
+      ownedTrackSql("t"),
+      "deleted_at IS NULL",
+      "(local_audio_url IS NULL OR local_audio_url = '')",
+    ];
 
     if (scope.kind === "track") {
       params.push(scope.track_id);
@@ -448,7 +455,7 @@ export class FingerprintRepository {
     const { rows } = await dbQuery<{ count: string }>(
       `
       SELECT COUNT(*)::text AS count
-      FROM tracks
+      FROM tracks t
       WHERE ${where.join(" AND ")}
       `,
       params,

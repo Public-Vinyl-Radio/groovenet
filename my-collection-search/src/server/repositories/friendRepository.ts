@@ -1,3 +1,4 @@
+import { ownedAlbumSql } from "@/lib/albumOwnership";
 import type { Friend } from "@groovenet/contracts";
 import { dbQuery } from "@/lib/serverDb";
 
@@ -9,10 +10,13 @@ export class FriendRepository {
 
   /** Every library with the albums it holds in Postgres, newest first like `listFriends`. */
   async listFriendsWithReleaseCounts(): Promise<
-    Array<Friend & { release_count: number; import_wantlist: boolean }>
+    Array<Friend & { release_count: number; has_albums: boolean; import_wantlist: boolean }>
   > {
-    const result = await dbQuery<Friend & { release_count: number; import_wantlist: boolean }>(
-      `SELECT f.id, f.username, COUNT(a.release_id)::int AS release_count,
+    const result = await dbQuery<
+      Friend & { release_count: number; has_albums: boolean; import_wantlist: boolean }
+    >(
+      `SELECT f.id, f.username, COUNT(a.release_id) FILTER (WHERE ${ownedAlbumSql("a")})::int AS release_count,
+              COUNT(a.release_id) > 0 AS has_albums,
               COALESCE(s.import_wantlist, false) AS import_wantlist
        FROM friends f
        LEFT JOIN albums a ON a.friend_id = f.id

@@ -9,6 +9,7 @@ it("sends profile and token management requests through the shared transport", a
   await api.tokens();
   expect(http).toHaveBeenLastCalledWith("/api/profiles/tokens");
   for (const [call, path, method, body] of [
+    [() => api.setIncludeWanted(true), "/api/profiles", "PUT", { include_wanted: true }],
     [() => api.select("u"), "/api/profiles/select", "POST", { user_id: "u" }],
     [() => api.create("DJ", null), "/api/profiles", "POST", { name: "DJ", tailscale_login: null }],
     [

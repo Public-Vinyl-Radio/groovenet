@@ -21,7 +21,7 @@ const track = (track_id, bpm, key, duration_seconds) => ({
 const refs = ["10-A1", "20-A1", "10-A2", "10-B1", "20-A1"];
 const library = [
   track("20-A1", "150", "C# minor", 300),
-  track("10-B1", 128, "A minor", 120),
+  { ...track("10-B1", 128, "A minor", 120), album_ownership: "wanted" },
   track("10-A1", 120, "A minor", 180),
   track("10-A2", 124, "C major", 200),
 ];
@@ -100,6 +100,7 @@ describe("check_playlist over MCP stdio", { timeout: 15_000 }, () => {
     const result = await call({ playlist_id: "7" });
     assert.ok(!result.isError);
     const check = JSON.parse(result.content[0].text);
+    assert.deepEqual(check.outside_collection, [{ position: 4, track_id: "10-B1" }]);
     assert.equal(check.track_count, 5);
     assert.equal(check.total_duration_seconds, 180 + 300 + 200 + 120 + 300);
     assert.deepEqual(

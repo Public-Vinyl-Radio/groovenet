@@ -65,6 +65,11 @@ it("offers the original year apart from the pressing year, the master's as its p
   expect(onChange).toHaveBeenLastCalledWith({ ...blank, original_year: "7" });
 });
 
+it("hides the shelf code when editing a non-owned album", () => {
+  renderWithProviders(<AlbumForm value={blank} onChange={vi.fn()} owned={false} />);
+  expect(screen.queryByText("Library Identifier")).toBeNull();
+});
+
 it("explains the original year when there is no master year", () => {
   renderWithProviders(<AlbumForm value={blank} onChange={vi.fn()} />);
   expect((screen.getByLabelText("Original year") as HTMLInputElement).placeholder).toBe(

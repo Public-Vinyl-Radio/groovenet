@@ -1,3 +1,4 @@
+import { visibleTrackSql } from "@/lib/albumOwnership";
 import type { GenrePageRef, GenrePageResponse } from "@/api-contract/schemas";
 import { normalizeGenreName } from "@/lib/genres/normalization";
 import { byCount } from "@/lib/genres/genrePageRefs";
@@ -36,6 +37,7 @@ export async function getGenrePage(
 
   const filter = await genreRepository.expandToFilter([genre.id]);
   const facetWhere = friendId === undefined ? [] : ["t.friend_id = $1"];
+  facetWhere.push(visibleTrackSql("t"));
   const facetParams = friendId === undefined ? [] : [friendId];
   const [facets, counts, topTracks, topAlbums, stats] = await Promise.all([
     genreRepository.trackFacets(facetWhere, facetParams),

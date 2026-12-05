@@ -466,7 +466,7 @@ describe("albums page desktop header (#794)", () => {
     const { user } = renderWithProviders(<AlbumsPage />);
     expect(screen.queryByTestId("filter-summary")).toBeNull();
     await user.click(await screen.findByRole("button", { name: "report total" }));
-    expect(screen.getByTestId("page-header-meta").textContent).toBe("42 albums");
+    expect(screen.getByTestId("page-header-meta").textContent).toBe("42 albums · Owned + wanted");
   });
 });
 

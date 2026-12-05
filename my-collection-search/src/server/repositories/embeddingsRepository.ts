@@ -598,7 +598,7 @@ export class EmbeddingsRepository {
         FROM track_embeddings te
         JOIN tracks t ON te.track_id = t.track_id AND te.friend_id = t.friend_id
         LEFT JOIN albums a ON t.release_id = a.release_id AND t.friend_id = a.friend_id
-        WHERE te.embedding_type = 'context'
+        WHERE a.ownership IS DISTINCT FROM 'passed' AND te.embedding_type = 'context'
           AND te.model = $2
           AND te.template_version = $3
           AND t.deleted_at IS NULL

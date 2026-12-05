@@ -145,6 +145,18 @@ describe("SpinLoggingService", () => {
     );
   });
 
+  it.each(["wanted", "passed"])("rejects a vinyl spin on a %s release", async (ownership) => {
+    getAlbumByReleaseAndFriendMock.mockResolvedValue({ ...makeAlbum(), ownership });
+    await expect(
+      service.createSpinSession({
+        played_at: new Date(),
+        friend_id: 1,
+        release_id: "rel-1",
+        track_refs: [{ track_id: "trk-1", friend_id: 1 }],
+      }),
+    ).rejects.toThrow("Album not found");
+    expect(createSessionMock).not.toHaveBeenCalled();
+  });
   it("marks the persisted session automatic while retaining normal track snapshots", async () => {
     getAlbumByReleaseAndFriendMock.mockResolvedValue(makeAlbum());
     getTracksByReleaseAndFriendMock.mockResolvedValue([makeTrack()]);

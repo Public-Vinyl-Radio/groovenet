@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   pending: false,
   empty: false,
   single: false,
+  wanted: false,
   missingCount: 0,
   saveExisting: vi.fn(),
   insertTrack: vi.fn(),
@@ -38,7 +39,14 @@ const refs = [
   { track_id: "b", friend_id: 1 },
 ];
 const tracks = [
-  { ...sampleTrack, track_id: "a", friend_id: 1 },
+  {
+    ...sampleTrack,
+    track_id: "a",
+    friend_id: 1,
+    get album_ownership() {
+      return mocks.wanted ? ("wanted" as const) : undefined;
+    },
+  },
   { ...trackInPlaylist, track_id: "b", friend_id: 1 },
 ];
 
@@ -199,6 +207,7 @@ beforeEach(async () => {
   mocks.empty = false;
   mocks.missingCount = 0;
   mocks.single = false;
+  mocks.wanted = false;
   mocks.ownership = null;
   mocks.household = undefined;
   mocks.notFound = false;
@@ -206,8 +215,10 @@ beforeEach(async () => {
 
 describe("PlaylistViewer view mode", () => {
   it("lists rows in one table by default, with per-row actions", async () => {
+    mocks.wanted = true;
     renderWithProviders(<PlaylistViewer playlistId={1} />);
     expect(await screen.findByTestId("track-table")).toBeTruthy();
+    expect(screen.getByText("1 track isn’t in your collection")).toBeTruthy();
     expect(screen.getAllByTestId("track-result-row")).toHaveLength(2);
     expect(screen.getAllByText("item menu")).toHaveLength(2);
     expect(screen.getAllByTestId("menu-view")[0].dataset.value).toBe("row");

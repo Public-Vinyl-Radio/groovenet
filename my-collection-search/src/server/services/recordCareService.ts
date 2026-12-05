@@ -110,7 +110,9 @@ export class RecordCareService {
     if (rows.length > 0 || releaseId === undefined) return rows.map(normalizeCopy);
 
     const album = await albumRepository.getAlbumByReleaseAndFriend(releaseId, friendId);
-    return album ? [implicitDefaultCopy(friendId, releaseId)] : [];
+    return album && (album.ownership ?? "owned") === "owned"
+      ? [implicitDefaultCopy(friendId, releaseId)]
+      : [];
   }
 
   /**
@@ -359,7 +361,7 @@ export class RecordCareService {
 
   private async assertAlbumExists(releaseId: string, friendId: number): Promise<void> {
     const album = await albumRepository.getAlbumByReleaseAndFriend(releaseId, friendId);
-    if (!album) throw new Error(ALBUM_NOT_FOUND);
+    if (!album || (album.ownership ?? "owned") !== "owned") throw new Error(ALBUM_NOT_FOUND);
   }
 }
 

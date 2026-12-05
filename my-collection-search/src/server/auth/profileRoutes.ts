@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   profileBodySchema,
+  suggestionPreferenceSchema,
   renameProfileSchema,
   selectProfileSchema,
   tokenBodySchema,
@@ -41,6 +42,13 @@ export const listProfiles = profileHandler(async (req) => {
     current,
     selected: !!(await cookieIdentity(req)),
   });
+});
+export const setSuggestionPreference = profileHandler(async (req) => {
+  const viewer = await getCurrentUser(req);
+  if (!viewer) return json({ error: "Select a profile" }, 403);
+  const preference = suggestionPreferenceSchema.parse(await req.json());
+  await userRepository.setIncludeWanted(viewer.id, preference.include_wanted);
+  return json(preference);
 });
 export const createProfile = profileHandler(async (req) => {
   const body = profileBodySchema.parse(await req.json());

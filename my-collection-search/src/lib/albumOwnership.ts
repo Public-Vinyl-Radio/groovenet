@@ -91,3 +91,15 @@ export function ownershipFilterSql(
   if (chosen.length === 1 && chosen[0] === "owned") return ownedAlbumSql(alias);
   return `${alias}.ownership IN (${chosen.map((o) => `'${o}'`).join(", ")})`;
 }
+
+/** Legacy standalone tracks have no album status. Exclude explicitly non-owned releases. */
+export function ownedTrackSql(alias: string): string {
+  return `NOT EXISTS (SELECT 1 FROM albums shelf WHERE shelf.friend_id = ${alias}.friend_id
+    AND shelf.release_id = ${alias}.release_id AND shelf.ownership <> 'owned')`;
+}
+
+/** Standalone tracks remain searchable when there is no album row. */
+export function visibleTrackSql(alias: string): string {
+  return `NOT EXISTS (SELECT 1 FROM albums hidden WHERE hidden.friend_id = ${alias}.friend_id
+    AND hidden.release_id = ${alias}.release_id AND hidden.ownership = 'passed')`;
+}

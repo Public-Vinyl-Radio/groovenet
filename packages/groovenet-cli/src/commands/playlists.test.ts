@@ -212,6 +212,7 @@ const cleanCheck = {
   missing_duration: [],
   bpm: { threshold: 8, curve: [], jumps: [], missing: [] },
   keys: { clashes: [], missing: [] },
+  outside_collection: [],
   repeated_releases: [],
   side_order_violations: [],
   ok: true,
@@ -257,6 +258,7 @@ const problemCheck = {
     ],
     missing: [3],
   },
+  outside_collection: [{ position: 2, track_id: "1-A2" }],
   repeated_releases: [{ release: "1", positions: [1, 2], track_ids: ["1-A1", "1-A2"] }],
   side_order_violations: [
     {
@@ -292,6 +294,7 @@ describe("formatPlaylistCheck", () => {
 
   it("lists each problem, the curve with its jump, and the missing data", () => {
     const out = plain(problemCheck as unknown as typeof cleanCheck);
+    expect(out).toContain("Tracks outside your vinyl collection (1)");
     expect(out).toContain("3 tracks · 1:02:05");
     expect(out).toContain("no duration (not counted): #3");
     expect(out).toContain("Not found, skipped: ghost");

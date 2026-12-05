@@ -14,10 +14,12 @@ export const tokenBodySchema = z.object({
   scope: z.enum(["read", "write", "ingest"]),
 });
 export const revokeTokenSchema = z.object({ id: z.uuid() });
+export const suggestionPreferenceSchema = z.object({ include_wanted: z.boolean() });
 const user = z.object({
   id: z.uuid(),
   name,
   is_owner: z.boolean(),
+  include_wanted: z.boolean().optional(),
   discogs_username: z.string().nullable(),
   tailscale_login: z.string().nullable(),
 });
@@ -43,6 +45,13 @@ const definitions = [
     }),
   ],
   ["createHouseholdProfile", "post", "/api/profiles", profileBodySchema, user],
+  [
+    "setSuggestionPreference",
+    "put",
+    "/api/profiles",
+    suggestionPreferenceSchema,
+    suggestionPreferenceSchema,
+  ],
   ["renameHouseholdProfile", "patch", "/api/profiles", renameProfileSchema, user],
   [
     "selectHouseholdProfile",

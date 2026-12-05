@@ -107,6 +107,7 @@ export const recommendationCandidateMetadataSchema = z
     year: z.string().nullable(),
     genres: z.array(z.string()),
     starRating: z.number().nullable(),
+    albumOwnership: z.enum(["owned", "wanted", "passed"]).optional(),
     albumThumbnail: z.string().nullable(),
     moodHappy: z.number().nullable(),
     moodSad: z.number().nullable(),
