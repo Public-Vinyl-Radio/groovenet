@@ -370,6 +370,17 @@ describe("TrackResult layout", () => {
 });
 
 describe("TrackResult dense layouts", () => {
+  it.each(["row", "card"] as const)("marks wanted tracks in the dense %s layout", (layout) => {
+    renderWithProviders(
+      <TrackResult
+        track={{ ...track, album_ownership: "wanted" }}
+        density="dense"
+        layout={layout}
+      />,
+    );
+    expect(screen.getByText("Wanted")).toBeTruthy();
+  });
+
   it("renders dense card links, genre sources, playlist usage, notes, footer and actions", async () => {
     const denseTrack = {
       ...track,

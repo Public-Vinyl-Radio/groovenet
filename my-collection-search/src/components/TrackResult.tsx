@@ -674,6 +674,7 @@ export default function TrackResult({
                 {track.album}
               </Text>
             </AlbumLink>
+            <OwnershipTag ownership={track.album_ownership} />
             {showUsername && track.username && (
               <Text flexShrink={0} color="fg.subtle">
                 {track.username}
@@ -798,6 +799,7 @@ export default function TrackResult({
                 {year ? ` (${year})` : ""}
               </Text>
             </AlbumLink>
+            <OwnershipTag ownership={track.album_ownership} />
             {showUsername && track.username && (
               <Text fontSize="xs" color="fg.subtle">
                 {track.username}
