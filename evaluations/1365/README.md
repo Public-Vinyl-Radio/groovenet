@@ -152,7 +152,28 @@ node evaluations/1365/report.mjs --sheet eval-data/1365/review.json \
 
 ## Result
 
-Waiting for the owner's review.
+**No clear win: the default stays the pressing year.** The owner's blind
+review (2026-12-04, 19 items, the same answer on both questions):
+
+| Stratum      | Items | C (earlier) | A (pressing) | Same | Auto ties | p     |
+| ------------ | ----- | ----------- | ------------ | ---- | --------- | ----- |
+| **All**      | 19    | **10**      | **6**        | 3    | 9         | 0.454 |
+| `reissue`    | 14    | 8           | 3            | 3    | 0         | 0.227 |
+| `album_year` | 2     | 0           | 2            | 0    | 1         | 0.500 |
+| `b_only`     | 0     | 0           | 0            | 0    | 4         | 1.000 |
+| `random`     | 3     | 2           | 1            | 0    | 4         | 1.000 |
+
+C leans ahead, mostly on reissue seeds (8–3), but 10–6 (p 0.45) is weaker
+than #1338's 13–6 (p 0.17), which was already not clear; defaults changed on
+16–1 and 12–1. C did remove B's cost where B moved a track later: all four
+`b_only` seeds give identical lists. It lost the two `album_year` items, where
+it pulls a track back to its album's earlier year outside a reissue.
+
+`era_year: "original_earlier"` stays as an opt-in next to `"original"`; the
+default and `ranking.golden.test.ts` are unchanged. Two reviews now lean the
+same way on reissues (11–1, 8–3) without a clear overall win; a reissue-only
+rule that also skips the `album_year` shape, or a larger reissue sample, is
+the next test if it's worth one.
 
 ## Out of scope
 
