@@ -58,3 +58,6 @@ class JobResult(TypedDict, total=False):
     audio_file_album_art_url: str
     duration_seconds: int
     analysis: dict[str, Any]
+    # Set when a lossless download came down as AAC (#1392).
+    fallback: Literal["aac"]
+    fallback_reason: Literal["wrapper_signed_out", "download_error"]

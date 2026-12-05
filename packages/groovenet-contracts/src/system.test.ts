@@ -6,6 +6,7 @@ import {
   storageResponseSchema,
   systemJsonSchemas,
   updateCheckResponseSchema,
+  wrapperHealthResponseSchema,
   versionResponseSchema,
 } from "./system.js";
 
@@ -87,9 +88,36 @@ describe("system contracts", () => {
       "StorageResponse",
       "UpdateCheckResponse",
       "VersionResponse",
+      "WrapperHealthResponse",
+      "WrapperSession",
     ]);
     expect(systemJsonSchemas.ServiceHealth).toMatchObject({
       properties: { status: { enum: ["up", "down", "unknown"] } },
     });
+  });
+
+  it("carries the wrapper session on the status response only when reported", () => {
+    const base = { services: [], checkedAt: "2026-12-05T00:00:00.000Z" };
+    expect(statusResponseSchema.parse(base)).toEqual(base);
+    const withWrapper = { ...base, wrapper: { state: "signed_out", checked_at: base.checkedAt } };
+    expect(statusResponseSchema.parse(withWrapper)).toEqual(withWrapper);
+    expect(
+      statusResponseSchema.safeParse({ ...base, wrapper: { state: "logged_out" } }).success,
+    ).toBe(false);
+  });
+
+  it("accepts the wrapper health bodies", () => {
+    expect(wrapperHealthResponseSchema.parse({ healthy: true, configured: false })).toEqual({
+      healthy: true,
+      configured: false,
+    });
+    expect(
+      wrapperHealthResponseSchema.safeParse({
+        healthy: false,
+        configured: true,
+        state: "signed_out",
+        reason: "wrapper-signed-out",
+      }).success,
+    ).toBe(true);
   });
 });

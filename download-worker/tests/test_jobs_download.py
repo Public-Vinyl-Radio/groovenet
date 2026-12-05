@@ -466,3 +466,36 @@ def test_aac_redownload_leaves_the_flac_primary_and_analyses_it(monkeypatch, fak
     assert "local_audio_url" not in payload
     assert payload["alternate_audio_url"] == "t.m4a"
     assert json.loads(fake_redis.rpop("download_queue"))["local_audio_url"] == "t.flac"
+
+
+@pytest.mark.parametrize("gamdl_succeeds", [True, False])
+def test_job_result_carries_the_fallback_only_for_the_gamdl_file(monkeypatch, fake_redis, gamdl_succeeds):
+    from unittest.mock import Mock
+
+    from worker.jobs import download
+
+    def fake_gamdl(url, output_dir, track_id, job_data, log_sink=None, fallback_info=None):
+        fallback_info.update({"fallback": "aac", "fallback_reason": "wrapper_signed_out"})
+        if not gamdl_succeeds:
+            raise Exception("AAC retry failed")
+        return "/app/downloads/song.m4a"
+
+    monkeypatch.setattr(download.os, "makedirs", lambda *a, **k: None)
+    monkeypatch.setattr(download.shutil, "move", Mock())
+    monkeypatch.setattr(download, "download_with_gamdl", fake_gamdl)
+    monkeypatch.setattr(download, "download_with_ytdlp", lambda *a, **k: "/app/downloads/yt.m4a")
+    monkeypatch.setattr(download, "get_groovenet_client", lambda: Mock())
+    monkeypatch.setattr(download, "cleanup_download_directory", lambda *a: None)
+    result = download.download_audio(
+        {
+            "track_id": "t",
+            "friend_id": 1,
+            "job_id": "fb",
+            "apple_music_url": "https://apple/t",
+            "youtube_url": "https://youtube/t",
+        }
+    )
+    if gamdl_succeeds:
+        assert result["fallback"] == "aac" and result["fallback_reason"] == "wrapper_signed_out"
+    else:
+        assert result["downloader"] == "yt-dlp" and "fallback" not in result

@@ -23,6 +23,11 @@ redis_conn = redis.from_url(
 
 HEARTBEAT_KEY = os.getenv("WORKER_HEARTBEAT_KEY", "worker:heartbeat")
 HEARTBEAT_TTL = int(os.getenv("WORKER_HEARTBEAT_TTL", "30"))
+# The worker's view of the Wrapper v2 session, read by the app (#1392). The key is a
+# contract with my-collection-search/src/server/services/wrapperSessionService.ts.
+WRAPPER_STATUS_KEY = "wrapper:session"
+WRAPPER_STATUS_TTL = 7 * 24 * 3600
+WRAPPER_CHECK_INTERVAL = 120
 
 ESSENTIA_DATA_DIR = os.getenv("ESSENTIA_DATA_DIR", "/app/essentia-data")
 JOBS_UPDATED_INDEX_KEY = os.getenv("JOBS_UPDATED_INDEX_KEY", "jobs:updated")

@@ -11,6 +11,10 @@ class WrapperNotReady(RuntimeError):
     pass
 
 
+class WrapperSignedOut(WrapperNotReady):
+    pass
+
+
 def wrapper_url() -> str | None:
     configured = (os.getenv("GAMDL_WRAPPER_URL") or "").strip()
     if configured:
@@ -62,5 +66,20 @@ def check_wrapper_ready(url: str) -> str:
     except (ValueError, AttributeError):
         raise WrapperNotReady("Wrapper v2 returned invalid session state") from None
     if state != "authenticated":
-        raise WrapperNotReady("Wrapper v2 is signed out; run just wrapper-login, then retry")
+        raise WrapperSignedOut("Wrapper v2 is signed out; run just wrapper-login, then retry")
     return architecture
+
+
+def session_state(url: str) -> str:
+    """The wrapper's session as the app shows it: signed_in, signed_out or unreachable.
+
+    Anything that stops the wrapper being used other than a missing sign-in (down,
+    wrong version or architecture, a malformed reply) reads as unreachable.
+    """
+    try:
+        check_wrapper_ready(url)
+    except WrapperSignedOut:
+        return "signed_out"
+    except WrapperNotReady:
+        return "unreachable"
+    return "signed_in"

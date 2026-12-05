@@ -379,6 +379,7 @@ export {
   backupCreateResponseSchema,
   restoreResponseSchema,
   backupHealthResponseSchema,
+  wrapperHealthResponseSchema,
 } from "@groovenet/contracts";
 export { backupCreateResponseSchema as backupCreateCustomResponseSchema } from "@groovenet/contracts";
 
@@ -400,6 +401,7 @@ export {
   jobsClearResponseSchema,
   jobLogsResponseSchema,
   jobOutcomeResponseSchema,
+  aacFallbacksResponseSchema,
   jobEventSchema as jobsEventsSseEnvelopeSchema,
 } from "@groovenet/contracts";
 

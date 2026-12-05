@@ -565,6 +565,7 @@ describe("shared backup components", () => {
       ["/api/backup", "post", "BackupCreateResponse"],
       ["/api/backup-custom", "post", "BackupCreateResponse"],
       ["/api/health/backup", "get", "BackupHealthResponse"],
+      ["/api/health/wrapper", "get", "WrapperHealthResponse"],
     ] as const;
     for (const [path, method, name] of cases) {
       expect(ref(path, method)).toBe(`#/components/schemas/${name}`);

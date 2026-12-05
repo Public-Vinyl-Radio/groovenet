@@ -119,6 +119,17 @@ The unused `audio_format` setting and queue field are removed. See
 `docs/lossless-alac.md` for the owner-only build/login/runbook and verification
 boundary. Stub tests use a local HTTP server; no APK or real wrapper is needed.
 
+**Visibility (#1392).** Apple can end the wrapper session at any time, and the fallback
+above would otherwise hide it. A fallback records `fallback: "aac"` and
+`fallback_reason` (`wrapper_signed_out` or `download_error`) in the job result, and the
+Jobs page shows "Completed: AAC fallback". The app cannot reach the wrapper (an
+internal-only sidecar), so the worker reports the session itself: `session_state` runs
+at startup and every `WRAPPER_CHECK_INTERVAL` (120 s) from `run_once`, and
+`write_wrapper_status` stores `{state, checked_at}` under the Redis key `wrapper:session`
+(`signed_in`, `signed_out`, `unreachable`). The app reads it for the System page and
+`GET /api/health/wrapper`. An install with no wrapper never writes the key, so nothing
+shows. Keep the key in step with `wrapperSessionService.ts`.
+
 ## Talking to the app
 
 Every call to the app uses the shared `GroovenetClient` from `app_api.py`

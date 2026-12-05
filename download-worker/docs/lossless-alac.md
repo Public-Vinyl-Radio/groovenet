@@ -254,6 +254,26 @@ the worker available for AAC; each lossless session repeats the compatibility
 (version 1.0.0, protocol 1, exact supported profile matching the worker's
 architecture) and authentication checks.
 
+### Seeing a sign-out and redoing the AAC copies (#1392)
+
+A session Apple ends no longer passes unnoticed:
+
+- **System page** shows "Lossless wrapper": signed in, signed out, unreachable or
+  not reporting, with the time of the worker's last check (every two minutes). It
+  appears only when the worker has a wrapper configured, so installs without the
+  `lossless` profile see nothing.
+- **`GET /api/health/wrapper`** answers 503 when the wrapper is signed out or
+  unreachable, and 200 when signed in or not configured. Point an external monitor
+  (Uptime Kuma) at it. If the worker stops reporting for ten minutes the state turns
+  "not reporting" and the endpoint stays 200: monitor the worker itself for that.
+- **Jobs page** marks a download that fell back as "Completed: AAC fallback", with a
+  hint to run `just wrapper-login` when the wrapper was signed out.
+- **`GET /api/jobs/aac-fallbacks`** lists the tracks whose latest download came
+  down as AAC (`track_id`, `friend_id`, title, artist, reason, time). It reads the
+  job results Redis still holds (three days by default, `JOB_TTL_TERMINAL_SECONDS`),
+  and a track downloaded again without a fallback drops out. After
+  `just wrapper-login`, queue those tracks for download again.
+
 ### Remaining owner end-to-end check
 
 After `just wrapper-build ~/path/to.apkm`, profile activation and

@@ -96,6 +96,7 @@ import {
   backupDeleteResponseSchema,
   restoreResponseSchema,
   backupHealthResponseSchema,
+  wrapperHealthResponseSchema,
   defaultLibrarySettingsGetResponseSchema,
   defaultLibrarySettingsPutBodySchema,
   defaultLibrarySettingsPutResponseSchema,
@@ -187,6 +188,7 @@ import {
   jobDetailsResponseSchema,
   jobLogsResponseSchema,
   jobOutcomeResponseSchema,
+  aacFallbacksResponseSchema,
   jobsClearResponseSchema,
   jobsEventsSseResponseSchema,
   jobsListQuerySchema,
@@ -3267,6 +3269,29 @@ const backupContracts: ApiContractRoute[] = [
       },
     },
   },
+  {
+    operationId: "getWrapperHealth",
+    method: "get",
+    path: "/api/health/wrapper",
+    summary: "Wrapper v2 session health (200 signed in or not configured, 503 otherwise)",
+    tags: ["Health"],
+    successSchema: wrapperHealthResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      responses: {
+        "200": {
+          description:
+            "Signed in, no wrapper configured, or the worker has stopped reporting (watch the worker itself)",
+          content: { "application/json": { schema: componentRef("WrapperHealthResponse") } },
+        },
+        "503": {
+          description:
+            "Signed out or unreachable, so lossless downloads fall back to AAC; or the status is unavailable",
+          content: { "application/json": { schema: componentRef("WrapperHealthResponse") } },
+        },
+      },
+    },
+  },
 ];
 
 const genreUuid = { type: "string", format: "uuid" };
@@ -4386,6 +4411,28 @@ export const apiContractRoutes: ApiContractRoute[] = [
         },
         "400": {
           description: "Invalid username",
+          content: { "application/json": { schema: errorResponseSchemaObject } },
+        },
+      },
+    },
+  },
+  {
+    operationId: "listAacFallbacks",
+    method: "get",
+    path: "/api/jobs/aac-fallbacks",
+    summary: "Tracks whose latest lossless download came down as AAC",
+    tags: ["Jobs"],
+    successSchema: aacFallbacksResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      responses: {
+        "200": {
+          description:
+            "From the job results still held in Redis. A track downloaded again without a fallback is left out.",
+          content: { "application/json": { schema: componentRef("AacFallbacksResponse") } },
+        },
+        "500": {
+          description: "Server error",
           content: { "application/json": { schema: errorResponseSchemaObject } },
         },
       },

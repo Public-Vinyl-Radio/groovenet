@@ -30,10 +30,40 @@ export const serviceHealthSchema = z.object({
   meta: z.record(z.string(), z.unknown()).optional(),
 });
 
+export const WRAPPER_SESSION_STATES = [
+  "signed_in",
+  "signed_out",
+  "unreachable",
+  "unknown",
+] as const;
+export const wrapperSessionStateSchema = z.enum(WRAPPER_SESSION_STATES);
+
+/**
+ * The Wrapper v2 session as the download worker last saw it (#1392). `unknown` means the
+ * worker has stopped reporting, so the last state can no longer be trusted.
+ */
+export const wrapperSessionSchema = z.object({
+  state: wrapperSessionStateSchema,
+  /** ISO time of the worker's last check. */
+  checked_at: z.string().optional(),
+});
+
 /** `GET /api/status`: reachability of the app and the services behind it. */
 export const statusResponseSchema = z.object({
   services: z.array(serviceHealthSchema),
   checkedAt: z.string(),
+  /** Only present when the lossless profile is on and the worker reports a session. */
+  wrapper: wrapperSessionSchema.optional(),
+});
+
+/** `GET /api/health/wrapper`: 200 when healthy or not configured, 503 otherwise. */
+export const wrapperHealthResponseSchema = z.object({
+  healthy: z.boolean(),
+  /** False when no worker reports a Wrapper v2 session: lossless is not in use. */
+  configured: z.boolean(),
+  state: wrapperSessionStateSchema.optional(),
+  checked_at: z.string().optional(),
+  reason: z.enum(["wrapper-signed-out", "wrapper-unreachable", "status-unavailable"]).optional(),
 });
 
 /** `GET /api/update-check`: latest GitHub release against the running version. */
@@ -98,6 +128,9 @@ export type VersionResponse = z.infer<typeof versionResponseSchema>;
 export type ServiceStatus = z.infer<typeof serviceStatusSchema>;
 export type ServiceHealth = z.infer<typeof serviceHealthSchema>;
 export type StatusResponse = z.infer<typeof statusResponseSchema>;
+export type WrapperSessionState = z.infer<typeof wrapperSessionStateSchema>;
+export type WrapperSession = z.infer<typeof wrapperSessionSchema>;
+export type WrapperHealthResponse = z.infer<typeof wrapperHealthResponseSchema>;
 export type UpdateCheckResponse = z.infer<typeof updateCheckResponseSchema>;
 export type StorageSourceRow = z.infer<typeof storageSourceRowSchema>;
 export type StorageCodecRow = z.infer<typeof storageCodecRowSchema>;
@@ -108,6 +141,8 @@ export const systemJsonSchemas = {
   VersionResponse: z.toJSONSchema(versionResponseSchema),
   ServiceHealth: z.toJSONSchema(serviceHealthSchema),
   StatusResponse: z.toJSONSchema(statusResponseSchema),
+  WrapperSession: z.toJSONSchema(wrapperSessionSchema),
+  WrapperHealthResponse: z.toJSONSchema(wrapperHealthResponseSchema),
   UpdateCheckResponse: z.toJSONSchema(updateCheckResponseSchema),
   StorageResponse: z.toJSONSchema(storageResponseSchema),
 };

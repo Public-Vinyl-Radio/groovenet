@@ -304,3 +304,60 @@ def test_owner_login_never_falls_back_to_echoed_input(stub, monkeypatch, capsys)
         wrapper_cli.login(stub.url)
     assert ("POST", "/session/login") not in stub.paths
     assert "synthetic-private-terminal-detail" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "state,expected",
+    [("authenticated", "signed_in"), ("logged_out", "signed_out"), ("pending", "signed_out")],
+)
+def test_session_state_reports_signed_in_or_out(stub, state, expected):
+    stub.state = state
+    assert wrapper.session_state(stub.url) == expected
+
+
+def test_session_state_restores_before_calling_it_signed_out(stub):
+    stub.state = "logged_out"
+    stub.restore = True
+    assert wrapper.session_state(stub.url) == "signed_in"
+
+
+@pytest.mark.parametrize("fault", ["down", "wrong-version", "bad-session"])
+def test_session_state_is_unreachable_when_the_wrapper_cannot_be_used(stub, fault):
+    url = stub.url
+    if fault == "down":
+        url = "http://127.0.0.1:9"
+    elif fault == "wrong-version":
+        stub.info = {**INFO, "version": "9.9.9"}
+    else:
+        stub.malformed_session = True
+    assert wrapper.session_state(url) == "unreachable"
+
+
+def test_startup_probe_publishes_the_session_for_the_app(stub, monkeypatch, fake_redis):
+    monkeypatch.setenv("GAMDL_WRAPPER_URL", stub.url)
+    stub.state = "logged_out"
+    worker_main.probe_wrapper()
+    status = json.loads(fake_redis.get("wrapper:session"))
+    assert status["state"] == "signed_out"
+    assert isinstance(status["checked_at"], int)
+
+
+def test_probe_publishes_nothing_without_a_wrapper(monkeypatch, fake_redis):
+    monkeypatch.delenv("GAMDL_WRAPPER_URL", raising=False)
+    monkeypatch.delenv("COMPOSE_PROFILES", raising=False)
+    worker_main.probe_wrapper()
+    assert fake_redis.get("wrapper:session") is None
+
+
+def test_refresh_rechecks_only_after_the_interval(stub, monkeypatch, fake_redis):
+    monkeypatch.setenv("GAMDL_WRAPPER_URL", stub.url)
+    monkeypatch.setattr(worker_main, "_last_wrapper_check", 0.0)
+    worker_main.refresh_wrapper_status()
+    assert json.loads(fake_redis.get("wrapper:session"))["state"] == "signed_in"
+    stub.state = "logged_out"
+    fake_redis.delete("wrapper:session")
+    worker_main.refresh_wrapper_status()  # just checked: skipped
+    assert fake_redis.get("wrapper:session") is None
+    monkeypatch.setattr(worker_main, "_last_wrapper_check", worker_main.time.monotonic() - 1000)
+    worker_main.refresh_wrapper_status()
+    assert json.loads(fake_redis.get("wrapper:session"))["state"] == "signed_out"

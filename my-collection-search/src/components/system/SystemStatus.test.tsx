@@ -85,3 +85,32 @@ it("reports service and version request failures", async () => {
   expect(await screen.findByText("Version unavailable")).toBeTruthy();
   expect(await screen.findByText("Health unavailable")).toBeTruthy();
 });
+
+it("shows no wrapper row when none is reported", async () => {
+  renderWithProviders(<SystemStatus />);
+  await screen.findByText("1 OF 3 SERVICES UP");
+  expect(screen.queryByLabelText("Wrapper session")).toBeNull();
+});
+it.each([
+  ["signed_in", "signed in", null],
+  ["signed_out", "signed out", "just wrapper-login"],
+  ["unreachable", "unreachable", "wrapper is running"],
+  ["unknown", "not reporting", "stopped reporting"],
+])("shows the %s wrapper session", async (state, label, hint) => {
+  api.fetchStatusInfo.mockResolvedValue({
+    services: [],
+    wrapper: { state, checked_at: "2026-12-05T20:00:00.000Z" },
+  });
+  renderWithProviders(<SystemStatus />);
+  const row = await screen.findByLabelText("Wrapper session");
+  expect(row.textContent).toContain(label);
+  expect(row.textContent).toContain("Last checked");
+  if (hint) expect(row.textContent).toContain(hint);
+  else expect(row.textContent).not.toContain("AAC");
+});
+it("shows a wrapper session that has never been checked without a time", async () => {
+  api.fetchStatusInfo.mockResolvedValue({ services: [], wrapper: { state: "unknown" } });
+  renderWithProviders(<SystemStatus />);
+  const row = await screen.findByLabelText("Wrapper session");
+  expect(row.textContent).not.toContain("Last checked");
+});
