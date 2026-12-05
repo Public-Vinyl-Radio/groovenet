@@ -291,3 +291,10 @@ is closed; #606 owns them (its album half is migrated).
 | PATCH | `/api/albums/{releaseId}/wikipedia` | albumContext | contracts | Owner only; hide or show the album's Wikipedia summary, kept across re-fetches (#1371). |
 | POST | `/api/albums/context/backfill` | albumContext | contracts | Opt-in album matching through the artist's Wikidata discography (#1371). |
 | GET | `/api/albums/context/backfill/{runId}` | albumContext | contracts | Run counters (#1371). |
+| GET | `/api/settings/local-model` | settings | contracts | Whether album text may go to the local model, and why not (#1334). |
+| PUT | `/api/settings/local-model` | settings | contracts | Owner only; off by default (#1334). |
+| GET | `/api/albums/{releaseId}/extracted-facts` | albumExtractedFacts | contracts | Local-model facts with source passages (#1334). |
+| PATCH | `/api/albums/{releaseId}/extracted-facts/{factId}` | albumExtractedFacts | contracts | Owner edit, reset or hide; survives re-extraction (#1334). |
+| GET | `/api/albums/extracted-facts/backfill/estimate` | albumExtractedFacts | contracts | Pending albums and time estimate; calls no model (#1334). |
+| POST | `/api/albums/extracted-facts/backfill` | albumExtractedFacts | contracts | Opt-in local-model extraction (#1334). |
+| GET | `/api/albums/extracted-facts/backfill/{runId}` | albumExtractedFacts | contracts | Run counters (#1334). |

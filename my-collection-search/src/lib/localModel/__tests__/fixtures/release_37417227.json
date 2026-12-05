@@ -1,0 +1,42 @@
+{
+  "release_id": 37417227,
+  "model": "qwen3.5:9b-q4_K_M",
+  "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "system_prompt_sha256": "014c106060ee1e3ff7b8b4c72a99dd88432f9b6118ba2068315f2a5a9da86fd7",
+  "input_hash": "194a41e10cf573b3e5b5bbf1246a94a384e1c3806df3c68bb8d14f7ff044138c",
+  "duration_ms": 19894,
+  "inputs": {
+    "title": "Ruido Tovar",
+    "artist": "Mexican Institute Of Sound, Meridian brothers",
+    "sources": [
+      {
+        "id": "notes",
+        "source": "discogs_notes",
+        "name": null,
+        "url": null,
+        "text": "Mexican Institute of Sound (MIS) and Meridian Brothers join forces on Ruido Tovar, a cross-border collaboration that reimagines the tropical traditions linking Mexico and Colombia. Drawing inspiration from icons like Rigo Tovar and the psychedelic Mexican cumbia era, the project blends danzón, son, cha-cha-cha, and experimental electronics into a vibrant new language. MIS’s genre-bending electronic tropicalism meets Meridian Brothers’ avant-garde eccentricity, resulting in a sound that is both reverent and playfully distorted. Together, Camilo Lara and Eblis Álvarez pay tribute to decades of musical exchange while pushing tropical music into unexpected territory.\n\nReleased May 22, 2026\n\nProduced by Camilo Lara/Eblis Alvarez for Ansonia Records\nEngineered by Marco Carrion\nMixed & Mastered by Eblis Alvarez\nRecorded at Soy Sauce Studios Mexico City\nMixed at Isaac Newton, Bogota\n*Additional Recordings at Beck Studio, Los Angeles,CA\n*Engineered by David Greenbaum\n*Assistant: Andres Lopez\nA&R: Liza Richardson\n\nAdditional Musicians\n\nGrupo Costa Azul:\nMarco Antonio “Pachy” Sanchez ✝ - Drums\nLauro Lopez - Keyboards/Organs\n\nMarco Carrión\nBalú Carrión - Howling 1\nDolores Carrión - Howling 2\n\n**Beck appears courtesy of Iliad Records and Capitol Records**"
+      }
+    ],
+    "known": {
+      "genres": ["Electronic", "Rock", "Latin"],
+      "styles": ["Cha-Cha", "Danzon", "Cumbia"],
+      "year": "2026",
+      "original_year": null,
+      "label": "Ansonia Records, Inc.",
+      "country": "US",
+      "format": "Vinyl",
+      "credits": [
+        {
+          "name": "Beck",
+          "role": "Featuring"
+        },
+        {
+          "name": "Beck",
+          "role": "Featuring"
+        }
+      ],
+      "companies": []
+    }
+  },
+  "content": "{\n  \"facts\": [\n    {\n      \"field\": \"region\",\n      \"value\": \"Mexico City\",\n      \"source\": \"notes\",\n      \"passage\": \"Recorded at Soy Sauce Studios Mexico City\"\n    },\n    {\n      \"field\": \"region\",\n      \"value\": \"Bogota\",\n      \"source\": \"notes\",\n      \"passage\": \"Mixed at Isaac Newton, Bogota\"\n    },\n    {\n      \"field\": \"region\",\n      \"value\": \"Los Angeles,CA\",\n      \"source\": \"notes\",\n      \"passage\": \"*Additional Recordings at Beck Studio, Los Angeles,CA\"\n    },\n    {\n      \"field\": \"instrumentation\",\n      \"value\": \"Drums\",\n      \"source\": \"notes\",\n      \"passage\": \"Marco Antonio \\\"Pachy\\\" Sanchez ✝ - Drums\"\n    },\n    {\n      \"field\": \"instrumentation\",\n      \"value\": \"Keyboards/Organs\",\n      \"source\": \"notes\",\n      \"passage\": \"Lauro Lopez - Keyboards/Organs\"\n    },\n    {\n      \"field\": \"instrumentation\",\n      \"value\": \"Howling 1\",\n      \"source\": \"notes\",\n      \"passage\": \"Balú Carrión - Howling 1\"\n    },\n    {\n      \"field\": \"instrumentation\",\n      \"value\": \"Howling 2\",\n      \"source\": \"notes\",\n      \"passage\": \"Dolores Carrión - Howling 2\"\n    },\n    {\n      \"field\": \"notable\",\n      \"value\": \"A cross-border collaboration between Mexican Institute of Sound and Meridian Brothers.\",\n      \"source\": \"notes\",\n      \"passage\": \"Mexican Institute of Sound (MIS) and Meridian Brothers join forces on Ruido Tovar, a cross-border collaboration that reimagines the tropical traditions linking Mexico and Colombia.\"\n    },\n    {\n      \"field\": \"notable\",\n      \"value\": \"The project blends danzón, son, cha-cha-cha, and experimental electronics.\",\n      \"source\": \"notes\",\n      \"passage\": \"Drawing inspiration from icons like Rigo Tovar and the psychedelic Mexican cumbia era, the project blends danzón, son, cha-cha-cha, and experimental electronics into a vibrant new language.\"\n    },\n    {\n      \"field\": \"notable\",\n      \"value\": \"Beck appears on the album.\",\n      \"source\": \"notes\",\n      \"passage\": \"**Beck appears courtesy of Iliad Records and Capitol Records**\"\n    }\n  ]\n}"
+}

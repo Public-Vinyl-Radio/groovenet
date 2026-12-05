@@ -1622,3 +1622,32 @@ The album half of #1333, behind the same `open_data_settings` switch and through
   (`WikipediaSummary`, shared with the artist page), confident Wikidata/MusicBrainz links and
   each album artist's Bandcamp link from their stored Discogs links (never fetched).
   `just artist-open-data-test` covers both halves.
+
+## Album facts from a local model (#1334)
+
+`scene`, `region`, `vocals`, `instrumentation[]` and `notable[]`, extracted from the text already
+stored for an album. **Models extract; they don't recall:** every value cites a source and a passage,
+and the code decides what is kept.
+
+- **One door out:** `OllamaClient` (`ollamaClient.ts`) calls only `OLLAMA_URL`, after
+  `checkOllamaUrl` (`src/lib/localModel/ollamaHost.ts`) finds every resolved address loopback or
+  private (RFC 1918, CGNAT, 198.18.0.0/15, IPv6 ULA), and follows no redirects. Unset means
+  unavailable. Per-install opt-in in `local_model_settings`, off by default (Settings → Local model,
+  `groovenet local-model`). Never send album text anywhere else, and never on a page view.
+- **Prompt and checks are pure:** `albumFactPrompt.ts` (system prompt, JSON-schema `format`,
+  temperature 0, seed 0, `think: false`, `PROMPT_HASH`, `inputHash`) and `albumFactChecks.ts`. A fact
+  survives only if its passage is found (normalised) in the source it cites, the value's words are in
+  the passage (not for `notable`), it isn't from a pressing/copyright line, an instrument isn't a
+  studio or plant, and it doesn't restate genres, styles, year, label, country, format, companies or
+  credits. Malformed JSON is a stored failure; empty input makes no call. Bump `PROMPT_VERSION` or
+  `CHECKS_VERSION` when either changes: stored results then re-extract. Tests use the recorded replies
+  in `src/lib/localModel/__tests__/fixtures/`.
+- **Storage** (`albumExtractedFactsRepository`): `album_fact_extractions` per Discogs **release**
+  (release notes differ between pressings, and a fact cites its passage), recording model, digest,
+  prompt hash, options and input hash; a rerun with the same ones is a no-op. `album_extracted_facts`
+  rows carry `status` `extracted | edited | hidden`; owner edits and hides survive re-extraction
+  (matched by `value_key`). Owner only (`PATCH /api/albums/{id}/extracted-facts/{factId}`).
+- **Backfill only** (`albumFactsBackfillService`, `groovenet albums extract-facts`): its own Redis
+  lease, scoped, capped, resumable; `GET …/backfill/estimate` gives the pending count and a time from
+  the median of the last 50 extractions. `AlbumExtractedFacts` on the album page shows each value with
+  its passage on hover or tap. `just album-extracted-facts-test`; spot check in `evaluations/1334/`.

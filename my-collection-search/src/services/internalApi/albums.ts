@@ -15,7 +15,13 @@ import {
 import type { CreateAlbumRequest, UpdateAlbumWithTracksParams } from "@/types/albumMetadata";
 import type { Album, Track } from "@/types/track";
 import { http } from "@/services/http";
-import type { AlbumAbout, AlbumContext, AlbumYourCopy } from "@groovenet/contracts";
+import type {
+  AlbumAbout,
+  AlbumContext,
+  AlbumExtractedFacts,
+  AlbumYourCopy,
+  ExtractedFactUpdate,
+} from "@groovenet/contracts";
 
 export type AlbumDiscogsRawResponse = z.infer<typeof albumDiscogsRawResponseSchema>;
 export type AlbumPlayableStructureResponse = z.infer<typeof albumPlayableStructureResponseSchema>;
@@ -166,6 +172,34 @@ export async function updateAlbumWikipedia(
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ hidden }),
+    },
+  );
+}
+
+/** Facts a local model extracted from the album's text, each with its passage (#1334). */
+export async function getAlbumExtractedFacts(
+  releaseId: string,
+  friendId: number,
+): Promise<AlbumExtractedFacts> {
+  return await http<AlbumExtractedFacts>(
+    `/api/albums/${encodeURIComponent(releaseId)}/extracted-facts?friend_id=${friendId}`,
+    { method: "GET" },
+  );
+}
+
+/** Edit, reset (`value: null`) or hide one extracted fact for every library (owner only). */
+export async function updateAlbumExtractedFact(
+  releaseId: string,
+  friendId: number,
+  factId: number,
+  change: ExtractedFactUpdate,
+): Promise<AlbumExtractedFacts> {
+  return await http<AlbumExtractedFacts>(
+    `/api/albums/${encodeURIComponent(releaseId)}/extracted-facts/${factId}?friend_id=${friendId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(change),
     },
   );
 }

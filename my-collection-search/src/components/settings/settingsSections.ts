@@ -12,6 +12,7 @@ export const settingsSectionIds = [
   "ai-metadata",
   "integrations",
   "open-data",
+  "local-model",
   "about",
 ] as const;
 
@@ -44,6 +45,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { id: "ai-metadata", label: "AI metadata" },
       { id: "integrations", label: "Integrations" },
       { id: "open-data", label: "Open data" },
+      { id: "local-model", label: "Local model" },
     ],
   },
   { label: "About", sections: [{ id: "about", label: "About GrooveNet" }] },

@@ -94,6 +94,11 @@ context-backfill` then finds their albums in each artist's Wikidata discography
 by Discogs master or exact title (#1371), stored once per master. All outside
 requests go through `OpenDataHttp`; nothing runs on a page view.
 
+**Local-model facts** — opt-in per install (#1334). `groovenet albums
+extract-facts` sends each album's stored text only to the Ollama at
+`OLLAMA_URL` (loopback or private addresses) and keeps facts whose cited
+passage is found in code; results are per Discogs release, owner edits survive.
+
 **Set derivation** — the offline sibling of play tracking, for a whole recorded
 set (#282). A job on `fingerprint_set_queue` names a file on the
 `set_recordings` volume; `fingerprint-set-worker`, a second process of the same
@@ -213,7 +218,7 @@ is failing.
   `just spin-sessions-test`, `just play-detections-test`,
   `just record-care-test`, `just embedding-versions-test`, `just artist-open-data-test`, `just backfill-test`,
   `just ranking-profiles-test`, `just discogs-imports-test`, `just track-ratings-test`, `just playlist-owners-test`,
-  `just album-facts-test`, `just album-years-test`). Use them when bumping
+  `just album-facts-test`, `just album-years-test`, `just album-extracted-facts-test`). Use them when bumping
   dependencies, and when the SQL is something a mocked driver would accept but a
   real one would not.
 - **New env vars** go in the repo-root `.env.example`, which is the file

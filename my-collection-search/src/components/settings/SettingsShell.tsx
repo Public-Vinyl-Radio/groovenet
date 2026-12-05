@@ -14,6 +14,7 @@ import AppearanceSettingsSection from "./AppearanceSettingsSection";
 import AppleMusicSettingsSection, { APPLE_MUSIC_INTRO } from "./AppleMusicSettingsSection";
 import IntegrationsSettingsSection, { INTEGRATIONS_INTRO } from "./IntegrationsSettingsSection";
 import OpenDataSettingsSection, { OPEN_DATA_INTRO } from "./OpenDataSettingsSection";
+import LocalModelSettingsSection, { LOCAL_MODEL_INTRO } from "./LocalModelSettingsSection";
 import LibrariesSettingsSection, {
   AddLibraryButton,
   AddLibraryHeaderButton,
@@ -40,6 +41,7 @@ const SECTION_CONTENT: Record<SettingsSectionId, () => React.ReactNode> = {
   "ai-metadata": () => <AiPromptSettingsSection />,
   integrations: () => <IntegrationsSettingsSection />,
   "open-data": () => <OpenDataSettingsSection />,
+  "local-model": () => <LocalModelSettingsSection />,
   about: () => <AboutSection />,
 };
 
@@ -65,6 +67,7 @@ const SECTION_FRAMES: Partial<Record<SettingsSectionId, SectionFrame>> = {
   "ai-metadata": { intro: AI_METADATA_INTRO },
   integrations: { intro: INTEGRATIONS_INTRO },
   "open-data": { intro: OPEN_DATA_INTRO },
+  "local-model": { intro: LOCAL_MODEL_INTRO },
 };
 
 function SettingsIndexList() {

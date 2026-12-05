@@ -69,6 +69,12 @@ services:
       RATE_LIMIT_DISABLED: ${RATE_LIMIT_DISABLED:-false}
       B2_ACCOUNT_ID: ${B2_ACCOUNT_ID:-}
       B2_ACCOUNT_KEY: ${B2_ACCOUNT_KEY:-}
+      # Local-model fact extraction (#1334): unset = unavailable. Loopback or
+      # private addresses only; the host's Ollama is host.docker.internal.
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+    # Docker Desktop provides this name; on Linux it maps to the host's bridge address.
+    extra_hosts: ["host.docker.internal:host-gateway"]
 
     depends_on:
       db:

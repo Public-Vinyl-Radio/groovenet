@@ -8,6 +8,7 @@ import { collectOption, intOption } from "../options.js";
 import { readlineAsk, type Ask } from "./setsReview.js";
 import { runAlbumAbout, runAlbumAboutBackfill } from "./albumsAbout.js";
 import { addAlbumContextCommands } from "./albumsContext.js";
+import { addAlbumFactsCommands } from "./albumsFacts.js";
 
 function makeClient(): GroovenetClient {
   const cfg = loadConfig();
@@ -261,6 +262,7 @@ export function addAlbumsCommands(program: Command): void {
     );
 
   addAlbumContextCommands(albums);
+  addAlbumFactsCommands(albums);
 
   albums
     .command("update <release-id>")
