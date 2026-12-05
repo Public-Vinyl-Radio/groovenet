@@ -7,7 +7,7 @@ import { ArtistFilterSection, type ArtistFilterControls } from "@/components/Art
 import { optionStates } from "@/components/MissingFilter";
 import { buttonLabel } from "@/app/houseStyle";
 import RetroDialog from "@/components/ui/RetroDialog";
-import { ALBUM_SORT_OPTIONS, albumSortOption } from "@/components/AlbumSortMenu";
+import { albumSortOption, albumSortOptions } from "@/components/AlbumSortMenu";
 import {
   ChipToggle,
   FiltersFooter,
@@ -152,10 +152,15 @@ export function AlbumFilterSections({
  * renders it, because desktop keeps SORT in the search row. The page's one sort
  * state feeds both.
  */
-export type AlbumSortControl = { value: string; onChange: (sort: string) => void };
+export type AlbumSortControl = {
+  value: string;
+  onChange: (sort: string) => void;
+  /** Offer the price sorts (#1396). */
+  withPrice?: boolean;
+};
 
 /** "Sort by": one 44px dropdown (the phone's native picker) in place of seven rows. */
-export function AlbumSortSection({ value, onChange }: AlbumSortControl) {
+export function AlbumSortSection({ value, onChange, withPrice = false }: AlbumSortControl) {
   return (
     <Section label="Sort by" first>
       <NativeSelect.Root size="md">
@@ -168,7 +173,7 @@ export function AlbumSortSection({ value, onChange }: AlbumSortControl) {
           {...buttonLabel}
           fontSize="16px"
         >
-          {ALBUM_SORT_OPTIONS.map((opt) => (
+          {albumSortOptions(withPrice).map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>

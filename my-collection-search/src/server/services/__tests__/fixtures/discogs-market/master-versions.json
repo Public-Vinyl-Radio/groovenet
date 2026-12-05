@@ -1,0 +1,54 @@
+{
+  "pagination": {
+    "page": 1,
+    "pages": 19,
+    "per_page": 3,
+    "items": 57
+  },
+  "versions": [
+    {
+      "id": 35207593,
+      "label": "BMG",
+      "country": "UK",
+      "major_formats": ["Vinyl"],
+      "format": "12\", 33 \u2153 RPM, Single, Limited Edition, Numbered, Picture Disc, Stereo",
+      "released": "2025",
+      "title": "Never Gonna Give You Up",
+      "catno": "964176271",
+      "status": "Accepted"
+    },
+    {
+      "id": 19966054,
+      "label": "BMG",
+      "country": "UK",
+      "major_formats": ["Vinyl"],
+      "format": "7\", 45 RPM, Single, Limited Edition, Numbered",
+      "released": "2021",
+      "title": "Never Gonna Give You Up",
+      "catno": "BMGCAT543SV",
+      "status": "Accepted"
+    },
+    {
+      "id": 11177727,
+      "label": "RCA",
+      "country": "Costa Rica",
+      "major_formats": ["Vinyl"],
+      "format": "7\", Single",
+      "released": "1988",
+      "title": "Never Gonna Give You Up",
+      "catno": "7055101",
+      "status": "Accepted"
+    },
+    {
+      "id": 1,
+      "label": "Example",
+      "country": "US",
+      "major_formats": ["CD"],
+      "format": "CD, Album",
+      "released": "1987",
+      "title": "x",
+      "catno": "X-1",
+      "status": "Accepted"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "num_for_sale": 118,
+  "lowest_price": {
+    "value": 0.65,
+    "currency": "USD"
+  },
+  "blocked_from_sale": false
+}

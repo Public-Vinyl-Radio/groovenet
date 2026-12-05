@@ -140,6 +140,115 @@ export async function getMasterYear(
   }
 }
 
+/** An amount as the marketplace returns it. */
+export type DiscogsMarketPrice = { value: number; currency: string };
+
+/** `GET /marketplace/stats/{id}`: how many copies are for sale and the lowest asking price. */
+export type DiscogsMarketStats = {
+  numForSale: number;
+  /** Null when nothing is for sale. It ignores condition and shipping. */
+  lowestPrice: DiscogsMarketPrice | null;
+};
+
+/** One entry of `GET /masters/{id}/versions`; every field but `id` can be missing. */
+export type DiscogsMasterVersion = {
+  id: number;
+  title?: string;
+  format?: string;
+  major_formats?: string[];
+  label?: string;
+  country?: string;
+  /** A year, as Discogs spells it ("1989"), or a full date. */
+  released?: string;
+};
+
+export type DiscogsMasterVersionsPage = {
+  versions: DiscogsMasterVersion[];
+  pagination?: { page: number; pages: number; items?: number };
+};
+
+/** Price suggestions by condition name ("Very Good Plus (VG+)"). */
+export type DiscogsPriceSuggestions = Record<string, DiscogsMarketPrice>;
+
+const asPrice = (raw: unknown): DiscogsMarketPrice | null => {
+  const { value, currency } = (raw ?? {}) as { value?: unknown; currency?: unknown };
+  const amount = Number(value);
+  if (value == null || !Number.isFinite(amount) || amount < 0) return null;
+  return { value: amount, currency: typeof currency === "string" ? currency : "" };
+};
+
+/**
+ * A release's marketplace stats (#1396). The marketplace needs the token: a 401
+ * (or any other failure) throws. A 404 is a release that is gone, so `null`.
+ * 429s retry like release fetches.
+ */
+export async function getMarketplaceStats(
+  releaseId: string,
+  { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {},
+): Promise<DiscogsMarketStats | null> {
+  try {
+    const stats = await getWithRetry<{ num_for_sale?: unknown; lowest_price?: unknown }>(
+      `https://api.discogs.com/marketplace/stats/${encodeURIComponent(releaseId)}`,
+      sleep,
+    );
+    const count = Number(stats?.num_for_sale);
+    return {
+      numForSale: Number.isInteger(count) && count > 0 ? count : 0,
+      lowestPrice: asPrice(stats?.lowest_price),
+    };
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return null;
+    throw error;
+  }
+}
+
+/**
+ * Suggested prices by condition. They exist only when the token's account has
+ * seller settings, so any failure but a rate limit is "no suggestion", not an
+ * error. A 429 that outlasts the retries still throws: the caller stops the run.
+ */
+export async function getPriceSuggestions(
+  releaseId: string,
+  { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {},
+): Promise<DiscogsPriceSuggestions | null> {
+  try {
+    const raw = await getWithRetry<Record<string, unknown>>(
+      `https://api.discogs.com/marketplace/price_suggestions/${encodeURIComponent(releaseId)}`,
+      sleep,
+    );
+    const suggestions: DiscogsPriceSuggestions = {};
+    for (const [condition, price] of Object.entries(raw ?? {})) {
+      const parsed = asPrice(price);
+      if (parsed) suggestions[condition] = parsed;
+    }
+    return Object.keys(suggestions).length > 0 ? suggestions : null;
+  } catch (error) {
+    if ((error as { status?: number }).status === 429) throw error;
+    return null;
+  }
+}
+
+/**
+ * A master's vinyl pressings, newest first, one page (#1396): the 100 most
+ * recent are plenty for "the wanted release plus the 10 most recent". `null`
+ * for a master that no longer exists.
+ */
+export async function getMasterVersions(
+  masterId: string | number,
+  { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {},
+): Promise<DiscogsMasterVersion[] | null> {
+  try {
+    const page = await getWithRetry<DiscogsMasterVersionsPage>(
+      `https://api.discogs.com/masters/${encodeURIComponent(String(masterId))}/versions?format=Vinyl&sort=released&sort_order=desc&per_page=100`,
+      sleep,
+    );
+    return Array.isArray(page?.versions) ? page.versions : [];
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return null;
+    throw error;
+  }
+}
+
 export type DiscogsUserLookup = { found: true; releaseCount: number } | { found: false };
 
 /**

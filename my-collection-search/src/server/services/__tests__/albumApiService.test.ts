@@ -6,7 +6,10 @@ const albumRepository = vi.hoisted(() => ({
   getFirstAudioCoverByAlbumRefs: vi.fn(),
 }));
 
+const getMarketSummaries = vi.hoisted(() => vi.fn());
+
 vi.mock("@/lib/serverDb", () => ({ dbQuery }));
+vi.mock("@/server/services/albumMarketService", () => ({ getMarketSummaries }));
 vi.mock("@/server/repositories/albumRepository", () => ({ albumRepository }));
 
 import { AlbumApiService } from "../albumApiService";
@@ -16,6 +19,54 @@ describe("AlbumApiService.searchAlbums", () => {
     vi.resetAllMocks();
     albumRepository.getFriendUsernamesByIds.mockResolvedValue(new Map());
     albumRepository.getFirstAudioCoverByAlbumRefs.mockResolvedValue(new Map());
+    getMarketSummaries.mockResolvedValue(new Map());
+  });
+
+  it.each([
+    ["lowest_price:asc", "ASC NULLS LAST", "this_lowest_price"],
+    ["num_for_sale:desc", "DESC NULLS LAST", "this_num_for_sale"],
+  ])(
+    "sorts %s by the wanted pressing's Discogs numbers, only where the library tracks them (#1396)",
+    async (sort, direction, column) => {
+      dbQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: "0" }] });
+      await new AlbumApiService().searchAlbums({ q: "", limit: 20, offset: 0, sort });
+      const [sql] = dbQuery.mock.calls[0];
+      expect(sql).toContain(`SELECT m.${column} FROM album_market m`);
+      expect(sql).toContain("ls.track_market");
+      expect(sql).toContain("a.ownership = 'wanted'");
+      expect(sql).toContain(`) ${direction}, release_id ASC, friend_id ASC`);
+    },
+  );
+
+  it("puts the market summary on wanted hits that have one (#1396)", async () => {
+    const market = {
+      num_for_sale: 3,
+      lowest_price: 12.5,
+      currency: "USD",
+      repress_available: false,
+      deal: true,
+      checked_at: "2026-12-01T10:00:00.000Z",
+    };
+    getMarketSummaries.mockResolvedValue(new Map([["1:7", market]]));
+    dbQuery
+      .mockResolvedValueOnce({
+        rows: [
+          { release_id: "1", friend_id: 7, ownership: "wanted" },
+          { release_id: "2", friend_id: 7, ownership: "wanted" },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [{ total: "2" }] });
+    const result = await new AlbumApiService().searchAlbums({
+      q: "",
+      limit: 20,
+      offset: 0,
+      sort: "lowest_price:asc",
+    });
+    expect(result.hits[0]).toMatchObject({ release_id: "1", market });
+    expect(result.hits[1]).not.toHaveProperty("market");
+    expect(
+      getMarketSummaries.mock.calls[0][0].map((h: { release_id: string }) => h.release_id),
+    ).toEqual(["1", "2"]);
   });
 
   it("limits albums missing a shelf code to owned releases", async () => {

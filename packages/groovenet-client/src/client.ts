@@ -1,5 +1,7 @@
 import type {
   AlbumExtractedFacts,
+  AlbumMarket,
+  AlbumMarketRefreshResponse,
   AlbumFactsBackfillEstimate,
   AlbumFactsBackfillRequest,
   AlbumFactsBackfillRun,
@@ -483,6 +485,33 @@ export class GroovenetClient {
     return this.request<AlbumAbout>(
       "GET",
       `/albums/${encodeURIComponent(releaseId)}/about`,
+      undefined,
+      { friend_id: friendId },
+    );
+  }
+
+  /**
+   * "Where to buy" (#1396): the last stored Discogs marketplace refresh for a
+   * wanted album. Never calls Discogs; `enabled: false` when the library does
+   * not track prices.
+   */
+  async getAlbumMarket(releaseId: string, friendId: number): Promise<AlbumMarket> {
+    return this.request<AlbumMarket>(
+      "GET",
+      `/albums/${encodeURIComponent(releaseId)}/market`,
+      undefined,
+      { friend_id: friendId },
+    );
+  }
+
+  /** Refresh a wanted album's prices now (202; runs in the background). */
+  async refreshAlbumMarket(
+    releaseId: string,
+    friendId: number,
+  ): Promise<AlbumMarketRefreshResponse> {
+    return this.request<AlbumMarketRefreshResponse>(
+      "POST",
+      `/albums/${encodeURIComponent(releaseId)}/market`,
       undefined,
       { friend_id: friendId },
     );

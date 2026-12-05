@@ -52,6 +52,15 @@ describe("AlbumFiltersModal sort (#1119)", () => {
     expect(onChange).toHaveBeenCalledWith("title:asc");
   });
 
+  it("adds the price sorts for wanted albums (#1396)", async () => {
+    const onChange = vi.fn();
+    const { user } = setup({ sort: { value: "created_at:desc", onChange, withPrice: true } });
+    const select = (await screen.findByRole("combobox", { name: "Sort by" })) as HTMLSelectElement;
+    expect(within(select).getAllByRole("option")).toHaveLength(9);
+    await user.selectOptions(select, "Most for sale");
+    expect(onChange).toHaveBeenCalledWith("num_for_sale:desc");
+  });
+
   it("leaves the sort alone when Reset clears the filters", async () => {
     const onChange = vi.fn();
     const { user, onReset } = setup({ activeCount: 2, sort: { value: "title:asc", onChange } });

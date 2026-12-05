@@ -18,6 +18,7 @@ import AboutThisRecord from "@/components/album-detail/AboutThisRecord";
 import AboutTheAlbum from "@/components/album-detail/AboutTheAlbum";
 import AlbumExtractedFacts from "@/components/album-detail/AlbumExtractedFacts";
 import YourCopy from "@/components/album-detail/YourCopy";
+import WhereToBuy from "@/components/album-detail/WhereToBuy";
 import { useAlbumYourCopyQuery } from "@/hooks/useAlbumYourCopyQuery";
 import AlbumSpinPanel from "@/components/spins/AlbumSpinPanel";
 import SpinFormDialog from "@/components/spins/SpinFormDialog";
@@ -232,6 +233,15 @@ function AlbumDetailContent() {
       {/* Open-data context (#1371); renders nothing until the album has some. */}
       <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
         <AboutTheAlbum releaseId={releaseId} friendId={friendId} />
+      </Box>
+
+      {/* Discogs prices for a wanted album (#1396); nothing for any other ownership. */}
+      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+        <WhereToBuy
+          releaseId={releaseId}
+          friendId={friendId}
+          wanted={album.ownership === "wanted"}
+        />
       </Box>
 
       {/* Local-model facts (#1334), each citing its passage; nothing until extracted. */}

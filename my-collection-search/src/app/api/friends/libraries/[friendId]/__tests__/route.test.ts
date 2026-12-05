@@ -22,11 +22,19 @@ describe("PATCH /api/friends/libraries/{friendId} (#1384)", () => {
   beforeEach(() => vi.resetAllMocks());
 
   it("turns the wantlist import on and returns the settings", async () => {
-    update.mockResolvedValue({ friend_id: 4, import_wantlist: true });
+    update.mockResolvedValue({ friend_id: 4, import_wantlist: true, track_market: false });
     const res = await call("4", JSON.stringify({ import_wantlist: true }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ friend_id: 4, import_wantlist: true });
+    expect(await res.json()).toEqual({ friend_id: 4, import_wantlist: true, track_market: false });
     expect(update).toHaveBeenCalledWith(4, { import_wantlist: true });
+  });
+
+  it("turns Discogs price tracking on (#1396)", async () => {
+    update.mockResolvedValue({ friend_id: 4, import_wantlist: false, track_market: true });
+    const res = await call("4", JSON.stringify({ track_market: true }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ friend_id: 4, import_wantlist: false, track_market: true });
+    expect(update).toHaveBeenCalledWith(4, { track_market: true });
   });
 
   it.each([

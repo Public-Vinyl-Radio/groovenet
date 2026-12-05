@@ -49,6 +49,7 @@ import { albumExtractedFactsContracts } from "./albumExtractedFacts";
 import { albumAboutContracts } from "./albumAbout";
 import { enrichmentContracts } from "./enrichment";
 import { albumYourCopyContracts } from "./albumYourCopy";
+import { albumMarketContracts } from "./albumMarket";
 import {
   artistReconcileRequestSchema,
   artistReconcileResponseSchema,
@@ -4100,6 +4101,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
   ...albumAboutContracts,
   ...enrichmentContracts,
   ...albumYourCopyContracts,
+  ...albumMarketContracts,
   ...artistAboutContracts,
   ...openDataContracts,
   ...albumExtractedFactsContracts,
@@ -6128,7 +6130,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
           required: false,
           schema: { type: "string", default: "created_at:desc" },
           description:
-            "created_at:desc, date_added:desc, date_added:asc, year:desc, year:asc, title:asc or album_rating:desc. The year sorts use the original year (the Discogs master's, or one set by hand), else the pressing year; albums with neither come last.",
+            "created_at:desc, date_added:desc, date_added:asc, year:desc, year:asc, title:asc, album_rating:desc, lowest_price:asc or num_for_sale:desc. The price sorts apply to wanted albums in a library that tracks Discogs prices (#1396); albums with no data come last. The year sorts use the original year (the Discogs master's, or one set by hand), else the pressing year; albums with neither come last.",
         },
         { name: "friend_id", in: "query", required: false, schema: { type: "integer" } },
         {

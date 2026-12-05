@@ -62,6 +62,7 @@ describe("friend and library settings contracts", () => {
           release_count: 4,
           last_synced_at: null,
           import_wantlist: false,
+          track_market: false,
         },
       ],
     };
@@ -80,9 +81,15 @@ describe("friend and library settings contracts", () => {
   });
 
   it("validates per-library settings and rejects an empty update", () => {
-    expect(librarySettingsSchema.parse({ friend_id: 3, import_wantlist: true })).toEqual({
+    expect(
+      librarySettingsSchema.parse({ friend_id: 3, import_wantlist: true, track_market: false }),
+    ).toEqual({
       friend_id: 3,
       import_wantlist: true,
+      track_market: false,
+    });
+    expect(librarySettingsUpdateSchema.parse({ track_market: true })).toEqual({
+      track_market: true,
     });
     expect(librarySettingsUpdateSchema.parse({ import_wantlist: false })).toEqual({
       import_wantlist: false,

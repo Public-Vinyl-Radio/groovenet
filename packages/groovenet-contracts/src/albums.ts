@@ -4,6 +4,7 @@ import {
   artistFilterQueryShape,
   artistFilterResponseShape,
 } from "./artistCredits.js";
+import { albumMarketSummarySchema } from "./albumMarket.js";
 import { albumOwnershipSchema } from "./ownership.js";
 import { genreFilterRefSchema, trackSchema } from "./tracks.js";
 
@@ -68,6 +69,8 @@ const albumShape = z.object({
   wanted_at: z.string().nullable().optional(),
   /** When it left the wantlist without being bought. */
   passed_at: z.string().nullable().optional(),
+  /** Marketplace badges for a wanted album in a library that tracks prices (#1396). */
+  market: albumMarketSummarySchema.nullable().optional(),
   /** `numeric(10,2)`: the driver returns it as a decimal string such as "19.99". */
   purchase_price: z.union([z.number(), z.string()]).nullable().optional(),
   condition: z.string().nullable().optional(),

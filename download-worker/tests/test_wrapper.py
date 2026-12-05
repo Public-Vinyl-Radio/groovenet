@@ -351,7 +351,7 @@ def test_probe_publishes_nothing_without_a_wrapper(monkeypatch, fake_redis):
 
 def test_refresh_rechecks_only_after_the_interval(stub, monkeypatch, fake_redis):
     monkeypatch.setenv("GAMDL_WRAPPER_URL", stub.url)
-    monkeypatch.setattr(worker_main, "_last_wrapper_check", 0.0)
+    monkeypatch.setattr(worker_main, "_last_wrapper_check", float("-inf"))
     worker_main.refresh_wrapper_status()
     assert json.loads(fake_redis.get("wrapper:session"))["state"] == "signed_in"
     stub.state = "logged_out"
