@@ -178,7 +178,7 @@ function LinkSelect({
                     <LinkCandidateDetails
                       candidate={toCandidate(selected)}
                       trackSeconds={trackSeconds}
-                      titleLines={1}
+                      compact
                       coverOptional
                     />
                   ) : (

@@ -67,4 +67,17 @@ describe("LinkCandidateDetails", () => {
     );
     expect(screen.getByRole("img", { name: "T" })).toBeTruthy();
   });
+
+  it("is a two-line card when compact, naming the track's length only when it differs", () => {
+    const { rerender } = renderWithProviders(
+      <LinkCandidateDetails candidate={{ title: "T", duration: 200 }} trackSeconds={200} compact />,
+    );
+    expect(screen.getByText("3:20")).toBeTruthy();
+    rerender(
+      <LinkCandidateDetails candidate={{ title: "T", duration: 400 }} trackSeconds={200} compact />,
+    );
+    expect(screen.getByText("6:40 (track 3:20)")).toBeTruthy();
+    rerender(<LinkCandidateDetails candidate={{ title: "T", duration: 400 }} compact />);
+    expect(screen.getByText("6:40")).toBeTruthy();
+  });
 });

@@ -28,7 +28,7 @@ export default function LinkCandidateDetails({
   showLink = false,
   provider = "YouTube",
   coverOptional = false,
-  titleLines = 2,
+  compact = false,
 }: {
   candidate: LinkCandidate;
   /** The track's own length, for the mismatch flag. */
@@ -39,8 +39,11 @@ export default function LinkCandidateDetails({
   provider?: string;
   /** Leaves out the cover's placeholder when there is no image, to keep a row compact. */
   coverOptional?: boolean;
-  /** How many lines of the title show before an ellipsis. */
-  titleLines?: 1 | 2;
+  /**
+   * A fixed two-line card for a picker's trigger: one-line title, one nowrap
+   * line of details, so every picker is the same height.
+   */
+  compact?: boolean;
 }) {
   const meta = [candidate.channel, candidate.album].filter(Boolean).join(" · ");
   const mismatch = durationMismatch(candidate.duration, trackSeconds);
@@ -50,19 +53,32 @@ export default function LinkCandidateDetails({
         <Cover src={candidate.thumbnail} alt={candidate.title} size="40px" />
       )}
       <Box flex={1} minW={0}>
-        <Text fontSize="sm" fontWeight="medium" lineClamp={titleLines} title={candidate.title}>
+        <Text fontSize="sm" fontWeight="medium" lineClamp={compact ? 1 : 2} title={candidate.title}>
           {candidate.title}
         </Text>
-        <Flex align="center" gap={2} wrap="wrap">
+        <Flex
+          align="center"
+          gap={2}
+          wrap={compact ? "nowrap" : "wrap"}
+          minH={compact ? "1.25rem" : undefined}
+        >
           {meta && (
-            <Text fontSize="xs" color="fg.muted" lineClamp={1}>
+            <Text
+              fontSize="xs"
+              color="fg.muted"
+              lineClamp={1}
+              flex={compact ? 1 : undefined}
+              minW={0}
+            >
               {meta}
             </Text>
           )}
           {candidate.duration ? (
-            <Text fontSize="xs" color="fg.muted">
+            <Text fontSize="xs" color="fg.muted" whiteSpace="nowrap" flexShrink={0}>
               {formatSeconds(candidate.duration)}
-              {trackSeconds ? ` (track ${formatSeconds(trackSeconds)})` : ""}
+              {trackSeconds && (!compact || mismatch)
+                ? ` (track ${formatSeconds(trackSeconds)})`
+                : ""}
             </Text>
           ) : null}
           {mismatch && (

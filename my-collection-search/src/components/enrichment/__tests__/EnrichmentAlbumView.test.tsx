@@ -535,7 +535,8 @@ describe("EnrichmentAlbumView (#1390)", () => {
     await review(user, "a1");
     const details = await within(row("a1")).findByLabelText("Apple Music");
     expect(within(details).getByText("Artist · The LP")).toBeTruthy();
-    expect(within(details).getByText("3:20 (track 3:20)")).toBeTruthy();
+    // The picker shows only the length; the track's own appears when it differs.
+    expect(within(details).getByText("3:20")).toBeTruthy();
     expect(
       within(row("a1")).getByRole("link", { name: "Open First on Apple Music" }),
     ).toHaveProperty("href", "https://am/s1");
