@@ -23,6 +23,7 @@ import {
   CLEANING_METHOD_OPTIONS,
   SLEEVE_OPTIONS,
 } from "@/components/records/recordCareFormat";
+import type { RecordActionPrecision } from "@groovenet/contracts";
 import type { CleaningMethod, SleeveType } from "@/lib/recordCare";
 import type { RecordCareSessionCreate } from "@/services/internalApi/recordCare";
 import {
@@ -51,6 +52,11 @@ type Props = {
   count: number;
   /** The summary's `needs_sleeve_type`, the sleeve a change starts on. */
   defaultSleeve: SleeveType;
+  /**
+   * "done" is the Already done form (#1010): cleaned and/or sleeved, with the
+   * date an estimate (month or year) or exact, and no method.
+   */
+  mode?: "log" | "done";
   /** Saves the body; a rejection is shown inline and keeps the dialog open. */
   onSave: (body: Omit<RecordCareSessionCreate, "friend_id">) => Promise<void>;
 };
@@ -115,10 +121,16 @@ export default function LogCareDialog({
   records,
   count,
   defaultSleeve,
+  mode = "log",
   onSave,
 }: Props) {
+  const done = mode === "done";
+  const startPrecision = done ? "month" : "exact";
+  const careOptions = done
+    ? ACTION_OPTIONS.filter((option) => option.value === "cleaned" || option.value === "sleeved")
+    : ACTION_OPTIONS;
   const [form, setForm] = React.useState<LogCareFormState>(() =>
-    initialLogCareState(defaultSleeve),
+    initialLogCareState(defaultSleeve, new Date(), startPrecision),
   );
   const [errors, setErrors] = React.useState<LogCareErrors>({});
   const [apiError, setApiError] = React.useState<string | null>(null);
@@ -128,7 +140,7 @@ export default function LogCareDialog({
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setForm(initialLogCareState(defaultSleeve));
+      setForm(initialLogCareState(defaultSleeve, new Date(), startPrecision));
       setErrors({});
       setApiError(null);
     }
@@ -146,7 +158,10 @@ export default function LogCareDialog({
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     const body = buildLogCareBody(form, target);
-    const invalid = logCareBodyError(body);
+    // Already done may name no copies (stack slots go by id): check it as if it named one.
+    const invalid = logCareBodyError(
+      done && !body.copies?.length ? { ...body, copies: [{ copy_id: 0 }] } : body,
+    );
     if (invalid) {
       setApiError(invalid);
       return;
@@ -187,7 +202,7 @@ export default function LogCareDialog({
     <RetroDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`LOG CARE · ${logCareTitle(stackNo, count)}`}
+      title={`${done ? "ALREADY DONE" : "LOG CARE"} · ${logCareTitle(stackNo, count)}`}
       maxW="560px"
       dismissible={!saving}
       footer={footer}
@@ -216,16 +231,19 @@ export default function LogCareDialog({
             CARE
           </Box>
           <Grid
-            templateColumns={{ base: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" }}
+            templateColumns={{
+              base: "repeat(2, minmax(0, 1fr))",
+              md: `repeat(${careOptions.length}, minmax(0, 1fr))`,
+            }}
             borderWidth="outline"
             borderRadius="md"
             borderColor={errors.care ? "border.error" : "border.ink"}
           >
-            {ACTION_OPTIONS.map((option, i) => {
+            {careOptions.map((option, i) => {
               const on = form.types.includes(option.value);
               // Between two ticked cells the ink rule would vanish into the
               // fill, so it takes the ground colour instead.
-              const isOn = (j: number) => form.types.includes(ACTION_OPTIONS[j].value);
+              const isOn = (j: number) => form.types.includes(careOptions[j].value);
               const edge = (neighbour: boolean) => (on && neighbour ? "bg" : "border.ink");
               return (
                 <ToggleButton
@@ -267,17 +285,69 @@ export default function LogCareDialog({
           gap={{ base: "14px", md: 3 }}
         >
           <Field.Root invalid={!!errors.when}>
-            <Field.Label {...label}>WHEN</Field.Label>
-            <Input
-              type="datetime-local"
-              {...control}
-              value={form.occurredAtInput}
-              onChange={(event) => {
-                update({ occurredAtInput: event.target.value });
-                setErrors((current) => ({ ...current, when: undefined }));
-              }}
-            />
+            <Field.Label {...label}>{done ? "AROUND WHEN" : "WHEN"}</Field.Label>
+            {done && (
+              <NativeSelectRoot mb={2}>
+                <NativeSelectField
+                  {...control}
+                  aria-label="How exactly"
+                  value={form.precision}
+                  onChange={(event) => {
+                    update({ precision: event.target.value as RecordActionPrecision });
+                    setErrors((current) => ({ ...current, when: undefined }));
+                  }}
+                >
+                  <option value="month">A month</option>
+                  <option value="year">A year</option>
+                  <option value="exact">An exact date</option>
+                </NativeSelectField>
+              </NativeSelectRoot>
+            )}
+            {form.precision === "month" && (
+              <Input
+                type="month"
+                aria-label="Month"
+                {...control}
+                max={new Date().toISOString().slice(0, 7)}
+                value={form.estimatedMonth}
+                onChange={(event) => {
+                  update({ estimatedMonth: event.target.value });
+                  setErrors((current) => ({ ...current, when: undefined }));
+                }}
+              />
+            )}
+            {form.precision === "year" && (
+              <Input
+                type="number"
+                aria-label="Year"
+                inputMode="numeric"
+                {...control}
+                min={1900}
+                max={new Date().getUTCFullYear()}
+                value={form.estimatedYear}
+                onChange={(event) => {
+                  update({ estimatedYear: event.target.value });
+                  setErrors((current) => ({ ...current, when: undefined }));
+                }}
+              />
+            )}
+            {form.precision === "exact" && (
+              <Input
+                type="datetime-local"
+                {...control}
+                value={form.occurredAtInput}
+                onChange={(event) => {
+                  update({ occurredAtInput: event.target.value });
+                  setErrors((current) => ({ ...current, when: undefined }));
+                }}
+              />
+            )}
             <Field.ErrorText>{errors.when}</Field.ErrorText>
+            {done && form.precision !== "exact" && (
+              <Field.HelperText>
+                Logged as estimated: it counts as done, but not as recent activity.
+              </Field.HelperText>
+            )}
           </Field.Root>
 
           {sleeved && (
@@ -304,7 +374,7 @@ export default function LogCareDialog({
             </Field.Root>
           )}
 
-          {cleaned && (
+          {cleaned && !done && (
             <Field.Root>
               <Field.Label {...label}>METHOD</Field.Label>
               <NativeSelectRoot>

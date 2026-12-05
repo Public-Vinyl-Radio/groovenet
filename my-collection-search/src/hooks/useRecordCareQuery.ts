@@ -17,6 +17,8 @@ import {
   listRecordCopies,
   logRecordCareSession,
   pullRecordCareStack,
+  replaceRecordCareStackItem,
+  replaceRecordCareStackItems,
   updateDefaultRecordCopy,
   updateRecordCopy,
   voidRecordAction,
@@ -30,10 +32,12 @@ import {
   type RecordCareResponse,
   type RecordCareSession,
   type RecordCareSessionCreate,
+  type RecordCareStackReplaceResponse,
   type RecordCareSummaryResponse,
   type RecordCopyListItem,
   type RecordCopyListResponse,
 } from "@/services/internalApi/recordCare";
+import type { RecordCareItemReplace, RecordCareStackReplace } from "@groovenet/contracts";
 
 // Copies and actions are not Track/Album entities, so React Query owns them
 // outright (docs/state-ownership.md); nothing here touches a Zustand store.
@@ -229,6 +233,30 @@ export function useRecordCareStackMutations(friendId: number) {
     },
   });
 
+  // A removal returns the stack as it now is: a refilled one, or a cleared
+  // one when nothing was left to fill it.
+  const afterReplace = async (result: RecordCareStackReplaceResponse) => {
+    setOpenStack(result.stack.status === "open" ? result.stack : null);
+    await invalidate();
+  };
+  const replaceItemMutation = useMutation({
+    mutationFn: (input: {
+      stackId: number;
+      itemId: number;
+      body: Omit<RecordCareItemReplace, "friend_id">;
+    }) =>
+      replaceRecordCareStackItem(input.stackId, input.itemId, {
+        friend_id: friendId,
+        ...input.body,
+      }),
+    onSuccess: afterReplace,
+  });
+  const replaceItemsMutation = useMutation({
+    mutationFn: (input: { stackId: number; body: Omit<RecordCareStackReplace, "friend_id"> }) =>
+      replaceRecordCareStackItems(input.stackId, { friend_id: friendId, ...input.body }),
+    onSuccess: afterReplace,
+  });
+
   const discardMutation = useMutation({
     mutationFn: (stackId: number) => discardRecordCareStack(stackId, friendId),
     onSuccess: async () => {
@@ -240,6 +268,9 @@ export function useRecordCareStackMutations(friendId: number) {
   return {
     pullStack: pullMutation.mutateAsync,
     discardStack: discardMutation.mutateAsync,
+    replaceItem: replaceItemMutation.mutateAsync,
+    replaceItems: replaceItemsMutation.mutateAsync,
+    replacePending: replaceItemMutation.isPending || replaceItemsMutation.isPending,
     pullPending: pullMutation.isPending,
     discardPending: discardMutation.isPending,
   };

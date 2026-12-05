@@ -237,7 +237,11 @@ import {
   recordCareSessionCreateBodySchema,
   recordCareSessionMutationResponseSchema,
   recordCareSessionParamsSchema,
+  recordCareItemReplaceBodySchema,
   recordCareSessionVoidBodySchema,
+  recordCareStackItemParamsSchema,
+  recordCareStackReplaceBodySchema,
+  recordCareStackReplaceResponseSchema,
   recordCareSessionVoidResponseSchema,
   recordCareStackDiscardResponseSchema,
   recordCareStackListQuerySchema,
@@ -2783,6 +2787,96 @@ const recordCareSessionContracts: ApiContractRoute[] = [
           content: { "application/json": { schema: componentRef("RecordCareLogResponse") } },
         },
         "400": jsonError("Invalid query"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "replaceRecordCareStackItem",
+    method: "post",
+    path: "/api/record-care/stacks/{id}/items/{itemId}/replace",
+    summary: "Take a record out of an open stack and fill its slot from the queue",
+    tags: ["Record Care"],
+    paramsSchema: recordCareStackItemParamsSchema,
+    bodySchema: recordCareItemReplaceBodySchema,
+    successSchema: recordCareStackReplaceResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [
+        integerIdParam,
+        { name: "itemId", in: "path", required: true, schema: { type: "integer" } },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: componentRef("RecordCareItemReplace"),
+            example: {
+              friend_id: 1,
+              reason: "done",
+              action_types: ["cleaned", "sleeved"],
+              occurred_at: "2025-03-01T12:00:00.000Z",
+              occurred_at_precision: "month",
+              sleeve_type: "poly-rice-paper-poly",
+              source: "web",
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description:
+            "Removed. `done` logs the care under an ad-hoc session, estimated when occurred_at_precision is month or year; `skipped` logs nothing and the record returns to the queue. The slot is filled by the next record in queue order, excluding everything the stack has held; fewer replacements than removals once the queue runs out, and a stack left with nothing is cleared. Repeating the request for an item already removed changes nothing and returns the same result.",
+          content: {
+            "application/json": { schema: componentRef("RecordCareStackReplaceResponse") },
+          },
+        },
+        "400": jsonError("Invalid id or payload, or an estimated date in the future"),
+        "404": jsonError("Care stack or stack item not found"),
+        "409": jsonError("The stack is not open"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "replaceRecordCareStackItems",
+    method: "post",
+    path: "/api/record-care/stacks/{id}/replace",
+    summary: "Take several records out of an open stack at once",
+    tags: ["Record Care"],
+    paramsSchema: recordCareSessionParamsSchema,
+    bodySchema: recordCareStackReplaceBodySchema,
+    successSchema: recordCareStackReplaceResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [integerIdParam],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: componentRef("RecordCareStackReplace"),
+            example: {
+              friend_id: 1,
+              item_ids: [41, 42, 43],
+              reason: "done",
+              action_types: ["cleaned"],
+              occurred_at: "2025-01-01T12:00:00.000Z",
+              occurred_at_precision: "year",
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description:
+            "As for one item, with one estimated date for all and one ad-hoc session. Items already removed are left as they were; when all of them were, nothing is logged.",
+          content: {
+            "application/json": { schema: componentRef("RecordCareStackReplaceResponse") },
+          },
+        },
+        "400": jsonError("Invalid id or payload, or an estimated date in the future"),
+        "404": jsonError("Care stack or stack item not found"),
+        "409": jsonError("The stack is not open"),
         "500": jsonError("Server error"),
       },
     },

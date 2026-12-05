@@ -2200,6 +2200,38 @@ describe("GroovenetClient record care endpoints", () => {
     ]);
   });
 
+  it("replaceRecordCareStackItem and replaceRecordCareStackItems post to the stack's replace routes", async () => {
+    const result = { stack: { id: 5 }, replacements: [], session_id: 8 };
+    const client = clientReturning(result);
+    const done = {
+      friend_id: 1,
+      reason: "done" as const,
+      action_types: ["cleaned" as const],
+      occurred_at: "2025-03-01T12:00:00.000Z",
+      occurred_at_precision: "month" as const,
+    };
+
+    await expect(client.replaceRecordCareStackItem(5, 21, done)).resolves.toEqual(result);
+    await expect(
+      client.replaceRecordCareStackItems(5, { ...done, item_ids: [21, 22] }),
+    ).resolves.toEqual(result);
+
+    expect(requestMock.mock.calls.map(([config]) => config)).toEqual([
+      {
+        method: "POST",
+        url: "/record-care/stacks/5/items/21/replace",
+        data: done,
+        params: undefined,
+      },
+      {
+        method: "POST",
+        url: "/record-care/stacks/5/replace",
+        data: { ...done, item_ids: [21, 22] },
+        params: undefined,
+      },
+    ]);
+  });
+
   it("logRecordCareSession posts the batch", async () => {
     const result = { session: { id: 5 }, actions: [action], copies: [copy] };
     const client = clientReturning(result);

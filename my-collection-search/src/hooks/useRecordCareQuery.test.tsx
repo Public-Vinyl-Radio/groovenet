@@ -21,6 +21,8 @@ const api = vi.hoisted(() => ({
   listRecordCareStacks: vi.fn(),
   pullRecordCareStack: vi.fn(),
   discardRecordCareStack: vi.fn(),
+  replaceRecordCareStackItem: vi.fn(),
+  replaceRecordCareStackItems: vi.fn(),
   listRecordCareLog: vi.fn(),
   logRecordCareSession: vi.fn(),
   voidRecordCareSession: vi.fn(),
@@ -322,6 +324,53 @@ describe("useRecordCareStackMutations", () => {
     expect(api.discardRecordCareStack).toHaveBeenCalledWith(12, 7);
     expect(client.getQueryData(openKey)).toBeNull();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.recordCareRoot() });
+  });
+});
+
+describe("replacing a stack's records (#1010)", () => {
+  const openKey = queryKeys.recordCareOpenStack({ friend_id: 7 });
+  const refilled = { ...stack, items: [] };
+
+  it("takes one out, caches the refilled stack and refreshes the queue", async () => {
+    api.replaceRecordCareStackItem.mockResolvedValue({
+      stack: refilled,
+      replacements: [],
+      session_id: 8,
+    });
+    const { wrapper, invalidate, client } = setup();
+    const { result } = renderHook(() => useRecordCareStackMutations(7), { wrapper });
+
+    await result.current.replaceItem({ stackId: 12, itemId: 21, body: { reason: "skipped" } });
+
+    expect(api.replaceRecordCareStackItem).toHaveBeenCalledWith(12, 21, {
+      friend_id: 7,
+      reason: "skipped",
+    });
+    expect(client.getQueryData(openKey)).toEqual(refilled);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.recordCareRoot() });
+  });
+
+  it("takes several out, and clears the cache when the stack emptied", async () => {
+    api.replaceRecordCareStackItems.mockResolvedValue({
+      stack: { ...stack, status: "discarded" },
+      replacements: [],
+      session_id: null,
+    });
+    const { wrapper, client } = setup();
+    client.setQueryData(openKey, stack);
+    const { result } = renderHook(() => useRecordCareStackMutations(7), { wrapper });
+
+    await result.current.replaceItems({
+      stackId: 12,
+      body: { reason: "skipped", item_ids: [21, 22] },
+    });
+
+    expect(api.replaceRecordCareStackItems).toHaveBeenCalledWith(12, {
+      friend_id: 7,
+      reason: "skipped",
+      item_ids: [21, 22],
+    });
+    expect(client.getQueryData(openKey)).toBeNull();
   });
 });
 

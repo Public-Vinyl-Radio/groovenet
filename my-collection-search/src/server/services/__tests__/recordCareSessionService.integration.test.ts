@@ -6,12 +6,20 @@
  * the cached care state from the actions left, that stack numbers are a
  * per-friend sequence the partial unique indexes allow, that concurrent pulls
  * agree on one stack, and that the care log's UNION and array aggregates
- * type-check. Run with `just record-care-test`.
+ * type-check. Estimated care and replacing a stack's records (#1010): the
+ * replacement SQL, its idempotence, and which stats an estimate reaches. Run
+ * with `just record-care-test`.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";
 import { recordCareService } from "../recordCareService";
-import { RecordCareSessionService } from "../recordCareSessionService";
+import {
+  RecordCareSessionService,
+  STACK_ITEM_NOT_FOUND,
+  STACK_NOT_OPEN,
+} from "../recordCareSessionService";
+import { recordCareQueueService } from "../recordCareQueueService";
+import { recordCareQueueRepository } from "@/server/repositories/recordCareQueueRepository";
 
 const dbTest = it.skipIf(process.env.RUN_DB_TESTS !== "1");
 const service = new RecordCareSessionService();
@@ -281,5 +289,300 @@ describe("undo", () => {
       [first.stack.id],
     );
     expect(live.rows).toHaveLength(1);
+  });
+});
+
+describe("estimated care and replacing stack records (#1010)", () => {
+  const replace = async (input: Parameters<typeof service.replaceItems>[0]) => {
+    const result = await service.replaceItems(input);
+    if (!result) throw new Error("stack not found");
+    return result;
+  };
+  const pending = async (friendId: number) => {
+    const { rows } = await dbQuery<{ n: number }>(
+      `SELECT count(*)::int AS n FROM record_actions WHERE friend_id = $1`,
+      [friendId],
+    );
+    return rows[0].n;
+  };
+  const artists = (items: Array<{ album_artist: string | null }>) =>
+    items.map((item) => item.album_artist);
+
+  dbTest("marks a record done with an estimate and fills the slot from the queue", async () => {
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 2 });
+    const [first] = stack.items;
+
+    const result = await replace({
+      friend_id: friendA,
+      stack_id: stack.id,
+      item_ids: [first.id],
+      reason: "done",
+      action_types: ["cleaned", "sleeved"],
+      occurred_at: "2025-03-17T20:00:00Z",
+      occurred_at_precision: "month",
+      sleeve_type: "poly",
+      notes: "Before Chores",
+      source: "web",
+    });
+
+    // Artist 1 left; Artist 3 is next in queue order after the two pulled.
+    expect(artists(result.stack.items)).toEqual(["Artist 2", "Artist 3"]);
+    expect(artists(result.replacements)).toEqual(["Artist 3"]);
+    expect(result.session_id).not.toBeNull();
+
+    const { rows: actions } = await dbQuery(
+      `SELECT action_type, occurred_at, occurred_at_precision, sleeve_type, notes, source, session_id
+       FROM record_actions WHERE friend_id = $1 ORDER BY action_type`,
+      [friendA],
+    );
+    expect(actions).toHaveLength(2);
+    expect(actions.map((a) => a.occurred_at_precision)).toEqual(["month", "month"]);
+    expect(actions.map((a) => new Date(a.occurred_at).toISOString())).toEqual([
+      "2025-03-01T12:00:00.000Z",
+      "2025-03-01T12:00:00.000Z",
+    ]);
+    expect(new Set(actions.map((a) => a.session_id))).toEqual(new Set([result.session_id]));
+    expect(actions.find((a) => a.action_type === "sleeved")).toMatchObject({
+      sleeve_type: "poly",
+      notes: "Before Chores",
+      source: "web",
+    });
+
+    // The copy counts as cleaned and sleeved.
+    const { rows: copies } = await dbQuery(
+      `SELECT last_cleaned_at, inner_sleeve_type FROM record_copies WHERE friend_id = $1`,
+      [friendA],
+    );
+    expect(copies).toHaveLength(1);
+    expect(new Date(copies[0].last_cleaned_at).toISOString()).toBe("2025-03-01T12:00:00.000Z");
+    expect(copies[0].inner_sleeve_type).toBe("poly");
+
+    // The care log shows it as an estimate.
+    const log = await service.listLog({ friend_id: friendA, limit: 5, offset: 0 });
+    expect(log.items[0]).toMatchObject({
+      kind: "session",
+      session_id: result.session_id,
+      stack_no: null,
+      action_types: ["cleaned", "sleeved"],
+      record_count: 1,
+      occurred_at: "2025-03-01T12:00:00.000Z",
+      occurred_at_precision: "month",
+    });
+  });
+
+  dbTest("repeating a replacement changes nothing and logs nothing twice", async () => {
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 2 });
+    const input = {
+      friend_id: friendA,
+      stack_id: stack.id,
+      item_ids: [stack.items[0].id],
+      reason: "done" as const,
+      action_types: ["cleaned" as const],
+      occurred_at: "2024-01-01T12:00:00Z",
+      occurred_at_precision: "year" as const,
+    };
+
+    const once = await replace(input);
+    const again = await replace(input);
+    const concurrently = await Promise.all([replace(input), replace(input)]);
+
+    expect(again).toEqual(once);
+    expect(concurrently).toEqual([once, once]);
+    expect(await pending(friendA)).toBe(1);
+    const { rows } = await dbQuery(
+      `SELECT count(*)::int AS n FROM record_care_sessions WHERE friend_id = $1 AND stack_no IS NULL`,
+      [friendA],
+    );
+    expect(rows[0].n).toBe(1);
+    expect(artists(again.stack.items)).toEqual(["Artist 2", "Artist 3"]);
+  });
+
+  dbTest("never offers what the stack held, and a skip logs nothing", async () => {
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 2 });
+
+    const skipOne = await replace({
+      friend_id: friendA,
+      stack_id: stack.id,
+      item_ids: [stack.items[0].id],
+      reason: "skipped",
+    });
+    expect(skipOne.session_id).toBeNull();
+    expect(artists(skipOne.stack.items)).toEqual(["Artist 2", "Artist 3"]);
+
+    // The skipped record is not offered back to this stack...
+    const skipTwo = await replace({
+      friend_id: friendA,
+      stack_id: stack.id,
+      item_ids: [skipOne.stack.items[1].id],
+      reason: "skipped",
+    });
+    expect(artists(skipTwo.stack.items)).toEqual(["Artist 2", "Artist 4"]);
+    expect(await pending(friendA)).toBe(0);
+
+    // ...and with the queue run dry the stack shrinks, then clears.
+    const skipThree = await replace({
+      friend_id: friendA,
+      stack_id: stack.id,
+      item_ids: [skipTwo.stack.items[1].id],
+      reason: "skipped",
+    });
+    expect(artists(skipThree.stack.items)).toEqual(["Artist 2"]);
+    expect(skipThree.replacements).toEqual([]);
+    const last = await replace({
+      friend_id: friendA,
+      stack_id: stack.id,
+      item_ids: [skipThree.stack.items[0].id],
+      reason: "skipped",
+    });
+    expect(last.stack).toMatchObject({ status: "discarded", items: [] });
+
+    // Skipped records are back in the queue for the next pull.
+    const next = await service.pullStack({ friend_id: friendA, size: 4 });
+    expect(next.stack.stack_no).toBe(1);
+    expect(artists(next.stack.items)).toEqual(["Artist 1", "Artist 2", "Artist 3", "Artist 4"]);
+  });
+
+  dbTest("a bulk replacement logs one estimate for all and refills every slot", async () => {
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 3 });
+
+    const result = await replace({
+      friend_id: friendA,
+      stack_id: stack.id,
+      item_ids: [stack.items[0].id, stack.items[2].id],
+      reason: "done",
+      action_types: ["cleaned"],
+      occurred_at: "2025-06-10T00:00:00Z",
+      occurred_at_precision: "month",
+    });
+
+    expect(artists(result.stack.items)).toEqual(["Artist 2", "Artist 4"]);
+    expect(result.replacements).toHaveLength(1);
+    expect(await pending(friendA)).toBe(2);
+    const log = await service.listLog({ friend_id: friendA, limit: 5, offset: 0 });
+    expect(log.items[0]).toMatchObject({ record_count: 2, occurred_at_precision: "month" });
+  });
+
+  dbTest("refuses a stack that is not open, another friend's, or a stranger's item", async () => {
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 2 });
+    const body = { stack_id: stack.id, item_ids: [stack.items[0].id], reason: "skipped" as const };
+
+    await expect(service.replaceItems({ ...body, friend_id: friendB })).resolves.toBeNull();
+    await expect(
+      service.replaceItems({ ...body, friend_id: friendA, item_ids: [999999999] }),
+    ).rejects.toThrow(STACK_ITEM_NOT_FOUND);
+
+    await service.discardStack(stack.id, friendA);
+    await expect(service.replaceItems({ ...body, friend_id: friendA })).rejects.toThrow(
+      STACK_NOT_OPEN,
+    );
+  });
+
+  dbTest("rolls back the logged care when the replacement cannot be finished", async () => {
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 2 });
+    await dbQuery(`DELETE FROM albums WHERE friend_id = $1 AND release_id = $2`, [
+      friendA,
+      stack.items[0].release_id,
+    ]);
+
+    await expect(
+      replace({
+        friend_id: friendA,
+        stack_id: stack.id,
+        item_ids: [stack.items[0].id],
+        reason: "done",
+        action_types: ["cleaned"],
+        occurred_at: "2025-01-01T12:00:00Z",
+        occurred_at_precision: "year",
+      }),
+    ).rejects.toThrow();
+    expect(await pending(friendA)).toBe(0);
+    const { rows } = await dbQuery(
+      `SELECT count(*)::int AS n FROM record_care_session_items WHERE session_id = $1 AND removed_at IS NOT NULL`,
+      [stack.id],
+    );
+    expect(rows[0].n).toBe(0);
+    await dbQuery(
+      `INSERT INTO albums (release_id, friend_id, title, artist, date_added) VALUES ($1, $2, 'Album', 'Artist 9', '2020-01-01')`,
+      [stack.items[0].release_id, friendA],
+    );
+  });
+
+  dbTest("an estimate counts toward totals but not recent activity or pace", async () => {
+    const now = new Date();
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 3 });
+    const estimated = await replace({
+      friend_id: friendA,
+      stack_id: stack.id,
+      item_ids: [stack.items[0].id],
+      reason: "done",
+      action_types: ["cleaned"],
+      occurred_at: now.toISOString(),
+      occurred_at_precision: "month",
+    });
+    expect(estimated.session_id).not.toBeNull();
+
+    // Even an estimate of this very month is not "recent": it is backfill.
+    let history = await recordCareQueueRepository.history(friendA, new Date(), "UTC");
+    expect(history).toMatchObject({ total: 4, cleaned: 1, recent: 0, cleaning_days: 0 });
+    expect(history.first_recent).toBeNull();
+    let progress = await recordCareQueueService.progress({ friend_id: friendA });
+    expect(progress.cleaned).toBe(1);
+    expect(progress.this_month).toMatchObject({ records: 0, sessions: 0 });
+    expect(progress.pace).toBeNull();
+
+    // An exact log is both.
+    await service.logSession({
+      friend_id: friendA,
+      copies: [{ release_id: stack.items[1].release_id }],
+      action_types: ["cleaned"],
+    });
+    history = await recordCareQueueRepository.history(friendA, new Date(), "UTC");
+    expect(history).toMatchObject({ total: 4, cleaned: 2, recent: 1, cleaning_days: 1 });
+    progress = await recordCareQueueService.progress({ friend_id: friendA });
+    expect(progress.cleaned).toBe(2);
+    expect(progress.this_month).toMatchObject({ records: 1, sessions: 1 });
+
+    // A record whose first clean is an estimate stays out of recent when cleaned exactly later.
+    await service.logSession({
+      friend_id: friendA,
+      copies: [{ release_id: stack.items[0].release_id }],
+      action_types: ["cleaned"],
+    });
+    history = await recordCareQueueRepository.history(friendA, new Date(), "UTC");
+    expect(history).toMatchObject({ cleaned: 2, recent: 1 });
+  });
+
+  dbTest("a log estimated in the past sorts by its estimate among exact entries", async () => {
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 2 });
+    await replace({
+      friend_id: friendA,
+      stack_id: stack.id,
+      item_ids: [stack.items[0].id],
+      reason: "done",
+      action_types: ["cleaned"],
+      occurred_at: "2025-03-01T12:00:00Z",
+      occurred_at_precision: "month",
+    });
+    await service.logSession({
+      friend_id: friendA,
+      copies: [{ release_id: stack.items[1].release_id }],
+      action_types: ["cleaned"],
+      occurred_at: "2025-03-20T09:00:00Z",
+    });
+    await service.logSession({
+      friend_id: friendA,
+      copies: [{ release_id: RELEASES[0] }],
+      action_types: ["inspected"],
+      occurred_at: "2025-02-01T09:00:00Z",
+    });
+
+    const log = await service.listLog({ friend_id: friendA, limit: 10, offset: 0 });
+    expect(log.items.map((entry) => [entry.occurred_at_precision, iso(entry.occurred_at)])).toEqual(
+      [
+        ["exact", "2025-03-20T09:00:00.000Z"],
+        ["month", "2025-03-01T12:00:00.000Z"],
+        ["exact", "2025-02-01T09:00:00.000Z"],
+      ],
+    );
   });
 });

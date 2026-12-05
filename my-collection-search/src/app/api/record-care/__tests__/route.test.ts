@@ -8,6 +8,7 @@ const service = vi.hoisted(() => ({
   logSession: vi.fn(),
   listLog: vi.fn(),
   voidSession: vi.fn(),
+  replaceItems: vi.fn(),
 }));
 
 vi.mock("@/server/services/recordCareSessionService", async (importOriginal) => ({
@@ -19,15 +20,19 @@ import { GET as listStacks, POST as pullStack } from "../stacks/route";
 import { DELETE as discardStack, GET as getStack } from "../stacks/[id]/route";
 import { GET as listLog, POST as logSession } from "../sessions/route";
 import { POST as voidSession } from "../sessions/[id]/void/route";
+import { POST as replaceItem } from "../stacks/[id]/items/[itemId]/replace/route";
+import { POST as replaceItems } from "../stacks/[id]/replace/route";
 import { getRecordCareSessionErrorStatus } from "../recordCareSessionErrorStatus";
 import {
   ANOTHER_STACK_OPEN,
   NOTHING_TO_PULL,
   RECORD_CARE_SESSION_NOT_FOUND,
   SESSION_NOT_LOGGED,
+  STACK_ITEM_NOT_FOUND,
   STACK_NOT_OPEN,
 } from "@/server/services/recordCareSessionService";
-import { ALBUM_NOT_FOUND } from "@/server/services/recordCareService";
+import { ALBUM_NOT_FOUND, ESTIMATE_IN_FUTURE } from "@/server/services/recordCareService";
+import { getRecordCareErrorStatus } from "../../record-copies/recordCareErrorStatus";
 import { setAnalyticsProvider } from "@/lib/analytics/server";
 import { MemoryAnalyticsProvider } from "@/lib/analytics/providers/memory";
 
@@ -47,6 +52,7 @@ const stack = {
   voided_at: null,
   items: [
     {
+      id: 21,
       position: 0,
       copy_id: 3,
       release_id: "rel",
@@ -80,6 +86,7 @@ const action = {
   friend_id: 7,
   action_type: "cleaned",
   occurred_at: TS,
+  occurred_at_precision: "exact",
   notes: null,
   sleeve_type: null,
   details: { method: "vacuum" },
@@ -115,6 +122,8 @@ describe("error statuses", () => {
     ]) {
       expect(getRecordCareSessionErrorStatus(message)).toBe(409);
     }
+    expect(getRecordCareSessionErrorStatus(STACK_ITEM_NOT_FOUND)).toBe(404);
+    expect(getRecordCareErrorStatus(ESTIMATE_IN_FUTURE)).toBe(400);
     expect(getRecordCareSessionErrorStatus(ALBUM_NOT_FOUND)).toBe(404);
     expect(getRecordCareSessionErrorStatus("boom")).toBe(500);
   });
@@ -347,5 +356,129 @@ describe("POST /api/record-care/sessions/:id/void", () => {
 
     service.voidSession.mockRejectedValueOnce(new Error(ANOTHER_STACK_OPEN));
     expect((await voidSession(json("POST", url, { friend_id: 7 }), ctx("5"))).status).toBe(409);
+  });
+});
+
+describe("replacing a stack's records (#1010)", () => {
+  const replaced = { stack, replacements: [stack.items[0]], session_id: 8 };
+  const done = {
+    friend_id: "7",
+    reason: "done",
+    action_types: ["cleaned", "sleeved"],
+    occurred_at: "2025-03-01T12:00:00.000Z",
+    occurred_at_precision: "month",
+    sleeve_type: "poly",
+  };
+  const itemCtx = (id: string, itemId: string) => ({ params: Promise.resolve({ id, itemId }) });
+  const itemUrl = "/api/record-care/stacks/5/items/21/replace";
+
+  it("takes one record out as already done, with an estimate", async () => {
+    service.replaceItems.mockResolvedValueOnce(replaced);
+    const res = await replaceItem(json("POST", itemUrl, done), itemCtx("5", "21"));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ session_id: 8, replacements: [{ id: 21 }] });
+    expect(service.replaceItems).toHaveBeenCalledWith({
+      friend_id: 7,
+      reason: "done",
+      action_types: ["cleaned", "sleeved"],
+      occurred_at: "2025-03-01T12:00:00.000Z",
+      occurred_at_precision: "month",
+      sleeve_type: "poly",
+      stack_id: 5,
+      item_ids: [21],
+    });
+    expect(analyticsEvents.events[0]).toMatchObject({
+      event: "record_care_stack_item_replaced",
+      properties: { stack_no: 2, reason: "done", precision: "month", replaced: 1 },
+    });
+  });
+
+  it("skips one, and reports the precision as exact", async () => {
+    service.replaceItems.mockResolvedValueOnce({ ...replaced, session_id: null });
+    const res = await replaceItem(
+      json("POST", itemUrl, { friend_id: 7, reason: "skipped" }),
+      itemCtx("5", "21"),
+    );
+    expect(res.status).toBe(200);
+    expect(analyticsEvents.events[0].properties).toMatchObject({
+      reason: "skipped",
+      precision: "exact",
+    });
+  });
+
+  it("validates the ids and the body, and maps errors", async () => {
+    const bad = (body: unknown, ids = itemCtx("5", "21")) =>
+      replaceItem(json("POST", itemUrl, body), ids);
+    expect((await bad(done, itemCtx("x", "21"))).status).toBe(400);
+    // done needs a type and a date; an estimate needs occurred_at; skipped takes none.
+    expect((await bad({ friend_id: 7, reason: "done" })).status).toBe(400);
+    expect((await bad({ ...done, occurred_at: undefined })).status).toBe(400);
+    expect((await bad({ ...done, action_types: ["sleeved"], sleeve_type: undefined })).status).toBe(
+      400,
+    );
+    expect((await bad({ friend_id: 7, reason: "skipped", notes: "x" })).status).toBe(400);
+
+    service.replaceItems.mockResolvedValueOnce(null);
+    expect((await bad(done)).status).toBe(404);
+    service.replaceItems.mockRejectedValueOnce(new Error(STACK_NOT_OPEN));
+    expect((await bad(done)).status).toBe(409);
+    service.replaceItems.mockRejectedValueOnce(new Error(STACK_ITEM_NOT_FOUND));
+    expect((await bad(done)).status).toBe(404);
+    service.replaceItems.mockRejectedValueOnce(new Error(ESTIMATE_IN_FUTURE));
+    expect((await bad(done)).status).toBe(400);
+    service.replaceItems.mockRejectedValueOnce("nope");
+    expect((await bad(done)).status).toBe(500);
+  });
+
+  it("takes several out at once with one date", async () => {
+    service.replaceItems.mockResolvedValueOnce(replaced);
+    const res = await replaceItems(
+      json("POST", "/api/record-care/stacks/5/replace", {
+        ...done,
+        item_ids: ["21", 22],
+      }),
+      ctx("5"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(service.replaceItems).toHaveBeenCalledWith(
+      expect.objectContaining({ stack_id: 5, item_ids: [21, 22], reason: "done" }),
+    );
+    expect(analyticsEvents.events[0]).toMatchObject({
+      event: "record_care_stack_items_replaced",
+      properties: { removed: 2, replaced: 1, precision: "month" },
+    });
+  });
+
+  it("skips several, with the precision reported as exact", async () => {
+    service.replaceItems.mockResolvedValueOnce({ ...replaced, session_id: null });
+    const res = await replaceItems(
+      json("POST", "/api/record-care/stacks/5/replace", {
+        friend_id: 7,
+        reason: "skipped",
+        item_ids: [21, 22],
+      }),
+      ctx("5"),
+    );
+    expect(res.status).toBe(200);
+    expect(analyticsEvents.events[0].properties).toMatchObject({
+      reason: "skipped",
+      precision: "exact",
+      removed: 2,
+    });
+  });
+
+  it("validates the bulk request and maps its errors", async () => {
+    const bulk = (body: unknown, id = "5") =>
+      replaceItems(json("POST", "/api/record-care/stacks/5/replace", body), ctx(id));
+    expect((await bulk({ ...done, item_ids: [21] }, "x")).status).toBe(400);
+    expect((await bulk(done)).status).toBe(400);
+    expect((await bulk({ ...done, item_ids: [] })).status).toBe(400);
+
+    service.replaceItems.mockResolvedValueOnce(null);
+    expect((await bulk({ ...done, item_ids: [21] })).status).toBe(404);
+    service.replaceItems.mockRejectedValueOnce(new Error(STACK_NOT_OPEN));
+    expect((await bulk({ ...done, item_ids: [21] })).status).toBe(409);
   });
 });

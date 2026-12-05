@@ -6,6 +6,7 @@ import {
   GroovenetClient,
   type Track,
   type RecordActionInput,
+  type RecordActionPrecision,
   type RecordCareCopyRef,
   type RecordCareStatus,
   type SleeveType,
@@ -593,6 +594,12 @@ const tools = [
         },
         action_type: { type: "string", enum: ["cleaned", "sleeved", "inspected", "repaired"] },
         occurred_at: { type: "string", description: "ISO timestamp; defaults to now" },
+        occurred_at_precision: {
+          type: "string",
+          enum: ["exact", "month", "year"],
+          description:
+            'How exactly occurred_at is known. month or year logs an estimate ("around March 2025": occurred_at 2025-03 with month): it counts toward totals and first cleaned but not recent activity or streaks. Needs occurred_at; default exact',
+        },
         notes: { type: "string" },
         sleeve_type: {
           type: "string",
@@ -726,6 +733,12 @@ const tools = [
         },
         notes: { type: "string" },
         occurred_at: { type: "string", description: "ISO timestamp; defaults to now" },
+        occurred_at_precision: {
+          type: "string",
+          enum: ["exact", "month", "year"],
+          description:
+            'How exactly occurred_at is known. month or year logs an estimate ("around March 2025": occurred_at 2025-03 with month): it counts toward totals and first cleaned but not recent activity or streaks. Needs occurred_at; default exact',
+        },
         friend_id: {
           type: "integer",
           description: "Collection owner (default from server configuration)",
@@ -872,6 +885,7 @@ interface ToolArgs {
   action_id?: number;
   action_type?: RecordActionInput["action_type"];
   occurred_at?: string;
+  occurred_at_precision?: RecordActionPrecision;
   sleeve_type?: SleeveType | "unknown";
   method?: CleaningMethod;
   status?: RecordCareStatus;
@@ -885,6 +899,13 @@ interface ToolArgs {
   action_types?: RecordActionInput["action_type"][];
   size?: number;
   session_id?: number;
+}
+
+/** The estimate marker for an action; an exact time sends nothing. */
+function precisionField(args: ToolArgs): { occurred_at_precision?: RecordActionPrecision } {
+  return args.occurred_at_precision && args.occurred_at_precision !== "exact"
+    ? { occurred_at_precision: args.occurred_at_precision }
+    : {};
 }
 
 function jsonResult(value: unknown) {
@@ -1099,6 +1120,7 @@ async function handleToolCall(name: string, args: ToolArgs) {
           ? { copy_id: args.copy_id }
           : { release_id: args.release_id! }),
         ...(args.occurred_at ? { occurred_at: args.occurred_at } : {}),
+        ...precisionField(args),
         ...(args.notes ? { notes: args.notes } : {}),
         ...(args.sleeve_type ? { sleeve_type: args.sleeve_type } : {}),
         ...(args.method ? { details: { method: args.method } } : {}),
@@ -1156,6 +1178,7 @@ async function handleToolCall(name: string, args: ToolArgs) {
           action_types: args.action_types!,
           source: "mcp",
           ...(args.occurred_at ? { occurred_at: args.occurred_at } : {}),
+          ...precisionField(args),
           ...(args.notes ? { notes: args.notes } : {}),
           ...(args.sleeve_type && args.sleeve_type !== "unknown"
             ? { sleeve_type: args.sleeve_type }

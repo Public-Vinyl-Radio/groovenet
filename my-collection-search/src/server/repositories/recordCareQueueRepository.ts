@@ -19,10 +19,16 @@ export type CleaningHistory = {
 
 // Keep exactly the care views' scope, including albums with no live copy row.
 const scope = `WITH scope AS (${CARE_SCOPE_SQL}), copies AS (
-  SELECT scope.*, a.date_added, a.library_identifier,
-    (SELECT min(ra.occurred_at) FROM record_actions ra
-     WHERE ra.copy_id = scope.copy_id AND ra.action_type = 'cleaned' AND ra.voided_at IS NULL) AS first_cleaned
+  SELECT scope.*, a.date_added, a.library_identifier, fc.occurred_at AS first_cleaned,
+    coalesce(fc.estimated, false) AS first_cleaned_estimated
   FROM scope JOIN albums a ON a.friend_id = scope.friend_id AND a.release_id = scope.release_id
+  -- The earliest live cleaning, estimated or not: either way the record has had its first clean.
+  LEFT JOIN LATERAL (
+    SELECT ra.occurred_at, ra.occurred_at_precision <> 'exact' AS estimated
+    FROM record_actions ra
+    WHERE ra.copy_id = scope.copy_id AND ra.action_type = 'cleaned' AND ra.voided_at IS NULL
+    ORDER BY ra.occurred_at, ra.id LIMIT 1
+  ) fc ON true
 )`;
 export const recordCareQueueSql = `${scope}, spins AS (
   SELECT e.release_id, count(*)::int AS spin_count, max(e.played_at) AS last_spin_at
@@ -55,11 +61,15 @@ SELECT coalesce(jsonb_agg(r ORDER BY CASE group_name WHEN 'spun_recently' THEN 1
   FILTER (WHERE group_name <> 'backlog' OR (position > $6 AND ($5::int IS NULL OR position <= $6 + $5))), '[]'::jsonb) AS items,
   count(*) FILTER (WHERE group_name = 'backlog')::int AS backlog_total FROM ranked r`;
 
+// `cleaned` counts every first clean, estimated ones included (#1010), but pace
+// is about when cleaning happened: `recent`, the cleaning days and `first_recent`
+// skip a record whose first clean is an estimate.
+const recentFirstClean = `first_cleaned >= $2::timestamptz - interval '28 days' AND first_cleaned <= $2 AND NOT first_cleaned_estimated`;
 export const cleaningHistorySql = `${scope}
 SELECT count(*)::int AS total, count(first_cleaned)::int AS cleaned,
- count(*) FILTER (WHERE first_cleaned >= $2::timestamptz - interval '28 days' AND first_cleaned <= $2)::int AS recent,
- count(DISTINCT (first_cleaned AT TIME ZONE $3)::date) FILTER (WHERE first_cleaned >= $2::timestamptz - interval '28 days' AND first_cleaned <= $2)::int AS cleaning_days,
- min(first_cleaned) FILTER (WHERE first_cleaned >= $2::timestamptz - interval '28 days' AND first_cleaned <= $2) AS first_recent
+ count(*) FILTER (WHERE ${recentFirstClean})::int AS recent,
+ count(DISTINCT (first_cleaned AT TIME ZONE $3)::date) FILTER (WHERE ${recentFirstClean})::int AS cleaning_days,
+ min(first_cleaned) FILTER (WHERE ${recentFirstClean}) AS first_recent
 FROM copies`;
 
 export const openStackCopiesSql = `
@@ -72,11 +82,13 @@ WHERE s.friend_id = $1 AND s.status = 'open'
 ORDER BY i.position`;
 
 // Logged time, rather than backdated care occurrence time, defines this activity card.
-// Multiple care types for a copy in one session count as one record.
+// Multiple care types for a copy in one session count as one record. Estimated
+// care (#1010) is backfill, not activity: a session of it does not count.
 export const careThisMonthSql = `
 SELECT count(DISTINCT ra.copy_id)::int AS records, count(DISTINCT s.id)::int AS sessions
 FROM record_care_sessions s
 JOIN record_actions ra ON ra.session_id = s.id AND ra.voided_at IS NULL
+  AND ra.occurred_at_precision = 'exact'
 WHERE s.friend_id = $1 AND s.status = 'logged' AND s.voided_at IS NULL
   AND s.logged_at >= ($2::date::timestamp AT TIME ZONE $3)
   AND s.logged_at < (($2::date + interval '1 month') AT TIME ZONE $3)`;

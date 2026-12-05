@@ -12,6 +12,8 @@ type Props = {
   clearing?: boolean;
   /** Opens the log care modal; LOG CARE is disabled without it. */
   onLogCare?: () => void;
+  /** Opens the Already done form for the selection (#1010). */
+  onAlreadyDone?: () => void;
 };
 
 /**
@@ -25,6 +27,7 @@ export default function ChoresSelectionBar({
   onClear,
   clearing,
   onLogCare,
+  onAlreadyDone,
 }: Props) {
   const hasSelection = selected > 0;
   return (
@@ -88,6 +91,11 @@ export default function ChoresSelectionBar({
           <Button variant="outline" size="sm" h="44px" onClick={onClear} loading={clearing}>
             CLEAR
           </Button>
+          {onAlreadyDone && (
+            <Button variant="outline" size="sm" h="44px" onClick={onAlreadyDone}>
+              ALREADY DONE
+            </Button>
+          )}
           <Button variant="solid" size="sm" h="44px" onClick={onLogCare} disabled={!onLogCare}>
             LOG CARE →
           </Button>

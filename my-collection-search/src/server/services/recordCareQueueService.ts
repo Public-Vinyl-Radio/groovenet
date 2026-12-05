@@ -18,7 +18,14 @@ export function currentCareMonth(now: Date, zone: string): string {
   }).formatToParts(now);
   return `${parts.find((p) => p.type === "year")!.value}-${parts.find((p) => p.type === "month")!.value}`;
 }
-async function queueData(query: RecordCareQueueQuery, now: Date, all: boolean) {
+type ExcludedCopies = Array<{ copy_id: number | null; release_id: string }>;
+
+async function queueData(
+  query: RecordCareQueueQuery,
+  now: Date,
+  all: boolean,
+  excluded?: ExcludedCopies,
+) {
   const zone = getDisplayTimeZone();
   const month = query.month ?? currentCareMonth(now, zone);
   const data = await recordCareQueueRepository.queue(
@@ -28,16 +35,21 @@ async function queueData(query: RecordCareQueueQuery, now: Date, all: boolean) {
     now,
     all ? null : (query.limit ?? 50),
     all ? 0 : (query.offset ?? 0),
-    await recordCareQueueRepository.openStackCopies(query.friend_id),
+    excluded ?? (await recordCareQueueRepository.openStackCopies(query.friend_id)),
   );
   return { ...data, month };
 }
-/** Full queue, with no backlog pagination: the single pull-next-stack order for #941. */
+/**
+ * Full queue, with no backlog pagination: the single pull-next-stack order for
+ * #941. It leaves out the open stack's copies, or `excluded` when given (#1010:
+ * a replacement also skips what was taken out of its stack).
+ */
 export async function flattenedRecordCareQueue(
   friendId: number,
   now = new Date(),
+  excluded?: ExcludedCopies,
 ): Promise<RecordCareQueueItem[]> {
-  return (await queueData({ friend_id: friendId }, now, true)).items;
+  return (await queueData({ friend_id: friendId }, now, true, excluded)).items;
 }
 export const recordCareQueueService = {
   async queue(query: RecordCareQueueQuery, now = new Date()): Promise<RecordCareQueueResponse> {

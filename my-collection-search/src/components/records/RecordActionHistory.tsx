@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { estimatedPeriodLabel } from "@groovenet/contracts";
 import { Button, Flex, Spinner, Stack, Text } from "@chakra-ui/react";
 import { toaster } from "@/components/ui/toaster";
 import { useRecordActionsQuery, useRecordCareMutations } from "@/hooks/useRecordCareQuery";
@@ -60,7 +61,9 @@ export default function RecordActionHistory({ copyId, friendId }: Props) {
         {actions.map((action) => (
           <Flex as="li" key={action.id} align="start" gap={3} fontSize="xs">
             <Text color="fg.muted" minW="5.5rem">
-              {new Date(action.occurred_at).toLocaleDateString()}
+              {estimatedPeriodLabel(action.occurred_at, action.occurred_at_precision)
+                ? `~${estimatedPeriodLabel(action.occurred_at, action.occurred_at_precision)} · estimated`
+                : new Date(action.occurred_at).toLocaleDateString()}
             </Text>
             <Stack gap={0} flex={1} minW={0}>
               <Text fontWeight="medium">{describeAction(action)}</Text>

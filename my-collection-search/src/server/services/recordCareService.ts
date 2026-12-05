@@ -1,11 +1,13 @@
-import type {
-  RecordAction,
-  RecordActionDetails,
-  RecordCareItem,
-  RecordCareSummary,
-  RecordCopy,
-  RecordCopyListItem,
-  RecordCareSource,
+import {
+  estimatedOccurredAt,
+  type RecordAction,
+  type RecordActionDetails,
+  type RecordActionPrecision,
+  type RecordCareItem,
+  type RecordCareSummary,
+  type RecordCopy,
+  type RecordCopyListItem,
+  type RecordCareSource,
 } from "@groovenet/contracts";
 import { withDbTransaction } from "@/lib/serverDb";
 import {
@@ -32,6 +34,7 @@ import {
 // Thrown messages, mapped to HTTP statuses by recordCareErrorStatus.
 export const ALBUM_NOT_FOUND = "Album not found";
 export const RECORD_COPY_NOT_FOUND = "Record copy not found";
+export const ESTIMATE_IN_FUTURE = "An estimated date cannot be in the future";
 export const DEFAULT_COPY_HAS_SIBLINGS =
   "The default copy cannot be deleted while the release has other copies";
 
@@ -42,6 +45,7 @@ export type LogRecordActionInput = {
   friend_id: number;
   action_type: RecordActionType;
   occurred_at?: string | Date;
+  occurred_at_precision?: RecordActionPrecision;
   notes?: string | null;
   sleeve_type?: SleeveType | null;
   details?: RecordActionDetails;
@@ -241,11 +245,22 @@ export class RecordCareService {
     );
     if (!locked) throw new Error(RECORD_COPY_NOT_FOUND);
 
+    const precision = input.occurred_at_precision ?? "exact";
+    const occurredAt = input.occurred_at ?? new Date();
+    // An estimate is the start of its period: any time in it names the same one,
+    // but a period that has not begun cannot have happened.
+    if (
+      precision !== "exact" &&
+      estimatedOccurredAt(occurredAt, precision) > estimatedOccurredAt(new Date(), precision)
+    ) {
+      throw new Error(ESTIMATE_IN_FUTURE);
+    }
     const action = await recordActionRepository.insertAction(client, {
       copy_id: locked.id,
       friend_id: input.friend_id,
       action_type: input.action_type,
-      occurred_at: input.occurred_at ?? new Date(),
+      occurred_at: estimatedOccurredAt(occurredAt, precision),
+      occurred_at_precision: precision,
       notes: input.notes,
       sleeve_type: input.action_type === "sleeved" ? input.sleeve_type : null,
       details: input.details,

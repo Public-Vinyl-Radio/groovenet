@@ -13,8 +13,11 @@ import type {
   RecordCareStackDiscardResponse,
   RecordCareStackListQuery,
   RecordCareStackListResponse,
+  RecordCareItemReplace,
   RecordCareStackPull,
   RecordCareStackPullResponse,
+  RecordCareStackReplace,
+  RecordCareStackReplaceResponse,
 } from "@groovenet/contracts";
 import {
   recordActionCreateBodySchema,
@@ -79,6 +82,7 @@ export type {
   RecordCareSessionVoidResponse,
   RecordCareStackListResponse,
   RecordCareStackPullResponse,
+  RecordCareStackReplaceResponse,
 };
 export type RecordCareQueueItem = RecordCareQueueResponse["backlog"]["items"][number];
 export type RecordCareSpunItem = RecordCareQueueResponse["spun_recently"]["items"][number];
@@ -264,6 +268,32 @@ export async function listRecordCareStacks(
       offset: params.offset,
     })}`,
     GET_NO_STORE,
+  );
+}
+
+/**
+ * Takes one record out of an open stack, as already done (care logged, with an
+ * estimated date if it is one) or skipped; the queue fills its slot (#1010).
+ */
+export async function replaceRecordCareStackItem(
+  stackId: number,
+  itemId: number,
+  params: RecordCareItemReplace,
+): Promise<RecordCareStackReplaceResponse> {
+  return await http<RecordCareStackReplaceResponse>(
+    `/api/record-care/stacks/${encodeURIComponent(String(stackId))}/items/${encodeURIComponent(String(itemId))}/replace`,
+    jsonInit("POST", { source: "web", ...params }),
+  );
+}
+
+/** The same for several of a stack's records, with one date for all. */
+export async function replaceRecordCareStackItems(
+  stackId: number,
+  params: RecordCareStackReplace,
+): Promise<RecordCareStackReplaceResponse> {
+  return await http<RecordCareStackReplaceResponse>(
+    `/api/record-care/stacks/${encodeURIComponent(String(stackId))}/replace`,
+    jsonInit("POST", { source: "web", ...params }),
   );
 }
 

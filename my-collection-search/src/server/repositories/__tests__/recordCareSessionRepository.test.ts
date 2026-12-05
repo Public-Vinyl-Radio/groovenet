@@ -84,6 +84,49 @@ describe("RecordCareSessionRepository", () => {
     expect(dbQuery.mock.calls[0][1]).toEqual([7, [5]]);
   });
 
+  it("lists only a stack's live items, and items by id whether removed or not", async () => {
+    const client = clientReturning([{ id: 21 }]);
+    await repo.listItems(client, 7, [5]);
+    expect(client.query.mock.calls[0][0]).toContain("i.removed_at IS NULL");
+
+    await expect(repo.listItemsByIds(client, 7, [])).resolves.toEqual([]);
+    expect(client.query).toHaveBeenCalledTimes(1);
+    await expect(repo.listItemsByIds(client, 7, [21, 30])).resolves.toEqual([{ id: 21 }]);
+    expect(client.query.mock.calls[1][0]).not.toContain("removed_at IS NULL");
+    expect(client.query.mock.calls[1][1]).toEqual([7, [21, 30]]);
+  });
+
+  it("locks named items, removed or not, in stack order", async () => {
+    const client = clientReturning([{ id: 21 }]);
+    await expect(repo.lockItems(client, 5, [21, 22])).resolves.toEqual([{ id: 21 }]);
+    expect(client.query.mock.calls[0][0]).toContain("FOR UPDATE");
+    expect(client.query.mock.calls[0][1]).toEqual([5, [21, 22]]);
+  });
+
+  it("lists every copy the stack held, as stored and as made real", async () => {
+    const client = clientReturning([{ copy_id: null, release_id: "a" }]);
+    await repo.allItemCopies(client, 5);
+    expect(client.query.mock.calls[0][0]).toContain("UNION");
+    expect(client.query.mock.calls[0][0]).not.toContain("removed_at");
+    expect(client.query.mock.calls[0][1]).toEqual([5]);
+  });
+
+  it("removes items keeping them as history, adds a replacement and counts the live", async () => {
+    const client = clientReturning([{ id: 30, count: 2 }]);
+    await repo.markItemsRemoved(client, [21, 22], "done", 8);
+    expect(client.query.mock.calls[0][0]).toContain("removed_reason = $2");
+    expect(client.query.mock.calls[0][1]).toEqual([[21, 22], "done", 8]);
+
+    await expect(
+      repo.insertReplacementItem(client, 5, { release_id: "b", copy_id: null }, 21),
+    ).resolves.toBe(30);
+    expect(client.query.mock.calls[1][0]).toContain("replacement_item_id");
+    expect(client.query.mock.calls[1][1]).toEqual([5, "b", null, 21]);
+
+    await expect(repo.countLiveItems(client, 5)).resolves.toBe(2);
+    expect(client.query.mock.calls[2][0]).toContain("removed_at IS NULL");
+  });
+
   it("marks a session logged, voided or discarded", async () => {
     const client = clientReturning([{ id: 5 }]);
     await repo.markLogged(client, 5, "mcp");

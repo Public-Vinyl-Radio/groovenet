@@ -19,6 +19,8 @@ import {
   listRecordCopies,
   logRecordCareSession,
   pullRecordCareStack,
+  replaceRecordCareStackItem,
+  replaceRecordCareStackItems,
   updateDefaultRecordCopy,
   updateRecordCopy,
   voidRecordAction,
@@ -178,6 +180,35 @@ describe("chores", () => {
     expect(httpMock).toHaveBeenCalledWith(
       "/api/record-care/stacks?friend_id=7&status=open&limit=1&offset=0",
       GET_NO_STORE,
+    );
+  });
+
+  it("takes one record out of a stack, as the web app", async () => {
+    await replaceRecordCareStackItem(12, 21, {
+      friend_id: 7,
+      reason: "done",
+      action_types: ["cleaned"],
+      occurred_at: "2025-03-01T12:00:00.000Z",
+      occurred_at_precision: "month",
+    });
+    expect(httpMock).toHaveBeenCalledWith(
+      "/api/record-care/stacks/12/items/21/replace",
+      jsonInit("POST", {
+        source: "web",
+        friend_id: 7,
+        reason: "done",
+        action_types: ["cleaned"],
+        occurred_at: "2025-03-01T12:00:00.000Z",
+        occurred_at_precision: "month",
+      }),
+    );
+  });
+
+  it("takes several out at once", async () => {
+    await replaceRecordCareStackItems(12, { friend_id: 7, reason: "skipped", item_ids: [21, 22] });
+    expect(httpMock).toHaveBeenCalledWith(
+      "/api/record-care/stacks/12/replace",
+      jsonInit("POST", { source: "web", friend_id: 7, reason: "skipped", item_ids: [21, 22] }),
     );
   });
 

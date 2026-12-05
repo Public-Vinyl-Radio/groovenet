@@ -181,8 +181,11 @@ import type {
   RecordCareStackDiscardResponse,
   RecordCareStackListQuery,
   RecordCareStackListResponse,
+  RecordCareItemReplace,
   RecordCareStackPull,
   RecordCareStackPullResponse,
+  RecordCareStackReplace,
+  RecordCareStackReplaceResponse,
   RecordCareStackResponse,
   PlaylistOptimizerMode,
   OptimizedPlaylist,
@@ -1733,6 +1736,36 @@ export class GroovenetClient {
       { friend_id: friendId },
     );
     return stack;
+  }
+
+  /**
+   * Take one record out of an open stack, as already done (its care logged,
+   * estimated if `occurred_at_precision` is month or year) or skipped, and fill
+   * its slot from the queue. Safe to repeat: an item already removed changes
+   * nothing.
+   */
+  async replaceRecordCareStackItem(
+    stackId: number,
+    itemId: number,
+    input: RecordCareItemReplace,
+  ): Promise<RecordCareStackReplaceResponse> {
+    return this.request<RecordCareStackReplaceResponse>(
+      "POST",
+      `/record-care/stacks/${stackId}/items/${itemId}/replace`,
+      input,
+    );
+  }
+
+  /** The same for several of a stack's items, with one date for all. */
+  async replaceRecordCareStackItems(
+    stackId: number,
+    input: RecordCareStackReplace,
+  ): Promise<RecordCareStackReplaceResponse> {
+    return this.request<RecordCareStackReplaceResponse>(
+      "POST",
+      `/record-care/stacks/${stackId}/replace`,
+      input,
+    );
   }
 
   /**

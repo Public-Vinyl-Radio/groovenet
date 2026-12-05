@@ -3,6 +3,7 @@ import {
   buildLogCareBody,
   careLogHeadline,
   careLogWhen,
+  careLogWhenLabel,
   careSourceBadge,
   careTypesLabel,
   copyRefFromKey,
@@ -168,5 +169,100 @@ describe("wording", () => {
     );
     expect(undoErrorText(new Error("boom"))).toBe("Couldn't undo: boom");
     expect(undoErrorText("text")).toBe("Couldn't undo: text");
+  });
+});
+
+describe("estimated care (#1010)", () => {
+  const month = (patch: Partial<LogCareFormState> = {}) =>
+    state({ precision: "month", estimatedMonth: "2025-03", ...patch });
+
+  it("starts the Already done form on a month, this month and this year", () => {
+    const initial = initialLogCareState("poly", NOW, "month");
+    expect(initial).toMatchObject({
+      precision: "month",
+      estimatedMonth: "2026-11",
+      estimatedYear: "2026",
+    });
+    expect(initialLogCareState("poly", NOW).precision).toBe("exact");
+  });
+
+  it("checks a month: needed, well-formed, and not in the future", () => {
+    expect(logCareFormErrors(month(), NOW)).toEqual({});
+    expect(logCareFormErrors(month({ estimatedMonth: "2026-11" }), NOW)).toEqual({});
+    expect(logCareFormErrors(month({ estimatedMonth: "" }), NOW).when).toBe("Choose the month.");
+    expect(logCareFormErrors(month({ estimatedMonth: "2025-13" }), NOW).when).toBe(
+      "Choose the month.",
+    );
+    expect(logCareFormErrors(month({ estimatedMonth: "2026-12" }), NOW).when).toBe(
+      "That month hasn't happened yet.",
+    );
+    // An unused exact date does not matter for an estimate.
+    expect(logCareFormErrors(month({ occurredAtInput: "" }), NOW)).toEqual({});
+  });
+
+  it("checks a year: four digits, not before 1900, not in the future", () => {
+    const year = (estimatedYear: string) =>
+      logCareFormErrors(state({ precision: "year", estimatedYear }), NOW).when;
+    expect(year("2024")).toBeUndefined();
+    expect(year("2026")).toBeUndefined();
+    expect(year("")).toBe("Choose the year.");
+    expect(year("24")).toBe("Choose the year.");
+    expect(year("1850")).toBe("Choose the year.");
+    expect(year("2027")).toBe("That year hasn't happened yet.");
+  });
+
+  it("builds the body of an estimate at the start of its period, and says so", () => {
+    expect(buildLogCareBody(month({ types: ["cleaned"] }), { copies: [{ copy_id: 3 }] })).toEqual({
+      copies: [{ copy_id: 3 }],
+      action_types: ["cleaned"],
+      occurred_at: "2025-03-01T12:00:00.000Z",
+      occurred_at_precision: "month",
+    });
+    expect(
+      buildLogCareBody(state({ precision: "year", estimatedYear: "2024", types: ["sleeved"] }), {
+        stack_id: 5,
+      }),
+    ).toMatchObject({
+      occurred_at: "2024-01-01T12:00:00.000Z",
+      occurred_at_precision: "year",
+      sleeve_type: "poly-rice-paper-poly",
+    });
+    // Exact sends no precision.
+    expect(buildLogCareBody(state(), { stack_id: 5 })).not.toHaveProperty("occurred_at_precision");
+  });
+
+  it("passes the API's own check for an estimate, and takes sleeve type only when sleeving", () => {
+    const ok = buildLogCareBody(month({ types: ["cleaned", "sleeved"] }), { stack_id: 5 });
+    expect(logCareBodyError(ok)).toBeNull();
+    expect(buildLogCareBody(month({ types: ["cleaned"] }), { stack_id: 5 })).not.toHaveProperty(
+      "sleeve_type",
+    );
+    expect(
+      buildLogCareBody(month({ types: ["cleaned"], notes: "  old  " }), { stack_id: 5 }).notes,
+    ).toBe("old");
+  });
+
+  it('writes an estimate as "~Mar 2025 · estimated", an exact time as before', () => {
+    expect(
+      careLogWhenLabel(
+        { occurred_at: "2025-03-01T12:00:00.000Z", occurred_at_precision: "month" },
+        TZ,
+        NOW,
+      ),
+    ).toBe("~Mar 2025 · estimated");
+    expect(
+      careLogWhenLabel(
+        { occurred_at: "2025-01-01T12:00:00.000Z", occurred_at_precision: "year" },
+        TZ,
+        NOW,
+      ),
+    ).toBe("~2025 · estimated");
+    expect(
+      careLogWhenLabel(
+        { occurred_at: "2026-11-01T18:09:00Z", occurred_at_precision: "exact" },
+        TZ,
+        NOW,
+      ),
+    ).toBe(careLogWhen("2026-11-01T18:09:00Z", TZ, NOW));
   });
 });

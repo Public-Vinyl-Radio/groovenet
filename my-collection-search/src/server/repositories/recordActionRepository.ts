@@ -1,5 +1,10 @@
 import { dbQuery } from "@/lib/serverDb";
-import type { RecordAction, RecordActionDetails, RecordCareSource } from "@groovenet/contracts";
+import type {
+  RecordAction,
+  RecordActionDetails,
+  RecordActionPrecision,
+  RecordCareSource,
+} from "@groovenet/contracts";
 import type { RecordActionType, SleeveType } from "@/lib/recordCare";
 import type { Queryable } from "./recordCopyRepository";
 
@@ -15,6 +20,8 @@ export type CreateRecordActionInput = {
   friend_id: number;
   action_type: RecordActionType;
   occurred_at: string | Date;
+  /** Defaults to exact. An estimate's `occurred_at` is already normalised. */
+  occurred_at_precision?: RecordActionPrecision;
   notes?: string | null;
   sleeve_type?: SleeveType | null;
   details?: RecordActionDetails;
@@ -36,10 +43,10 @@ export class RecordActionRepository {
     const { rows } = await client.query<RecordActionRow>(
       `
       INSERT INTO record_actions (
-        copy_id, friend_id, action_type, occurred_at, notes, sleeve_type, details,
-        session_id, source
+        copy_id, friend_id, action_type, occurred_at, occurred_at_precision, notes,
+        sleeve_type, details, session_id, source
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
       RETURNING *
       `,
       [
@@ -47,6 +54,7 @@ export class RecordActionRepository {
         input.friend_id,
         input.action_type,
         input.occurred_at,
+        input.occurred_at_precision ?? "exact",
         input.notes ?? null,
         input.sleeve_type ?? null,
         JSON.stringify(input.details ?? {}),

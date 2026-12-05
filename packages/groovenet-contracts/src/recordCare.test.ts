@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   CLEANING_METHODS,
+  RECORD_ACTION_PRECISIONS,
   RECORD_ACTION_TYPES,
   RECORD_CARE_STATUSES,
   SLEEVE_TYPES,
   recordActionCreateSchema,
   recordActionDetailsSchema,
   recordActionVoidResponseSchema,
+  estimatedOccurredAt,
+  estimatedPeriodLabel,
   recordCareJsonSchemas,
   recordCareQuerySchema,
   recordCareResponseSchema,
@@ -38,6 +41,7 @@ const action = {
   friend_id: 1,
   action_type: "cleaned" as const,
   occurred_at: "2026-10-01T00:00:00.000Z",
+  occurred_at_precision: "exact" as const,
   notes: null,
   sleeve_type: null,
   details: { method: "ultrasonic" as const },
@@ -197,5 +201,46 @@ describe("record care contracts", () => {
     expect(recordCareJsonSchemas.RecordActionCreate.required).toEqual(["friend_id", "action_type"]);
     expect(recordCareJsonSchemas.RecordActionCreate.additionalProperties).toBeUndefined();
     expect(recordCareJsonSchemas.RecordCopyUpdate.required).toEqual(["friend_id"]);
+  });
+});
+
+describe("estimated care (#1010)", () => {
+  it("fixes the precisions the CHECK constraint mirrors, and carries one on an action", () => {
+    expect(RECORD_ACTION_PRECISIONS).toEqual(["exact", "month", "year"]);
+    expect(recordCareJsonSchemas.RecordActionPrecision.enum).toEqual(["exact", "month", "year"]);
+    expect(recordActionVoidResponseSchema.shape.action.shape.occurred_at_precision.options).toEqual(
+      ["exact", "month", "year"],
+    );
+  });
+
+  it("stores an estimate as the start of its UTC period at noon, an exact time as it is", () => {
+    expect(estimatedOccurredAt("2025-03-17T23:30:00-08:00", "month")).toBe(
+      "2025-03-01T12:00:00.000Z",
+    );
+    expect(estimatedOccurredAt("2025-03-17T04:00:00Z", "year")).toBe("2025-01-01T12:00:00.000Z");
+    expect(estimatedOccurredAt(new Date("2025-03-17T04:00:00Z"), "exact")).toBe(
+      "2025-03-17T04:00:00.000Z",
+    );
+    expect(estimatedOccurredAt("2025-03-17T04:00:00Z")).toBe("2025-03-17T04:00:00.000Z");
+  });
+
+  it("names an estimate's period, and nothing for an exact time", () => {
+    expect(estimatedPeriodLabel("2025-03-01T12:00:00.000Z", "month")).toBe("Mar 2025");
+    expect(estimatedPeriodLabel("2025-01-01T12:00:00.000Z", "year")).toBe("2025");
+    expect(estimatedPeriodLabel("2025-03-01T12:00:00.000Z", "exact")).toBeNull();
+  });
+
+  it("requires occurred_at for an estimate", () => {
+    const issues = (body: unknown) =>
+      recordActionCreateSchema.safeParse(body).error?.issues.map((i) => i.message) ?? [];
+    const base = { friend_id: 1, copy_id: 7, action_type: "cleaned" };
+    expect(issues({ ...base, occurred_at_precision: "month" })).toEqual([
+      "occurred_at is required for a month or year estimate",
+    ]);
+    expect(
+      issues({ ...base, occurred_at_precision: "year", occurred_at: "2025-06-01T00:00:00Z" }),
+    ).toEqual([]);
+    expect(issues({ ...base, occurred_at_precision: "exact" })).toEqual([]);
+    expect(issues({ ...base, occurred_at_precision: "weekly" })).not.toEqual([]);
   });
 });

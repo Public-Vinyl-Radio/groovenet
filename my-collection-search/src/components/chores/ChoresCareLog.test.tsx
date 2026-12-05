@@ -81,6 +81,31 @@ describe("ChoresCareLog", () => {
     expect(within(entry(/^STACK 5/)).queryByRole("definition")).toBeNull();
   });
 
+  it('shows an estimate as "~Mar 2025 · estimated", beside an exact time as before (#1010)', () => {
+    renderLog({
+      entries: [
+        logEntryFixture({
+          session_id: 9,
+          stack_no: null,
+          record_count: 3,
+          occurred_at: "2025-03-01T12:00:00Z",
+          occurred_at_precision: "month",
+        }),
+        logEntryFixture({
+          session_id: 10,
+          stack_no: null,
+          record_count: 4,
+          occurred_at: "2024-01-01T12:00:00Z",
+          occurred_at_precision: "year",
+        }),
+        logEntryFixture({ session_id: 11, stack_no: null, record_count: 5 }),
+      ],
+    });
+    expect(within(entry(/^CLEANED · 3 RECORDS$/)).getByText("~Mar 2025 · estimated")).toBeTruthy();
+    expect(within(entry(/^CLEANED · 4 RECORDS$/)).getByText("~2024 · estimated")).toBeTruthy();
+    expect(within(entry(/^CLEANED · 5 RECORDS$/)).queryByText(/estimated/)).toBeNull();
+  });
+
   it("draws covers", () => {
     renderLog({ entries: [logEntryFixture({ thumbnails: ["/a.jpg", "/b.jpg"] })] });
     expect(document.querySelectorAll("article img")).toHaveLength(2);

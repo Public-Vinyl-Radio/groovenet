@@ -246,6 +246,7 @@ import {
   refineRecordActionCreate,
   recordCareLogQuerySchema as sharedRecordCareLogQuerySchema,
   recordCareLogResponseSchema as sharedRecordCareLogResponseSchema,
+  recordCareItemReplaceObjectSchema,
   recordCareSessionCreateObjectSchema,
   recordCareSessionMutationResponseSchema as sharedRecordCareSessionMutationResponseSchema,
   recordCareSessionVoidResponseSchema as sharedRecordCareSessionVoidResponseSchema,
@@ -255,7 +256,10 @@ import {
   recordCareStackListResponseSchema as sharedRecordCareStackListResponseSchema,
   recordCareStackPullObjectSchema,
   recordCareStackPullResponseSchema as sharedRecordCareStackPullResponseSchema,
+  recordCareStackReplaceObjectSchema,
+  recordCareStackReplaceResponseSchema as sharedRecordCareStackReplaceResponseSchema,
   recordCareStackResponseSchema as sharedRecordCareStackResponseSchema,
+  refineRecordCareItemReplace,
   refineRecordCareSessionCreate,
   requireLabelOrNotes,
   sleeveTypeSchema as sharedSleeveTypeSchema,
@@ -1049,6 +1053,23 @@ export const recordCareSessionCreateBodySchema = recordCareSessionCreateObjectSc
   })
   .superRefine(refineRecordCareSessionCreate);
 
+// Taking a record out of an open stack (#1010).
+export const recordCareStackItemParamsSchema = z.object({
+  id: intFromInputSchema,
+  itemId: intFromInputSchema,
+});
+
+export const recordCareItemReplaceBodySchema = recordCareItemReplaceObjectSchema
+  .extend({ friend_id: intFromInputSchema })
+  .superRefine(refineRecordCareItemReplace);
+
+export const recordCareStackReplaceBodySchema = recordCareStackReplaceObjectSchema
+  .extend({
+    friend_id: intFromInputSchema,
+    item_ids: z.array(intFromInputSchema).min(1).max(200),
+  })
+  .superRefine(refineRecordCareItemReplace);
+
 export const recordCareSessionVoidBodySchema = recordCareSessionVoidSchema.extend({
   friend_id: intFromInputSchema,
 });
@@ -1063,6 +1084,7 @@ export const recordCareStackResponseSchema = sharedRecordCareStackResponseSchema
 export const recordCareStackPullResponseSchema = sharedRecordCareStackPullResponseSchema;
 export const recordCareStackListResponseSchema = sharedRecordCareStackListResponseSchema;
 export const recordCareStackDiscardResponseSchema = sharedRecordCareStackDiscardResponseSchema;
+export const recordCareStackReplaceResponseSchema = sharedRecordCareStackReplaceResponseSchema;
 export const recordCareSessionMutationResponseSchema =
   sharedRecordCareSessionMutationResponseSchema;
 export const recordCareSessionVoidResponseSchema = sharedRecordCareSessionVoidResponseSchema;
