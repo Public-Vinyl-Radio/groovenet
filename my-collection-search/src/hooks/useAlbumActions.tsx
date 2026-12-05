@@ -115,7 +115,11 @@ export function useAlbumActions({
   const enrich = async () => {
     const items = await ensureTracks();
     setEnrichmentQueue(
-      items.map((track) => ({ trackId: track.track_id, friendId: track.friend_id })),
+      items.map((track) => ({
+        trackId: track.track_id,
+        friendId: track.friend_id,
+        releaseId: track.release_id ?? album.release_id,
+      })),
     );
     router.push("/enrich");
   };

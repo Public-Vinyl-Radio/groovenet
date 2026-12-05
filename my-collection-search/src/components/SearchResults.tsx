@@ -227,7 +227,12 @@ const SearchResults: React.FC = () => {
   const handleEnrich = React.useCallback(() => {
     const queue = trackInfo
       .filter((t) => selectedTracks.has(`${t.trackId}:${t.friendId}`))
-      .map((t) => ({ trackId: t.trackId, friendId: t.friendId }));
+      .map((t) => ({
+        trackId: t.trackId,
+        friendId: t.friendId,
+        // A selection that is all one album opens album mode (#1390).
+        releaseId: useTrackStore.getState().getTrack(t.trackId, t.friendId)?.release_id ?? null,
+      }));
     setQueue(queue);
     router.push("/enrich");
   }, [trackInfo, selectedTracks, setQueue, router]);

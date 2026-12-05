@@ -28,8 +28,17 @@ describe("POST /api/providers/openai/track-metadata", () => {
     const res = await post({ prompt: "p", friend_id: 6, track_id: "t1" });
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual(suggestion);
-    expect(generateTrackMetadata).toHaveBeenCalledWith({ prompt: "p", friendId: 6, trackId: "t1" });
+    // The usage starts empty; the service fills it in as it calls (#1390).
+    expect(await res.json()).toEqual({
+      ...suggestion,
+      usage: { model_calls: 0, input_tokens: 0, output_tokens: 0, web_search_calls: 0 },
+    });
+    expect(generateTrackMetadata).toHaveBeenCalledWith({
+      prompt: "p",
+      friendId: 6,
+      trackId: "t1",
+      usage: expect.any(Object),
+    });
   });
 
   it("ignores a friend or track of the wrong type", async () => {
@@ -39,6 +48,7 @@ describe("POST /api/providers/openai/track-metadata", () => {
       prompt: "p",
       friendId: undefined,
       trackId: undefined,
+      usage: expect.any(Object),
     });
   });
 

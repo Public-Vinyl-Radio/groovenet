@@ -1,4 +1,9 @@
 import { http } from "./http";
+import type {
+  ProviderAlbumMetadataResponse,
+  ProviderAppleMusicAlbumMatchRequest,
+  ProviderAppleMusicAlbumMatchResponse,
+} from "@groovenet/contracts";
 import type { YoutubeVideo } from "@/types/track";
 import type { AppleMusicResult } from "@/types/apple";
 
@@ -42,4 +47,38 @@ export async function fetchAppleMusicAISearch(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(args),
   });
+}
+
+export type {
+  ProviderAlbumMetadataResponse as AlbumMetadataResponse,
+  ProviderAlbumMetadataTrack as AlbumMetadataTrack,
+  ProviderAppleMusicAlbumMatchRequest as AppleMusicAlbumMatchArgs,
+  ProviderAppleMusicAlbumMatchResponse as AppleMusicAlbumMatchResponse,
+} from "@groovenet/contracts";
+
+/** One AI call per album (#1390): suggestions for every track, keyed by track_id. */
+export async function fetchAlbumMetadata(args: {
+  friend_id: number;
+  track_ids: string[];
+  prompt?: string;
+}): Promise<ProviderAlbumMetadataResponse> {
+  return await http<ProviderAlbumMetadataResponse>("/api/providers/openai/album-metadata", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+}
+
+/** Finds the album on Apple Music once and matches its tracks (#1390). */
+export async function matchAppleMusicAlbum(
+  args: ProviderAppleMusicAlbumMatchRequest,
+): Promise<ProviderAppleMusicAlbumMatchResponse> {
+  return await http<ProviderAppleMusicAlbumMatchResponse>(
+    "/api/providers/apple-music/album-match",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(args),
+    },
+  );
 }

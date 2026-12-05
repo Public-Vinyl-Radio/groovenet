@@ -29,6 +29,7 @@ import {
   type TrackGenreFacetsResponse,
 } from "@/api-contract/schemas";
 import { http } from "@/services/http";
+import type { TrackBulkUpdateResponse } from "@groovenet/contracts";
 import type { Track, TrackGenre } from "@/types/track";
 import type { TrackEditFormProps } from "@/components/track-edit/types";
 import type { TrackAttributeFilters } from "@/lib/trackFilters";
@@ -577,5 +578,22 @@ export async function reprobeTrackAudio(track: Track): Promise<Track> {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  });
+}
+
+export type {
+  TrackBulkUpdateRequest,
+  TrackBulkUpdateResponse,
+  TrackBulkUpdateResult,
+} from "@groovenet/contracts";
+
+/** Several track updates in one request (#1390); each succeeds or fails on its own. */
+export async function saveTracksBulk(
+  tracks: TrackEditFormProps[],
+): Promise<TrackBulkUpdateResponse> {
+  return await http<TrackBulkUpdateResponse>("/api/tracks/bulk", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tracks }),
   });
 }

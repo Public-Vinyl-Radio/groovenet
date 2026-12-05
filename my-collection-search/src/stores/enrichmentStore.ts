@@ -3,6 +3,21 @@ import { create } from "zustand";
 export interface EnrichmentQueueItem {
   trackId: string;
   friendId: number;
+  /** The track's album; a queue that is one whole album opens album mode (#1390). */
+  releaseId?: string | null;
+}
+
+/**
+ * The release when the queue is several tracks of one album in one library,
+ * which the wizard enriches on one screen (#1390); null for anything else.
+ */
+export function albumReleaseOf(queue: EnrichmentQueueItem[]): string | null {
+  if (queue.length < 2) return null;
+  const { releaseId, friendId } = queue[0];
+  if (!releaseId) return null;
+  return queue.every((item) => item.releaseId === releaseId && item.friendId === friendId)
+    ? releaseId
+    : null;
 }
 
 export interface EnrichmentTypes {

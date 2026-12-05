@@ -379,8 +379,8 @@ describe("album page layout (#727)", () => {
     await user.click(await screen.findByRole("button", { name: /Enrich album/i }));
     await waitFor(() =>
       expect(enrichQueue).toHaveBeenCalledWith([
-        { trackId: "a1", friendId: 7 },
-        { trackId: "b1", friendId: 7 },
+        { trackId: "a1", friendId: 7, releaseId: expect.any(String) },
+        { trackId: "b1", friendId: 7, releaseId: expect.any(String) },
       ]),
     );
     expect(routerPush).toHaveBeenCalledWith("/enrich");

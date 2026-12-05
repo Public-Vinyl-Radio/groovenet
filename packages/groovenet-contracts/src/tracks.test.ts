@@ -491,3 +491,23 @@ describe("per-profile ratings (#1283)", () => {
     expect(spinTopTrackSchema.shape.other_ratings.safeParse([sam]).success).toBe(true);
   });
 });
+
+describe("bulk track update contract (#1390)", () => {
+  it("passes each body's extra fields through and bounds the batch", async () => {
+    const { trackBulkUpdateRequestSchema, trackBulkUpdateResponseSchema, trackJsonSchemas } =
+      await import("./tracks.js");
+    const parsed = trackBulkUpdateRequestSchema.parse({
+      tracks: [{ track_id: "1-A1", friend_id: 1, notes: "x" }],
+    });
+    expect(parsed.tracks[0]).toHaveProperty("notes", "x");
+    expect(trackBulkUpdateRequestSchema.safeParse({ tracks: [] }).success).toBe(false);
+    expect(
+      trackBulkUpdateResponseSchema.safeParse({
+        results: [{ track_id: "1-A1", friend_id: 1, status: 404, error: "Track not found" }],
+        saved: 0,
+        failed: 1,
+      }).success,
+    ).toBe(true);
+    expect(trackJsonSchemas).toHaveProperty("TrackBulkUpdateResponse");
+  });
+});

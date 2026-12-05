@@ -144,7 +144,9 @@ export default function TrackActionsMenu({
       toaster.create({ title: "Track missing friend_id", type: "error" });
       return;
     }
-    setEnrichmentQueue([{ trackId: track.track_id, friendId: track.friend_id }]);
+    setEnrichmentQueue([
+      { trackId: track.track_id, friendId: track.friend_id, releaseId: track.release_id },
+    ]);
     router.push("/enrich");
   };
 

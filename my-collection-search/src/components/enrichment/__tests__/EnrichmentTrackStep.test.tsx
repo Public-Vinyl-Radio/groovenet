@@ -37,6 +37,7 @@ vi.mock("@/services/internalApi/discogs", () => ({
 vi.mock("@/components/ui/toaster", () => ({ toaster: { create: toasterCreate } }));
 vi.mock("@/services/internalApi/genres", () => ({ fetchGenreTree }));
 
+import { clearEnrichmentLookups } from "@/lib/enrichment/lookups";
 import EnrichmentTrackStep from "../EnrichmentTrackStep";
 
 const CUMBIA: TrackGenre = {
@@ -84,6 +85,7 @@ function renderStep(track: Track = TRACK, onSave = vi.fn().mockResolvedValue(und
 
 describe("EnrichmentTrackStep — AI genres (#374)", () => {
   beforeEach(() => {
+    clearEnrichmentLookups();
     vi.clearAllMocks();
     fetchGenreTree.mockResolvedValue([]);
   });
@@ -232,6 +234,7 @@ describe("EnrichmentTrackStep — link sources", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    clearEnrichmentLookups();
     fetchGenreTree.mockResolvedValue([]);
     fetchMetadata.mockResolvedValue({ genres: [], descriptors: [], notes: "" });
   });
@@ -293,6 +296,33 @@ describe("EnrichmentTrackStep — link sources", () => {
 
     await waitFor(() =>
       expect(onSave).toHaveBeenCalledWith({ youtube_url: "https://youtube.com/d2" }),
+    );
+  });
+
+  it("runs a manual Apple Music search, by the typed text or the title (#1390)", async () => {
+    searchApple.mockResolvedValue({ results: [apple("a1")] });
+    searchYouTube.mockResolvedValue({ results: [] });
+    renderAll();
+    await screen.findByText("Apple a1");
+    const field = screen.getByPlaceholderText("Search override...");
+    await userEvent.type(field, "Other Title{Enter}");
+    await waitFor(() =>
+      expect(searchApple).toHaveBeenLastCalledWith({
+        title: "Other Title",
+        artist: undefined,
+        album: undefined,
+      }),
+    );
+    // The section is replaced while a search loads, so find the field again.
+    await screen.findByText("Apple a1");
+    await userEvent.clear(screen.getByPlaceholderText("Search override..."));
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() =>
+      expect(searchApple).toHaveBeenLastCalledWith({
+        title: TRACK.title,
+        artist: TRACK.artist,
+        album: undefined,
+      }),
     );
   });
 });

@@ -145,8 +145,10 @@ is closed; #606 owns them (its album half is migrated).
 | POST | `/api/playlists/{id}/spins` | playlists | contracts |  |
 | GET | `/api/playlists/{id}/tracks` | playlists | contracts |  |
 | POST | `/api/playlists/genetic` | playlists | contracts | Orders by the active `playlists` ranking profile; `ranking` overrides it (#1193). |
+| POST | `/api/providers/apple-music/album-match` | providers & Discogs | contracts |  |
 | POST | `/api/providers/apple-music/search` | providers & Discogs | contracts |  |
 | GET | `/api/providers/discogs/release-lookup` | providers & Discogs | contracts |  |
+| POST | `/api/providers/openai/album-metadata` | providers & Discogs | contracts |  |
 | POST | `/api/providers/openai/track-metadata` | providers & Discogs | contracts |  |
 | POST | `/api/providers/youtube/music-search` | providers & Discogs | contracts |  |
 | GET | `/api/recommendations/candidates` | recommendations | contracts |  |
@@ -243,6 +245,7 @@ is closed; #606 owns them (its album half is migrated).
 | POST | `/api/tracks/{id}/restore` | tracks | contracts | `TrackRestoreResponse`; entity parsed after `toWireRow` (#606). |
 | POST | `/api/tracks/analyze-async` | tracks | contracts | Body is `friend_id` + at least one URL; the URL rule is checked in the route (#606). |
 | POST | `/api/tracks/batch` | tracks | contracts |  |
+| PATCH | `/api/tracks/bulk` | tracks | contracts |  |
 | GET | `/api/tracks/deleted` | tracks | contracts |  |
 | POST | `/api/tracks/fix-duration` | tracks | contracts | Body and job id response shared (#606). |
 | POST | `/api/tracks/playlist_counts` | tracks | contracts |  |
