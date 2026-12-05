@@ -76,9 +76,9 @@ export const recommendationsBatchBodySchema = z.object({
     description:
       "A whole ranking config to score the breakdown with instead of `ranker`, for previewing an unsaved profile (#1192). Needs `breakdown`.",
   }),
-  era_year: z.enum(["pressing", "original"]).optional().meta({
+  era_year: z.enum(["pressing", "original", "original_earlier"]).optional().meta({
     description:
-      "Which year the era signal reads (#1338): `pressing` (the default), the record's own year, or `original`, the album's original year from its Discogs master, else its pressing year. Sets each candidate's `eraBucket`.",
+      "Which year the era signal reads (#1338, #1365): `pressing` (the default), the record's own year; `original`, the album's original year from its Discogs master, else its pressing year; or `original_earlier`, the earlier of the two, so only a reissue's original year moves it. Sets each candidate's `eraBucket`.",
   }),
 });
 export type RecommendationsBatchBody = z.infer<typeof recommendationsBatchBodySchema>;

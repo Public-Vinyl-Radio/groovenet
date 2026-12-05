@@ -64,6 +64,7 @@ function makeRow(overrides: Partial<RecommendationCandidateRow> = {}): Recommend
     album: "Album",
     year: "1997",
     effective_year: 1997,
+    earlier_year: 1997,
     bpm: 128,
     key: "C Major",
     genres: ["Electronic"],
@@ -314,6 +315,18 @@ describe("retrieveSeedMetadata", () => {
     );
     expect(metadata).toMatchObject({ eraBucket: "1950s", year: "2024" });
   });
+
+  it("takes the seed's era from its earlier year when asked (#1365)", async () => {
+    findTrackRow.mockResolvedValueOnce(
+      makeRow({ year: "2000", effective_year: 2021, earlier_year: 2000 }),
+    );
+    const metadata = await retrieveSeedMetadata(
+      { trackId: "seed", friendId: 1 },
+      undefined,
+      "original_earlier",
+    );
+    expect(metadata).toMatchObject({ eraBucket: "2000s" });
+  });
 });
 
 describe("the era signal's year (#1338)", () => {
@@ -357,6 +370,38 @@ describe("the era signal's year (#1338)", () => {
       "audio-reissue": "1960s",
     });
     // The year shown is still the pressing year; only the era moves.
+    expect(result.candidates[0].metadata.year).toBe("2024");
+  });
+
+  it("reads the earlier of the original and the track's own year when asked (#1365)", async () => {
+    findIdentitySimilar.mockResolvedValueOnce([
+      makeRow({ track_id: "reissue", year: "2024", effective_year: 1959, earlier_year: 1959 }),
+      // Kid A Mnesia: a 2021 album of 2000 tracks keeps the track's year.
+      makeRow({ track_id: "compilation", year: "2000", effective_year: 2021, earlier_year: 2000 }),
+      makeRow({
+        track_id: "unknown-pressing",
+        year: "0",
+        effective_year: 1944,
+        earlier_year: 1944,
+      }),
+      makeRow({ track_id: "unknown", year: "0", effective_year: null, earlier_year: null }),
+    ]);
+    findAudioSimilar.mockResolvedValueOnce([
+      makeRow({
+        track_id: "audio-reissue",
+        year: "2017",
+        effective_year: 1961,
+        earlier_year: 1961,
+      }),
+    ]);
+    const result = await retrieveCandidates("seed", 9, { eraYear: "original_earlier" });
+    expect(eras(result)).toEqual({
+      reissue: "1950s",
+      compilation: "2000s",
+      "unknown-pressing": "pre-1950s",
+      unknown: null,
+      "audio-reissue": "1960s",
+    });
     expect(result.candidates[0].metadata.year).toBe("2024");
   });
 

@@ -3,7 +3,7 @@ import { coverUrlSql } from "@/server/repositories/coverUrlSql";
 import type { PoolClient } from "pg";
 import { dbQuery, withDbTransaction } from "@/lib/serverDb";
 import { trackGenreIdsSelectSql } from "@/server/repositories/trackGenreRepository";
-import { trackYearSql } from "@/lib/trackFilterSpec";
+import { trackEarlierYearSql, trackYearSql } from "@/lib/trackFilterSpec";
 
 export type SeedTrackPair = {
   trackId: string;
@@ -25,6 +25,8 @@ export type RecommendationCandidateRow = {
   year: string | null;
   /** The album's original year, else the track's pressing year; null when neither is known (#1338). */
   effective_year: number | null;
+  /** The earlier of the album's original year and the track's own year; null when neither is known (#1365). */
+  earlier_year: number | null;
   bpm: number | null;
   key: string | null;
   genres: string[];
@@ -73,6 +75,7 @@ const CANDIDATE_COLUMNS = `
           t.album,
           t.year,
           ${trackYearSql("t")} AS effective_year,
+          ${trackEarlierYearSql("t")} AS earlier_year,
           t.bpm,
           t.key,
           t.genres,

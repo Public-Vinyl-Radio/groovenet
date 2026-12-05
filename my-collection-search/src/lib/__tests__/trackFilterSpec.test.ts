@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   albumYearSql,
+  trackEarlierYearSql,
   trackOriginalYearSql,
   trackYearSql,
   yearRangeClauses,
@@ -242,6 +243,12 @@ describe("year filters (#1338)", () => {
     );
     expect(trackYearSql("t")).toBe(
       `COALESCE(${trackOriginalYearSql("t")}, album_pressing_year(t.year))`,
+    );
+  });
+
+  it("takes the earlier of the album's original year and the track's own (#1365)", () => {
+    expect(trackEarlierYearSql("t")).toBe(
+      `LEAST(${trackOriginalYearSql("t")}, album_pressing_year(t.year))`,
     );
   });
 

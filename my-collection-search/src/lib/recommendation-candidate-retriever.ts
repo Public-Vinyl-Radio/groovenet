@@ -48,7 +48,7 @@ export interface RetrieveCandidatesOptions {
    */
   ratingViewerId?: string;
 
-  /** Which year each candidate's `eraBucket` comes from (#1338); default `pressing`. */
+  /** Which year each candidate's `eraBucket` comes from (#1338, #1365); default `pressing`. */
   eraYear?: EraYear;
 }
 
@@ -271,12 +271,13 @@ export function buildCandidateMetadata(
   row: EmbeddingQueryResult,
   eraYear: EraYear = "pressing",
 ): CandidateTrackMetadata {
+  const yearOf = (year: number | null) => (year === null ? null : String(year));
   const eraSource =
     eraYear === "original"
-      ? row.effective_year === null
-        ? null
-        : String(row.effective_year)
-      : row.year;
+      ? yearOf(row.effective_year)
+      : eraYear === "original_earlier"
+        ? yearOf(row.earlier_year)
+        : row.year;
   return {
     bpm: row.bpm,
     key: row.key,

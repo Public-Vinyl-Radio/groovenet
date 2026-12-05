@@ -103,6 +103,18 @@ export function trackYearSql(alias: string): string {
   return `COALESCE(${trackOriginalYearSql(alias)}, album_pressing_year(${alias}.year))`;
 }
 
+/**
+ * The earlier of the album's original year and the track's own year, ignoring
+ * nulls (#1365): `trackYearSql`'s original year, but only where it moves the
+ * year earlier. A reissue reads as its original; a track that already carries
+ * an earlier year than its album (a compilation such as Kid A Mnesia) keeps it.
+ * `LEAST` skips nulls, so either year alone stands. The era signal's opt-in
+ * `original_earlier` year; not used to display, sort or filter.
+ */
+export function trackEarlierYearSql(alias: string): string {
+  return `LEAST(${trackOriginalYearSql(alias)}, album_pressing_year(${alias}.year))`;
+}
+
 /** `expr` within the inclusive bounds; an unknown year never matches a bound. */
 export function yearRangeClauses(
   expr: string,

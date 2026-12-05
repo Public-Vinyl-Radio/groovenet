@@ -33,21 +33,31 @@ export const PRESSING = "selector-pressing";
 export const ORIGINAL = "selector-original";
 const PROFILE = "selector";
 
-/** Every track's effective year in one library, keyed `friend_id:track_id`. */
-export function yearsSql(friendId) {
+/**
+ * Every track's effective year in one library, keyed `friend_id:track_id`.
+ * `expr` is another year over `tracks t` (#1365's earlier year).
+ */
+export function yearsSql(friendId, expr = trackYearSql("t")) {
   const id = Number(friendId);
   if (!Number.isInteger(id)) throw new Error("friend_id must be an integer");
-  return `SELECT coalesce(json_object_agg(t.friend_id || ':' || t.track_id, ${trackYearSql("t")}), '{}')
+  return `SELECT coalesce(json_object_agg(t.friend_id || ':' || t.track_id, ${expr}), '{}')
 FROM tracks t WHERE t.friend_id = ${id}`;
 }
 
-/** A track with both years; `year` becomes the one the app shows. */
-export function withYears(track, years) {
+/**
+ * A track with both years; `year` becomes the one the app shows. `extra`
+ * maps more fields to their years by key (#1365's `earlier_year`).
+ */
+export function withYears(track, years, extra = {}) {
   const original = years[trackKey(track)];
+  const more = Object.fromEntries(
+    Object.entries(extra).map(([field, map]) => [field, map[trackKey(track)] ?? null]),
+  );
   return {
     ...track,
     pressing_year: track.year ?? null,
     original_year: original === undefined ? null : original,
+    ...more,
     year: original ?? null,
   };
 }
@@ -60,13 +70,26 @@ export function sameTracks(x, y) {
 
 /**
  * The paired results. `a` and `b` are the runs' `results.json`; both must be
- * over the frozen seeds, with `b` (only) asking for the original year.
+ * over the frozen seeds, with `b` (only) asking for `eraYear`. #1365 passes
+ * its own seeds hash, era year, labels and extra years.
  */
-export function pairArms(a, b, seeds, years, { reviewItems = RULE.review_items } = {}) {
-  if (a.seeds_sha256 !== SEEDS_SHA256 || b.seeds_sha256 !== SEEDS_SHA256)
-    throw new Error("Both runs must be over the frozen #1338 seeds");
+export function pairArms(
+  a,
+  b,
+  seeds,
+  years,
+  {
+    reviewItems = RULE.review_items,
+    seedsSha256 = SEEDS_SHA256,
+    eraYear = "original",
+    labels: [armA, armB] = [PRESSING, ORIGINAL],
+    extraYears = {},
+  } = {},
+) {
+  if (a.seeds_sha256 !== seedsSha256 || b.seeds_sha256 !== seedsSha256)
+    throw new Error("Both runs must be over the frozen seeds");
   if (a.era_year !== undefined) throw new Error("Arm A must be a run without --era-year");
-  if (b.era_year !== "original") throw new Error("Arm B must be a run with --era-year original");
+  if (b.era_year !== eraYear) throw new Error(`Arm B must be a run with --era-year ${eraYear}`);
   const byKey = (run) => new Map(run.seeds.map((s) => [s.key, s]));
   const ra = byKey(a);
   const rb = byKey(b);
@@ -76,14 +99,14 @@ export function pairArms(a, b, seeds, years, { reviewItems = RULE.review_items }
     const y = rb.get(key);
     if (!x?.lists[PROFILE] || !y?.lists[PROFILE])
       throw new Error(`Seed ${key} has no ${PROFILE} list in both runs`);
-    const list = (l) => ({ ...l, picks: l.picks.map((p) => withYears(p, years)) });
-    const lists = { [PRESSING]: list(x.lists[PROFILE]), [ORIGINAL]: list(y.lists[PROFILE]) };
+    const list = (l) => ({ ...l, picks: l.picks.map((p) => withYears(p, years, extraYears)) });
+    const lists = { [armA]: list(x.lists[PROFILE]), [armB]: list(y.lists[PROFILE]) };
     return {
       ...x,
       stratum: t.stratum,
-      seed: withYears(x.seed, years),
+      seed: withYears(x.seed, years, extraYears),
       lists,
-      identical: sameTracks(lists[PRESSING].picks, lists[ORIGINAL].picks),
+      identical: sameTracks(lists[armA].picks, lists[armB].picks),
     };
   });
   const review = [];
@@ -95,12 +118,12 @@ export function pairArms(a, b, seeds, years, { reviewItems = RULE.review_items }
   }
   return {
     // Similarities from both runs: arm B's picks aren't all in arm A's.
-    all: { ...a, sims: { ...a.sims, ...b.sims }, profiles: [PRESSING, ORIGINAL], seeds: rows },
+    all: { ...a, sims: { ...a.sims, ...b.sims }, profiles: [armA, armB], seeds: rows },
     review: {
       kind: a.kind,
       schema_version: a.schema_version,
       seeds_sha256: a.seeds_sha256,
-      profiles: [PRESSING, ORIGINAL],
+      profiles: [armA, armB],
       seeds: review,
     },
     counts: {

@@ -461,6 +461,14 @@ describe("/api/recommendations/candidates — ranking breakdown (#1191)", () => 
     );
   });
 
+  it("takes the earlier-year rule too (#1365)", async () => {
+    await post({ breakdown: true, ranker: "selector", era_year: "original_earlier" });
+    expect(retriever.retrieveCandidatesForSeedTracks).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ eraYear: "original_earlier" }),
+    );
+  });
+
   it("leaves the era year to the default when the body names none", async () => {
     await post({ breakdown: true, ranker: "selector" });
     expect(retriever.retrieveCandidatesForSeedTracks).toHaveBeenCalledWith(

@@ -267,6 +267,9 @@ describe("recommendations ranked by a profile", () => {
     expect(recommendationsBatchBodySchema.parse({ tracks, era_year: "original" }).era_year).toBe(
       "original",
     );
+    expect(
+      recommendationsBatchBodySchema.parse({ tracks, era_year: "original_earlier" }).era_year,
+    ).toBe("original_earlier");
     expect(recommendationsBatchBodySchema.safeParse({ tracks, era_year: "1959" }).success).toBe(
       false,
     );
