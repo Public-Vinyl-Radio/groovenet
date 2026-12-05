@@ -19,6 +19,13 @@ describe("household repository", () => {
       );
     },
   );
+  it("updates the suggestion switch for only the viewer", async () => {
+    await repo.setIncludeWanted("viewer", true);
+    expect(db).toHaveBeenCalledWith("UPDATE users SET include_wanted = $2 WHERE id = $1", [
+      "viewer",
+      true,
+    ]);
+  });
   it("lists profiles with owner first", async () => {
     db.mockResolvedValue({ rows: [{ id: "u" }] });
     expect(await repo.list()).toEqual([{ id: "u" }]);

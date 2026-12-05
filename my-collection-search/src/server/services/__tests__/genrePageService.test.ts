@@ -121,10 +121,16 @@ describe("getGenrePage", () => {
 
   it("scopes the subgenre counts to a collection only when given one", async () => {
     await getGenrePage("cumbia", 6);
-    expect(genreRepository.trackFacets).toHaveBeenLastCalledWith(["t.friend_id = $1"], [6]);
+    expect(genreRepository.trackFacets).toHaveBeenLastCalledWith(
+      ["t.friend_id = $1", expect.stringContaining("hidden.ownership = 'passed'")],
+      [6],
+    );
 
     await getGenrePage("cumbia");
-    expect(genreRepository.trackFacets).toHaveBeenLastCalledWith([], []);
+    expect(genreRepository.trackFacets).toHaveBeenLastCalledWith(
+      [expect.stringContaining("hidden.ownership = 'passed'")],
+      [],
+    );
   });
 
   it("serialises dates the way JSON would, leaving other values alone", async () => {

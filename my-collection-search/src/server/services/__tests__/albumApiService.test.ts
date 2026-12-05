@@ -18,6 +18,21 @@ describe("AlbumApiService.searchAlbums", () => {
     albumRepository.getFirstAudioCoverByAlbumRefs.mockResolvedValue(new Map());
   });
 
+  it("limits albums missing a shelf code to owned releases", async () => {
+    dbQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: "0" }] });
+    await new AlbumApiService().searchAlbums({
+      q: "",
+      limit: 20,
+      offset: 0,
+      sort: "title:asc",
+      missingLibraryIdentifier: true,
+    });
+    for (const [sql] of dbQuery.mock.calls) {
+      expect(sql).toContain("a.library_identifier IS NULL");
+      expect(sql).toContain("a.ownership = 'owned'");
+    }
+  });
+
   it("sorts recently added albums by their Groovenet creation time", async () => {
     dbQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: "0" }] });
 

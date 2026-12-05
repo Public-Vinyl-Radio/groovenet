@@ -57,7 +57,7 @@ export class AlbumApiService {
     if (ownershipClause) whereClauses.push(ownershipClause);
 
     if (params.missingLibraryIdentifier) {
-      whereClauses.push("a.library_identifier IS NULL");
+      whereClauses.push("a.library_identifier IS NULL", "a.ownership = 'owned'");
     }
 
     if (params.missingAudio) {

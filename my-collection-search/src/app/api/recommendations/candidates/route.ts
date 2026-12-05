@@ -122,6 +122,7 @@ export async function GET(request: NextRequest) {
       ivfflatProbes,
       libraryFriendId: libraryFriendId ?? undefined,
       ratingViewerId: viewer.id,
+      includeWanted: viewer.include_wanted,
     });
     analytics.track(
       "recommendations_requested",
@@ -229,6 +230,7 @@ export async function POST(request: NextRequest) {
       ivfflatProbes: ivfflat_probes,
       libraryFriendId: libraryFriendId ?? undefined,
       ratingViewerId: viewer.id,
+      includeWanted: viewer.include_wanted,
       eraYear: era_year,
     });
     analytics.track(

@@ -103,6 +103,18 @@ describe("formatDurationHms", () => {
 });
 
 describe("checkPlaylist", () => {
+  it("marks each non-owned vinyl track in order", () => {
+    const result = checkPlaylist([
+      t("1-A"),
+      { ...t("2-B"), album_ownership: "wanted" },
+      { ...t("3-C"), album_ownership: "passed" },
+    ]);
+    expect(result.outside_collection).toEqual([
+      { position: 2, track_id: "2-B" },
+      { position: 3, track_id: "3-C" },
+    ]);
+    expect(result.ok).toBe(false);
+  });
   it("is clean for an empty playlist", () => {
     const r = checkPlaylist([]);
     expect(r).toMatchObject({ track_count: 0, total_duration_seconds: 0, ok: true });

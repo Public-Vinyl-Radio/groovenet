@@ -70,6 +70,18 @@ beforeAll(async () => {
   await addTrack(mine, MINE, "seed", [1, 0, 0]);
   await addTrack(mine, MINE, "mine-near", [0.9, 0.1, 0]);
   await addTrack(mine, MINE, "mine-far", [0.2, 1, 0]);
+  for (const ownership of ["wanted", "passed"]) {
+    const id = `mine-${ownership}`;
+    await addTrack(mine, MINE, id, [1, 0.01, 0]);
+    await dbQuery(
+      "INSERT INTO albums (release_id, friend_id, title, artist, ownership) VALUES ($1, $2, $1, 'A', $3)",
+      [id, mine, ownership],
+    );
+    await dbQuery("UPDATE tracks SET release_id = $1 WHERE track_id = $1 AND friend_id = $2", [
+      id,
+      mine,
+    ]);
+  }
   await addTrack(mine, MINE, "mine-deleted", [1, 0.01, 0], true);
   // Closer to the seed than anything of mine: today's bug surfaced exactly these.
   await addTrack(theirs, THEIRS, "theirs-closest", [1, 0.02, 0]);
@@ -94,6 +106,27 @@ describe("library-scoped suggestions (integration)", () => {
       expect(ids(rows)).toEqual(["theirs-closest", "theirs-near", "mine-near", "mine-far"]);
     },
   );
+
+  dbTest("include wanted applies before the limit, for single and centroid scans", async () => {
+    const opts = { ...query, libraryFriendId: mine, limit: 1 };
+    for (const includeWanted of [false, true]) {
+      const single = await recommendations.findIdentitySimilar({
+        ...opts,
+        includeWanted,
+        seedTrackId: "seed",
+        seedFriendId: mine,
+      });
+      const centroid = await recommendations.findIdentitySimilarByCentroid({
+        ...opts,
+        includeWanted,
+        seedTracks: [{ trackId: "seed", friendId: mine }],
+      });
+      for (const rows of [single, centroid]) {
+        expect(ids(rows)).toEqual([includeWanted ? "mine-wanted" : "mine-near"]);
+        expect(rows[0].album_ownership).toBe(includeWanted ? "wanted" : "owned");
+      }
+    }
+  });
 
   dbTest("a library keeps one seed's suggestions to it", async () => {
     const rows = await recommendations.findIdentitySimilar({

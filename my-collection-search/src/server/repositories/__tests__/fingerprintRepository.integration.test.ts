@@ -235,6 +235,21 @@ describe("index candidate resolution (DB integration)", () => {
     await createIndexTrack("idx-no-audio", null);
     await createIndexTrack("idx-other-release", "other.m4a", "some-other-release");
 
+    for (const ownership of ["wanted", "passed"]) {
+      await dbQuery(
+        "INSERT INTO albums (friend_id, release_id, artist, title, ownership) VALUES ($1, $2, 'A', 'T', $2)",
+        [friendC, ownership],
+      );
+      await createIndexTrack(ownership, "file.m4a", ownership);
+      await repo.upsertFingerprint({
+        track_id: ownership,
+        friend_id: friendC,
+        ...engine,
+        fingerprint_data: Buffer.from([1]),
+        audio_sha256: SHA_ONE,
+        audio_duration_seconds: 100,
+      });
+    }
     // One track already indexed under the active engine, and the same track
     // indexed under a different version — which must not count as covered.
     await repo.upsertFingerprint({
@@ -254,6 +269,16 @@ describe("index candidate resolution (DB integration)", () => {
       audio_sha256: SHA_TWO,
       audio_duration_seconds: 100,
     });
+  });
+
+  dbTest("keeps non-owned fingerprints stored and out of the matcher", async () => {
+    const index = await repo.listFingerprintsForIndex({ ...engine, friend_id: friendC });
+    expect(index.map((row) => row.track_id)).toEqual(["idx-indexed"]);
+    for (const track_id of ["wanted", "passed"]) {
+      expect(
+        await repo.findFingerprint({ ...engine, friend_id: friendC, track_id }),
+      ).not.toBeNull();
+    }
   });
 
   afterAll(async () => {

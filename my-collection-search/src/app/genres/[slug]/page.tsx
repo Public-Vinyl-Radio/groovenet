@@ -183,7 +183,7 @@ function GenreContent({
           ]}
         />
         <PageHeader.Title
-          meta={`${counts.tracks_total.toLocaleString()} tracks · ${counts.albums_total.toLocaleString()} albums`}
+          meta={`${counts.tracks_total.toLocaleString()} tracks · ${counts.albums_total.toLocaleString()} albums (including wanted)`}
           metaOnPhone={false}
         >
           {genre.name}

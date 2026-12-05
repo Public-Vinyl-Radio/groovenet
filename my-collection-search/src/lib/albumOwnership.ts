@@ -1,3 +1,4 @@
+import { ownedAlbumSql } from "./albumOwnershipSql";
 /**
  * Album ownership (#1384, epic #1383): `owned` (in the Discogs collection),
  * `wanted` (on the wantlist only) or `passed` (taken off the wantlist without
@@ -66,14 +67,6 @@ export function ownershipChipLabel(values: readonly AlbumOwnership[]): string {
   if (values.length === ALBUM_OWNERSHIPS.length) return "All ownership";
   const labels = ALBUM_OWNERSHIPS.filter((o) => values.includes(o)).map((o) => OWNERSHIP_LABELS[o]);
   return labels.map((l, i) => (i === 0 ? l : l.toLowerCase())).join(" + ");
-}
-
-/**
- * SQL predicate: the album at `alias` is in the collection. The one rule for
- * "owned only" (counts, Chores, shelf codes, play matching in #1385).
- */
-export function ownedAlbumSql(alias = "a"): string {
-  return `${alias}.ownership = 'owned'`;
 }
 
 /**

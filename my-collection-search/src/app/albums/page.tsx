@@ -269,7 +269,13 @@ function AlbumsPageContent() {
   return (
     <PageContainer>
       <PageHeader>
-        <PageHeader.Title meta={total === null ? undefined : albumCountLabel(total)}>
+        <PageHeader.Title
+          meta={
+            total === null
+              ? undefined
+              : `${albumCountLabel(total)} · ${ownershipChipLabel(ownership)}`
+          }
+        >
           Albums
         </PageHeader.Title>
         <PageHeader.Actions

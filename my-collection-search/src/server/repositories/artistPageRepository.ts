@@ -1,3 +1,4 @@
+import { visibleTrackSql } from "@/lib/albumOwnershipSql";
 import { albumTaxonomySelectSql } from "@/lib/genres/albumTaxonomySql";
 import { dbQuery } from "@/lib/serverDb";
 import {
@@ -39,7 +40,7 @@ export class ArtistPageRepository {
       my_tracks AS (
         SELECT t.track_id, t.friend_id, t.release_id
         FROM tracks t
-        WHERE t.deleted_at IS NULL ${friend ? `AND t.friend_id = ${friend}` : ""}
+        WHERE ${visibleTrackSql("t")} AND t.deleted_at IS NULL ${friend ? `AND t.friend_id = ${friend}` : ""}
           AND (
             EXISTS (SELECT 1 FROM track_artists ta
                     WHERE ta.track_id = t.track_id AND ta.friend_id = t.friend_id
@@ -63,7 +64,7 @@ export class ArtistPageRepository {
       credited AS (
         SELECT a.release_id, a.friend_id, ${albumYearSql("a")} AS year FROM albums a
         JOIN album_artists aa ON aa.album_id = a.id
-        WHERE aa.artist_id = $1 ${friend ? `AND a.friend_id = ${friend}` : ""}
+        WHERE aa.artist_id = $1 AND a.ownership <> 'passed' ${friend ? `AND a.friend_id = ${friend}` : ""}
       ),
       appears AS (
         SELECT DISTINCT a.release_id, a.friend_id, ${albumYearSql("a")} AS year
@@ -115,7 +116,7 @@ export class ArtistPageRepository {
         SELECT release_id, friend_id, count(*) AS play_count
         FROM track_spin_events GROUP BY release_id, friend_id
       ) p ON p.release_id = a.release_id AND p.friend_id = a.friend_id
-      WHERE (aa.artist_id IS NOT NULL OR ot.n IS NOT NULL)
+      WHERE a.ownership <> 'passed' AND (aa.artist_id IS NOT NULL OR ot.n IS NOT NULL)
         ${friend ? `AND a.friend_id = ${friend}` : ""}
       ORDER BY (aa.artist_id IS NULL), ${albumYearSql("a")} DESC NULLS LAST,
         a.date_added DESC NULLS LAST,
@@ -201,14 +202,14 @@ export class ArtistPageRepository {
         JOIN albums a ON a.id = mine.album_id
         JOIN album_artists other
           ON other.album_id = mine.album_id AND other.artist_id <> mine.artist_id
-        WHERE mine.artist_id = $1 ${friend ? `AND a.friend_id = ${friend}` : ""}
+        WHERE mine.artist_id = $1 AND a.ownership <> 'passed' ${friend ? `AND a.friend_id = ${friend}` : ""}
         UNION
         SELECT other.artist_id, 't' || mine.track_id || ':' || mine.friend_id
         FROM track_artists mine
         JOIN tracks t ON t.track_id = mine.track_id AND t.friend_id = mine.friend_id
         JOIN track_artists other ON other.track_id = mine.track_id
           AND other.friend_id = mine.friend_id AND other.artist_id <> mine.artist_id
-        WHERE mine.artist_id = $1 AND t.deleted_at IS NULL
+        WHERE mine.artist_id = $1 AND ${visibleTrackSql("t")} AND t.deleted_at IS NULL
           ${friend ? `AND t.friend_id = ${friend}` : ""}
       )
       SELECT ar.id, ar.name, ar.slug, count(*)::integer AS shared_credits

@@ -193,7 +193,7 @@ export class RecordCareSessionRepository {
     if (sessionIds.length === 0) return [];
     const { rows } = await (client ?? pool).query<RecordCareStackItemRow>(
       `${ITEMS_SELECT}
-      WHERE i.session_id = ANY($2::int[]) AND i.removed_at IS NULL
+      WHERE i.session_id = ANY($2::int[]) AND i.removed_at IS NULL AND a.ownership = 'owned'
       ORDER BY i.session_id, i.position`,
       [friendId, sessionIds],
     );
@@ -302,8 +302,10 @@ export class RecordCareSessionRepository {
 
   async countLiveItems(client: Queryable, sessionId: number): Promise<number> {
     const { rows } = await client.query<{ count: number }>(
-      `SELECT count(*)::int AS count FROM record_care_session_items
-       WHERE session_id = $1 AND removed_at IS NULL`,
+      `SELECT count(*)::int AS count FROM record_care_session_items i
+       JOIN record_care_sessions s ON s.id = i.session_id
+       JOIN albums a ON a.friend_id = s.friend_id AND a.release_id = i.release_id AND a.ownership = 'owned'
+       WHERE i.session_id = $1 AND i.removed_at IS NULL`,
       [sessionId],
     );
     return rows[0].count;

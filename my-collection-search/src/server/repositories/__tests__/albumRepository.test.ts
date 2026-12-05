@@ -280,13 +280,15 @@ describe("upsertAlbumRecord()", () => {
         artist: "A",
         track_count: 1,
         ownership: "wanted",
+        library_identifier: "LP001",
       } as any,
     );
 
     const [sql, params] = client.query.mock.calls[0];
     expect(params[21]).toBe("wanted");
     expect(sql).toContain("COALESCE($22::text, 'owned')");
-    expect(sql.split("DO UPDATE SET")[1]).not.toContain("ownership");
+    expect(params[19]).toBeNull();
+    expect(sql.split("DO UPDATE SET")[1]).not.toMatch(/(?:SET|,)\s*ownership\s*=/);
   });
 
   it("deletes only owned albums in the collection cleanup (#1384)", async () => {
@@ -405,6 +407,7 @@ describe("updateAlbumFields()", () => {
       friend_id: 1,
       album_rating: 4,
       album_notes: "great record",
+      library_identifier: "LP123",
     });
 
     expect(result).toEqual(saved);
@@ -414,6 +417,8 @@ describe("updateAlbumFields()", () => {
     const params = client.query.mock.calls[0][1];
     expect(params).toContain(4);
     expect(params).toContain("great record");
+    expect(params).toContain("LP123");
+    expect(sql).toContain("library_identifier = CASE WHEN ownership = 'owned'");
   });
 
   it("returns null when db returns no rows", async () => {

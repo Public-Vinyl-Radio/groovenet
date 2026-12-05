@@ -66,6 +66,7 @@ export class AlbumOwnershipRepository {
        )
        UPDATE albums a SET
          ownership = 'wanted',
+         library_identifier = NULL,
          wanted_at = COALESCE(i.wanted_at, a.wanted_at, now()),
          passed_at = NULL
        FROM input i, albums old

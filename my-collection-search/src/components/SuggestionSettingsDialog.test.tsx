@@ -9,7 +9,25 @@ import SuggestionSettingsDialog, {
   suggestionSettingsSummary,
 } from "./SuggestionSettingsDialog";
 
+const { household, save } = vi.hoisted(() => ({ household: vi.fn(), save: vi.fn() }));
+vi.mock("@/providers/HouseholdProvider", () => ({ useHousehold: () => ({ data: household() }) }));
+vi.mock("@/services/internalApi/profiles", () => ({ profilesApi: { setIncludeWanted: save } }));
+
 describe("SuggestionSettingsDialog (#1231)", () => {
+  it("shows the viewer’s saved preference and reports a failed update", async () => {
+    household.mockReturnValue({ current: { include_wanted: true } });
+    save.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({});
+    const { user } = renderWithProviders(
+      <SuggestionSettingsDialog open onOpenChange={vi.fn()} id="profile" />,
+    );
+    const toggle = await screen.findByRole("checkbox", { name: "Include wanted" });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    await user.click(toggle);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await user.click(toggle);
+    expect(save).toHaveBeenCalledWith(false, expect.anything());
+    household.mockReset();
+  });
   it("shows only the settings a list passes", async () => {
     const onScope = vi.fn();
     const { user } = renderWithProviders(

@@ -56,8 +56,11 @@ export class PlayDetectionRepository {
   async listRecentBySource(sourceId: string, since: Date | string): Promise<PlayDetectionRow[]> {
     const { rows } = await dbQuery<PlayDetectionRow>(
       `
-      SELECT * FROM play_detections
+      SELECT * FROM play_detections d
       WHERE source_id = $1 AND window_start_at >= $2
+        AND NOT EXISTS (SELECT 1 FROM tracks t JOIN albums a
+          ON a.release_id = t.release_id AND a.friend_id = t.friend_id
+          WHERE t.track_id = d.track_id AND t.friend_id = d.friend_id AND a.ownership <> 'owned')
       ORDER BY window_start_at ASC, id ASC
       `,
       [sourceId, since],

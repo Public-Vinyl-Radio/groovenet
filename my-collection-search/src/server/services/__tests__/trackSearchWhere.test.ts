@@ -18,6 +18,7 @@ describe("buildTrackSearchWhere", () => {
       where: [
         "friend_id = $1",
         "local_audio_url IS NULL",
+        expect.stringContaining("hidden.ownership = 'passed'"),
         "friend_id = $2",
         "LOWER(t.key) = LOWER($3)",
       ],
@@ -25,8 +26,11 @@ describe("buildTrackSearchWhere", () => {
     });
   });
 
-  it("is empty with nothing to filter", () => {
-    expect(buildTrackSearchWhere({ attributes: {} })).toEqual({ where: [], params: [] });
+  it("hides passed tracks with no explicit filters", () => {
+    expect(buildTrackSearchWhere({ attributes: {} })).toEqual({
+      where: [expect.stringContaining("hidden.ownership = 'passed'")],
+      params: [],
+    });
   });
 });
 

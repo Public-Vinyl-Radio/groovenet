@@ -28,7 +28,7 @@ describe("GET /api/tracks/search/facets", () => {
     expect(res.status).toBe(200);
     expect(resolveArtistFilter).toHaveBeenCalledWith(["meridian-brothers"]);
     const [where, params] = trackFacets.mock.calls[0];
-    expect(where[1]).toContain("ta.artist_id = ANY($2::int[])");
+    expect(where[2]).toContain("ta.artist_id = ANY($2::int[])");
     expect(params).toEqual([6, [9]]);
   });
 
@@ -51,9 +51,9 @@ describe("GET /api/tracks/search/facets", () => {
     expect(await res.json()).toEqual({ genres: [{ id: "id-latin", track_count: 4 }] });
     const [where, params] = trackFacets.mock.calls[0];
     expect(where[0]).toBe("local_audio_url IS NULL");
-    expect(where[1]).toBe("friend_id = $1");
-    expect(where[2]).toBe("t.bpm >= $2");
-    expect(where[3]).toContain("plainto_tsquery('simple', $3)");
+    expect(where[2]).toBe("friend_id = $1");
+    expect(where[3]).toBe("t.bpm >= $2");
+    expect(where[4]).toContain("plainto_tsquery('simple', $3)");
     expect(where.join(" ")).not.toContain("track_genres");
     expect(params).toEqual([6, 100, "dub"]);
   });
@@ -61,13 +61,19 @@ describe("GET /api/tracks/search/facets", () => {
   it("lists every track without words, in any mode", async () => {
     const res = await GET(req("?mode=semantic&friend_id=6"));
     expect(res.status).toBe(200);
-    expect(trackFacets).toHaveBeenCalledWith(["friend_id = $1"], [6]);
+    expect(trackFacets).toHaveBeenCalledWith(
+      [expect.stringContaining("hidden.ownership = 'passed'"), "friend_id = $1"],
+      [6],
+    );
   });
 
   it("narrows the counts to playable tracks with has_audio", async () => {
     await GET(req("?has_audio=1"));
     expect(trackFacets).toHaveBeenCalledWith(
-      ["NULLIF(BTRIM(t.local_audio_url), '') IS NOT NULL"],
+      [
+        expect.stringContaining("hidden.ownership = 'passed'"),
+        "NULLIF(BTRIM(t.local_audio_url), '') IS NOT NULL",
+      ],
       [],
     );
   });

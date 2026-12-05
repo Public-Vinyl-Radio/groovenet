@@ -47,6 +47,7 @@ export interface RetrieveCandidatesOptions {
    * Omitted, every candidate is unrated.
    */
   ratingViewerId?: string;
+  includeWanted?: boolean;
 
   /** Which year each candidate's `eraBucket` comes from (#1338, #1365); default `pressing`. */
   eraYear?: EraYear;
@@ -109,6 +110,7 @@ export interface CandidateTrackMetadata {
   artist: string;
   album: string;
   albumThumbnail: string | null;
+  albumOwnership?: "owned" | "wanted" | "passed";
   year: string | null;
   genres: string[];
   starRating: number | null;
@@ -182,6 +184,7 @@ async function queryIdentitySimilar(
   limit: number,
   ivfflatProbes: number,
   libraryFriendId?: number,
+  includeWanted?: boolean,
 ): Promise<EmbeddingQueryResult[]> {
   const { model, dims, templateVersion } = await getServingModel("identity");
   const rows = await recommendationRepository.findIdentitySimilar({
@@ -193,6 +196,7 @@ async function queryIdentitySimilar(
     limit,
     ivfflatProbes,
     libraryFriendId,
+    includeWanted,
   });
   if (rows.length === 0) {
     console.warn(
@@ -207,6 +211,7 @@ async function queryIdentitySimilarByCentroid(
   limit: number,
   ivfflatProbes: number,
   libraryFriendId?: number,
+  includeWanted?: boolean,
 ): Promise<EmbeddingQueryResult[]> {
   const { model, dims, templateVersion } = await getServingModel("identity");
   return recommendationRepository.findIdentitySimilarByCentroid({
@@ -217,6 +222,7 @@ async function queryIdentitySimilarByCentroid(
     limit,
     ivfflatProbes,
     libraryFriendId,
+    includeWanted,
   });
 }
 
@@ -226,6 +232,7 @@ async function queryAudioSimilar(
   limit: number,
   ivfflatProbes: number,
   libraryFriendId?: number,
+  includeWanted?: boolean,
 ): Promise<EmbeddingQueryResult[]> {
   const { model, dims, templateVersion } = await getServingModel("audio_vibe");
   const rows = await recommendationRepository.findAudioSimilar({
@@ -237,6 +244,7 @@ async function queryAudioSimilar(
     limit,
     ivfflatProbes,
     libraryFriendId,
+    includeWanted,
   });
   if (rows.length === 0) {
     console.warn(
@@ -251,6 +259,7 @@ async function queryAudioSimilarByCentroid(
   limit: number,
   ivfflatProbes: number,
   libraryFriendId?: number,
+  includeWanted?: boolean,
 ): Promise<EmbeddingQueryResult[]> {
   const { model, dims, templateVersion } = await getServingModel("audio_vibe");
   return recommendationRepository.findAudioSimilarByCentroid({
@@ -261,6 +270,7 @@ async function queryAudioSimilarByCentroid(
     limit,
     ivfflatProbes,
     libraryFriendId,
+    includeWanted,
   });
 }
 
@@ -297,6 +307,7 @@ export function buildCandidateMetadata(
     // The viewer's rating, set by `applyViewerRatings` (#1283).
     starRating: null,
     albumThumbnail: row.album_thumbnail,
+    albumOwnership: row.album_ownership,
     moodHappy: row.mood_happy,
     moodSad: row.mood_sad,
     moodRelaxed: row.mood_relaxed,
@@ -336,6 +347,7 @@ export async function retrieveCandidates(
     limitIdentity,
     ivfflatProbes,
     libraryFriendId,
+    options.includeWanted,
   );
   const identityTime = Date.now() - identityStartTime;
   console.log(
@@ -350,6 +362,7 @@ export async function retrieveCandidates(
     limitAudio,
     ivfflatProbes,
     libraryFriendId,
+    options.includeWanted,
   );
   const audioTime = Date.now() - audioStartTime;
   console.log(
@@ -447,6 +460,7 @@ export async function retrieveCandidatesForSeedTracks(
     limitIdentity,
     ivfflatProbes,
     libraryFriendId,
+    options.includeWanted,
   );
   const identityTime = Date.now() - identityStartTime;
 
@@ -456,6 +470,7 @@ export async function retrieveCandidatesForSeedTracks(
     limitAudio,
     ivfflatProbes,
     libraryFriendId,
+    options.includeWanted,
   );
   const audioTime = Date.now() - audioStartTime;
 

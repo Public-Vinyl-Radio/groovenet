@@ -49,6 +49,10 @@ const cand = {
 const inList = (node: React.ReactNode) => renderWithChakra(<ul>{node}</ul>);
 
 describe("SuggestionRow", () => {
+  it("badges a wanted candidate", () => {
+    inList(<SuggestionRow seed={base} track={{ ...cand, album_ownership: "wanted" }} />);
+    expect(screen.getByText("Wanted")).toBeTruthy();
+  });
   it("shows facts as track-row parts, the reason, and a labelled +", () => {
     const onAdd = vi.fn();
     inList(<SuggestionRow seed={base} track={cand} onAdd={onAdd} />);

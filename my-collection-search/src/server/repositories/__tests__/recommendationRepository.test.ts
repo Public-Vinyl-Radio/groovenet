@@ -206,11 +206,13 @@ describe("library scope", () => {
       seedTrackId: "t1",
       seedFriendId: 9,
       libraryFriendId: 6,
+      includeWanted: true,
     });
 
     const [sql, params] = mockClient.query.mock.calls[2];
     expect(sql).toContain("te.embedding_type = 'audio_vibe'");
     expect(sql).toContain("AND t.friend_id = $7");
+    expect(sql).toContain("a.ownership IS DISTINCT FROM 'passed'");
     expect(params[6]).toBe(6);
   });
 
@@ -220,6 +222,7 @@ describe("library scope", () => {
       ...base,
       seedTracks: [{ trackId: "t1", friendId: 9 }],
       libraryFriendId: 6,
+      includeWanted: true,
     });
 
     const [sql, params] = mockClient.query.mock.calls[1];

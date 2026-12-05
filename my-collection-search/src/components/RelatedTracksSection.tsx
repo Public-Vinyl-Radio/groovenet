@@ -7,6 +7,7 @@ import SuggestionRow, { SuggestionFoldRow, SuggestionList } from "@/components/S
 import RankingProfilePicker from "@/components/RankingProfilePicker";
 import SuggestionScopeToggle from "@/components/SuggestionScopeToggle";
 import SuggestionSettingsDialog, {
+  IncludeWantedSetting,
   SuggestionSettingsButton,
   suggestionSettingsSummary,
 } from "@/components/SuggestionSettingsDialog";
@@ -123,6 +124,7 @@ export default function RelatedTracksSection({ track }: { track: Track }) {
               .join(" · ")}
           </Text>
         )}
+        {!isMobile && <IncludeWantedSetting />}
         {!isMobile && <SuggestionScopeToggle value={scope} onChange={setScope} />}
       </Flex>
       {isMobile && (

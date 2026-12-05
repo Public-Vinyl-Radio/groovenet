@@ -534,22 +534,22 @@ export class RecordCareSessionService {
         items.push({ release_id: copy.release_id, copy_id: copy.id });
       } else {
         const releaseId = ref.release_id!;
-        await this.assertAlbumsExist(friendId, [{ release_id: releaseId, copy_id: null }]);
         items.push({ release_id: releaseId, copy_id: null });
       }
     }
-    return dedupeItems(items);
+    const unique = dedupeItems(items);
+    await this.assertAlbumsExist(friendId, unique);
+    return unique;
   }
 
-  /** An implicit default copy can only be made real for an album still owned. */
+  /** Explicit and implicit stack items must both belong to owned releases. */
   private async assertAlbumsExist(
     friendId: number,
     items: RecordCareSessionItemInput[],
   ): Promise<void> {
     for (const item of items) {
-      if (item.copy_id !== null) continue;
       const album = await albumRepository.getAlbumByReleaseAndFriend(item.release_id, friendId);
-      if (!album) throw new Error(ALBUM_NOT_FOUND);
+      if (!album || (album.ownership ?? "owned") !== "owned") throw new Error(ALBUM_NOT_FOUND);
     }
   }
 

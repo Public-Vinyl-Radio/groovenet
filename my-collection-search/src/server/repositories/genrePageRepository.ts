@@ -1,3 +1,4 @@
+import { visibleTrackSql } from "@/lib/albumOwnershipSql";
 import { albumTaxonomySelectSql } from "@/lib/genres/albumTaxonomySql";
 import { effectiveAlbumTaxonomySql } from "@/lib/genres/albumTaxonomySql";
 import { dbQuery } from "@/lib/serverDb";
@@ -47,7 +48,11 @@ export class GenrePageRepository {
   ): Promise<GenrePageResponse["stats"]> {
     const params: unknown[] = [];
     const bind = binder(params);
-    const where = ["t.deleted_at IS NULL", trackGenreFilterClause(filter, bind, "t")];
+    const where = [
+      visibleTrackSql("t"),
+      "t.deleted_at IS NULL",
+      trackGenreFilterClause(filter, bind, "t"),
+    ];
     if (friendId !== undefined) where.push(`t.friend_id = ${bind(friendId)}`);
     const start = bind(`${year}-01-01`);
     const end = bind(`${year + 1}-01-01`);
@@ -97,16 +102,16 @@ export class GenrePageRepository {
           SELECT COUNT(*)
           FROM track_genres tg
           JOIN tracks t ON t.track_id = tg.track_id AND t.friend_id = tg.friend_id
-          WHERE tg.genre_id = ${bind(input.genreId)}::uuid AND t.deleted_at IS NULL ${trackFriend}
+          WHERE tg.genre_id = ${bind(input.genreId)}::uuid AND t.deleted_at IS NULL AND ${visibleTrackSql("t")} ${trackFriend}
         )::integer AS tracks,
         (
           SELECT COUNT(*) FROM albums a
-          WHERE ${discogsGenreMatchSql(effectiveAlbumTaxonomySql("a"), bind(input.ownKeys))}
+          WHERE a.ownership <> 'passed' AND ${discogsGenreMatchSql(effectiveAlbumTaxonomySql("a"), bind(input.ownKeys))}
             ${albumFriend}
         )::integer AS albums,
         (
           SELECT COUNT(*) FROM albums a
-          WHERE ${albumGenreFilterClause(input.filter, bind, "a")} ${albumFriend}
+          WHERE a.ownership <> 'passed' AND ${albumGenreFilterClause(input.filter, bind, "a")} ${albumFriend}
         )::integer AS albums_total
       `,
       params,
@@ -126,7 +131,11 @@ export class GenrePageRepository {
   ): Promise<GenrePageTrackRow[]> {
     const params: unknown[] = [];
     const bind = binder(params);
-    const where = ["t.deleted_at IS NULL", trackGenreFilterClause(filter, bind, "t")];
+    const where = [
+      visibleTrackSql("t"),
+      "t.deleted_at IS NULL",
+      trackGenreFilterClause(filter, bind, "t"),
+    ];
     if (friendId !== undefined) where.push(`t.friend_id = ${bind(friendId)}`);
 
     const { rows } = await dbQuery<GenrePageTrackRow>(
@@ -160,7 +169,7 @@ export class GenrePageRepository {
   ): Promise<GenrePageAlbumRow[]> {
     const params: unknown[] = [];
     const bind = binder(params);
-    const where = [albumGenreFilterClause(filter, bind, "a")];
+    const where = ["a.ownership <> 'passed'", albumGenreFilterClause(filter, bind, "a")];
     if (friendId !== undefined) where.push(`a.friend_id = ${bind(friendId)}`);
 
     const { rows } = await dbQuery<GenrePageAlbumRow>(

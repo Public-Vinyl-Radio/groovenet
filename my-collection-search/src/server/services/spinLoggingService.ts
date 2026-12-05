@@ -213,7 +213,7 @@ export class SpinLoggingService {
       selectedSideCount,
       albumSideCount,
       isFullAlbumSpin,
-    } = await this.expandSelection(input.release_id, input.friend_id, input);
+    } = await this.expandSelection(input.release_id, input.friend_id, input, input.medium);
 
     const result = await withDbTransaction(async (client) => {
       const session = await spinSessionRepository
@@ -410,7 +410,7 @@ export class SpinLoggingService {
       if (!existing) return null;
 
       const expansion = hasSelection
-        ? await this.expandSelection(existing.release_id, friendId, input)
+        ? await this.expandSelection(existing.release_id, friendId, input, existing.medium)
         : null;
       const playedAt = input.played_at ?? existing.played_at;
 
@@ -509,9 +509,10 @@ export class SpinLoggingService {
     releaseId: string,
     friendId: number,
     selection: { side_keys?: string[]; track_refs?: SpinTrackRef[] },
+    medium: SpinMedium = "vinyl",
   ) {
     const album = await albumRepository.getAlbumByReleaseAndFriend(releaseId, friendId);
-    if (!album) {
+    if (!album || (medium === "vinyl" && (album.ownership ?? "owned") !== "owned")) {
       throw new Error("Album not found");
     }
 

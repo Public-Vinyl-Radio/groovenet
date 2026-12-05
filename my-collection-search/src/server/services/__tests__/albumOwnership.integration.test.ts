@@ -18,6 +18,9 @@ import { friendRepository } from "@/server/repositories/friendRepository";
 import { librarySettingsRepository } from "@/server/repositories/librarySettingsRepository";
 import { trackGenresSelectSql } from "@/server/repositories/trackGenreRepository";
 import { trackRepository } from "@/server/repositories/trackRepository";
+import { homeRepository } from "@/server/repositories/homeRepository";
+import { recordCareQueueRepository } from "@/server/repositories/recordCareQueueRepository";
+import { householdOwnerId } from "@/test/householdOwnerId";
 import { albumApiService } from "@/server/services/albumApiService";
 import { discogsReleaseToAlbum, upsertAlbum } from "@/server/services/albumUpsertService";
 import { cleanupDiscogsReleases } from "@/server/services/discogsCleanupService";
@@ -308,6 +311,40 @@ describe("reads (#1384)", () => {
     expect(await search(["owned"])).toEqual([["1", "owned"]]);
     expect((await search(["owned", "wanted", "passed"])).length).toBe(3);
   });
+
+  dbTest(
+    "only the owned release counts as shelf stock or appears in chores and missing IDs",
+    async () => {
+      expect(await homeRepository.counts(friendId, await householdOwnerId())).toMatchObject({
+        albums: 1,
+        tracks: 1,
+      });
+      expect(
+        (await friendRepository.listFriendsWithReleaseCounts()).find((f) => f.id === friendId)
+          ?.release_count,
+      ).toBe(1);
+      const queue = await recordCareQueueRepository.queue(
+        friendId,
+        "2026-03",
+        "UTC",
+        new Date(),
+        null,
+        0,
+        [],
+      );
+      expect(queue.items.map((item) => item.release_id)).toEqual(["1"]);
+      expect((await recordCareQueueRepository.history(friendId, new Date(), "UTC")).total).toBe(1);
+      const result = await albumApiService.searchAlbums({
+        q: "",
+        limit: 20,
+        offset: 0,
+        friendId: String(friendId),
+        sort: "title:asc",
+        missingLibraryIdentifier: true,
+      });
+      expect(result.hits.map((album) => album.release_id)).toEqual(["1"]);
+    },
+  );
 
   dbTest("tracks carry their album's ownership", async () => {
     const { rows } = await dbQuery<{ release_id: string; album_ownership: string | null }>(

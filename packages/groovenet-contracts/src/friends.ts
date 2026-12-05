@@ -22,7 +22,9 @@ export const friendCreateResponseSchema = z.object({
 export const libraryWithStatsSchema = friendSchema.extend({
   /** The server's own Discogs account (`DISCOGS_USERNAME`), which can't be removed. */
   is_account: z.boolean(),
-  /** Albums in Postgres for this library. */
+  /** Whether there are any catalogued releases, including wanted or passed. */
+  has_albums: z.boolean().optional(),
+  /** Owned albums in this library. */
   release_count: z.number().int().nonnegative(),
   /** When its manifest was last written by a sync; null before the first sync. */
   last_synced_at: z.string().nullable(),

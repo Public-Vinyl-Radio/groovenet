@@ -40,7 +40,7 @@ it("formats byte sizes", () => {
 it("shows totals, disk, breakdowns and the not-probed hint", async () => {
   api.fetchStorageInfo.mockResolvedValue(data);
   renderWithProviders(<StorageOverview />);
-  expect(await screen.findByText("of 10 tracks")).toBeTruthy();
+  expect(await screen.findByText("of 10 tracks (all ownerships)")).toBeTruthy();
   expect(screen.getByText("2.50 GB")).toBeTruthy();
   expect(screen.getByText("Apple Music")).toBeTruthy();
   expect(screen.getByText("FLAC")).toBeTruthy();

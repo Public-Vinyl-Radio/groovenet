@@ -3,6 +3,7 @@
 import React from "react";
 import { Box, Button, Flex, IconButton, Text } from "@chakra-ui/react";
 import { FiCheck, FiPlus } from "react-icons/fi";
+import { OwnershipTag } from "@/components/OwnershipTag";
 import TrackIdentity from "@/components/TrackIdentity";
 import { ArtworkPlay, KeyChip } from "@/components/TrackResult";
 import TrackActionsMenu from "@/components/TrackActionsMenu";
@@ -80,6 +81,7 @@ export default function SuggestionRow({
         {/* The phone sheet is dense: the title is the way to the track, artist stays text. */}
         <TrackIdentity track={track} hideAlbum={compact} links={compact ? "title" : "all"} />
         <Flex flexWrap="wrap" alignItems="center" gap={1.5} mt="2px">
+          <OwnershipTag ownership={track.album_ownership} />
           <BpmCell track={track} delta={mix.bpmDelta} />
           {camelot && (
             <Flex alignItems="center" gap={1} flexShrink={0}>

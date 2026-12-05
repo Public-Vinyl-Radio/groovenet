@@ -1,9 +1,9 @@
+import { ownedAlbumSql } from "../albumOwnershipSql";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_OWNERSHIP_FILTER,
   isAlbumOwnership,
   isDefaultOwnershipFilter,
-  ownedAlbumSql,
   ownershipChipLabel,
   ownershipFilterSql,
   parseOwnershipFilter,

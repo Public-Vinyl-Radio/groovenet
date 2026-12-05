@@ -3,6 +3,7 @@ export type User = {
   id: string;
   name: string;
   is_owner: boolean;
+  include_wanted?: boolean;
   discogs_username: string | null;
   tailscale_login: string | null;
 };

@@ -21,6 +21,6 @@ export function useLibraryEmpty(): LibraryEmptiness {
   if (!isHydrated) return "loading";
   if (!friend) return "empty";
   const row = libraries.data?.results.find((library) => library.id === friend.id);
-  if (row && row.release_count === 0) return "empty";
+  if (row && !(row.has_albums ?? row.release_count > 0)) return "empty";
   return "ready";
 }

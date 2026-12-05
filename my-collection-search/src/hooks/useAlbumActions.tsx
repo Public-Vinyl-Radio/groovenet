@@ -180,7 +180,10 @@ export function useAlbumActions({
     onEnrichAlbum: tracks.length ? enrich : undefined,
     // The phone modal closes right after this runs; open the dialog once that
     // close has committed, or the modal library discards it (as viewRaw does).
-    onLogCare: () => void window.setTimeout(() => setLogCareOpen(true), 0),
+    onLogCare:
+      (album.ownership ?? "owned") === "owned"
+        ? () => void window.setTimeout(() => setLogCareOpen(true), 0)
+        : undefined,
     onChangeArtwork: () => setArtworkOpen(true),
     discogsUrl: album.discogs_url,
     onViewRawDiscogs: () => void viewRaw(),

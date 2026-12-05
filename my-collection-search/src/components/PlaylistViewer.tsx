@@ -586,6 +586,9 @@ const PlaylistViewerPage = ({ playlistId }: { playlistId?: number }) => {
   );
 
   const displayName = playlistName || `Playlist ${playlistId ?? ""}`.trim();
+  const outsideCollection = tracks.filter(
+    (track) => track.album_ownership === "wanted" || track.album_ownership === "passed",
+  ).length;
   const trackCount = tracksPlaylist.length;
   // Nothing to total while loading or empty.
   const meta =
@@ -754,6 +757,12 @@ const PlaylistViewerPage = ({ playlistId }: { playlistId?: number }) => {
             )
           )}
           {playlistId && <SetDetailsPanel playlistId={playlistId} liveSet={liveSet} />}
+          {outsideCollection > 0 && (
+            <Text role="status">
+              {outsideCollection === 1 ? "1 track isn’t" : `${outsideCollection} tracks aren’t`} in
+              your collection
+            </Text>
+          )}
           <PlaylistStatsPanel tracks={tracks} />
           <Box overflowY="auto" ref={listRef}>
             <DraggableTrackList
