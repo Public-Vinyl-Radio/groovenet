@@ -31,6 +31,7 @@ import type { JobInfo } from "@/types/jobs";
 import PageContainer from "@/components/layout/PageContainer";
 import PageHeader from "@/components/layout/PageHeader";
 import EmbeddingQueueSection from "@/components/jobs/EmbeddingQueueSection";
+import { aacFallbackOf } from "@/lib/jobFallback";
 
 type JobStateFilter = "all" | "waiting" | "active" | "completed" | "failed";
 const JOB_STATES: readonly string[] = ["all", "waiting", "active", "completed", "failed"];
@@ -94,7 +95,11 @@ function JobsPageContent() {
   const currentPage = Math.floor(offset / limit) + 1;
   const totalPages = Math.max(1, Math.ceil(totalFiltered / limit));
 
-  const getStateBadge = (state: string) => {
+  const getStateBadge = (state: string, result?: unknown) => {
+    // A completed job that came down as AAC is a warning, not a plain success (#1392).
+    if (state === "completed" && aacFallbackOf(result)) {
+      return <StatusTag tone="analysis">Completed: AAC fallback</StatusTag>;
+    }
     const tone =
       (
         {
@@ -458,7 +463,7 @@ function JobsPageContent() {
                             ? ` • ${downloaderInfo.quality}`
                             : ""}
                         </Text>
-                        {getStateBadge(job.state)}
+                        {getStateBadge(job.state, job.returnvalue)}
                         <Button
                           size="xs"
                           variant="ghost"
@@ -470,6 +475,14 @@ function JobsPageContent() {
                           <Text display={{ base: "none", md: "inline" }}>Details</Text>
                         </Button>
                       </Flex>
+
+                      {job.state === "completed" &&
+                      aacFallbackOf(job.returnvalue)?.reason === "wrapper_signed_out" ? (
+                        <Text fontSize="xs" color="fg.muted">
+                          Wrapper v2 was signed out, so this came down as AAC. Run just
+                          wrapper-login, then queue it again for lossless.
+                        </Text>
+                      ) : null}
 
                       {job.state === "active" ? (
                         <Box>

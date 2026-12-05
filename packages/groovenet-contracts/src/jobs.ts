@@ -115,6 +115,22 @@ export const jobOutcomeResponseSchema = z.object({
 });
 export type JobOutcomeResponse = z.infer<typeof jobOutcomeResponseSchema>;
 
+/** One track whose latest lossless download came down as AAC (#1392). */
+export const aacFallbackTrackSchema = z.object({
+  track_id: z.string(),
+  friend_id: z.number().int(),
+  title: z.string().optional(),
+  artist: z.string().optional(),
+  reason: z.enum(["wrapper_signed_out", "download_error"]),
+  finished_at: z.number().int().meta({ description: "Epoch milliseconds." }),
+});
+export type AacFallbackTrack = z.infer<typeof aacFallbackTrackSchema>;
+
+export const aacFallbacksResponseSchema = z.object({
+  tracks: z.array(aacFallbackTrackSchema),
+});
+export type AacFallbacksResponse = z.infer<typeof aacFallbacksResponseSchema>;
+
 /** One `data:` payload on `GET /api/jobs/events` (after the initial `connected`). */
 export const jobEventSchema = z.object({
   type: z.enum(["job_completed", "error"]),
@@ -138,5 +154,7 @@ export const jobJsonSchemas = {
   JobsClearResponse: z.toJSONSchema(jobsClearResponseSchema),
   JobLogsResponse: z.toJSONSchema(jobLogsResponseSchema),
   JobOutcomeResponse: z.toJSONSchema(jobOutcomeResponseSchema),
+  AacFallbackTrack: z.toJSONSchema(aacFallbackTrackSchema),
+  AacFallbacksResponse: z.toJSONSchema(aacFallbacksResponseSchema),
   JobEvent: z.toJSONSchema(jobEventSchema),
 } as const;

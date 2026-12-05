@@ -28,7 +28,7 @@ from ..audio_utils import cleanup_download_directory, make_library_readable
 from ..config import logger
 from ..lossless import convert_alac_to_flac
 from ..observability import capture_exception
-from ..redis_utils import append_job_logs, enqueue_analyze_job, update_job_status
+from ..redis_utils import append_job_logs, enqueue_analyze_job, update_job_status, write_wrapper_status
 from ..subprocess_utils import run_subprocess
 from ..track_api import get_groovenet_client, report_job_outcome
 from ..types import JobData, JobResult
@@ -364,7 +364,14 @@ def download_with_gamdl(
     track_id: str,
     job_data: JobData | None = None,
     log_sink: list[str] | None = None,
+    fallback_info: dict[str, str] | None = None,
 ) -> str | None:
+    """Download one Apple Music URL with gamdl.
+
+    `fallback_info`, when given, is filled with `fallback` and `fallback_reason` if a
+    lossless attempt failed and the file came down as AAC instead (#1392).
+    """
+
     def log(message: str) -> None:
         logger.info(message)
         if log_sink is not None:
@@ -434,12 +441,20 @@ def download_with_gamdl(
 
     except Exception as e:
         if quality == "lossless" and gamdl_wrapper_url() and (job_data or {}).get("lossless_fallback", True):
+            wrapper_signed_out = str(e).startswith("Wrapper v2 ") and "signed out" in str(e)
             reason = str(e) if str(e).startswith("Wrapper v2 ") else "download or conversion error"
+            if fallback_info is not None:
+                fallback_info["fallback"] = "aac"
+                fallback_info["fallback_reason"] = "wrapper_signed_out" if wrapper_signed_out else "download_error"
+            if wrapper_signed_out:
+                write_wrapper_status("signed_out")
             log(f"Lossless download failed ({reason}); retrying as AAC using cookies (lossless_fallback enabled)")
             # A failed ALAC conversion can leave gamdl's original .m4a in
             # its cache. Retry in a fresh directory so AAC cannot skip/reuse it.
             retry_dir = tempfile.mkdtemp(prefix="aac-retry-", dir=output_dir)
-            return download_with_gamdl(url, retry_dir, track_id, {**(job_data or {}), "quality": "best"}, log_sink)
+            return download_with_gamdl(
+                url, retry_dir, track_id, {**(job_data or {}), "quality": "best"}, log_sink, fallback_info
+            )
         error_msg = (
             "Download timeout (10 minutes) - try lower quality or check connection"
             if isinstance(e, TimeoutError)
@@ -587,6 +602,7 @@ def download_audio(job_data: JobData) -> JobResult:
             ("soundcloud_url", "yt-dlp"),
         ]
 
+        fallback_info: dict[str, str] = {}
         downloaded_file = None
         successful_downloader = None
         successful_url_key = None
@@ -601,7 +617,9 @@ def download_audio(job_data: JobData) -> JobResult:
 
             try:
                 if downloader == "gamdl":
-                    downloaded_file = download_with_gamdl(url, download_dir, track_id, job_data, log_sink=log_sink)
+                    downloaded_file = download_with_gamdl(
+                        url, download_dir, track_id, job_data, log_sink=log_sink, fallback_info=fallback_info
+                    )
                 elif downloader == "yt-dlp":
                     downloaded_file = download_with_ytdlp(url, download_dir, track_id, log_sink=log_sink)
 
@@ -687,6 +705,9 @@ def download_audio(job_data: JobData) -> JobResult:
             "source_url_key": successful_url_key,
             "analysis_status": "failed" if analysis_enqueue_error else "queued",
         }
+        if successful_downloader == "gamdl":
+            # A yt-dlp file after a failed AAC retry did not fall back from lossless.
+            result.update(fallback_info)
         if analysis_job_id:
             result["analysis_job_id"] = analysis_job_id
         if analysis_enqueue_error:

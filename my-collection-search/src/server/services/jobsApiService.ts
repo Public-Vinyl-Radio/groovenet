@@ -4,6 +4,8 @@ import {
   type JobTrackPair,
   type JobTrackRow,
 } from "@/server/repositories/jobRepository";
+import type { AacFallbackTrack } from "@groovenet/contracts";
+import { aacFallbackOf } from "@/lib/jobFallback";
 import type { JobInfo } from "@/types/jobs";
 
 export type JobsStateFilter = "all" | "waiting" | "active" | "completed" | "failed";
@@ -65,6 +67,41 @@ function makeTrackMap(rows: JobTrackRow[]): Map<string, JobTrackRow> {
 export class JobsApiService {
   async clearAllJobs(): Promise<void> {
     await redisJobService.clearAllJobs();
+  }
+
+  /**
+   * Tracks whose latest finished download came down as AAC after a lossless request (#1392),
+   * newest first, so they can be queued again once the wrapper is signed in. Read from the
+   * job results Redis still holds; a track downloaded again without a fallback drops out.
+   */
+  async listAacFallbacks(): Promise<AacFallbackTrack[]> {
+    const jobs = (await redisJobService.getAllJobs()).filter(
+      (job) => job.status === "completed" && job.track_id && Number.isFinite(job.friend_id),
+    );
+    // getAllJobs is newest first, so the first job seen for a track is its latest.
+    const latest = new Map<string, JobStatus>();
+    for (const job of jobs) {
+      const key = `${job.track_id}:${job.friend_id}`;
+      if (!latest.has(key)) latest.set(key, job);
+    }
+    const fellBack = [...latest.values()].filter((job) => aacFallbackOf(job.result));
+    if (fellBack.length === 0) return [];
+
+    const rows = await jobRepository.findTracksByTrackAndFriendPairs(
+      fellBack.map((job) => ({ trackId: job.track_id, friendId: job.friend_id })),
+    );
+    const trackMap = makeTrackMap(rows);
+    return fellBack.map((job) => {
+      const track = trackMap.get(`${job.track_id}:${job.friend_id}`);
+      return {
+        track_id: job.track_id,
+        friend_id: job.friend_id,
+        ...(track?.title ? { title: track.title } : {}),
+        ...(track?.artist ? { artist: track.artist } : {}),
+        reason: aacFallbackOf(job.result)!.reason,
+        finished_at: job.updated_at,
+      };
+    });
   }
 
   async listJobs(params: ListJobsParams): Promise<ListJobsResult> {

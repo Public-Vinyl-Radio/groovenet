@@ -5,9 +5,13 @@ const mocks = vi.hoisted(() => ({
   ping: vi.fn(),
   checkEmbeddingProvider: vi.fn(),
   getQueueHealth: vi.fn(),
+  readWrapperSession: vi.fn(),
 }));
 vi.mock("@/lib/serverDb", () => ({ dbQuery: mocks.dbQuery }));
 vi.mock("@/lib/redis", () => ({ getRedisConnection: () => ({ ping: mocks.ping }) }));
+vi.mock("@/server/services/wrapperSessionService", () => ({
+  readWrapperSession: mocks.readWrapperSession,
+}));
 vi.mock("@/server/services/embeddingHealthService", () => ({
   checkEmbeddingProvider: mocks.checkEmbeddingProvider,
 }));
@@ -32,10 +36,29 @@ describe("GET /api/status", () => {
     mocks.checkEmbeddingProvider.mockResolvedValue(undefined);
     mocks.getQueueHealth.mockResolvedValue({ paused: false, queueDepth: 2, failedCount: 1 });
     fetchMock.mockResolvedValue({ ok: true, status: 200 });
+    mocks.readWrapperSession.mockResolvedValue(null);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+
+  it("leaves the wrapper out when no worker reports a session", async () => {
+    const body = await (await GET()).json();
+    expect(body).not.toHaveProperty("wrapper");
+  });
+
+  it("reports the wrapper session when the worker has one", async () => {
+    const wrapper = { state: "signed_out", checked_at: "2026-12-05T20:00:00.000Z" };
+    mocks.readWrapperSession.mockResolvedValue(wrapper);
+    expect((await (await GET()).json()).wrapper).toEqual(wrapper);
+  });
+
+  it("still answers when the wrapper session cannot be read", async () => {
+    mocks.readWrapperSession.mockRejectedValue(new Error("redis down"));
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(await response.json()).not.toHaveProperty("wrapper");
   });
 
   it("reports every service up when each probe succeeds", async () => {

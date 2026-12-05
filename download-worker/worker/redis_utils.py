@@ -6,6 +6,8 @@ from .config import (
     JOB_TTL_ACTIVE_SECONDS,
     JOB_TTL_TERMINAL_SECONDS,
     JOBS_UPDATED_INDEX_KEY,
+    WRAPPER_STATUS_KEY,
+    WRAPPER_STATUS_TTL,
     logger,
     redis_conn,
 )
@@ -98,3 +100,19 @@ def enqueue_analyze_job(track_id: str, friend_id: int, local_audio_url: str) -> 
     pipeline.execute()
     logger.info(f"Queued analyze-local job {job_id} for track {track_id}")
     return job_id
+
+
+def write_wrapper_status(state: str) -> None:
+    """Tell the app what the worker last saw of the Wrapper v2 session (#1392).
+
+    The app cannot reach the wrapper (an internal-only sidecar), so the worker is
+    the one place that can. Best-effort: a Redis failure must not affect a job.
+    """
+    try:
+        redis_conn.set(
+            WRAPPER_STATUS_KEY,
+            json.dumps({"state": state, "checked_at": int(time.time() * 1000)}),
+            ex=WRAPPER_STATUS_TTL,
+        )
+    except Exception as error:
+        logger.warning(f"Failed to write wrapper status: {error}")

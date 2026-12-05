@@ -90,3 +90,23 @@ def test_enqueue_analyze_job_writes_job_and_queues_payload(fake_redis):
     job = fake_redis.hgetall(f"job:{job_id}")
     assert job["status"] == "queued" and job["name"] == "analyze-local-audio"
     assert fake_redis.ttl(f"job:{job_id}") > 0
+
+
+def test_write_wrapper_status_stores_state_and_time(fake_redis):
+    from worker.redis_utils import write_wrapper_status
+
+    write_wrapper_status("signed_in")
+    status = json.loads(fake_redis.get("wrapper:session"))
+    assert status["state"] == "signed_in"
+    assert fake_redis.ttl("wrapper:session") > 0
+
+
+def test_write_wrapper_status_never_raises(monkeypatch):
+    from unittest.mock import Mock
+
+    from worker import redis_utils
+
+    broken = Mock()
+    broken.set.side_effect = RuntimeError("redis down")
+    monkeypatch.setattr(redis_utils, "redis_conn", broken)
+    redis_utils.write_wrapper_status("signed_out")

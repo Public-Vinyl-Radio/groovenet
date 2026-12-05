@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   JOB_STATES,
+  aacFallbacksResponseSchema,
   JOB_STATE_FILTERS,
   jobDetailsSchema,
   jobEventSchema,
@@ -65,5 +66,14 @@ describe("job contracts", () => {
       properties: { reported: { type: "boolean" } },
       required: ["reported"],
     });
+  });
+
+  it("accepts the AAC fallback list and rejects an unknown reason", () => {
+    const track = { track_id: "t1", friend_id: 1, reason: "wrapper_signed_out", finished_at: 5 };
+    expect(aacFallbacksResponseSchema.parse({ tracks: [track] })).toEqual({ tracks: [track] });
+    expect(
+      aacFallbacksResponseSchema.safeParse({ tracks: [{ ...track, reason: "other" }] }).success,
+    ).toBe(false);
+    expect(jobJsonSchemas.AacFallbacksResponse).toBeDefined();
   });
 });

@@ -679,6 +679,45 @@ def test_failed_lossless_aac_retry_is_opt_out(cookies, tmp_path, monkeypatch, fa
         assert calls == [LOSSLESS_CODEC_PRIORITY]
 
 
+@pytest.mark.parametrize(
+    "message,reason",
+    [
+        ("Wrapper v2 is signed out; run just wrapper-login, then retry", "wrapper_signed_out"),
+        ("Wrapper v2 is signed out - sign in to the wrapper, then retry", "wrapper_signed_out"),
+        ("Wrapper v2 is unreachable; start the lossless profile and retry", "download_error"),
+        ("ffmpeg conversion failed", "download_error"),
+    ],
+)
+def test_fallback_records_why_the_file_is_aac(cookies, tmp_path, monkeypatch, fake_redis, message, reason):
+    path = write_audio(tmp_path / "aac.m4a")
+
+    async def run(url, output_dir, codec_priority, **kwargs):
+        if codec_priority != ("aac",):
+            raise Exception(message)
+        return [GamdlOutcome("1", "downloaded", path)]
+
+    monkeypatch.setattr(download, "run_gamdl", run)
+    monkeypatch.setenv("GAMDL_WRAPPER_URL", "http://stub")
+    info = {}
+    assert download_with_gamdl(TRACK_URL, str(tmp_path), "1", {"quality": "lossless"}, [], info) == path
+    assert info == {"fallback": "aac", "fallback_reason": reason}
+    published = fake_redis.get("wrapper:session")
+    assert (published is not None) == (reason == "wrapper_signed_out")
+
+
+def test_fallback_without_a_collector_still_downloads(cookies, tmp_path, monkeypatch, fake_redis):
+    path = write_audio(tmp_path / "aac.m4a")
+
+    async def run(url, output_dir, codec_priority, **kwargs):
+        if codec_priority != ("aac",):
+            raise Exception("boom")
+        return [GamdlOutcome("1", "downloaded", path)]
+
+    monkeypatch.setattr(download, "run_gamdl", run)
+    monkeypatch.setenv("GAMDL_WRAPPER_URL", "http://stub")
+    assert download_with_gamdl(TRACK_URL, str(tmp_path), "1", {"quality": "lossless"}) == path
+
+
 @pytest.mark.parametrize("kind", ["private-error", "signed-out"])
 def test_wrapper_session_setup_never_exposes_token_response(gamdl, monkeypatch, kind):
     async def fail(wrapper):

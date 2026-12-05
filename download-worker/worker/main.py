@@ -5,12 +5,13 @@ from collections.abc import Callable
 
 import redis
 
-from .config import BRPOP_TIMEOUT, HEARTBEAT_KEY, HEARTBEAT_TTL, logger, redis_conn
+from .config import BRPOP_TIMEOUT, HEARTBEAT_KEY, HEARTBEAT_TTL, WRAPPER_CHECK_INTERVAL, logger, redis_conn
 from .jobs.analyze import analyze_local_audio
 from .jobs.cover_art import extract_embedded_cover_art, extract_embedded_cover_art_album
 from .jobs.download import download_audio, has_download_urls
 from .jobs.duration import fix_duration
 from .observability import capture_exception, init_sentry
+from .redis_utils import write_wrapper_status
 from .types import JobData, JobResult
 
 QUEUE_KEY = "download_queue"
@@ -105,6 +106,7 @@ def process_job(job_json: str) -> JobResult | None:
 def run_once() -> None:
     """One pass of the worker loop: heartbeat, wait for a job, handle it."""
     write_heartbeat()
+    refresh_wrapper_status()
 
     logger.info("Waiting for jobs...")
     job_data = redis_conn.brpop(QUEUE_KEY, timeout=BRPOP_TIMEOUT)
@@ -115,16 +117,32 @@ def run_once() -> None:
         process_job(job_json)
 
 
-def probe_wrapper() -> None:
-    from .wrapper import WrapperNotReady, check_wrapper_ready, wrapper_url
+_last_wrapper_check = 0.0
 
+
+def probe_wrapper() -> None:
+    from .wrapper import session_state, wrapper_url
+
+    global _last_wrapper_check
     url = wrapper_url()
     if url:
-        try:
-            check_wrapper_ready(url)
+        _last_wrapper_check = time.monotonic()
+        state = session_state(url)
+        write_wrapper_status(state)
+        if state == "signed_in":
             logger.info("Wrapper v2 1.0.0 amd64 session is ready")
-        except WrapperNotReady as error:
-            logger.warning("Lossless unavailable: %s", error)
+        else:
+            logger.warning("Lossless unavailable: Wrapper v2 session is %s", state.replace("_", " "))
+
+
+def refresh_wrapper_status() -> None:
+    """Re-check the session at most every WRAPPER_CHECK_INTERVAL seconds.
+
+    Apple can end a session at any time, so the status the app shows must not wait
+    for a download to find out. An install without the wrapper does nothing here.
+    """
+    if time.monotonic() - _last_wrapper_check >= WRAPPER_CHECK_INTERVAL:
+        probe_wrapper()
 
 
 def main() -> None:

@@ -212,3 +212,37 @@ it("tags each job's queue, name, downloader and state with badge roles (#963)", 
   expect(screen.getByText("gamdl")).toBeTruthy();
   expect(screen.getByText("unknown")).toBeTruthy();
 });
+
+describe("AAC fallback (#1392)", () => {
+  const completed = (returnvalue: unknown) => ({
+    id: "j-fallback",
+    queue: "downloads",
+    name: "download",
+    state: "completed" as const,
+    progress: 100,
+    attemptsMade: 1,
+    data: { track_id: "t9", friend_id: 1 },
+    returnvalue,
+  });
+
+  it("flags a completed job that fell back, with a sign-in hint when the wrapper was signed out", async () => {
+    jobs.rows = [completed({ fallback: "aac", fallback_reason: "wrapper_signed_out" })];
+    renderWithProviders(<JobsPage />);
+    expect(await screen.findByText("Completed: AAC fallback")).toBeTruthy();
+    expect(screen.getByText(/just wrapper-login/)).toBeTruthy();
+  });
+
+  it("flags a fallback from a download error without the sign-in hint", async () => {
+    jobs.rows = [completed({ fallback: "aac", fallback_reason: "download_error" })];
+    renderWithProviders(<JobsPage />);
+    expect(await screen.findByText("Completed: AAC fallback")).toBeTruthy();
+    expect(screen.queryByText(/just wrapper-login/)).toBeNull();
+  });
+
+  it("leaves an ordinary completed job as plain success", async () => {
+    jobs.rows = [completed({ success: true })];
+    renderWithProviders(<JobsPage />);
+    await screen.findByRole("button", { name: "Job details" });
+    expect(screen.queryByText("Completed: AAC fallback")).toBeNull();
+  });
+});

@@ -203,3 +203,66 @@ describe("JobsApiService.listJobs — enrichment", () => {
     expect(d.processedOn).toBe(800);
   });
 });
+
+// ─── listAacFallbacks (#1392) ───────────────────────────────────────────────
+
+describe("JobsApiService.listAacFallbacks", () => {
+  const fellBack = (over: Record<string, unknown> = {}) =>
+    job({
+      status: "completed",
+      result: { fallback: "aac", fallback_reason: "wrapper_signed_out" },
+      ...over,
+    });
+
+  it("is empty, and skips the track lookup, when nothing fell back", async () => {
+    mockGetAllJobs.mockResolvedValue([job({ status: "completed", result: { success: true } })]);
+    expect(await jobsApiService.listAacFallbacks()).toEqual([]);
+    expect(mockFindTracks).not.toHaveBeenCalled();
+  });
+
+  it("lists a completed fallback with its track and reason", async () => {
+    mockGetAllJobs.mockResolvedValue([fellBack({ updated_at: 9000 })]);
+    mockFindTracks.mockResolvedValue([
+      { track_id: "t1", friend_id: 1, title: "Song", artist: "Act" },
+    ]);
+    expect(await jobsApiService.listAacFallbacks()).toEqual([
+      {
+        track_id: "t1",
+        friend_id: 1,
+        title: "Song",
+        artist: "Act",
+        reason: "wrapper_signed_out",
+        finished_at: 9000,
+      },
+    ]);
+    expect(mockFindTracks).toHaveBeenCalledWith([{ trackId: "t1", friendId: 1 }]);
+  });
+
+  it("omits the title and artist of a track the library no longer has", async () => {
+    mockGetAllJobs.mockResolvedValue([fellBack()]);
+    const [entry] = await jobsApiService.listAacFallbacks();
+    expect(entry).not.toHaveProperty("title");
+    expect(entry).not.toHaveProperty("artist");
+  });
+
+  it("ignores jobs that are unfinished or failed, or have no track", async () => {
+    mockGetAllJobs.mockResolvedValue([
+      fellBack({ status: "processing" }),
+      fellBack({ status: "failed", job_id: "j2" }),
+      fellBack({ track_id: "", job_id: "j3" }),
+      fellBack({ friend_id: Number.NaN, job_id: "j4" }),
+    ]);
+    expect(await jobsApiService.listAacFallbacks()).toEqual([]);
+  });
+
+  it("drops a track whose latest download was lossless, and keeps one entry per track", async () => {
+    mockGetAllJobs.mockResolvedValue([
+      job({ job_id: "new", status: "completed", result: { success: true } }),
+      fellBack({ job_id: "old" }),
+      fellBack({ job_id: "other-a", track_id: "t2", updated_at: 3 }),
+      fellBack({ job_id: "other-b", track_id: "t2", updated_at: 2 }),
+    ]);
+    const tracks = await jobsApiService.listAacFallbacks();
+    expect(tracks.map((t) => t.track_id)).toEqual(["t2"]);
+  });
+});

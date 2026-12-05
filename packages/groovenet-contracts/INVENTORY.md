@@ -126,8 +126,10 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/genres/reconciliation/runs/{id}` | genre reconciliation | contracts | #1019 |
 | GET | `/api/health` | system | contracts |  |
 | GET | `/api/health/backup` | backups | contracts |  |
+| GET | `/api/health/wrapper` | system | contracts |  |
 | DELETE | `/api/jobs` | background jobs | contracts |  |
 | GET | `/api/jobs` | background jobs | contracts |  |
+| GET | `/api/jobs/aac-fallbacks` | background jobs | contracts | #1392 |
 | GET | `/api/jobs/{jobId}` | background jobs | contracts |  |
 | GET | `/api/jobs/{jobId}/logs` | background jobs | contracts | Contract entry added with the migration. |
 | POST | `/api/jobs/{jobId}/outcome` | background jobs | contracts | Bodyless; response shared with `download-worker`'s Python client. |
