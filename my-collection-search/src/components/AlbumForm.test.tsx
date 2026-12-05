@@ -70,6 +70,13 @@ it("hides the shelf code when editing a non-owned album", () => {
   expect(screen.queryByText("Library Identifier")).toBeNull();
 });
 
+it("lets an owner assign a shelf code", async () => {
+  const onChange = vi.fn();
+  const { user } = renderWithProviders(<AlbumForm value={blank} onChange={onChange} />);
+  await user.type(screen.getByPlaceholderText("LP001"), "L");
+  expect(onChange).toHaveBeenCalledWith({ ...blank, library_identifier: "L" });
+});
+
 it("explains the original year when there is no master year", () => {
   renderWithProviders(<AlbumForm value={blank} onChange={vi.fn()} />);
   expect((screen.getByLabelText("Original year") as HTMLInputElement).placeholder).toBe(

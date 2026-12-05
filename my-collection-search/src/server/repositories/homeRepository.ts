@@ -1,4 +1,4 @@
-import { ownedAlbumSql, ownedTrackSql } from "@/lib/albumOwnership";
+import { ownedAlbumSql, ownedTrackSql } from "@/lib/albumOwnershipSql";
 import { coverUrlSql } from "@/server/repositories/coverUrlSql";
 import type { HomeResponse } from "@groovenet/contracts";
 import { dbQuery } from "@/lib/serverDb";

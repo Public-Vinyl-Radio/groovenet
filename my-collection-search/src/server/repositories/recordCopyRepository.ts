@@ -1,4 +1,4 @@
-import { ownedAlbumSql } from "@/lib/albumOwnership";
+import { ownedAlbumSql } from "@/lib/albumOwnershipSql";
 import { coverUrlSql } from "@/server/repositories/coverUrlSql";
 import { dbQuery } from "@/lib/serverDb";
 import type { RecordCareItem, RecordCareSummary, RecordCopy } from "@groovenet/contracts";

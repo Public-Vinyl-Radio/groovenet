@@ -1,4 +1,4 @@
-import { visibleTrackSql } from "@/lib/albumOwnership";
+import { visibleTrackSql } from "@/lib/albumOwnershipSql";
 import type { ArtistListItem } from "@/api-contract/schemas";
 import { normaliseArtistName } from "@/lib/artists/normalization";
 import { dbQuery } from "@/lib/serverDb";

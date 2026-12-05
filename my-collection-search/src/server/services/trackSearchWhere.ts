@@ -1,4 +1,4 @@
-import { visibleTrackSql } from "@/lib/albumOwnership";
+import { visibleTrackSql } from "@/lib/albumOwnershipSql";
 import { trackSearchGetQuerySchema } from "@/api-contract/schemas";
 import {
   attributeFilterClauses,

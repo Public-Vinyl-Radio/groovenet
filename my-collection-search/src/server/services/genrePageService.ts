@@ -1,4 +1,4 @@
-import { visibleTrackSql } from "@/lib/albumOwnership";
+import { visibleTrackSql } from "@/lib/albumOwnershipSql";
 import type { GenrePageRef, GenrePageResponse } from "@/api-contract/schemas";
 import { normalizeGenreName } from "@/lib/genres/normalization";
 import { byCount } from "@/lib/genres/genrePageRefs";

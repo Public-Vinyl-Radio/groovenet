@@ -1,4 +1,4 @@
-import { visibleTrackSql } from "@/lib/albumOwnership";
+import { visibleTrackSql } from "@/lib/albumOwnershipSql";
 import { albumTaxonomySelectSql } from "@/lib/genres/albumTaxonomySql";
 import { effectiveAlbumTaxonomySql } from "@/lib/genres/albumTaxonomySql";
 import { dbQuery } from "@/lib/serverDb";

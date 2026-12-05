@@ -1,4 +1,4 @@
-import { ownedAlbumSql } from "@/lib/albumOwnership";
+import { ownedAlbumSql } from "@/lib/albumOwnershipSql";
 import type { Friend } from "@groovenet/contracts";
 import { dbQuery } from "@/lib/serverDb";
 

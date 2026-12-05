@@ -1,3 +1,4 @@
+import { ownedAlbumSql } from "./albumOwnershipSql";
 /**
  * Album ownership (#1384, epic #1383): `owned` (in the Discogs collection),
  * `wanted` (on the wantlist only) or `passed` (taken off the wantlist without
@@ -69,14 +70,6 @@ export function ownershipChipLabel(values: readonly AlbumOwnership[]): string {
 }
 
 /**
- * SQL predicate: the album at `alias` is in the collection. The one rule for
- * "owned only" (counts, Chores, shelf codes, play matching in #1385).
- */
-export function ownedAlbumSql(alias = "a"): string {
-  return `${alias}.ownership = 'owned'`;
-}
-
-/**
  * SQL predicate for an ownership filter; null when every ownership is chosen
  * (no filter). The values are written as literals, not bound: only members of
  * `ALBUM_OWNERSHIPS` get through, so nothing caller-supplied reaches the SQL.
@@ -90,16 +83,4 @@ export function ownershipFilterSql(
   if (chosen.length === 0) return "false";
   if (chosen.length === 1 && chosen[0] === "owned") return ownedAlbumSql(alias);
   return `${alias}.ownership IN (${chosen.map((o) => `'${o}'`).join(", ")})`;
-}
-
-/** Legacy standalone tracks have no album status. Exclude explicitly non-owned releases. */
-export function ownedTrackSql(alias: string): string {
-  return `NOT EXISTS (SELECT 1 FROM albums shelf WHERE shelf.friend_id = ${alias}.friend_id
-    AND shelf.release_id = ${alias}.release_id AND shelf.ownership <> 'owned')`;
-}
-
-/** Standalone tracks remain searchable when there is no album row. */
-export function visibleTrackSql(alias: string): string {
-  return `NOT EXISTS (SELECT 1 FROM albums hidden WHERE hidden.friend_id = ${alias}.friend_id
-    AND hidden.release_id = ${alias}.release_id AND hidden.ownership = 'passed')`;
 }

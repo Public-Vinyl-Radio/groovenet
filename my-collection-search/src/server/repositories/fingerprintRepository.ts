@@ -1,4 +1,4 @@
-import { ownedTrackSql } from "@/lib/albumOwnership";
+import { ownedTrackSql } from "@/lib/albumOwnershipSql";
 import { dbQuery } from "@/lib/serverDb";
 import type {
   FingerprintIdentity,
