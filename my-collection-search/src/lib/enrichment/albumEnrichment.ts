@@ -22,7 +22,31 @@ import type { EnrichmentDraft } from "@/lib/enrichment/trackChanges";
 /** Where a link came from: already on the track, a confident match, a guess, or nothing. */
 export type LinkConfidence = MatchConfidence | "existing";
 
-export type LinkOption = { url: string; label: string };
+/** One choice for a link. The details are only known for some sources. */
+export type LinkOption = {
+  url: string;
+  label: string;
+  title?: string;
+  channel?: string;
+  thumbnail?: string;
+  /** Where a YouTube candidate came from. */
+  source?: "search" | "discogs";
+  album?: string;
+  /** Seconds. */
+  duration?: number;
+};
+
+/** How far a candidate's length may stray from the track's before it is flagged. */
+const DURATION_TOLERANCE = 0.1;
+
+/** Whether a candidate is more than ~10% longer or shorter than the track. */
+export function durationMismatch(
+  candidateSeconds: number | null | undefined,
+  trackSeconds: number | null | undefined,
+): boolean {
+  if (!candidateSeconds || !trackSeconds) return false;
+  return Math.abs(candidateSeconds - trackSeconds) / trackSeconds > DURATION_TOLERANCE;
+}
 
 export type AiState = "off" | "loading" | "done" | "unsure" | "error";
 
@@ -213,10 +237,16 @@ export function applyDiscogsVideos(
         typeof video.duration === "number" ? video.duration : Number(video.duration) || null,
     })),
   );
-  const allOptions = usable.map((video) => ({
-    url: videoUrl(video),
-    label: `Discogs: ${video.title ?? videoUrl(video)}`,
-  }));
+  const allOptions: LinkOption[] = usable.map((video) => {
+    const seconds = typeof video.duration === "number" ? video.duration : Number(video.duration);
+    return {
+      url: videoUrl(video),
+      label: `Discogs: ${video.title ?? videoUrl(video)}`,
+      title: video.title ?? videoUrl(video),
+      source: "discogs",
+      duration: seconds > 0 ? seconds : undefined,
+    };
+  });
   const unmatched: string[] = [];
   pending.forEach((track, i) => {
     const row = next[track.track_id];
@@ -245,7 +275,16 @@ export function applyDiscogsVideos(
 export function applyYouTubeSearch(
   rows: AlbumRows,
   trackId: string,
-  results: { url?: string; title: string; channel?: string }[] | null,
+  results:
+    | {
+        url?: string;
+        title: string;
+        channel?: string;
+        thumbnail?: string;
+        album?: string;
+        duration?: number;
+      }[]
+    | null,
 ): AlbumRows {
   const row = rows[trackId];
   if (!row) return rows;
@@ -257,6 +296,12 @@ export function applyYouTubeSearch(
         ? {
             url: result.url,
             label: `${result.title}${result.channel ? ` · ${result.channel}` : ""}`,
+            title: result.title,
+            channel: result.channel,
+            thumbnail: result.thumbnail,
+            source: "search",
+            album: result.album,
+            duration: result.duration,
           }
         : null,
     );

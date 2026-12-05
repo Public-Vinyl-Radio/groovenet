@@ -1,0 +1,77 @@
+"use client";
+import React from "react";
+import { Box, Flex, Link, Text } from "@chakra-ui/react";
+import { FiExternalLink } from "react-icons/fi";
+import Cover from "@/components/Cover";
+import { StatusTag } from "@/components/ui/RoleTags";
+import { durationMismatch } from "@/lib/enrichment/albumEnrichment";
+import { formatSeconds } from "@/lib/trackUtils";
+
+export type YouTubeCandidate = {
+  url?: string;
+  title: string;
+  channel?: string;
+  thumbnail?: string;
+  album?: string;
+  /** Seconds. */
+  duration?: number;
+};
+
+/**
+ * What identifies a YouTube candidate: thumbnail, full title (two lines),
+ * channel, album and length, the length flagged when it is well off the
+ * track's. Shared by the single-track step and the album rows.
+ */
+export default function YouTubeCandidateDetails({
+  candidate,
+  trackSeconds,
+  showLink = false,
+}: {
+  candidate: YouTubeCandidate;
+  /** The track's own length, for the mismatch flag. */
+  trackSeconds?: number | null;
+  /** Adds an open-in-new-tab link to the video. */
+  showLink?: boolean;
+}) {
+  const meta = [candidate.channel, candidate.album].filter(Boolean).join(" · ");
+  const mismatch = durationMismatch(candidate.duration, trackSeconds);
+  return (
+    <Flex align="center" gap={3} minW={0} flex={1}>
+      <Cover src={candidate.thumbnail} alt={candidate.title} size="40px" />
+      <Box flex={1} minW={0}>
+        <Text fontSize="sm" fontWeight="medium" lineClamp={2} title={candidate.title}>
+          {candidate.title}
+        </Text>
+        <Flex align="center" gap={2} wrap="wrap">
+          {meta && (
+            <Text fontSize="xs" color="fg.muted" lineClamp={1}>
+              {meta}
+            </Text>
+          )}
+          {candidate.duration ? (
+            <Text fontSize="xs" color="fg.muted">
+              {formatSeconds(candidate.duration)}
+              {trackSeconds ? ` (track ${formatSeconds(trackSeconds)})` : ""}
+            </Text>
+          ) : null}
+          {mismatch && (
+            <StatusTag tone="missing" size="xs">
+              Length differs
+            </StatusTag>
+          )}
+        </Flex>
+      </Box>
+      {showLink && candidate.url && (
+        <Link
+          href={candidate.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${candidate.title} on YouTube`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <FiExternalLink />
+        </Link>
+      )}
+    </Flex>
+  );
+}

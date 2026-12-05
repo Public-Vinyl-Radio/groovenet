@@ -4,6 +4,8 @@ import AlbumLink from "@/components/AlbumLink";
 import { TrackCoverLink, TrackTitleLink } from "@/components/TrackIdentity";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import Cover from "@/components/Cover";
+import YouTubeCandidateDetails from "@/components/enrichment/YouTubeCandidateDetails";
+import { getTrackDurationSeconds } from "@/lib/trackUtils";
 import React, { useEffect, useState } from "react";
 import {
   Box,
@@ -439,17 +441,11 @@ export default function EnrichmentTrackStep({
                   onClick={() => youtubeInclude && setSelectedYoutubeUrl(result.url ?? "")}
                   bg={selectedYoutubeUrl === result.url ? "accent.subtle" : undefined}
                 >
-                  <Cover src={result.thumbnail} alt={result.title} size="40px" />
-                  <Box flex={1} minW={0}>
-                    <Text fontSize="sm" fontWeight="medium" lineClamp={2}>
-                      {result.title}
-                    </Text>
-                    {result.channel && (
-                      <Text fontSize="xs" color="fg.muted">
-                        {result.channel}
-                      </Text>
-                    )}
-                  </Box>
+                  <YouTubeCandidateDetails
+                    candidate={result}
+                    trackSeconds={getTrackDurationSeconds(track)}
+                    showLink
+                  />
                 </Flex>
               ))}
               {youtubeResults.length === 0 && !youtubeLoading && !youtubeError && (

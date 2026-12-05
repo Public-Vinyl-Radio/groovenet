@@ -8,6 +8,7 @@ import {
   applyYouTubeSearch,
   appleOption,
   chooseLink,
+  durationMismatch,
   initialRows,
   markAiFailed,
   rowNeedsReview,
@@ -236,5 +237,57 @@ describe("sparse data (#1390)", () => {
       "Discogs: https://yt/u",
       "Discogs: Artist - Other",
     ]);
+  });
+});
+
+describe("YouTube option details", () => {
+  it("keeps thumbnail, channel, album and duration from a search", () => {
+    const tracks = [track("a", "First")];
+    const rows = applyYouTubeSearch(initialRows(tracks, LINKS), "a", [
+      {
+        title: "First",
+        channel: "Artist - Topic",
+        url: "https://yt/1",
+        thumbnail: "https://i/1.jpg",
+        album: "LP",
+        duration: 201,
+      },
+    ]);
+    expect(rows.a.youtube.options[0]).toEqual({
+      url: "https://yt/1",
+      label: "First · Artist - Topic",
+      title: "First",
+      channel: "Artist - Topic",
+      thumbnail: "https://i/1.jpg",
+      source: "search",
+      album: "LP",
+      duration: 201,
+    });
+  });
+
+  it("marks Discogs videos with their source and duration", () => {
+    const tracks = [track("a", "First", { duration_seconds: 500 })];
+    const { rows } = applyDiscogsVideos(initialRows(tracks, LINKS), tracks, [
+      { url: "https://yt/g", title: "First Live", duration: 30 },
+      { url: "https://yt/h" },
+    ]);
+    expect(rows.a.youtube.options).toEqual([
+      expect.objectContaining({
+        url: "https://yt/g",
+        title: "First Live",
+        source: "discogs",
+        duration: 30,
+      }),
+      expect.objectContaining({ url: "https://yt/h", title: "https://yt/h", duration: undefined }),
+    ]);
+  });
+
+  it("flags a duration more than 10% off the track's", () => {
+    expect(durationMismatch(200, 200)).toBe(false);
+    expect(durationMismatch(219, 200)).toBe(false);
+    expect(durationMismatch(222, 200)).toBe(true);
+    expect(durationMismatch(150, 200)).toBe(true);
+    expect(durationMismatch(undefined, 200)).toBe(false);
+    expect(durationMismatch(200, null)).toBe(false);
   });
 });

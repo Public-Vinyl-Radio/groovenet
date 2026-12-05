@@ -256,6 +256,32 @@ describe("EnrichmentTrackStep — link sources", () => {
     );
   });
 
+  it("shows each video's album, duration and link, flagging a different length", async () => {
+    searchApple.mockResolvedValue({ results: [] });
+    searchYouTube.mockResolvedValue({
+      results: [
+        { ...video("v1"), album: "Constelación", duration: 200, thumbnail: "https://i/1.jpg" },
+        video("v2"),
+      ],
+    });
+    renderWithProviders(
+      <EnrichmentTrackStep
+        track={{ ...TRACK, duration_seconds: 100 }}
+        enrichmentTypes={ALL}
+        aiPrompt="p"
+        onSave={vi.fn()}
+        onSkip={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText("Chan · Constelación")).toBeTruthy();
+    expect(screen.getByText("3:20 (track 1:40)")).toBeTruthy();
+    expect(screen.getByText("Length differs")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Video v1 on YouTube" })).toHaveProperty(
+      "href",
+      "https://youtube.com/v1",
+    );
+  });
+
   it("ignores result clicks once a source is excluded", async () => {
     searchApple.mockResolvedValue({ results: [apple("a1"), apple("a2")] });
     searchYouTube.mockResolvedValue({ results: [video("v1"), video("v2")] });

@@ -395,6 +395,42 @@ describe("EnrichmentAlbumView (#1390)", () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it("shows the chosen YouTube candidate's details, and flags a length that differs", async () => {
+    api.matchAppleMusicAlbum.mockRejectedValue(new Error("down"));
+    api.lookupDiscogsVideos.mockRejectedValue(new Error("no file"));
+    api.fetchYouTubeMusicSearch.mockResolvedValue({
+      results: [
+        {
+          id: "v",
+          title: "First (Extended Dub Mix)",
+          channel: "Artist - Topic",
+          url: "https://yt/v",
+          thumbnail: "https://i/v.jpg",
+          album: "The LP",
+          duration: 400,
+        },
+      ],
+    });
+    renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
+    const details = await within(row("a1")).findByTestId("chosen-details");
+    expect(within(details).getByText("First (Extended Dub Mix)")).toBeTruthy();
+    expect(within(details).getByText("Artist - Topic · The LP")).toBeTruthy();
+    expect(within(details).getByText("6:40 (track 3:20)")).toBeTruthy();
+    expect(within(details).getByText("Length differs")).toBeTruthy();
+    expect(
+      within(details).getByRole("link", { name: "Open First (Extended Dub Mix) on YouTube" }),
+    ).toHaveProperty("href", "https://yt/v");
+  });
+
+  it("shows no details for a bare current link or an excluded YouTube row", async () => {
+    renderView(vi.fn(), {
+      tracks: [track("a1", "First", { youtube_url: "https://yt/1" })],
+      enrichmentTypes: { ...ALL, llm: false },
+    });
+    await within(row("a1")).findByLabelText("YouTube");
+    expect(within(row("a1")).queryByTestId("chosen-details")).toBeNull();
+  });
+
   it("picks a YouTube video by hand", async () => {
     const { user } = renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
     const select = await within(row("a1")).findByLabelText("YouTube");

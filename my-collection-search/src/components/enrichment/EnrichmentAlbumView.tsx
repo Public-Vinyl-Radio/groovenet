@@ -14,6 +14,7 @@ import {
 import ArtistLink from "@/components/ArtistLink";
 import AlbumLink from "@/components/AlbumLink";
 import Cover from "@/components/Cover";
+import YouTubeCandidateDetails from "@/components/enrichment/YouTubeCandidateDetails";
 import GenrePicker from "@/components/GenrePicker";
 import { MetaTag, StatusTag } from "@/components/ui/RoleTags";
 import { toaster } from "@/components/ui/toaster";
@@ -82,6 +83,7 @@ function LinkSelect({
   confidence,
   loading,
   include,
+  trackSeconds,
   onChange,
   onIncludeChange,
 }: {
@@ -91,53 +93,76 @@ function LinkSelect({
   confidence: LinkConfidence;
   loading: boolean;
   include: boolean;
+  /** The track's own length, to flag a YouTube candidate of a different one. */
+  trackSeconds?: number | null;
   onChange: (url: string) => void;
   onIncludeChange: (include: boolean) => void;
 }) {
   const flagged = include && (confidence === "low" || confidence === "none");
+  const found = options.find((option) => option.url === value);
+  // A bare "Current link" has no details to show.
+  const chosen = !loading && include && found?.title ? found : null;
   return (
-    <Flex align="center" gap={2} minW={0}>
-      <Checkbox.Root
-        size="sm"
-        checked={include}
-        onCheckedChange={(e) => onIncludeChange(!!e.checked)}
-        aria-label={`Include ${label}`}
-      >
-        <Checkbox.HiddenInput />
-        <Checkbox.Control />
-      </Checkbox.Root>
-      <Text fontSize="xs" color="fg.muted" w="72px" flexShrink={0}>
-        {label}
-      </Text>
-      {loading ? (
-        <Spinner size="xs" aria-label={`Finding ${label}`} />
-      ) : (
-        <>
-          <NativeSelect.Root size="xs" flex={1} minW={0} disabled={!include}>
-            <NativeSelect.Field
-              aria-label={label}
-              value={value}
-              onChange={(e) => onChange(e.currentTarget.value)}
-            >
-              <option value="">None</option>
-              {options.map((option) => (
-                <option key={option.url} value={option.url}>
-                  {option.label}
-                </option>
-              ))}
-            </NativeSelect.Field>
-            <NativeSelect.Indicator />
-          </NativeSelect.Root>
-          {flagged ? (
-            <StatusTag tone="missing" size="xs">
-              {CONFIDENCE_LABEL[confidence]}
-            </StatusTag>
-          ) : (
-            <MetaTag size="xs">{CONFIDENCE_LABEL[confidence]}</MetaTag>
-          )}
-        </>
+    <Box>
+      <Flex align="center" gap={2} minW={0}>
+        <Checkbox.Root
+          size="sm"
+          checked={include}
+          onCheckedChange={(e) => onIncludeChange(!!e.checked)}
+          aria-label={`Include ${label}`}
+        >
+          <Checkbox.HiddenInput />
+          <Checkbox.Control />
+        </Checkbox.Root>
+        <Text fontSize="xs" color="fg.muted" w="72px" flexShrink={0}>
+          {label}
+        </Text>
+        {loading ? (
+          <Spinner size="xs" aria-label={`Finding ${label}`} />
+        ) : (
+          <>
+            <NativeSelect.Root size="xs" flex={1} minW={0} disabled={!include}>
+              <NativeSelect.Field
+                aria-label={label}
+                value={value}
+                onChange={(e) => onChange(e.currentTarget.value)}
+              >
+                <option value="">None</option>
+                {options.map((option) => (
+                  <option key={option.url} value={option.url}>
+                    {option.label}
+                  </option>
+                ))}
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+            {flagged ? (
+              <StatusTag tone="missing" size="xs">
+                {CONFIDENCE_LABEL[confidence]}
+              </StatusTag>
+            ) : (
+              <MetaTag size="xs">{CONFIDENCE_LABEL[confidence]}</MetaTag>
+            )}
+          </>
+        )}
+      </Flex>
+      {chosen && (
+        <Box mt={1} ml="100px" data-testid="chosen-details">
+          <YouTubeCandidateDetails
+            candidate={{
+              url: chosen.url,
+              title: chosen.title as string,
+              channel: chosen.channel,
+              thumbnail: chosen.thumbnail,
+              album: chosen.album,
+              duration: chosen.duration,
+            }}
+            trackSeconds={trackSeconds}
+            showLink
+          />
+        </Box>
       )}
-    </Flex>
+    </Box>
   );
 }
 
@@ -274,6 +299,7 @@ function AlbumTrackRow({
               confidence={row.youtube.confidence}
               loading={row.youtube.loading}
               include={row.draft.youtubeInclude}
+              trackSeconds={track.duration_seconds}
               onChange={(url) => onChange((current) => chooseLinkRow(current, "youtube", url))}
               onIncludeChange={(include) => setDraft({ youtubeInclude: include })}
             />
