@@ -11,6 +11,7 @@ import {
   videoTrackTitle,
   type MatchConfidence,
 } from "@/lib/enrichment/albumTrackMatch";
+import { youtubeThumbnail } from "@/lib/youtubeVideo";
 import type { EnrichmentDraft } from "@/lib/enrichment/trackChanges";
 
 /**
@@ -122,7 +123,9 @@ export function initialRows(tracks: RowTrack[], types: EnrichmentTypes): AlbumRo
       },
       youtube: {
         confidence: youtubeUrl ? "existing" : "none",
-        options: youtubeUrl ? [{ url: youtubeUrl, label: "Current link" }] : [],
+        options: youtubeUrl
+          ? [{ url: youtubeUrl, label: "Current link", thumbnail: youtubeThumbnail(youtubeUrl) }]
+          : [],
         loading: types.youtube && !youtubeUrl,
       },
     };
@@ -253,6 +256,7 @@ export function applyDiscogsVideos(
       url: videoUrl(video),
       label: `Discogs: ${video.title ?? videoUrl(video)}`,
       title: video.title ?? videoUrl(video),
+      thumbnail: youtubeThumbnail(videoUrl(video)),
       source: "discogs",
       duration: seconds > 0 ? seconds : undefined,
     };

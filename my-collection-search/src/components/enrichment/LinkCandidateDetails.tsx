@@ -7,7 +7,7 @@ import { StatusTag } from "@/components/ui/RoleTags";
 import { durationMismatch } from "@/lib/enrichment/albumEnrichment";
 import { formatSeconds } from "@/lib/trackUtils";
 
-export type YouTubeCandidate = {
+export type LinkCandidate = {
   url?: string;
   title: string;
   channel?: string;
@@ -27,20 +27,25 @@ export default function LinkCandidateDetails({
   trackSeconds,
   showLink = false,
   provider = "YouTube",
+  coverOptional = false,
 }: {
-  candidate: YouTubeCandidate;
+  candidate: LinkCandidate;
   /** The track's own length, for the mismatch flag. */
   trackSeconds?: number | null;
   /** Adds an open-in-new-tab link to the video. */
   showLink?: boolean;
   /** Names the link's target, e.g. "Apple Music". */
   provider?: string;
+  /** Leaves out the cover's placeholder when there is no image, to keep a row compact. */
+  coverOptional?: boolean;
 }) {
   const meta = [candidate.channel, candidate.album].filter(Boolean).join(" · ");
   const mismatch = durationMismatch(candidate.duration, trackSeconds);
   return (
     <Flex align="center" gap={3} minW={0} flex={1}>
-      <Cover src={candidate.thumbnail} alt={candidate.title} size="40px" />
+      {(candidate.thumbnail || !coverOptional) && (
+        <Cover src={candidate.thumbnail} alt={candidate.title} size="40px" />
+      )}
       <Box flex={1} minW={0}>
         <Text fontSize="sm" fontWeight="medium" lineClamp={2} title={candidate.title}>
           {candidate.title}

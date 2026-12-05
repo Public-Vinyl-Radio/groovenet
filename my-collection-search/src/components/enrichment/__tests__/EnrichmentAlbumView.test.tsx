@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import type { Track } from "@/types/track";
 
@@ -210,7 +210,8 @@ describe("EnrichmentAlbumView (#1390)", () => {
     const { user } = renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
     const select = await within(row("b1")).findByLabelText("Apple Music");
     expect(within(row("b1")).getAllByText("Check").length).toBeGreaterThan(0);
-    await user.selectOptions(select, "https://am/s2");
+    await user.click(select);
+    await user.click(screen.getByRole("option", { name: /Second/ }));
     expect(within(row("b1")).queryAllByText("Check")).toHaveLength(0);
     expect(await screen.findByText("Nothing to check")).toBeTruthy();
   });
@@ -325,9 +326,9 @@ describe("EnrichmentAlbumView (#1390)", () => {
     await waitFor(() => expect(api.fetchAppleMusicAISearch).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(api.fetchYouTubeMusicSearch).toHaveBeenCalledTimes(3));
     const youtube = await within(row("a1")).findByLabelText("YouTube");
-    expect((youtube as HTMLSelectElement).value).toBe("https://yt/v");
+    expect(youtube.textContent).toContain("Video");
     await user.click(within(row("a1")).getByRole("checkbox", { name: "Include YouTube" }));
-    expect((within(row("a1")).getByLabelText("YouTube") as HTMLSelectElement).disabled).toBe(true);
+    expect((within(row("a1")).getByLabelText("YouTube") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("runs its lookups once, even when the tracks are handed in again", async () => {
@@ -376,9 +377,9 @@ describe("EnrichmentAlbumView (#1390)", () => {
     await waitFor(() => expect(api.fetchYouTubeMusicSearch).toHaveBeenCalledTimes(2));
     const youtube = await within(row("a1")).findByLabelText("YouTube");
     await waitFor(() =>
-      expect(within(row("a2")).getByLabelText("YouTube")).toHaveProperty("value", "https://yt/v"),
+      expect(within(row("a2")).getByLabelText("YouTube").textContent).toContain("Video"),
     );
-    expect((youtube as HTMLSelectElement).value).toBe("");
+    expect(youtube.textContent).toContain("None");
     await user.click(within(row("a2")).getByRole("checkbox", { name: "Include Second" }));
     await user.click(within(row("a1")).getByRole("checkbox", { name: "Include Apple Music" }));
     await user.click(screen.getByRole("button", { name: "Save all" }));
@@ -412,13 +413,13 @@ describe("EnrichmentAlbumView (#1390)", () => {
       ],
     });
     renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
-    const details = await within(row("a1")).findByTestId("chosen-YouTube");
+    const details = await within(row("a1")).findByLabelText("YouTube");
     expect(within(details).getByText("First (Extended Dub Mix)")).toBeTruthy();
     expect(within(details).getByText("Artist - Topic · The LP")).toBeTruthy();
     expect(within(details).getByText("6:40 (track 3:20)")).toBeTruthy();
     expect(within(details).getByText("Length differs")).toBeTruthy();
     expect(
-      within(details).getByRole("link", { name: "Open First (Extended Dub Mix) on YouTube" }),
+      within(row("a1")).getByRole("link", { name: "Open First (Extended Dub Mix) on YouTube" }),
     ).toHaveProperty("href", "https://yt/v");
   });
 
@@ -440,29 +441,77 @@ describe("EnrichmentAlbumView (#1390)", () => {
       tracks: [],
     });
     renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
-    const details = await within(row("a1")).findByTestId("chosen-Apple Music");
+    const details = await within(row("a1")).findByLabelText("Apple Music");
     expect(within(details).getByText("Artist · The LP")).toBeTruthy();
     expect(within(details).getByText("3:20 (track 3:20)")).toBeTruthy();
-    expect(within(details).getByRole("link", { name: "Open First on Apple Music" })).toHaveProperty(
-      "href",
-      "https://am/s1",
-    );
+    expect(
+      within(row("a1")).getByRole("link", { name: "Open First on Apple Music" }),
+    ).toHaveProperty("href", "https://am/s1");
   });
 
-  it("shows no details for a bare current link or an excluded YouTube row", async () => {
+  it("shows a bare current link as its label, with an open link", async () => {
     renderView(vi.fn(), {
-      tracks: [track("a1", "First", { youtube_url: "https://yt/1" })],
+      tracks: [
+        track("a1", "First", {
+          youtube_url: "https://www.youtube.com/watch?v=abcdefghijk",
+          apple_music_url: "https://am/1",
+        }),
+      ],
       enrichmentTypes: { ...ALL, llm: false },
     });
-    await within(row("a1")).findByLabelText("YouTube");
-    expect(within(row("a1")).queryByTestId("chosen-YouTube")).toBeNull();
+    const trigger = await within(row("a1")).findByLabelText("YouTube");
+    expect(trigger.textContent).toContain("Current link");
+    // A YouTube link has a cover from its id; an Apple Music one has none, so no placeholder.
+    expect(within(trigger).getByRole("img").getAttribute("src")).toBe(
+      "https://i.ytimg.com/vi/abcdefghijk/default.jpg",
+    );
+    expect(
+      within(await within(row("a1")).findByLabelText("Apple Music")).queryByRole("img"),
+    ).toBeNull();
+    expect(
+      within(row("a1")).getByRole("link", { name: "Open Current link on YouTube" }),
+    ).toBeTruthy();
+  });
+
+  it("lists every candidate as a card with its cover, and lets the owner clear the choice", async () => {
+    api.extractDiscogsVideos.mockReturnValue([
+      {
+        uri: "https://www.youtube.com/watch?v=abcdefghijk",
+        title: "Artist - First",
+        duration: 200,
+      },
+    ]);
+    const { user } = renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
+    const trigger = await within(row("a1")).findByLabelText("YouTube");
+    await user.click(trigger);
+    const options = screen.getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual([
+      "None",
+      expect.stringContaining("Artist - First"),
+    ]);
+    // The cover comes from the video id, with no extra YouTube call.
+    expect(
+      within(options[1]).getByRole("img", { name: "Artist - First" }).getAttribute("src"),
+    ).toBe("https://i.ytimg.com/vi/abcdefghijk/default.jpg");
+    // Other keys do nothing; Space picks a candidate; Enter picks None.
+    fireEvent.keyDown(options[1], { key: "a" });
+    expect(screen.queryAllByRole("option")).toHaveLength(2);
+    fireEvent.keyDown(options[1], { key: " " });
+    await waitFor(() => expect(screen.queryAllByRole("option")).toHaveLength(0));
+    expect(trigger.textContent).toContain("Artist - First");
+    await user.click(trigger);
+    fireEvent.keyDown((await screen.findAllByRole("option"))[0], { key: "Enter" });
+    await waitFor(() => expect(trigger.textContent).toContain("None"));
   });
 
   it("picks a YouTube video by hand", async () => {
     const { user } = renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
-    const select = await within(row("a1")).findByLabelText("YouTube");
-    await user.selectOptions(select, "https://yt/2");
-    expect((select as HTMLSelectElement).value).toBe("https://yt/2");
+    const trigger = await within(row("a1")).findByLabelText("YouTube");
+    await user.click(trigger);
+    await user.click(screen.getByRole("option", { name: /Artist - Second/ }));
+    expect(trigger.textContent).toContain("Artist - Second");
+    // The popover closes once a choice is made.
+    expect(screen.queryByRole("option", { name: /Artist - Second/ })).toBeNull();
   });
 
   it("queues audio only for saved tracks with a link and no audio", async () => {

@@ -30,3 +30,35 @@ export function parseIsoDuration(value: string | null | undefined): number | und
   const total = days * 86400 + hours * 3600 + minutes * 60 + seconds;
   return total > 0 ? total : undefined;
 }
+
+const ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+};
+
+/** The Data API escapes HTML in snippet text (`&amp;`, `&#39;`); undo it for display. */
+export function decodeHtmlEntities(text: string): string {
+  return text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(amp|lt|gt|quot|apos));/gi, (_, dec, hex, name) =>
+    name
+      ? ENTITIES[name.toLowerCase()]
+      : String.fromCodePoint(dec ? Number(dec) : parseInt(hex, 16)),
+  );
+}
+
+/** The video id of a watch, short or embed URL, or undefined for anything else. */
+export function youtubeVideoId(url: string | null | undefined): string | undefined {
+  const match =
+    /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/)|youtu\.be\/)([\w-]{11})/.exec(
+      url ?? "",
+    );
+  return match?.[1];
+}
+
+/** YouTube's static thumbnail for a video, so no API call is needed to show one. */
+export function youtubeThumbnail(url: string | null | undefined): string | undefined {
+  const id = youtubeVideoId(url);
+  return id ? `https://i.ytimg.com/vi/${id}/default.jpg` : undefined;
+}

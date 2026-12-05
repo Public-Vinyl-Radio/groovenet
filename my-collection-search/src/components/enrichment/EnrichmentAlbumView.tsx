@@ -5,7 +5,9 @@ import {
   Button,
   Checkbox,
   Flex,
-  NativeSelect,
+  Link,
+  Popover,
+  Portal,
   Spinner,
   TagsInput,
   Text,
@@ -14,7 +16,10 @@ import {
 import ArtistLink from "@/components/ArtistLink";
 import AlbumLink from "@/components/AlbumLink";
 import Cover from "@/components/Cover";
-import LinkCandidateDetails from "@/components/enrichment/LinkCandidateDetails";
+import LinkCandidateDetails, {
+  type LinkCandidate,
+} from "@/components/enrichment/LinkCandidateDetails";
+import { FiChevronDown, FiExternalLink } from "react-icons/fi";
 import GenrePicker from "@/components/GenrePicker";
 import { MetaTag, StatusTag } from "@/components/ui/RoleTags";
 import { toaster } from "@/components/ui/toaster";
@@ -76,6 +81,17 @@ const CONFIDENCE_LABEL: Record<LinkConfidence, string> = {
   none: "No match",
 };
 
+function toCandidate(option: LinkOption): LinkCandidate {
+  return {
+    url: option.url,
+    title: option.title ?? option.label,
+    channel: option.channel ?? option.artist,
+    thumbnail: option.thumbnail,
+    album: option.album,
+    duration: option.duration,
+  };
+}
+
 function LinkSelect({
   label,
   value,
@@ -99,9 +115,12 @@ function LinkSelect({
   onIncludeChange: (include: boolean) => void;
 }) {
   const flagged = include && (confidence === "low" || confidence === "none");
-  const found = options.find((option) => option.url === value);
-  // A bare "Current link" has no details to show.
-  const chosen = !loading && include && found?.title ? found : null;
+  const [open, setOpen] = useState(false);
+  const selected = options.find((option) => option.url === value);
+  const pick = (url: string) => {
+    onChange(url);
+    setOpen(false);
+  };
   return (
     <Box>
       <Flex align="center" gap={2} minW={0}>
@@ -121,21 +140,108 @@ function LinkSelect({
           <Spinner size="xs" aria-label={`Finding ${label}`} />
         ) : (
           <>
-            <NativeSelect.Root size="xs" flex={1} minW={0} disabled={!include}>
-              <NativeSelect.Field
-                aria-label={label}
-                value={value}
-                onChange={(e) => onChange(e.currentTarget.value)}
+            <Popover.Root
+              open={open}
+              onOpenChange={(e) => setOpen(e.open)}
+              positioning={{ placement: "bottom-start" }}
+              lazyMount
+              unmountOnExit
+            >
+              <Popover.Trigger asChild>
+                <Button
+                  aria-label={label}
+                  variant="outline"
+                  size="sm"
+                  flex={1}
+                  minW={0}
+                  h="auto"
+                  py={1}
+                  justifyContent="space-between"
+                  disabled={!include}
+                  textAlign="left"
+                  fontWeight="normal"
+                >
+                  {selected ? (
+                    <LinkCandidateDetails
+                      candidate={toCandidate(selected)}
+                      trackSeconds={trackSeconds}
+                      coverOptional
+                    />
+                  ) : (
+                    <Text fontSize="sm" flex={1}>
+                      None
+                    </Text>
+                  )}
+                  <FiChevronDown />
+                </Button>
+              </Popover.Trigger>
+              <Portal>
+                <Popover.Positioner>
+                  <Popover.Content
+                    w="560px"
+                    maxW="90vw"
+                    maxH="60vh"
+                    overflowY="auto"
+                    role="listbox"
+                    aria-label={`${label} options`}
+                  >
+                    <Popover.Body p={2}>
+                      <Flex direction="column" gap={2}>
+                        {[null, ...options].map((option) => {
+                          const url = option?.url ?? "";
+                          const active = url === value;
+                          return (
+                            <Flex
+                              key={url || "none"}
+                              role="option"
+                              aria-selected={active}
+                              tabIndex={0}
+                              align="center"
+                              gap={3}
+                              p={2}
+                              borderRadius="md"
+                              borderWidth="1px"
+                              borderColor={active ? "accent.border" : "border"}
+                              bg={active ? "accent.subtle" : undefined}
+                              cursor="pointer"
+                              onClick={() => pick(url)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  pick(url);
+                                }
+                              }}
+                            >
+                              {option ? (
+                                <LinkCandidateDetails
+                                  candidate={toCandidate(option)}
+                                  trackSeconds={trackSeconds}
+                                  showLink
+                                  provider={label}
+                                  coverOptional
+                                />
+                              ) : (
+                                <Text fontSize="sm">None</Text>
+                              )}
+                            </Flex>
+                          );
+                        })}
+                      </Flex>
+                    </Popover.Body>
+                  </Popover.Content>
+                </Popover.Positioner>
+              </Portal>
+            </Popover.Root>
+            {selected?.url && (
+              <Link
+                href={selected.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open ${selected.title ?? selected.label} on ${label}`}
               >
-                <option value="">None</option>
-                {options.map((option) => (
-                  <option key={option.url} value={option.url}>
-                    {option.label}
-                  </option>
-                ))}
-              </NativeSelect.Field>
-              <NativeSelect.Indicator />
-            </NativeSelect.Root>
+                <FiExternalLink />
+              </Link>
+            )}
             {flagged ? (
               <StatusTag tone="missing" size="xs">
                 {CONFIDENCE_LABEL[confidence]}
@@ -146,23 +252,6 @@ function LinkSelect({
           </>
         )}
       </Flex>
-      {chosen && (
-        <Box mt={1} ml="100px" data-testid={`chosen-${label}`}>
-          <LinkCandidateDetails
-            candidate={{
-              url: chosen.url,
-              title: chosen.title as string,
-              channel: chosen.channel ?? chosen.artist,
-              thumbnail: chosen.thumbnail,
-              album: chosen.album,
-              duration: chosen.duration,
-            }}
-            trackSeconds={trackSeconds}
-            showLink
-            provider={label}
-          />
-        </Box>
-      )}
     </Box>
   );
 }

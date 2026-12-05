@@ -24,7 +24,7 @@ const search = {
         thumbnails: { default: { url: "https://i/v1.jpg" } },
       },
     },
-    { id: { videoId: "v2" }, snippet: { title: "Live", channelTitle: "Fan" } },
+    { id: { videoId: "v2" }, snippet: { title: "Live &amp; Loud", channelTitle: "Fan &#39;99" } },
   ],
 };
 const json = (data: unknown, ok = true) => ({ ok, json: async () => data });
@@ -67,9 +67,9 @@ describe("POST /api/providers/youtube/music-search", () => {
       },
       {
         id: "v2",
-        title: "Live",
+        title: "Live & Loud",
         url: "https://www.youtube.com/watch?v=v2",
-        channel: "Fan",
+        channel: "Fan '99",
       },
     ]);
   });

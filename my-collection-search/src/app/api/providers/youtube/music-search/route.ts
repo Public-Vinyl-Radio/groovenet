@@ -1,6 +1,6 @@
 import { RATE_LIMIT_POLICIES, withRateLimit } from "@/server/security/rateLimit";
 import { NextResponse } from "next/server";
-import { parseIsoDuration, parseTopicAlbum } from "@/lib/youtubeVideo";
+import { decodeHtmlEntities, parseIsoDuration, parseTopicAlbum } from "@/lib/youtubeVideo";
 
 type YouTubeSearchItem = {
   id: { videoId: string };
@@ -62,9 +62,9 @@ async function handlePost(req: Request) {
       id: item.id.videoId,
       album: parseTopicAlbum(item.snippet.description),
       duration: durations.get(item.id.videoId),
-      title: item.snippet.title,
+      title: decodeHtmlEntities(item.snippet.title),
       url: `https://www.youtube.com/watch?v=${item.id.videoId}`,
-      channel: item.snippet.channelTitle,
+      channel: decodeHtmlEntities(item.snippet.channelTitle),
       thumbnail: item.snippet.thumbnails?.default?.url,
     }));
     return NextResponse.json({ results: videos });

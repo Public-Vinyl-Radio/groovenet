@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseIsoDuration, parseTopicAlbum } from "../youtubeVideo";
+import {
+  decodeHtmlEntities,
+  parseIsoDuration,
+  parseTopicAlbum,
+  youtubeThumbnail,
+  youtubeVideoId,
+} from "../youtubeVideo";
 
 describe("parseTopicAlbum", () => {
   it("reads the album from a line-broken Topic description", () => {
@@ -40,5 +46,41 @@ describe("parseIsoDuration", () => {
     expect(parseIsoDuration("P0D")).toBeUndefined();
     expect(parseIsoDuration("4:13")).toBeUndefined();
     expect(parseIsoDuration(undefined)).toBeUndefined();
+  });
+});
+
+describe("decodeHtmlEntities", () => {
+  it("undoes the escaping the Data API applies to snippet text", () => {
+    expect(decodeHtmlEntities("Orlando Julius &amp; His Modern Aces")).toBe(
+      "Orlando Julius & His Modern Aces",
+    );
+    expect(decodeHtmlEntities("It&#39;s &quot;Solo&quot; &lt;Hit&gt; &#x26; &apos;x&apos;")).toBe(
+      `It's "Solo" <Hit> & 'x'`,
+    );
+    expect(decodeHtmlEntities("plain")).toBe("plain");
+  });
+});
+
+describe("youtubeVideoId", () => {
+  it("reads the id from watch, short and embed URLs", () => {
+    expect(youtubeVideoId("https://www.youtube.com/watch?v=abcdefghijk")).toBe("abcdefghijk");
+    expect(youtubeVideoId("https://youtube.com/watch?list=x&v=abcdefghijk&t=1")).toBe(
+      "abcdefghijk",
+    );
+    expect(youtubeVideoId("https://youtu.be/abcdefghijk")).toBe("abcdefghijk");
+    expect(youtubeVideoId("https://m.youtube.com/embed/abcdefghijk")).toBe("abcdefghijk");
+  });
+
+  it("is undefined for other URLs", () => {
+    expect(youtubeVideoId("https://example.com/watch?v=abcdefghijk")).toBeUndefined();
+    expect(youtubeVideoId("")).toBeUndefined();
+    expect(youtubeVideoId(null)).toBeUndefined();
+  });
+
+  it("builds the static thumbnail URL", () => {
+    expect(youtubeThumbnail("https://youtu.be/abcdefghijk")).toBe(
+      "https://i.ytimg.com/vi/abcdefghijk/default.jpg",
+    );
+    expect(youtubeThumbnail("https://example.com")).toBeUndefined();
   });
 });

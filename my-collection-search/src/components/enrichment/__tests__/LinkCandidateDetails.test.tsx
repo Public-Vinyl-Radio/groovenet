@@ -51,4 +51,20 @@ describe("LinkCandidateDetails", () => {
     expect(screen.getByText("1:01")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
   });
+
+  it("keeps the cover placeholder unless the cover is optional and missing", () => {
+    const { container, rerender } = renderWithProviders(
+      <LinkCandidateDetails candidate={{ title: "T" }} />,
+    );
+    expect(container.querySelector("svg")).toBeTruthy();
+    rerender(<LinkCandidateDetails candidate={{ title: "T" }} coverOptional />);
+    expect(container.querySelector("svg")).toBeNull();
+    rerender(
+      <LinkCandidateDetails
+        candidate={{ title: "T", thumbnail: "https://i/t.jpg" }}
+        coverOptional
+      />,
+    );
+    expect(screen.getByRole("img", { name: "T" })).toBeTruthy();
+  });
 });
