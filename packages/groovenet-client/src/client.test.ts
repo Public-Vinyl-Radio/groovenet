@@ -1657,6 +1657,30 @@ describe("GroovenetClient album about endpoints (#1331)", () => {
   });
 });
 
+describe("GroovenetClient album market endpoints (#1396)", () => {
+  it("reads the stored prices for a library, escaping the release id", async () => {
+    const client = clientReturning({ release_id: "1/x", enabled: true });
+    expect((await client.getAlbumMarket("1/x", 6)).enabled).toBe(true);
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "GET",
+      url: "/albums/1%2Fx/market",
+      data: undefined,
+      params: { friend_id: 6 },
+    });
+  });
+
+  it("asks for a refresh", async () => {
+    const client = clientReturning({ status: "queued" });
+    expect((await client.refreshAlbumMarket("1/x", 6)).status).toBe("queued");
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "POST",
+      url: "/albums/1%2Fx/market",
+      data: undefined,
+      params: { friend_id: 6 },
+    });
+  });
+});
+
 describe("GroovenetClient ISRC endpoints (#1156)", () => {
   it("starts a backfill with an empty request by default", async () => {
     const client = clientReturning({ run_id: "run-1", total: 3 });

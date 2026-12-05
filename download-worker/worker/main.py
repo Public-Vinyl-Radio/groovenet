@@ -117,7 +117,7 @@ def run_once() -> None:
         process_job(job_json)
 
 
-_last_wrapper_check = 0.0
+_last_wrapper_check = float("-inf")  # never checked; monotonic() can be small on a fresh boot
 
 
 def probe_wrapper() -> None:

@@ -10,18 +10,31 @@ export class FriendRepository {
 
   /** Every library with the albums it holds in Postgres, newest first like `listFriends`. */
   async listFriendsWithReleaseCounts(): Promise<
-    Array<Friend & { release_count: number; has_albums: boolean; import_wantlist: boolean }>
+    Array<
+      Friend & {
+        release_count: number;
+        has_albums: boolean;
+        import_wantlist: boolean;
+        track_market: boolean;
+      }
+    >
   > {
     const result = await dbQuery<
-      Friend & { release_count: number; has_albums: boolean; import_wantlist: boolean }
+      Friend & {
+        release_count: number;
+        has_albums: boolean;
+        import_wantlist: boolean;
+        track_market: boolean;
+      }
     >(
       `SELECT f.id, f.username, COUNT(a.release_id) FILTER (WHERE ${ownedAlbumSql("a")})::int AS release_count,
               COUNT(a.release_id) > 0 AS has_albums,
-              COALESCE(s.import_wantlist, false) AS import_wantlist
+              COALESCE(s.import_wantlist, false) AS import_wantlist,
+              COALESCE(s.track_market, false) AS track_market
        FROM friends f
        LEFT JOIN albums a ON a.friend_id = f.id
        LEFT JOIN library_settings s ON s.friend_id = f.id
-       GROUP BY f.id, f.username, f.added_at, s.import_wantlist
+       GROUP BY f.id, f.username, f.added_at, s.import_wantlist, s.track_market
        ORDER BY f.added_at DESC`,
     );
     return result.rows;

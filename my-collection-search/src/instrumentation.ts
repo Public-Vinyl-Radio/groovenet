@@ -54,6 +54,12 @@ export async function register() {
     const { startGenreSimilarityRefresh } =
       await import("@/server/services/genreSimilarityService");
     startGenreSimilarityRefresh();
+
+    // Discogs marketplace prices for wanted albums (#1396). Hourly, but it only
+    // does work for libraries that switched "Track Discogs prices" on, and
+    // never on a page view.
+    const { startMarketRefresh } = await import("@/server/services/albumMarketService");
+    startMarketRefresh();
   }
 
   if (process.env.NEXT_RUNTIME === "edge") {

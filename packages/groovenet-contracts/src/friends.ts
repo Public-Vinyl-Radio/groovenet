@@ -30,12 +30,15 @@ export const libraryWithStatsSchema = friendSchema.extend({
   last_synced_at: z.string().nullable(),
   /** Whether its Discogs import also reads the wantlist (#1384). Off by default. */
   import_wantlist: z.boolean(),
+  /** Whether wanted albums get Discogs marketplace prices (#1396). Off by default. */
+  track_market: z.boolean(),
 });
 
 /** Per-library settings (#1384), changed on Settings → Libraries. */
 export const librarySettingsSchema = z.object({
   friend_id: z.number().int(),
   import_wantlist: z.boolean(),
+  track_market: z.boolean(),
 });
 
 export const librarySettingsUpdateSchema = z
@@ -43,6 +46,10 @@ export const librarySettingsUpdateSchema = z
     import_wantlist: z.boolean().meta({
       description:
         "Read the Discogs wantlist on each import: wanted releases come in as `wanted` albums.",
+    }),
+    track_market: z.boolean().meta({
+      description:
+        "Refresh Discogs marketplace prices and represses for wanted albums each week (#1396).",
     }),
   })
   .partial()

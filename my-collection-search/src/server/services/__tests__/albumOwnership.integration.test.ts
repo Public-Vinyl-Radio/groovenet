@@ -366,10 +366,12 @@ describe("library settings (#1384)", () => {
     expect(await librarySettingsRepository.get(friendId)).toEqual({
       friend_id: friendId,
       import_wantlist: false,
+      track_market: false,
     });
     expect(await librarySettingsRepository.update(friendId, { import_wantlist: true })).toEqual({
       friend_id: friendId,
       import_wantlist: true,
+      track_market: false,
     });
     expect(await librarySettingsRepository.isWantlistImportEnabled(USERNAME)).toBe(true);
     const listed = (await friendRepository.listFriendsWithReleaseCounts()).find(
@@ -379,6 +381,7 @@ describe("library settings (#1384)", () => {
     expect(await librarySettingsRepository.update(friendId, { import_wantlist: false })).toEqual({
       friend_id: friendId,
       import_wantlist: false,
+      track_market: false,
     });
     expect(await librarySettingsRepository.update(2_000_000_000, { import_wantlist: true })).toBe(
       null,

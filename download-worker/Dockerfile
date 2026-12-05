@@ -10,10 +10,13 @@ FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa
 # in the built image. Revisit once gamdl/pywidevine/protobuf support 3.14.
 FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
 
+# `upgrade` pulls in Debian security fixes released after the pinned base image
+# (the image scan fails on a CRITICAL that has a fix), and changing this line
+# also invalidates a stale cached apt layer.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     rm -f /var/lib/apt/lists/lock /var/cache/apt/archives/lock && \
-    apt-get update && apt-get install -y \
+    apt-get update && apt-get upgrade -y && apt-get install -y \
     ffmpeg \
     mediainfo \
     git \

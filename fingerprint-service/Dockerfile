@@ -8,10 +8,13 @@ FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87
 # ffmpeg decodes ingested chunks to PCM; libchromaprint fingerprints them.
 # Both are native, and keeping them in this image rather than the web one is
 # why the service was split out in the first place (#273).
+# `upgrade` pulls in Debian security fixes released after the pinned base image
+# (the image scan fails on a CRITICAL that has a fix), and changing this line
+# also invalidates a stale cached apt layer.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     rm -f /var/lib/apt/lists/lock /var/cache/apt/archives/lock && \
-    apt-get update && apt-get install -y --no-install-recommends \
+    apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     ffmpeg \
     libchromaprint1 \
     && rm -rf /var/lib/apt/lists/*

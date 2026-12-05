@@ -105,6 +105,7 @@ const LIBRARIES: LibrariesListResponse = {
       release_count: 412,
       last_synced_at: "2026-10-01T12:00:00.000Z",
       import_wantlist: false,
+      track_market: false,
     },
     {
       id: 2,
@@ -113,6 +114,7 @@ const LIBRARIES: LibrariesListResponse = {
       release_count: 1233,
       last_synced_at: null,
       import_wantlist: false,
+      track_market: false,
     },
   ],
 };
@@ -475,6 +477,60 @@ describe("LibrariesSettingsSection: Import wantlist (#1384)", () => {
     };
     renderWithProviders(<Section />);
     expect(wantlistSwitch("owner").disabled).toBe(true);
+  });
+});
+
+describe("LibrariesSettingsSection: Track Discogs prices (#1396)", () => {
+  const marketSwitch = (name: string) =>
+    within(row(name)).getByRole("checkbox", {
+      name: "Track Discogs prices",
+      hidden: true,
+    }) as HTMLInputElement;
+
+  it("is offered on every library, off by default, and saves the library's choice", async () => {
+    const { user } = renderWithProviders(<Section />);
+    expect(marketSwitch("owner").checked).toBe(false);
+    await user.click(marketSwitch("collector-2"));
+    expect(mocks.settingsMutate).toHaveBeenCalledWith(
+      { friendId: 2, trackMarket: true },
+      expect.objectContaining({ onError: expect.any(Function) }),
+    );
+    const { onError } = mocks.settingsMutate.mock.calls[0][1] as { onError: (e: Error) => void };
+    onError(new Error("nope"));
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Couldn't save the price setting", description: "nope" }),
+    );
+  });
+
+  it("shows a library that has it on, and explains the setting", async () => {
+    mocks.libraries = {
+      data: {
+        ...LIBRARIES,
+        results: LIBRARIES.results.map((l) => (l.id === 1 ? { ...l, track_market: true } : l)),
+      },
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    const { user } = renderWithProviders(<Section />);
+    expect(marketSwitch("owner").checked).toBe(true);
+    await user.click(marketSwitch("owner"));
+    expect(mocks.settingsMutate).toHaveBeenCalledWith(
+      { friendId: 1, trackMarket: false },
+      expect.anything(),
+    );
+    expect(screen.getByText(/Track Discogs prices: once a week/)).toBeTruthy();
+  });
+
+  it("can't be switched on before the account's first sync", () => {
+    mocks.libraries = {
+      data: { account_username: "owner", discogs_token_set: true, results: [] },
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    renderWithProviders(<Section />);
+    expect(marketSwitch("owner").disabled).toBe(true);
   });
 });
 

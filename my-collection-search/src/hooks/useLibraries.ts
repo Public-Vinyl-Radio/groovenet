@@ -9,28 +9,43 @@ import {
   type LibrariesListResponse,
 } from "@/services/internalApi/friends";
 
+type LibrarySettingsChange = {
+  friendId: number;
+  importWantlist?: boolean;
+  trackMarket?: boolean;
+};
+
 /** Settings → Libraries: each library with its album count and last sync, your account first. */
 export function useLibrariesQuery() {
   return useQuery({ queryKey: queryKeys.libraries(), queryFn: fetchLibraries });
 }
 
 /**
- * Turn a library's wantlist import on or off (#1384). Optimistic: the switch
- * moves at once and goes back if the save fails.
+ * Turn a library's wantlist import (#1384) or Discogs price tracking (#1396)
+ * on or off. Optimistic: the switch moves at once and goes back if the save fails.
  */
 export function useUpdateLibrarySettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ friendId, importWantlist }: { friendId: number; importWantlist: boolean }) =>
-      updateLibrarySettings(friendId, { import_wantlist: importWantlist }),
-    onMutate: async ({ friendId, importWantlist }) => {
+    mutationFn: ({ friendId, importWantlist, trackMarket }: LibrarySettingsChange) =>
+      updateLibrarySettings(friendId, {
+        ...(importWantlist !== undefined ? { import_wantlist: importWantlist } : {}),
+        ...(trackMarket !== undefined ? { track_market: trackMarket } : {}),
+      }),
+    onMutate: async ({ friendId, importWantlist, trackMarket }) => {
       await qc.cancelQueries({ queryKey: queryKeys.libraries() });
       const previous = qc.getQueryData<LibrariesListResponse>(queryKeys.libraries());
       if (previous) {
         qc.setQueryData<LibrariesListResponse>(queryKeys.libraries(), {
           ...previous,
           results: previous.results.map((library) =>
-            library.id === friendId ? { ...library, import_wantlist: importWantlist } : library,
+            library.id === friendId
+              ? {
+                  ...library,
+                  ...(importWantlist !== undefined ? { import_wantlist: importWantlist } : {}),
+                  ...(trackMarket !== undefined ? { track_market: trackMarket } : {}),
+                }
+              : library,
           ),
         });
       }

@@ -41,6 +41,7 @@
     "test:your-copy": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/albumYourCopy.integration.test.ts",
     "test:album-extracted-facts": "RUN_ALBUM_EXTRACTED_FACTS_TESTS=1 vitest run src/server/repositories/__tests__/albumExtractedFacts.integration.test.ts",
     "test:album-facts": "RUN_DB_TESTS=1 RUN_ARTIST_PROFILE_TESTS=1 RUN_ARTIST_OPEN_DATA_TESTS=1 vitest run src/server/repositories/__tests__/albumFacts.integration.test.ts src/server/repositories/__tests__/artistProfiles.integration.test.ts src/server/repositories/__tests__/artistOpenData.integration.test.ts src/server/repositories/__tests__/albumOpenData.integration.test.ts",
+    "test:album-market": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/albumMarket.integration.test.ts",
     "test:album-years": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/albumOriginalYear.integration.test.ts",
     "test:redis": "RUN_REDIS_TESTS=1 vitest run --no-file-parallelism src/server/services/__tests__/redisJobService.integration.test.ts src/server/services/__tests__/ingestMetricsService.integration.test.ts src/server/services/__tests__/embeddingQueueService.integration.test.ts",
     "test:e2e": "playwright test",

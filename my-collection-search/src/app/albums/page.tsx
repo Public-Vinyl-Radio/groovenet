@@ -331,7 +331,11 @@ function AlbumsPageContent() {
                 }
                 controls={
                   <>
-                    <AlbumSortMenu value={sort} onChange={handleSortChange} />
+                    <AlbumSortMenu
+                      value={sort}
+                      onChange={handleSortChange}
+                      withPrice={ownership.includes("wanted")}
+                    />
                     <FiltersPanel
                       open={panelOpen}
                       onOpenChange={setPanelOpen}
@@ -350,7 +354,11 @@ function AlbumsPageContent() {
             <AlbumFiltersModal
               open={filtersOpen}
               onOpenChange={setFiltersOpen}
-              sort={{ value: sort, onChange: handleSortChange }}
+              sort={{
+                value: sort,
+                onChange: handleSortChange,
+                withPrice: ownership.includes("wanted"),
+              }}
               {...filterControls}
             />
 

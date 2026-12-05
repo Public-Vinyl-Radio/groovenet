@@ -7,6 +7,7 @@ import { albumYears, printJson, printSuccess, printError, printTracks } from "..
 import { collectOption, intOption, ownershipOption } from "../options.js";
 import { readlineAsk, type Ask } from "./setsReview.js";
 import { runAlbumAbout, runAlbumAboutBackfill } from "./albumsAbout.js";
+import { marketCell, runAlbumMarket } from "./albumsMarket.js";
 import { addAlbumContextCommands } from "./albumsContext.js";
 import { addAlbumFactsCommands } from "./albumsFacts.js";
 
@@ -33,6 +34,8 @@ function printAlbums(albums: Album[], json: boolean): void {
     console.log(chalk.yellow("No albums found."));
     return;
   }
+  // Discogs prices (#1396) only for lists that have some: wanted albums in a library that tracks them.
+  const showPrice = albums.some((a) => a.market != null);
   const table = new Table({
     head: [
       chalk.cyan("Release ID"),
@@ -43,8 +46,9 @@ function printAlbums(albums: Album[], json: boolean): void {
       chalk.cyan("Tracks"),
       chalk.cyan("Rating"),
       chalk.cyan("Ownership"),
+      ...(showPrice ? [chalk.cyan("Price")] : []),
     ],
-    colWidths: [12, 32, 22, 6, 10, 7, 7, 11],
+    colWidths: [12, 32, 22, 6, 10, 7, 7, 11, ...(showPrice ? [34] : [])],
     wordWrap: true,
   });
   for (const a of albums) {
@@ -59,6 +63,7 @@ function printAlbums(albums: Album[], json: boolean): void {
       a.track_count,
       a.album_rating != null ? `★${a.album_rating}` : "-",
       a.ownership ?? "",
+      ...(showPrice ? [marketCell(a.market)] : []),
     ]);
   }
   console.log(table.toString());
@@ -108,8 +113,9 @@ export function addAlbumsCommands(program: Command): void {
     .argument("[query]", "Search query", "")
     .option(
       "--sort <s>",
-      "Sort (created_at:desc, date_added:desc, year:desc, year:asc, title:asc, album_rating:desc); " +
-        "year sorts by the original year, else the pressing year",
+      "Sort (created_at:desc, date_added:desc, year:desc, year:asc, title:asc, album_rating:desc, " +
+        "lowest_price:asc, num_for_sale:desc); year sorts by the original year, else the pressing " +
+        "year; the price sorts apply to wanted albums in a library that tracks Discogs prices",
       "created_at:desc",
     )
     .option(
@@ -240,6 +246,30 @@ export function addAlbumsCommands(program: Command): void {
         process.exit(1);
       }
     });
+
+  albums
+    .command("market <release-id>")
+    .description(
+      "Where to buy a wanted album: Discogs prices for this pressing and the cheapest other " +
+        "vinyl pressing (stored; --refresh asks for new ones)",
+    )
+    .option("--friend-id <n>", "Friend ID", intOption)
+    .option("--refresh", "Refresh from Discogs now and wait for the result")
+    .option("--json", "Output as JSON")
+    .action(
+      async (releaseId: string, opts: { friendId?: number; refresh?: boolean; json?: boolean }) => {
+        try {
+          await runAlbumMarket(makeClient(), releaseId, {
+            friendId: opts.friendId ?? defaultFriendId(),
+            refresh: opts.refresh,
+            json: opts.json,
+          });
+        } catch (err: unknown) {
+          printError(err instanceof Error ? err.message : String(err));
+          process.exit(1);
+        }
+      },
+    );
 
   albums
     .command("about-backfill")

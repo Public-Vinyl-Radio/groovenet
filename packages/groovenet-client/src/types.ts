@@ -366,6 +366,12 @@ export type {
   AlbumPressing,
 } from "@groovenet/contracts";
 export type {
+  AlbumMarket,
+  AlbumMarketPressing,
+  AlbumMarketRefreshResponse,
+  AlbumMarketSummary,
+} from "@groovenet/contracts";
+export type {
   TrackLyrics,
   TrackLyricsDeleteResponse,
   TrackLyricsSource,

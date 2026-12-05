@@ -7,6 +7,7 @@ import NextLink from "next/link";
 import { Box, Flex, Table, Text, Link, useBreakpointValue } from "@chakra-ui/react";
 import { CountTag, MetaTag, StatusTag } from "@/components/ui/RoleTags";
 import { OwnershipTag } from "@/components/OwnershipTag";
+import { MarketTags } from "@/components/MarketTags";
 import { Album } from "@/types/track";
 import { useUpdateAlbumMutation } from "@/hooks/useAlbumsQuery";
 import { useAlbum } from "@/hooks/useAlbum";
@@ -296,6 +297,11 @@ function FullAlbumResult({
               <Text fontSize="13px" lineHeight="18px" color="fg.muted" {...ellipsis}>
                 {[resolvedAlbum.label, displayYear].filter(Boolean).join(" · ")}
               </Text>
+              {resolvedAlbum.market && (
+                <Flex gap={1.5} mt={1} flexWrap="wrap" data-testid="album-row-market">
+                  <MarketTags market={resolvedAlbum.market} />
+                </Flex>
+              )}
               {missingTags.length > 0 && (
                 <Flex gap={1.5} mt={1} flexWrap="wrap">
                   <MissingTags keys={missingTags} />
@@ -416,6 +422,7 @@ function FullAlbumResult({
           whiteSpace="nowrap"
         >
           <OwnershipTag ownership={resolvedAlbum.ownership} size="xs" />
+          <MarketTags market={resolvedAlbum.market} size="xs" />
           {libraryId}
           {trackCount > 0 && <Text as="span">{tracksText}</Text>}
           {resolvedAlbum.catalog_number && (
@@ -514,8 +521,9 @@ function CompactAlbumCard({ album, meta }: { album: Album; meta?: React.ReactNod
             {album.artist}
           </Text>
           {album.ownership && album.ownership !== "owned" && (
-            <Flex as="span" mt="4px">
+            <Flex as="span" mt="4px" gap="4px" flexWrap="wrap">
               <OwnershipTag ownership={album.ownership} size="xs" />
+              <MarketTags market={album.market} size="xs" />
             </Flex>
           )}
           {meta !== undefined ? (

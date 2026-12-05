@@ -76,6 +76,7 @@ export async function GET(request: NextRequest) {
     // - year:desc / year:asc (by the original year, else the pressing year: #1338)
     // - title:asc (alphabetical)
     // - album_rating:desc (highest rated)
+    // - lowest_price:asc / num_for_sale:desc (wanted albums' Discogs prices, #1396)
     const sort = searchParams.get("sort") || "created_at:desc";
     const missingLibraryIdentifier = searchParams.get("missing_library_identifier") === "1";
     const missingLocalCoverArtUrl = searchParams.get("missing_local_cover_art_url") === "1";

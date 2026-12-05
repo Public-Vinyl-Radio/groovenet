@@ -102,6 +102,8 @@ type LibraryRowData = {
   lastSyncedAt: string | null;
   /** Whether a sync also reads the Discogs wantlist (#1384); off by default. */
   importWantlist: boolean;
+  /** Whether wanted albums get Discogs marketplace prices (#1396); off by default. */
+  trackMarket: boolean;
 };
 
 const columnLabel = {
@@ -116,6 +118,8 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : "Unkno
 
 /** One explanation for every row's Import wantlist switch (#1384). */
 const WANTLIST_HINT_ID = "import-wantlist-hint";
+/** And for the Track Discogs prices switch (#1396). */
+const MARKET_HINT_ID = "track-market-hint";
 
 const DESKTOP_COLUMNS = "minmax(0, 1fr) 110px 150px 296px";
 
@@ -127,6 +131,7 @@ function toRows(results: LibraryWithStats[], account: string | null): LibraryRow
     releaseCount: library.release_count,
     lastSyncedAt: library.last_synced_at,
     importWantlist: library.import_wantlist,
+    trackMarket: library.track_market,
   }));
   if (account && !rows.some((row) => row.isAccount)) {
     rows.unshift({
@@ -136,6 +141,7 @@ function toRows(results: LibraryWithStats[], account: string | null): LibraryRow
       releaseCount: null,
       lastSyncedAt: null,
       importWantlist: false,
+      trackMarket: false,
     });
   }
   return rows;
@@ -156,6 +162,7 @@ type LibraryRowProps = {
   onSync: () => void;
   onRemove: () => void;
   onImportWantlistChange: (checked: boolean) => void;
+  onTrackMarketChange: (checked: boolean) => void;
 };
 
 function LibraryRow({
@@ -168,6 +175,7 @@ function LibraryRow({
   onSync,
   onRemove,
   onImportWantlistChange,
+  onTrackMarketChange,
 }: LibraryRowProps) {
   const releases =
     row.releaseCount === null ? "Not synced" : `${row.releaseCount.toLocaleString()}`;
@@ -242,6 +250,19 @@ function LibraryRow({
           <Switch.Control />
           <Switch.Label fontSize="13px" lineHeight="18px">
             Import wantlist
+          </Switch.Label>
+        </Switch.Root>
+        <Switch.Root
+          size="sm"
+          mt={2}
+          checked={row.trackMarket}
+          disabled={row.id === null}
+          onCheckedChange={(details) => onTrackMarketChange(details.checked)}
+        >
+          <Switch.HiddenInput aria-describedby={MARKET_HINT_ID} />
+          <Switch.Control />
+          <Switch.Label fontSize="13px" lineHeight="18px">
+            Track Discogs prices
           </Switch.Label>
         </Switch.Root>
       </Box>
@@ -537,6 +558,19 @@ export default function LibrariesSettingsSection() {
             },
           )
         }
+        onTrackMarketChange={(checked) =>
+          updateLibrarySettings.mutate(
+            { friendId: row.id as number, trackMarket: checked },
+            {
+              onError: (err) =>
+                toaster.create({
+                  type: "error",
+                  title: "Couldn't save the price setting",
+                  description: errorText(err),
+                }),
+            },
+          )
+        }
       />
     ));
   }
@@ -591,6 +625,11 @@ export default function LibrariesSettingsSection() {
         Import wantlist: the next sync also reads that library&apos;s Discogs wantlist. Wanted
         records appear in Albums with a Wanted badge; one taken off the wantlist stays, marked
         Passed.
+      </Text>
+      <Text id={MARKET_HINT_ID} fontSize="sm" color="fg.muted" mt={{ base: -2, md: -3 }}>
+        Track Discogs prices: once a week, and when you ask on an album, Groovenet looks up what
+        wanted records and their other vinyl pressings cost on the Discogs marketplace. Wanted
+        albums only; it needs the server&apos;s Discogs token.
       </Text>
 
       <SuggestionsBlock library={defaultLibrary} />

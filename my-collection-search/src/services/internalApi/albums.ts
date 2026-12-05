@@ -20,6 +20,8 @@ import type {
   AlbumContext,
   AlbumExtractedFacts,
   AlbumYourCopy,
+  AlbumMarket,
+  AlbumMarketRefreshResponse,
   ExtractedFactUpdate,
 } from "@groovenet/contracts";
 
@@ -214,6 +216,25 @@ export async function getAlbumYourCopy(
   return await http<AlbumYourCopy>(
     `/api/albums/${encodeURIComponent(releaseId)}/your-copy?friend_id=${friendId}`,
     { method: "GET" },
+  );
+}
+
+/** "Where to buy" (#1396): the last stored Discogs marketplace refresh for a wanted album. */
+export async function getAlbumMarket(releaseId: string, friendId: number): Promise<AlbumMarket> {
+  return await http<AlbumMarket>(
+    `/api/albums/${encodeURIComponent(releaseId)}/market?friend_id=${friendId}`,
+    { method: "GET" },
+  );
+}
+
+/** Ask for a refresh now; it runs in the background and the panel polls for the result. */
+export async function refreshAlbumMarket(
+  releaseId: string,
+  friendId: number,
+): Promise<AlbumMarketRefreshResponse> {
+  return await http<AlbumMarketRefreshResponse>(
+    `/api/albums/${encodeURIComponent(releaseId)}/market?friend_id=${friendId}`,
+    { method: "POST" },
   );
 }
 

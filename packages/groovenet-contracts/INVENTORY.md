@@ -48,6 +48,8 @@ is closed; #606 owns them (its album half is migrated).
 | DELETE | `/api/albums/{releaseId}` | albums | contracts |  |
 | GET | `/api/albums/{releaseId}` | albums | contracts |  |
 | GET | `/api/albums/{releaseId}/about` | albumAbout | contracts |  |
+| GET | `/api/albums/{releaseId}/market` | albumMarket | contracts |  |
+| POST | `/api/albums/{releaseId}/market` | albumMarket | contracts |  |
 | GET | `/api/albums/{releaseId}/your-copy` | albumYourCopy | contracts |  |
 | GET | `/api/albums/{releaseId}/artwork` | albums | contracts |  |
 | PUT | `/api/albums/{releaseId}/artwork` | albums | contracts |  |
