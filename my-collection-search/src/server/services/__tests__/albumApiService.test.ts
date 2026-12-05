@@ -45,6 +45,38 @@ describe("AlbumApiService.searchAlbums", () => {
     );
   });
 
+  it.each([
+    [undefined, "a.ownership IN ('owned', 'wanted')"],
+    [["passed"] as const, "a.ownership IN ('passed')"],
+  ])("filters by ownership %j, owned + wanted by default (#1384)", async (ownership, clause) => {
+    dbQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: "0" }] });
+
+    await new AlbumApiService().searchAlbums({
+      q: "",
+      limit: 20,
+      offset: 0,
+      sort: "created_at:desc",
+      ownership: ownership ? [...ownership] : undefined,
+    });
+
+    expect(dbQuery.mock.calls[0][0]).toContain(clause);
+    expect(dbQuery.mock.calls[1][0]).toContain(clause);
+  });
+
+  it("adds no ownership clause when every ownership is chosen (#1384)", async () => {
+    dbQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: "0" }] });
+
+    await new AlbumApiService().searchAlbums({
+      q: "",
+      limit: 20,
+      offset: 0,
+      sort: "created_at:desc",
+      ownership: ["owned", "wanted", "passed"],
+    });
+
+    expect(dbQuery.mock.calls[0][0]).not.toContain("a.ownership");
+  });
+
   it("binds a year range into the query and its count (#1338)", async () => {
     dbQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: "0" }] });
 

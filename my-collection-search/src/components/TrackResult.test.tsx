@@ -1135,3 +1135,20 @@ it("keeps only the currently playing copy of a track in colour", () => {
   rerender(<TrackResult track={track} />);
   expect(rules()).toContain("grayscale(");
 });
+
+describe("TrackResult album ownership (#1384)", () => {
+  it("badges a track from a wanted album in the row and a passed one on the card", () => {
+    const { unmount } = renderWithProviders(
+      <TrackResult track={{ ...track, album_ownership: "wanted" }} layout="row" />,
+    );
+    expect(screen.getByTestId("ownership-tag").textContent).toBe("Wanted");
+    unmount();
+    const card = renderWithProviders(
+      <TrackResult track={{ ...track, album_ownership: "passed" }} />,
+    );
+    expect(screen.getByTestId("ownership-tag").textContent).toBe("Passed");
+    card.unmount();
+    renderWithProviders(<TrackResult track={{ ...track, album_ownership: "owned" }} />);
+    expect(screen.queryByTestId("ownership-tag")).toBeNull();
+  });
+});

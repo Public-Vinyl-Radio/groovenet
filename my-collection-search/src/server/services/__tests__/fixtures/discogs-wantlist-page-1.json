@@ -1,0 +1,54 @@
+{
+  "_comment": "Hand-built from the documented GET /users/{username}/wants shape (#1384); no token was available to record a real response. Two pages of two.",
+  "pagination": {
+    "page": 1,
+    "pages": 2,
+    "per_page": 2,
+    "items": 3,
+    "urls": {
+      "last": "https://api.discogs.com/users/collector-1/wants?page=2&per_page=2",
+      "next": "https://api.discogs.com/users/collector-1/wants?page=2&per_page=2"
+    }
+  },
+  "wants": [
+    {
+      "id": 1384001,
+      "resource_url": "https://api.discogs.com/releases/1384001",
+      "rating": 4,
+      "date_added": "2026-03-14T09:30:00-07:00",
+      "notes": "Heard it at the shop, try the B side",
+      "basic_information": {
+        "id": 1384001,
+        "master_id": 99001,
+        "master_url": "https://api.discogs.com/masters/99001",
+        "resource_url": "https://api.discogs.com/releases/1384001",
+        "title": "Wanted Album",
+        "year": 1974,
+        "formats": [{ "name": "Vinyl", "qty": "1", "descriptions": ["LP", "Album"] }],
+        "labels": [{ "name": "Example Records", "catno": "EX-1" }],
+        "artists": [{ "name": "Example Artist", "id": 5001 }],
+        "thumb": "",
+        "cover_image": "",
+        "genres": ["Jazz"],
+        "styles": ["Soul-Jazz"]
+      }
+    },
+    {
+      "id": 1384002,
+      "resource_url": "https://api.discogs.com/releases/1384002",
+      "rating": 0,
+      "date_added": "2026-04-01T18:00:00-07:00",
+      "notes": "",
+      "basic_information": {
+        "id": 1384002,
+        "master_id": 0,
+        "title": "Also In The Collection",
+        "year": 1981,
+        "formats": [{ "name": "Vinyl", "qty": "1" }],
+        "artists": [{ "name": "Example Artist", "id": 5001 }],
+        "genres": ["Funk / Soul"],
+        "styles": []
+      }
+    }
+  ]
+}

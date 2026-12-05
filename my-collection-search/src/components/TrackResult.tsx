@@ -20,6 +20,7 @@ import {
   Portal,
 } from "@chakra-ui/react";
 import { MetaTag, StatusTag } from "@/components/ui/RoleTags";
+import { OwnershipTag } from "@/components/OwnershipTag";
 import { Track } from "@/types/track";
 import { FaPlay } from "react-icons/fa";
 import { FiFileText, FiPlus } from "react-icons/fi";
@@ -539,6 +540,10 @@ export default function TrackResult({
         {libraryLabel}
       </MetaTag>,
     );
+  }
+  // Wanted or passed album (#1384): owned records show nothing.
+  if (track.album_ownership === "wanted" || track.album_ownership === "passed") {
+    metaExtras.push(<OwnershipTag key="ownership" ownership={track.album_ownership} />);
   }
   if (sortPositionChange) {
     metaExtras.push(

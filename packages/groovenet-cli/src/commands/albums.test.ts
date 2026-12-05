@@ -211,6 +211,44 @@ describe("albums list and show: the original year (#1338)", () => {
       .map((call) => call.join(" "))
       .join("\n");
 
+  it("sends the ownership it is given, and none by default (#1384)", async () => {
+    await run("--ownership", "passed, owned");
+    expect(mocks.client.searchAlbums).toHaveBeenCalledWith(
+      expect.objectContaining({ ownership: ["owned", "passed"] }),
+    );
+    await run();
+    expect(mocks.client.searchAlbums.mock.calls[1][0].ownership).toBeUndefined();
+  });
+
+  it("refuses an unknown ownership before any request", async () => {
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    await expect(run("--ownership", "owned,borrowed")).rejects.toThrow(/borrowed/);
+    await expect(run("--ownership", ",")).rejects.toThrow(/owned, wanted, passed/);
+    expect(mocks.client.searchAlbums).not.toHaveBeenCalled();
+  });
+
+  it("lists each album's ownership (#1384)", async () => {
+    mocks.client.searchAlbums.mockResolvedValue({
+      hits: [
+        {
+          release_id: "1",
+          title: "Want",
+          artist: "A",
+          year: "0",
+          track_count: 1,
+          ownership: "wanted",
+        },
+        { release_id: "2", title: "Old", artist: "A", year: "0", track_count: 1 },
+      ],
+      estimatedTotalHits: 2,
+    });
+    await run();
+    const out = logged().replace(/\u001b\[[0-9;]*m/g, "");
+    expect(out).toMatch(/Ownership/);
+    expect(out).toMatch(/Want .*│ wanted\s+│/);
+    expect(out).toMatch(/Old .*│\s+│$/m);
+  });
+
   it("sends a year range", async () => {
     await run("--year-min", "1955", "--year-max", "1962", "--sort", "year:asc");
     expect(mocks.client.searchAlbums).toHaveBeenCalledWith(
@@ -287,6 +325,9 @@ describe("albums list and show: the original year (#1338)", () => {
       original_year_source: "manual",
     });
     expect(logged()).toContain("Year: 1958 (set by hand) · this pressing 2024");
+    expect(logged()).not.toContain("Ownership:");
+    await show({ title: "Want", artist: "B", year: "0", ownership: "wanted" });
+    expect(logged()).toContain("Ownership: wanted");
     await show({ title: "Original", artist: "B", year: "1974", original_year: 1974 });
     expect(logged()).toContain("Year: 1974\n");
     (console.log as unknown as { mockClear: () => void }).mockClear();
@@ -306,11 +347,11 @@ describe("albums list and show: the original year (#1338)", () => {
       .filter((line) => /year/.test(line))
       .join("\n");
     expect(help).toMatchInlineSnapshot(`
-      "  --sort <s>         Sort (created_at:desc, date_added:desc, year:desc,
-                           year:asc, title:asc, album_rating:desc); year sorts by the
-                           original year, else the pressing year (default:
-        --year-min <year>  Earliest original year, inclusive (else the pressing year)
-        --year-max <year>  Latest original year, inclusive (else the pressing year)"
+      "  --sort <s>          Sort (created_at:desc, date_added:desc, year:desc,
+                            year:asc, title:asc, album_rating:desc); year sorts by the
+                            original year, else the pressing year (default:
+        --year-min <year>   Earliest original year, inclusive (else the pressing year)
+        --year-max <year>   Latest original year, inclusive (else the pressing year)"
     `);
   });
 });

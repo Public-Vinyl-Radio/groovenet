@@ -122,6 +122,8 @@ export async function searchAlbums(params: AlbumSearchParams): Promise<AlbumSear
   }
   for (const id of params.similar_exclude ?? []) searchParams.append("similar_exclude", id);
   for (const artist of params.artist ?? []) searchParams.append("artist", artist);
+  // Omitted means owned + wanted (#1384); passed only when asked for.
+  if (params.ownership?.length) searchParams.append("ownership", params.ownership.join(","));
 
   const query = searchParams.toString();
   const path = query ? `/api/albums?${query}` : "/api/albums";

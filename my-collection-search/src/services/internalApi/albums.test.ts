@@ -36,6 +36,15 @@ describe("searchAlbums", () => {
     expect(params.get("year_max")).toBe("1962");
   });
 
+  it("sends ownership as one comma list, and nothing by default (#1384)", async () => {
+    await searchAlbums({ ownership: ["owned", "passed"] });
+    let params = new URLSearchParams(String(httpMock.mock.calls[0][0]).split("?")[1]);
+    expect(params.get("ownership")).toBe("owned,passed");
+    await searchAlbums({ ownership: [] });
+    params = new URLSearchParams(String(httpMock.mock.calls[1][0]).split("?")[1]);
+    expect(params.has("ownership")).toBe(false);
+  });
+
   it("sends no genre without one", async () => {
     await searchAlbums({});
     expect(httpMock.mock.calls[0][0]).toBe("/api/albums");

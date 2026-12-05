@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { boundedIntOption, collectOption, intOption, searchModeOption } from "./options.js";
+import {
+  boundedIntOption,
+  collectOption,
+  intOption,
+  ownershipOption,
+  searchModeOption,
+} from "./options.js";
 
 describe("intOption()", () => {
   it("parses base 10", () => {
@@ -64,5 +70,17 @@ describe("collectOption()", () => {
   it("starts a list and appends to it", () => {
     expect(collectOption("a", undefined)).toEqual(["a"]);
     expect(collectOption("b", ["a"])).toEqual(["a", "b"]);
+  });
+});
+
+describe("ownershipOption() (#1384)", () => {
+  it("parses a comma list into the server's order, once each", () => {
+    expect(ownershipOption("Wanted, owned,wanted")).toEqual(["owned", "wanted"]);
+    expect(ownershipOption("passed")).toEqual(["passed"]);
+  });
+
+  it("refuses an empty list or an unknown ownership by name", () => {
+    expect(() => ownershipOption(" , ")).toThrow("expected a comma list of owned, wanted, passed");
+    expect(() => ownershipOption("owned,lent")).toThrow("(got lent)");
   });
 });

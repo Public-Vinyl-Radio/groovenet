@@ -39,6 +39,20 @@ describe("Discogs import contracts", () => {
     ).toBe(false);
   });
 
+  it("reports the wantlist's counts, null when it was not read (#1384)", () => {
+    const parsed = discogsImportListResponseSchema.parse({
+      imports: [{ ...row, wants_found: 12, wanted: 3, promoted: 1, passed: 2 }],
+    });
+    expect(parsed.imports[0]).toMatchObject({ wants_found: 12, wanted: 3, promoted: 1, passed: 2 });
+    expect(
+      discogsImportListResponseSchema.parse({ imports: [{ ...row, wants_found: null }] }).imports[0]
+        .wants_found,
+    ).toBeNull();
+    expect(
+      discogsImportListResponseSchema.safeParse({ imports: [{ ...row, passed: -1 }] }).success,
+    ).toBe(false);
+  });
+
   it("takes an optional, trimmed username", () => {
     expect(discogsImportCreateSchema.parse({})).toEqual({});
     expect(discogsImportCreateSchema.parse({ username: " dj " })).toEqual({ username: "dj" });

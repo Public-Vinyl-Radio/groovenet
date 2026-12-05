@@ -4,6 +4,7 @@ import {
   artistFilterQueryShape,
   artistFilterResponseShape,
 } from "./artistCredits.js";
+import { albumOwnershipSchema } from "./ownership.js";
 import { genreFilterRefSchema, trackSchema } from "./tracks.js";
 
 export const albumArtSourceSchema = z.enum(["discogs", "apple_music", "upload"]);
@@ -61,6 +62,12 @@ const albumShape = z.object({
   track_count: z.number().int().optional(),
   album_rating: z.number().nullable().optional(),
   album_notes: z.string().nullable().optional(),
+  /** `owned` (default), `wanted` or `passed` (#1384). */
+  ownership: albumOwnershipSchema.optional(),
+  /** When it went on the Discogs wantlist (the want's `date_added`). */
+  wanted_at: z.string().nullable().optional(),
+  /** When it left the wantlist without being bought. */
+  passed_at: z.string().nullable().optional(),
   /** `numeric(10,2)`: the driver returns it as a decimal string such as "19.99". */
   purchase_price: z.union([z.number(), z.string()]).nullable().optional(),
   condition: z.string().nullable().optional(),
@@ -94,6 +101,8 @@ export const albumSearchQuerySchema = z.object({
   year_min: yearBoundSchema.optional(),
   year_max: yearBoundSchema.optional(),
   genre: z.array(z.string()).max(20).optional(),
+  /** Ownerships to include; omitted means `owned` and `wanted` (passed hidden). */
+  ownership: z.array(albumOwnershipSchema).max(3).optional(),
   include_similar: z.boolean().optional(),
   similar_limit: z.number().int().min(0).optional(),
   similar_exclude: z.array(z.string()).max(20).optional(),

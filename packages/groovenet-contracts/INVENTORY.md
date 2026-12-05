@@ -106,6 +106,7 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/friends` | friends & library settings | contracts |  |
 | POST | `/api/friends` | friends & library settings | contracts |  |
 | GET | `/api/friends/libraries` | friends & library settings | contracts |  |
+| PATCH | `/api/friends/libraries/{friendId}` | friends & library settings | contracts |  |
 | GET | `/api/genres` | genres | contracts |  |
 | POST | `/api/genres` | genres | contracts |  |
 | GET | `/api/artists/{slug}` | artists | contracts | `artists.ts`; the artist page (#707). |

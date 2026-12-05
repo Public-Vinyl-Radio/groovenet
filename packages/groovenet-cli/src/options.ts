@@ -1,4 +1,5 @@
 import { InvalidArgumentError } from "commander";
+import { ALBUM_OWNERSHIPS, type AlbumOwnership } from "@groovenet/contracts";
 
 /**
  * Parse a numeric option.
@@ -50,4 +51,23 @@ export function searchModeOption(value: string): SearchModeOption {
 /** A repeatable option: `--genre a --genre b` collects `["a", "b"]`. */
 export function collectOption(value: string, previous: string[] | undefined): string[] {
   return [...(previous ?? []), value];
+}
+
+/**
+ * Parse `--ownership owned,wanted` (#1384): a comma list of album ownerships,
+ * deduplicated, in the server's order. Anything else is refused by name.
+ */
+export function ownershipOption(value: string): AlbumOwnership[] {
+  const parts = value
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+  const unknown = parts.filter((part) => !(ALBUM_OWNERSHIPS as readonly string[]).includes(part));
+  if (parts.length === 0 || unknown.length > 0) {
+    throw new InvalidArgumentError(
+      `expected a comma list of ${ALBUM_OWNERSHIPS.join(", ")}` +
+        (unknown.length ? ` (got ${unknown.join(", ")})` : ""),
+    );
+  }
+  return ALBUM_OWNERSHIPS.filter((ownership) => parts.includes(ownership));
 }

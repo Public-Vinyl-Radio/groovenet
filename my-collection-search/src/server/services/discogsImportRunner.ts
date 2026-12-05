@@ -9,6 +9,11 @@
  * always streamed (the worker keeps it in `discogs_import_log`), `progress`
  * the structured counters the UI reads. A rerun resumes: releases in the
  * manifest are skipped and ones already on disk are ingested without a fetch.
+ *
+ * With the library's "Import wantlist" setting on (#1384), the wantlist is
+ * listed after the collection; new wants go through the same fetch and ingest
+ * batches (saved in their own manifest, so they are never read as removed
+ * collection releases), and the ownership sync runs at the end.
  */
 import fs from "fs";
 import { analytics } from "@/lib/analytics/server";
@@ -30,9 +35,13 @@ import {
   getManifestReleaseIds,
   getReleaseWritePath,
   getTracksFromManifestReleases,
+  getWantlistManifestPath,
+  getWantlistManifestReleaseIds,
   hasDownloadedRelease,
+  loadAlbum,
   saveManifest,
 } from "@/server/services/discogsManifestService";
+import { readWantlist, syncWantlistOwnership } from "@/server/services/discogsWantlistService";
 import type { TrackUpsertFailure } from "@/server/services/trackUpsertService";
 
 /**
@@ -59,6 +68,12 @@ export type DiscogsImportOutcome = {
   trackFailures: number;
   /** Set when a batch's ingest threw: what it said. */
   ingestError: string | null;
+  /** The wantlist's size; null when it was not read (setting off, or it failed). */
+  wantsFound: number | null;
+  /** Albums that became wanted, were promoted to owned, and were passed (#1384). */
+  wanted: number;
+  promoted: number;
+  passed: number;
 };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -128,10 +143,24 @@ export async function runDiscogsImport(
       }
     }
 
+    // Step 1.5: The wantlist, when the library's setting is on (#1384).
+    // Null when it is off or could not be read whole: ownership then stays
+    // as it is and the import behaves exactly as without it.
+    const wants = await readWantlist(username, { send, ensureActive });
+    const allIdSet = new Set(allIds);
+    const wantOnlyIds = wants ? [...wants.keys()].filter((id) => !allIdSet.has(id)) : [];
+    const wantOnlySet = new Set(wantOnlyIds);
+    if (wants) progress({ wants_found: wants.size });
+
     // Step 2: Determine new IDs not in manifest. One whose file an
     // interrupted sync already wrote is resumed from disk, not fetched.
+    // Wants not yet fetched follow the collection's, through the same batches.
     const manifestSet = new Set(manifestIds);
-    const newIds = allIds.filter((id) => !manifestSet.has(id));
+    const collectionNewIds = allIds.filter((id) => !manifestSet.has(id));
+    const wantManifestIds = wants ? getWantlistManifestReleaseIds(username) : [];
+    const wantManifestSet = new Set(wantManifestIds);
+    const newWantIds = wantOnlyIds.filter((id) => !wantManifestSet.has(id));
+    const newIds = [...collectionNewIds, ...newWantIds];
     const onDisk = new Set(newIds.filter((id) => hasDownloadedRelease(username, id)));
     const toFetchCount = newIds.length - onDisk.size;
     if (onDisk.size > 0) {
@@ -160,34 +189,38 @@ export async function runDiscogsImport(
       console.error("[Discogs Sync] Repair error:", repairError);
     }
 
-    // Step 2.5: Detect and delete removed IDs (in manifest but not in current collection)
-    const allIdSet = new Set(allIds);
-    const removedIds = manifestIds.filter((id) => !allIdSet.has(id));
-    const removedSet = new Set(removedIds);
-    const keptIds = manifestIds.filter((id) => !removedSet.has(id));
+    // Step 2.5: Detect and delete removed IDs (in manifest but not in current
+    // collection). One still on the wantlist leaves the collection manifest
+    // but is kept: the sync makes it wanted (#1384).
+    const leftIds = manifestIds.filter((id) => !allIdSet.has(id));
+    const removedIds = leftIds.filter((id) => !wantOnlySet.has(id));
+    const leftSet = new Set(leftIds);
+    const keptIds = manifestIds.filter((id) => !leftSet.has(id));
+    // Wants already fetched stay in their manifest while they are still wanted
+    // only; a passed or bought one drops out, its album and file kept.
+    const keptWantIds = wantManifestIds.filter((id) => wantOnlySet.has(id));
+    // One that left the collection for the wantlist is a new want: its file
+    // is on disk, so it is ingested again without a fetch and then kept here.
+    const newWantSet = new Set(newWantIds);
     const manifestPath = getManifestPath(username);
-    const manifestIdsNow = () => [...keptIds, ...newReleases];
+    const manifestIdsNow = () => [...keptIds, ...newReleases.filter((id) => !newWantSet.has(id))];
+    const wantManifestIdsNow = () => [
+      ...keptWantIds,
+      ...newReleases.filter((id) => newWantSet.has(id)),
+    ];
     checkpoint = () => {
       saveManifest(manifestPath, manifestIdsNow());
+      if (wants) saveManifest(getWantlistManifestPath(username), wantManifestIdsNow());
       unsaved = false;
     };
-    unsaved = removedIds.length > 0;
+    unsaved = leftIds.length > 0 || (wants !== null && keptWantIds.length < wantManifestIds.length);
     if (removedIds.length > 0) {
       console.log(`[Discogs Sync] Removed IDs detected: ${removedIds.length}`);
       send(`⚠️  Detected ${removedIds.length} releases removed from Discogs collection\n\n`);
 
-      // Delete local files first, then clean DB in one shared service
+      // Clean the DB first: it keeps wanted and passed albums (#1384),
+      // whose saved release files must stay too. Then delete the files.
       try {
-        let deletedFiles = 0;
-        for (const releaseId of removedIds) {
-          if (deleteRelease(username, releaseId)) {
-            deletedFiles += 1;
-          }
-          if (deletedFiles > 0 && deletedFiles % 10 === 0) {
-            send(`Deleted local files ${deletedFiles}/${removedIds.length}...\n\n`);
-          }
-        }
-
         const cleanup = await cleanupDiscogsReleases(username, removedIds);
         if (!cleanup.friendId) {
           send(`⚠️  Could not find friend_id for ${username}, skipped DB/search deletion\n\n`);
@@ -195,6 +228,20 @@ export async function runDiscogsImport(
           send(
             `✅ Deleted ${cleanup.deletedTracksCount} tracks and ${cleanup.deletedAlbumsCount} albums for removed releases\n\n`,
           );
+        }
+        const kept = new Set(cleanup.keptReleaseIds ?? []);
+        if (kept.size > 0) {
+          send(`Kept ${kept.size} wanted or passed albums that are not in the collection\n\n`);
+        }
+        const toDelete = removedIds.filter((id) => !kept.has(id));
+        let deletedFiles = 0;
+        for (const releaseId of toDelete) {
+          if (deleteRelease(username, releaseId)) {
+            deletedFiles += 1;
+          }
+          if (deletedFiles > 0 && deletedFiles % 10 === 0) {
+            send(`Deleted local files ${deletedFiles}/${toDelete.length}...\n\n`);
+          }
         }
         progress({ removed: removedIds.length });
       } catch (deleteError) {
@@ -205,6 +252,20 @@ export async function runDiscogsImport(
       send(`No releases removed from collection\n\n`);
     }
 
+    // A saved release whose `date_added` differs from the collection's takes
+    // the collection's, so the album upsert writes it.
+    const syncSavedDateAdded = (releaseId: string) => {
+      const collectionDateAdded = dateAddedMap.get(releaseId);
+      if (!collectionDateAdded) return;
+      const filePath = getReleaseWritePath(username, releaseId);
+      const saved = loadAlbum(filePath);
+      if (!saved || saved.date_added === collectionDateAdded) return;
+      fs.writeFileSync(
+        filePath,
+        JSON.stringify({ ...saved, date_added: collectionDateAdded }, null, 2),
+      );
+    };
+
     // Fetch the batch's releases that aren't on disk yet; returns every
     // release in the batch that is now downloaded.
     const downloadBatch = async (batch: string[]) => {
@@ -213,6 +274,8 @@ export async function runDiscogsImport(
         ensureActive();
         if (onDisk.has(releaseId)) {
           send(`Already downloaded release ID: ${releaseId}\n\n`);
+          // A want bought since it was saved: its file has no collection date.
+          syncSavedDateAdded(releaseId);
           downloaded.push(releaseId);
           newReleases.push(releaseId);
           unsaved = true;
@@ -292,9 +355,16 @@ export async function runDiscogsImport(
           send(`Loaded ${batchAlbums.length} albums\n\n`);
 
           send(`Upserting albums to Postgres...\n`);
-          const upsertedAlbums = await upsertAlbums(dbPool, batchAlbums, {
-            preserveManualFields: true,
-          });
+          // A new want comes in as `wanted`, never briefly as owned (#1384).
+          const upsertedAlbums = await upsertAlbums(
+            dbPool,
+            batchAlbums.map((album) =>
+              wantOnlySet.has(album.release_id)
+                ? { ...album, ownership: "wanted" as const }
+                : album,
+            ),
+            { preserveManualFields: true },
+          );
           console.log(`[Discogs Sync] Upserted ${upsertedAlbums.length} albums`);
           send(`Upserted ${upsertedAlbums.length} albums to Postgres\n\n`);
 
@@ -413,6 +483,30 @@ export async function runDiscogsImport(
       send(`\nNo new releases to ingest. Skipping auto-ingest.\n\n`);
     }
 
+    // Step 6: Ownership from the collection and the wantlist (#1384), at the
+    // very end so every want ingested above is there to be counted.
+    const ownership = { wanted: 0, promoted: 0, passed: 0 };
+    if (wants) {
+      try {
+        const counts = await syncWantlistOwnership(username, allIds, wants);
+        if (counts) {
+          Object.assign(ownership, {
+            wanted: counts.wanted,
+            promoted: counts.promoted,
+            passed: counts.passed,
+          });
+          progress(ownership);
+          send(
+            `Wantlist: ${counts.wanted} wanted, ${counts.promoted} promoted, ${counts.passed} passed` +
+              ` (notes ${counts.notes}, ratings ${counts.ratings})\n\n`,
+          );
+        }
+      } catch (ownershipError) {
+        send(`⚠️  Ownership sync error: ${message(ownershipError)}\n\n`);
+        console.error("[Discogs Sync] Ownership sync error:", ownershipError);
+      }
+    }
+
     analytics.track("discogs_sync_completed", {
       new_releases: newReleases.length,
       removed_releases: removedIds.length,
@@ -432,6 +526,8 @@ export async function runDiscogsImport(
       failedReleases: errors,
       trackFailures: trackErrors.length,
       ingestError,
+      wantsFound: wants ? wants.size : null,
+      ...ownership,
     };
   } finally {
     // Keep whatever this run downloaded, however it ended.

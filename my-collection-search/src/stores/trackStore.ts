@@ -45,6 +45,7 @@ const SPARSE_SERVER_FIELDS: Array<keyof TrackEntity> = [
   "genres",
   "album_genres",
   "album_styles",
+  "album_ownership",
 ];
 
 function withSparseFieldFallback<T extends Partial<TrackEntity>>(

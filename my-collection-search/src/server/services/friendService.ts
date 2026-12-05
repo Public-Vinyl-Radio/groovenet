@@ -7,6 +7,7 @@ export type LibraryWithStats = Friend & {
   is_account: boolean;
   release_count: number;
   last_synced_at: string | null;
+  import_wantlist: boolean;
 };
 
 type ProgressFn = (line: string) => void;
@@ -46,8 +47,13 @@ export class FriendService {
   async removeFriend(username: string, onProgress: ProgressFn): Promise<void> {
     // Remove manifest and release files
     try {
-      const { getManifestPath, getManifestReleaseIds, getReleasePath, DISCOGS_EXPORTS_DIR } =
-        await import("@/server/services/discogsManifestService");
+      const {
+        getManifestPath,
+        getManifestReleaseIds,
+        getReleasePath,
+        getWantlistManifestPath,
+        DISCOGS_EXPORTS_DIR,
+      } = await import("@/server/services/discogsManifestService");
       const fs = await import("fs");
       const path = await import("path");
 
@@ -57,6 +63,12 @@ export class FriendService {
         onProgress(`Deleted manifest: ${manifestPath}`);
       } else {
         onProgress(`Manifest not found: ${manifestPath}`);
+      }
+      // The wantlist's own manifest (#1384); its releases share the prefix removed below.
+      const wantlistPath = getWantlistManifestPath(username);
+      if (fs.existsSync(wantlistPath)) {
+        fs.unlinkSync(wantlistPath);
+        onProgress(`Deleted wantlist manifest: ${wantlistPath}`);
       }
 
       const releaseIds = getManifestReleaseIds(username);

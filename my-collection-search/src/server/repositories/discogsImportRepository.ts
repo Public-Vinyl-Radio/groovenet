@@ -44,6 +44,11 @@ export type DiscogsImportRow = {
   added: number;
   removed: number;
   failed_releases: number;
+  /** The wantlist (#1384): its size (null when not read) and what the sync changed. */
+  wants_found: number | null;
+  wanted: number;
+  promoted: number;
+  passed: number;
   last_error: string | null;
   attempts: number;
   lease_owner: string | null;
@@ -59,7 +64,17 @@ export type DiscogsImportRow = {
 export type DiscogsImportProgress = Partial<
   Pick<
     DiscogsImportRow,
-    "phase" | "found" | "total" | "fetched" | "added" | "removed" | "failed_releases"
+    | "phase"
+    | "found"
+    | "total"
+    | "fetched"
+    | "added"
+    | "removed"
+    | "failed_releases"
+    | "wants_found"
+    | "wanted"
+    | "promoted"
+    | "passed"
   >
 >;
 
@@ -73,11 +88,15 @@ const PROGRESS_FIELDS = [
   "added",
   "removed",
   "failed_releases",
+  "wants_found",
+  "wanted",
+  "promoted",
+  "passed",
 ] as const;
 
 const SELECT = `
   id, username, status, phase, found, total, fetched, added, removed, failed_releases,
-  last_error, attempts, lease_owner,
+  wants_found, wanted, promoted, passed, last_error, attempts, lease_owner,
   (status = 'running' AND lease_expires_at < now()) AS stalled,
   created_at, started_at, updated_at, finished_at`;
 

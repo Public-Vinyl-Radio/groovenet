@@ -39,6 +39,10 @@ const row = (patch: Partial<DiscogsImportRow> = {}): DiscogsImportRow => ({
   added: 0,
   removed: 0,
   failed_releases: 0,
+  wants_found: null,
+  wanted: 0,
+  promoted: 0,
+  passed: 0,
   last_error: null,
   attempts: 1,
   lease_owner: "me",
@@ -56,6 +60,10 @@ const outcome = {
   failedReleases: [],
   trackFailures: 0,
   ingestError: null,
+  wantsFound: null,
+  wanted: 0,
+  promoted: 0,
+  passed: 0,
 };
 
 function worker(tokenSet = true) {
@@ -143,6 +151,19 @@ describe("DiscogsImportWorker", () => {
     });
     expect(repoMock.finish).toHaveBeenCalledWith(5, "me", "completed", null);
     expect(repoMock.prune).toHaveBeenCalledWith("dj", 10);
+  });
+
+  it("records the wantlist's counts when the import read it (#1384)", async () => {
+    repoMock.claimNext.mockResolvedValueOnce(row()).mockResolvedValueOnce(null);
+    runnerMock.runDiscogsImport.mockResolvedValue({
+      ...outcome,
+      wantsFound: 12,
+      wanted: 3,
+      promoted: 1,
+      passed: 2,
+    });
+    await worker().tick();
+    expect(progressWritten()).toMatchObject({ wants_found: 12, wanted: 3, promoted: 1, passed: 2 });
   });
 
   it("records what went wrong in a run that finished with errors", async () => {

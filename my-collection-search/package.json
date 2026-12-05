@@ -33,7 +33,7 @@
     "test:audio-backfill": "RUN_DB_TESTS=1 vitest run src/server/services/__tests__/audioMetadataBackfill.integration.test.ts src/server/services/__tests__/trackAudioFiles.integration.test.ts src/server/services/__tests__/embeddedTags.integration.test.ts src/server/services/__tests__/isrc.integration.test.ts",
     "test:record-care": "RUN_DB_TESTS=1 vitest run --no-file-parallelism src/server/services/__tests__/recordCareService.integration.test.ts src/server/repositories/__tests__/recordCareQueue.integration.test.ts src/server/services/__tests__/recordCareSessionService.integration.test.ts",
     "test:ranking-profiles": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/rankingProfileRepository.integration.test.ts",
-    "test:discogs-imports": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/discogsImportRepository.integration.test.ts",
+    "test:discogs-imports": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/discogsImportRepository.integration.test.ts src/server/services/__tests__/albumOwnership.integration.test.ts",
     "test:track-ratings": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/trackRatings.integration.test.ts",
     "test:playlist-owners": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/playlistOwners.integration.test.ts",
     "test:artist-profiles": "RUN_ARTIST_PROFILE_TESTS=1 vitest run src/server/repositories/__tests__/artistProfiles.integration.test.ts",

@@ -144,11 +144,12 @@ describe("sparse effective album values", () => {
       const state = useTrackStore.getState();
       const put = (value: TrackEntity) =>
         method === "setTrack" ? state.setTrack(value) : state.setTracks([value]);
-      put(track({ album_genres: ["Jazz"], album_styles: ["Fusion"] }));
+      put(track({ album_genres: ["Jazz"], album_styles: ["Fusion"], album_ownership: "wanted" }));
       put(track({ title: "Narrow seed" }));
       expect(state.getTrack("t1", 1)).toMatchObject({
         album_genres: ["Jazz"],
         album_styles: ["Fusion"],
+        album_ownership: "wanted",
       });
       put(track({ album_genres: [], album_styles: [] }));
       expect(state.getTrack("t1", 1)).toMatchObject({ album_genres: [], album_styles: [] });

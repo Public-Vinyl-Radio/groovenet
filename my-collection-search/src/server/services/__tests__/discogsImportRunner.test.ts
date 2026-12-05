@@ -10,8 +10,22 @@ const manifest = vi.hoisted(() => {
     deleteRelease: vi.fn(() => true),
     getTracksFromManifestReleases: vi.fn((): unknown[] => []),
     hasDownloadedRelease: vi.fn<(username: string, releaseId: string) => boolean>(() => false),
+    getWantlistManifestPath: vi.fn(() => "/dev/null/wantlist"),
+    getWantlistManifestReleaseIds: vi.fn((): string[] => []),
+    loadAlbum: vi.fn((): Record<string, unknown> | null => null),
   };
 });
+const wantlist = vi.hoisted(() => ({
+  readWantlist: vi.fn(async (): Promise<Map<string, unknown> | null> => null),
+  syncWantlistOwnership: vi.fn(async (): Promise<Record<string, number> | null> => ({
+    wanted: 0,
+    promoted: 0,
+    passed: 0,
+    notes: 0,
+    ratings: 0,
+  })),
+}));
+vi.mock("@/server/services/discogsWantlistService", () => wantlist);
 const discogs = vi.hoisted(() => ({
   getCollectionPage: vi.fn(),
   getReleaseDetails: vi.fn(),
@@ -631,6 +645,10 @@ describe("runDiscogsImport — resume and checkpoints (#1182)", () => {
       failedReleases: [{ releaseId: "1", error: "404" }],
       trackFailures: 0,
       ingestError: "db down",
+      wantsFound: null,
+      wanted: 0,
+      promoted: 0,
+      passed: 0,
     });
   });
 
@@ -702,6 +720,27 @@ describe("runDiscogsImport — resume and checkpoints (#1182)", () => {
     expect(savedIds().at(-1)).toEqual(["1"]);
   });
 
+  it("deletes files only after the DB cleanup, and goes on past one already gone", async () => {
+    manifest.getManifestReleaseIds.mockReturnValue(["1", "100", "101"]);
+    discogs.getCollectionPage.mockResolvedValue(page([1]));
+    manifest.deleteRelease.mockReturnValueOnce(false).mockReturnValueOnce(true);
+    cleanup.cleanupDiscogsReleases.mockResolvedValueOnce({
+      friendId: 1,
+      deletedTracksCount: 4,
+      deletedAlbumsCount: 2,
+      keptReleaseIds: [],
+    });
+
+    const body = await runSync();
+
+    expect(manifest.deleteRelease.mock.calls.map((c) => (c as unknown[])[1])).toEqual([
+      "100",
+      "101",
+    ]);
+    expect(body).not.toContain("Error deleting releases");
+    expect(savedIds().at(-1)).toEqual(["1"]);
+  });
+
   it("names an Error from the DB cleanup", async () => {
     manifest.getManifestReleaseIds.mockReturnValue(["100"]);
     discogs.getCollectionPage.mockResolvedValue(page([]));
@@ -734,5 +773,228 @@ describe("runDiscogsImport — resume and checkpoints (#1182)", () => {
     discogs.getCollectionPage.mockRejectedValue("offline");
 
     expect(await runSync()).toContain("Error: offline");
+  });
+});
+
+describe("runDiscogsImport — wantlist (#1384)", () => {
+  // Hand-built fixtures in the documented `GET /users/{username}/wants` shape.
+  const wantsOf = (...entries: Array<[string, Partial<Record<string, unknown>>?]>) =>
+    new Map(
+      entries.map(([id, extra]) => [
+        id,
+        { release_id: id, date_added: "2026-03-14T09:30:00-07:00", notes: "", rating: 0, ...extra },
+      ]),
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    analyticsEvents.reset();
+    setAnalyticsProvider(analyticsEvents);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+
+    manifest.getManifestReleaseIds.mockReturnValue([]);
+    manifest.getWantlistManifestReleaseIds.mockReturnValue([]);
+    manifest.hasDownloadedRelease.mockReturnValue(false);
+    manifest.saveManifest.mockImplementation(() => {});
+    manifest.deleteRelease.mockImplementation(() => true);
+    manifest.loadAlbum.mockReturnValue(null);
+    manifest.getTracksFromManifestReleases.mockImplementation(((
+      _username: string,
+      releaseIds: string[],
+    ) => releaseIds.map((id) => ({ track_id: `${id}-A1` }))) as never);
+    discogs.getReleaseDetails.mockImplementation(async (id: string) => ({ id: Number(id) }));
+    trackUpsert.upsertTracks.mockImplementation(async (tracks: { track_id: string }[]) => ({
+      upserted: tracks,
+      errors: [],
+    }));
+    albumUpsert.getAlbumsFromManifestReleases.mockImplementation(
+      async (_username: string, releaseIds: string[]) =>
+        releaseIds.map((id) => ({ release_id: id })),
+    );
+    albumUpsert.upsertAlbums.mockImplementation(
+      async (_pool: unknown, albums: unknown[]) => albums,
+    );
+    embeddingSync.syncIdentityEmbeddings.mockResolvedValue({ queued: 0 });
+    cleanup.cleanupDiscogsReleases.mockResolvedValue({
+      friendId: 1,
+      deletedTracksCount: 0,
+      deletedAlbumsCount: 0,
+      keptReleaseIds: [],
+    });
+    wantlist.syncWantlistOwnership.mockResolvedValue({
+      wanted: 1,
+      promoted: 0,
+      passed: 0,
+      notes: 1,
+      ratings: 1,
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    setAnalyticsProvider(null);
+  });
+
+  const savedManifests = () =>
+    Object.fromEntries(
+      manifest.saveManifest.mock.calls.map(([path, ids]) => [path, ids] as [string, string[]]),
+    );
+
+  it("with the setting off, reads no wantlist and changes no ownership", async () => {
+    wantlist.readWantlist.mockResolvedValue(null);
+    discogs.getCollectionPage.mockResolvedValue(page([1]));
+
+    await runSync();
+
+    expect(wantlist.readWantlist).toHaveBeenCalledWith("dj", expect.any(Object));
+    expect(manifest.getWantlistManifestReleaseIds).not.toHaveBeenCalled();
+    expect(wantlist.syncWantlistOwnership).not.toHaveBeenCalled();
+    expect(Object.keys(savedManifests())).toEqual(["/dev/null"]);
+    expect(progress).not.toHaveBeenCalledWith(expect.objectContaining({ wants_found: 0 }));
+  });
+
+  it("imports a want as wanted, and a release in both once, from the collection", async () => {
+    wantlist.readWantlist.mockResolvedValue(wantsOf(["10"], ["1"]));
+    discogs.getCollectionPage.mockResolvedValue(page([1]));
+
+    const out = await runSync();
+
+    expect(discogs.getReleaseDetails.mock.calls.map((c) => c[0])).toEqual(["1", "10"]);
+    const upserted = albumUpsert.upsertAlbums.mock.calls.flatMap((c) => c[1]);
+    expect(upserted).toEqual([{ release_id: "1" }, { release_id: "10", ownership: "wanted" }]);
+    expect(savedManifests()).toEqual({ "/dev/null": ["1"], "/dev/null/wantlist": ["10"] });
+    expect(wantlist.syncWantlistOwnership).toHaveBeenCalledWith("dj", ["1"], expect.any(Map));
+    expect(progress).toHaveBeenCalledWith({ wants_found: 2 });
+    expect(progress).toHaveBeenCalledWith({ wanted: 1, promoted: 0, passed: 0 });
+    expect(out).toContain("Wantlist: 1 wanted, 0 promoted, 0 passed (notes 1, ratings 1)");
+  });
+
+  it("keeps a release that left the collection but is still wanted, and its file", async () => {
+    manifest.getManifestReleaseIds.mockReturnValue(["1", "2"]);
+    manifest.hasDownloadedRelease.mockImplementation((_u, id) => id === "2");
+    wantlist.readWantlist.mockResolvedValue(wantsOf(["2"]));
+    discogs.getCollectionPage.mockResolvedValue(page([1]));
+
+    await runSync();
+
+    expect(cleanup.cleanupDiscogsReleases).not.toHaveBeenCalled();
+    expect(manifest.deleteRelease).not.toHaveBeenCalled();
+    expect(discogs.getReleaseDetails).not.toHaveBeenCalled();
+    expect(savedManifests()).toEqual({ "/dev/null": ["1"], "/dev/null/wantlist": ["2"] });
+  });
+
+  it("drops a passed want from its manifest without deleting anything", async () => {
+    manifest.getWantlistManifestReleaseIds.mockReturnValue(["10", "11"]);
+    wantlist.readWantlist.mockResolvedValue(wantsOf(["10"]));
+    discogs.getCollectionPage.mockResolvedValue(page([]));
+
+    const out = await runSync();
+
+    expect(manifest.deleteRelease).not.toHaveBeenCalled();
+    expect(discogs.getReleaseDetails).not.toHaveBeenCalled();
+    expect(savedManifests()["/dev/null/wantlist"]).toEqual(["10"]);
+    expect(out).toContain("No new releases to ingest");
+    expect(wantlist.syncWantlistOwnership).toHaveBeenCalled();
+  });
+
+  it("takes a bought want from disk with the date it joined the collection", async () => {
+    manifest.getWantlistManifestReleaseIds.mockReturnValue(["10"]);
+    manifest.hasDownloadedRelease.mockReturnValue(true);
+    manifest.loadAlbum.mockReturnValue({ id: 10, title: "Bought" });
+    wantlist.readWantlist.mockResolvedValue(wantsOf(["10"]));
+    discogs.getCollectionPage.mockResolvedValue({
+      releases: [{ basic_information: { id: 10 }, date_added: "2026-05-01T00:00:00-07:00" }],
+      pagination: { page: 1, pages: 1 },
+    });
+    const fs = (await import("fs")).default;
+    const write = vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
+
+    await runSync();
+
+    expect(discogs.getReleaseDetails).not.toHaveBeenCalled();
+    expect(JSON.parse(String(write.mock.calls[0][1]))).toEqual({
+      id: 10,
+      title: "Bought",
+      date_added: "2026-05-01T00:00:00-07:00",
+    });
+    // Ingested as a collection release, then promoted by the sync.
+    expect(albumUpsert.upsertAlbums.mock.calls[0][1]).toEqual([{ release_id: "10" }]);
+    expect(savedManifests()).toEqual({ "/dev/null": ["10"], "/dev/null/wantlist": [] });
+  });
+
+  it("leaves a saved file alone when its date already matches or it can't be read", async () => {
+    manifest.hasDownloadedRelease.mockReturnValue(true);
+    wantlist.readWantlist.mockResolvedValue(null);
+    discogs.getCollectionPage.mockResolvedValue({
+      releases: [
+        { basic_information: { id: 1 }, date_added: "2026-05-01T00:00:00-07:00" },
+        { basic_information: { id: 2 }, date_added: "2026-05-02T00:00:00-07:00" },
+        { basic_information: { id: 3 } },
+      ],
+      pagination: { page: 1, pages: 1 },
+    });
+    manifest.getReleaseWritePath.mockImplementation(((_u: string, id: string) =>
+      id === "1" ? null : "x") as never);
+    manifest.loadAlbum.mockImplementation(((p: string | null) =>
+      p === null ? null : { date_added: "2026-05-02T00:00:00-07:00" }) as never);
+    const fs = (await import("fs")).default;
+    const write = vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
+
+    await runSync();
+
+    expect(write).not.toHaveBeenCalled();
+    manifest.getReleaseWritePath.mockImplementation(() => "/dev/null");
+  });
+
+  it("keeps wanted and passed albums the cleanup reports, and deletes the rest", async () => {
+    manifest.getManifestReleaseIds.mockReturnValue(["1", "2", "3"]);
+    wantlist.readWantlist.mockResolvedValue(null);
+    discogs.getCollectionPage.mockResolvedValue(page([1]));
+    cleanup.cleanupDiscogsReleases.mockResolvedValue({
+      friendId: 1,
+      deletedTracksCount: 2,
+      deletedAlbumsCount: 1,
+      keptReleaseIds: ["3"],
+    });
+
+    const out = await runSync();
+
+    expect(cleanup.cleanupDiscogsReleases).toHaveBeenCalledWith("dj", ["2", "3"]);
+    expect(manifest.deleteRelease.mock.calls.map((c) => (c as unknown[])[1])).toEqual(["2"]);
+    expect(out).toContain("Kept 1 wanted or passed albums that are not in the collection");
+  });
+
+  it("reports an ownership sync failure and finishes the import", async () => {
+    wantlist.readWantlist.mockResolvedValue(wantsOf(["10"]));
+    wantlist.syncWantlistOwnership.mockRejectedValueOnce(new Error("db down"));
+    discogs.getCollectionPage.mockResolvedValue(page([]));
+
+    const out = await runSync();
+
+    expect(out).toContain("⚠️  Ownership sync error: db down");
+    expect(out).toContain("All operations complete");
+  });
+
+  it("returns the wantlist's counts, and none when the library has no row", async () => {
+    wantlist.readWantlist.mockResolvedValue(wantsOf(["10"], ["11"]));
+    discogs.getCollectionPage.mockResolvedValue(page([]));
+    wantlist.syncWantlistOwnership.mockResolvedValueOnce({
+      wanted: 2,
+      promoted: 1,
+      passed: 3,
+      notes: 0,
+      ratings: 0,
+    });
+    const run = runDiscogsImport("dj", { send: () => {}, progress, ensureActive: () => {} });
+    await vi.runAllTimersAsync();
+    expect(await run).toMatchObject({ wantsFound: 2, wanted: 2, promoted: 1, passed: 3 });
+
+    wantlist.syncWantlistOwnership.mockResolvedValueOnce(null);
+    const again = runDiscogsImport("dj", { send: () => {}, progress, ensureActive: () => {} });
+    await vi.runAllTimersAsync();
+    expect(await again).toMatchObject({ wantsFound: 2, wanted: 0, promoted: 0, passed: 0 });
   });
 });

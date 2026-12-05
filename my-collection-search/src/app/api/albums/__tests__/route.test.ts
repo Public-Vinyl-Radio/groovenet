@@ -182,6 +182,23 @@ describe("GET /api/albums", () => {
     },
   );
 
+  it("passes an ownership filter on, comma-separated or repeated (#1384)", async () => {
+    await GET(getReq("?ownership=passed&ownership=wanted,owned"));
+    expect(mockSearchAlbums).toHaveBeenCalledWith(
+      expect.objectContaining({ ownership: ["owned", "wanted", "passed"] }),
+    );
+    mockSearchAlbums.mockClear();
+    await GET(getReq());
+    expect(mockSearchAlbums.mock.calls[0][0].ownership).toBeUndefined();
+  });
+
+  it("returns 400 for an unknown ownership (#1384)", async () => {
+    const res = await GET(getReq("?ownership=owned,sold"));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Unknown ownership: sold. Use owned, wanted or passed.");
+    expect(mockSearchAlbums).not.toHaveBeenCalled();
+  });
+
   it("returns 400 for an inverted year range", async () => {
     const res = await GET(getReq("?year_min=1970&year_max=1960"));
     expect(res.status).toBe(400);

@@ -3,6 +3,11 @@ import { dbQuery } from "@/lib/serverDb";
 import type { Album, Track } from "@/types/track";
 import { albumRepository } from "@/server/repositories/albumRepository";
 import {
+  DEFAULT_OWNERSHIP_FILTER,
+  ownershipFilterSql,
+  type AlbumOwnership,
+} from "@/lib/albumOwnership";
+import {
   albumArtistFilterClause,
   albumGenreFilterClause,
   albumYearSql,
@@ -28,6 +33,8 @@ export class AlbumApiService {
     genreFilter?: GenreFilter;
     /** Credited on the album or any of its tracks (#709). */
     artistIds?: number[];
+    /** Ownerships to include (#1384); omitted means owned and wanted. */
+    ownership?: readonly AlbumOwnership[];
   }): Promise<{
     hits: AlbumSearchHit[];
     estimatedTotalHits: number;
@@ -45,6 +52,9 @@ export class AlbumApiService {
       sqlParams.push(Number(params.friendId));
       whereClauses.push(`a.friend_id = $${sqlParams.length}`);
     }
+
+    const ownershipClause = ownershipFilterSql("a", params.ownership ?? DEFAULT_OWNERSHIP_FILTER);
+    if (ownershipClause) whereClauses.push(ownershipClause);
 
     if (params.missingLibraryIdentifier) {
       whereClauses.push("a.library_identifier IS NULL");

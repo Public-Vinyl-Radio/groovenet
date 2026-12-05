@@ -465,6 +465,7 @@ export class GroovenetClient {
     if (query.genre?.length) params.genre = query.genre;
     if (query.year_min != null) params.year_min = query.year_min;
     if (query.year_max != null) params.year_max = query.year_max;
+    if (query.ownership?.length) params.ownership = query.ownership.join(",");
     return this.request<AlbumSearchResponse>("GET", "/albums", undefined, params);
   }
 

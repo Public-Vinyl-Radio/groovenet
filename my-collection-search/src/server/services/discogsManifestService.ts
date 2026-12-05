@@ -15,11 +15,29 @@ export function getManifestPath(username: string): string {
   return p;
 }
 /**
- * Get all release IDs for a given username from their manifest file.
- * Returns an empty array if the manifest does not exist or is invalid.
+ * The wantlist's manifest (#1384): the wanted releases already fetched, kept
+ * apart from the collection manifest so a sync never reads a want as a
+ * collection release that was removed. `wantlist.json` for the server's own
+ * account, `wantlist_<username>.json` for a friend; neither matches
+ * `getManifestFiles`, so whole-collection re-ingests leave wants alone.
  */
-export function getManifestReleaseIds(username: string): string[] {
-  const manifestPath = getManifestPath(username);
+export function getWantlistManifestPath(username: string): string {
+  const currentUser = process.env.DISCOGS_USERNAME;
+  const name =
+    currentUser && username === currentUser
+      ? "wantlist.json"
+      : `wantlist_${path.basename(safePart(username))}.json`;
+  const p = path.join(DISCOGS_EXPORTS_DIR, name);
+  assertWithinExportsDir(p);
+  return p;
+}
+
+/** Release IDs in the wantlist manifest; empty when there is none or it's unreadable. */
+export function getWantlistManifestReleaseIds(username: string): string[] {
+  return readManifestIds(getWantlistManifestPath(username));
+}
+
+function readManifestIds(manifestPath: string): string[] {
   if (!fs.existsSync(manifestPath)) return [];
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
@@ -29,6 +47,14 @@ export function getManifestReleaseIds(username: string): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * Get all release IDs for a given username from their manifest file.
+ * Returns an empty array if the manifest does not exist or is invalid.
+ */
+export function getManifestReleaseIds(username: string): string[] {
+  return readManifestIds(getManifestPath(username));
 }
 
 /**

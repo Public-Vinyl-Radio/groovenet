@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState } from "react";
-import { Box, Button, Flex, IconButton, Skeleton, Spinner, Text } from "@chakra-ui/react";
+import { Box, Button, Flex, IconButton, Skeleton, Spinner, Switch, Text } from "@chakra-ui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FiRefreshCcw, FiTrash2 } from "react-icons/fi";
 import { LuPlus } from "react-icons/lu";
@@ -21,7 +21,7 @@ import {
 } from "@/hooks/useDiscogsImports";
 import { useFriendsQuery } from "@/hooks/useFriendsQuery";
 import { useFriendsSync } from "@/hooks/useFriendsSync";
-import { useLibrariesQuery } from "@/hooks/useLibraries";
+import { useLibrariesQuery, useUpdateLibrarySettings } from "@/hooks/useLibraries";
 import {
   useRecommendationSettingsQuery,
   useUpdateRecommendationSettings,
@@ -100,6 +100,8 @@ type LibraryRowData = {
   isAccount: boolean;
   releaseCount: number | null;
   lastSyncedAt: string | null;
+  /** Whether a sync also reads the Discogs wantlist (#1384); off by default. */
+  importWantlist: boolean;
 };
 
 const columnLabel = {
@@ -112,6 +114,9 @@ const columnLabel = {
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : "Unknown error");
 
+/** One explanation for every row's Import wantlist switch (#1384). */
+const WANTLIST_HINT_ID = "import-wantlist-hint";
+
 const DESKTOP_COLUMNS = "minmax(0, 1fr) 110px 150px 296px";
 
 function toRows(results: LibraryWithStats[], account: string | null): LibraryRowData[] {
@@ -121,6 +126,7 @@ function toRows(results: LibraryWithStats[], account: string | null): LibraryRow
     isAccount: library.is_account,
     releaseCount: library.release_count,
     lastSyncedAt: library.last_synced_at,
+    importWantlist: library.import_wantlist,
   }));
   if (account && !rows.some((row) => row.isAccount)) {
     rows.unshift({
@@ -129,6 +135,7 @@ function toRows(results: LibraryWithStats[], account: string | null): LibraryRow
       isAccount: true,
       releaseCount: null,
       lastSyncedAt: null,
+      importWantlist: false,
     });
   }
   return rows;
@@ -148,6 +155,7 @@ type LibraryRowProps = {
   onMakeDefault: () => void;
   onSync: () => void;
   onRemove: () => void;
+  onImportWantlistChange: (checked: boolean) => void;
 };
 
 function LibraryRow({
@@ -159,6 +167,7 @@ function LibraryRow({
   onMakeDefault,
   onSync,
   onRemove,
+  onImportWantlistChange,
 }: LibraryRowProps) {
   const releases =
     row.releaseCount === null ? "Not synced" : `${row.releaseCount.toLocaleString()}`;
@@ -221,6 +230,20 @@ function LibraryRow({
         >
           {phoneMeta}
         </Text>
+        {/* A library with no id yet (your account before its first sync) has nowhere to save it. */}
+        <Switch.Root
+          size="sm"
+          mt={2}
+          checked={row.importWantlist}
+          disabled={row.id === null}
+          onCheckedChange={(details) => onImportWantlistChange(details.checked)}
+        >
+          <Switch.HiddenInput aria-describedby={WANTLIST_HINT_ID} />
+          <Switch.Control />
+          <Switch.Label fontSize="13px" lineHeight="18px">
+            Import wantlist
+          </Switch.Label>
+        </Switch.Root>
       </Box>
       <Text display={{ base: "none", md: "block" }} fontFamily="mono" fontSize="13px">
         {releases}
@@ -359,6 +382,7 @@ export default function LibrariesSettingsSection() {
   const { friend: defaultLibrary, setFriend, isSaving } = useUsername();
   const { addFriend } = useFriendsQuery();
   const { handleRemoveFriend } = useFriendsSync();
+  const updateLibrarySettings = useUpdateLibrarySettings();
   // Imports are background jobs (#1274): a row shows one started before a reload or elsewhere.
   const imports = useDiscogsImportsQuery({ idlePollMs: IDLE_POLL_MS });
   const startImport = useStartDiscogsImport();
@@ -500,6 +524,19 @@ export default function LibrariesSettingsSection() {
         onMakeDefault={() => makeDefault(row.id as number, row.username)}
         onSync={() => handleSyncClick(row)}
         onRemove={() => setToRemove(row.username)}
+        onImportWantlistChange={(checked) =>
+          updateLibrarySettings.mutate(
+            { friendId: row.id as number, importWantlist: checked },
+            {
+              onError: (err) =>
+                toaster.create({
+                  type: "error",
+                  title: "Couldn't save the wantlist setting",
+                  description: errorText(err),
+                }),
+            },
+          )
+        }
       />
     ));
   }
@@ -549,6 +586,12 @@ export default function LibrariesSettingsSection() {
           {list}
         </Box>
       </Box>
+
+      <Text id={WANTLIST_HINT_ID} fontSize="sm" color="fg.muted" mt={{ base: -2, md: -3 }}>
+        Import wantlist: the next sync also reads that library&apos;s Discogs wantlist. Wanted
+        records appear in Albums with a Wanted badge; one taken off the wantlist stays, marked
+        Passed.
+      </Text>
 
       <SuggestionsBlock library={defaultLibrary} />
 

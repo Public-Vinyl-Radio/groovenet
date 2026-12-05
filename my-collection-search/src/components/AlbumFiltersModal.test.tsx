@@ -165,3 +165,32 @@ describe("Artist section (#709)", () => {
     expect(onRemoveArtist).toHaveBeenCalledWith("meridian-brothers");
   });
 });
+
+describe("Ownership section (#1384)", () => {
+  it("shows only when wired, presses the chosen ones and keeps the last one on", async () => {
+    const { unmount } = setup();
+    await screen.findByRole("group", { name: "Only albums missing" });
+    expect(screen.queryByRole("group", { name: "Ownership" })).toBeNull();
+    unmount();
+
+    const onToggleOwnership = vi.fn();
+    const { user } = setup({ ownership: ["owned", "wanted"], onToggleOwnership });
+    const group = await screen.findByRole("group", { name: "Ownership" });
+    const pressed = (name: string) =>
+      within(group).getByRole("button", { name }).getAttribute("aria-pressed");
+    expect([pressed("Owned"), pressed("Wanted"), pressed("Passed")]).toEqual([
+      "true",
+      "true",
+      "false",
+    ]);
+    await user.click(within(group).getByRole("button", { name: "Passed" }));
+    expect(onToggleOwnership).toHaveBeenCalledWith("passed");
+  });
+
+  it("disables the only chosen ownership", async () => {
+    setup({ ownership: ["wanted"], onToggleOwnership: vi.fn() });
+    const group = await screen.findByRole("group", { name: "Ownership" });
+    const wanted = within(group).getByRole("button", { name: "Wanted" }) as HTMLButtonElement;
+    expect(wanted.disabled).toBe(true);
+  });
+});

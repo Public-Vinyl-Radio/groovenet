@@ -12,6 +12,8 @@ import {
   trackLyricsDeleteResponseSchema,
   trackLyricsSchema,
   trackLyricsUpdateRequestSchema,
+  librarySettingsSchema,
+  librarySettingsUpdateSchema,
 } from "@groovenet/contracts";
 import {
   homeQuerySchema,
@@ -5608,6 +5610,33 @@ export const apiContractRoutes: ApiContractRoute[] = [
     },
   },
   {
+    operationId: "updateLibrarySettings",
+    method: "patch",
+    path: "/api/friends/libraries/{friendId}",
+    summary: "Change a library's settings, such as importing its Discogs wantlist",
+    tags: ["Friends"],
+    paramsSchema: z.object({ friendId: z.coerce.number().int().positive() }),
+    bodySchema: librarySettingsUpdateSchema,
+    successSchema: librarySettingsSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [{ name: "friendId", in: "path", required: true, schema: { type: "integer" } }],
+      requestBody: {
+        required: true,
+        content: { "application/json": { schema: componentRef("LibrarySettingsUpdate") } },
+      },
+      responses: {
+        "200": {
+          description: "The library's settings after the change",
+          content: { "application/json": { schema: componentRef("LibrarySettings") } },
+        },
+        "400": jsonError("Invalid library id or body"),
+        "404": jsonError("Library not found"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
     operationId: "getDefaultLibrarySettings",
     method: "get",
     path: "/api/settings/default-library",
@@ -6067,6 +6096,19 @@ export const apiContractRoutes: ApiContractRoute[] = [
           required: false,
           schema: { type: "integer", minimum: 1, maximum: 9999 },
           description: "Latest year, inclusive, on the same years. Below year_min is a 400.",
+        },
+        {
+          name: "ownership",
+          in: "query",
+          required: false,
+          style: "form",
+          explode: false,
+          schema: {
+            type: "array",
+            items: { type: "string", enum: ["owned", "wanted", "passed"] },
+          },
+          description:
+            "Ownerships to include (#1384), comma-separated or repeated: owned (in the Discogs collection), wanted (on the wantlist only), passed (taken off the wantlist). Omitted means owned,wanted. An unknown value is a 400.",
         },
         {
           name: "limit",

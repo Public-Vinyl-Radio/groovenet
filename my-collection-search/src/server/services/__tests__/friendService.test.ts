@@ -13,6 +13,7 @@ const {
   mockDeleteTracksByUsername,
   mockDeleteFriendByUsername,
   mockGetManifestPath,
+  mockGetWantlistManifestPath,
   mockGetManifestReleaseIds,
   mockGetReleasePath,
   mockExistsSync,
@@ -26,6 +27,7 @@ const {
   mockDeleteTracksByUsername: vi.fn(),
   mockDeleteFriendByUsername: vi.fn(),
   mockGetManifestPath: vi.fn(),
+  mockGetWantlistManifestPath: vi.fn(),
   mockGetManifestReleaseIds: vi.fn(),
   mockGetReleasePath: vi.fn(),
   mockExistsSync: vi.fn(),
@@ -45,6 +47,7 @@ vi.mock("@/server/repositories/friendRepository", () => ({
 
 vi.mock("@/server/services/discogsManifestService", () => ({
   getManifestPath: mockGetManifestPath,
+  getWantlistManifestPath: mockGetWantlistManifestPath,
   getManifestReleaseIds: mockGetManifestReleaseIds,
   getManifestLastSynced: mockGetManifestLastSynced,
   getReleasePath: mockGetReleasePath,
@@ -64,6 +67,7 @@ import { friendService } from "../friendService";
 beforeEach(() => {
   vi.resetAllMocks();
   mockGetManifestPath.mockReturnValue("/exports/alice.json");
+  mockGetWantlistManifestPath.mockReturnValue("/exports/wantlist_alice.json");
   mockGetManifestReleaseIds.mockReturnValue([]);
   mockGetReleasePath.mockImplementation((u: string, id: string) => `/exports/${u}_${id}.json`);
   mockExistsSync.mockReturnValue(true);
@@ -158,6 +162,7 @@ describe("FriendService.removeFriend — file cleanup", () => {
 
     // manifest + 2 releases + 1 legacy file
     expect(mockUnlinkSync).toHaveBeenCalledWith("/exports/alice.json");
+    expect(mockUnlinkSync).toHaveBeenCalledWith("/exports/wantlist_alice.json");
     expect(mockUnlinkSync).toHaveBeenCalledWith("/exports/alice_r1.json");
     expect(mockUnlinkSync).toHaveBeenCalledWith("/exports/alice_r2.json");
     expect(mockUnlinkSync).toHaveBeenCalledWith("/exports/alice_release_old.json");

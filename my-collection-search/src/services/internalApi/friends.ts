@@ -5,6 +5,7 @@ import {
   friendsListResponseSchema,
   librariesListResponseSchema,
 } from "@/api-contract/schemas";
+import type { LibrarySettings, LibrarySettingsUpdate } from "@groovenet/contracts";
 import type { Friend } from "@/types/track";
 import { http, streamLines } from "../http";
 
@@ -56,6 +57,18 @@ export async function fetchFriends(
     cache: "no-store",
   });
   return response.results ?? [];
+}
+
+/** Change one library's settings (#1384: whether its import reads the wantlist). */
+export async function updateLibrarySettings(
+  friendId: number,
+  update: LibrarySettingsUpdate,
+): Promise<LibrarySettings> {
+  return await http<LibrarySettings>(`/api/friends/libraries/${friendId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(update),
+  });
 }
 
 /** Every library with its album count and last sync, for Settings → Libraries. */

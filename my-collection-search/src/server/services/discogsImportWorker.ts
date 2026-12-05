@@ -179,6 +179,14 @@ export class DiscogsImportWorker {
         added: outcome.added,
         removed: outcome.removed,
         failed_releases: outcome.failedReleases.length,
+        ...(outcome.wantsFound !== null && outcome.wantsFound !== undefined
+          ? {
+              wants_found: outcome.wantsFound,
+              wanted: outcome.wanted,
+              promoted: outcome.promoted,
+              passed: outcome.passed,
+            }
+          : {}),
       };
       await finish("completed", outcomeError(outcome));
     } catch (error) {

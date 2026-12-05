@@ -902,6 +902,31 @@ progress text to `discogs_import_log`.
   and streams its log until the job ends.
 - `just discogs-imports-test` runs the index, SKIP LOCKED and lease SQL against real Postgres.
 
+## Album ownership and the wantlist (#1384, epic #1383)
+
+`albums.ownership` is `owned | wanted | passed` (default `owned`), with `wanted_at`/`passed_at`.
+Wanted and passed albums live in the same library as owned ones.
+
+- **Opt-in per library:** `library_settings.import_wantlist` (off by default; Settings → Libraries,
+  `PATCH /api/friends/libraries/{friendId}`). Off means the wantlist is never requested.
+- **Import:** `readWantlist` pages `GET /users/{u}/wants` through `discogsApiClient`; wanted
+  releases go through the normal release pipeline, listed in their own manifest
+  (`getWantlistManifestPath`, which `getManifestFiles` never matches). A failed or partial read
+  returns null and changes no ownership.
+- **Sync rules** (`albumOwnershipRepository.syncOwnership`, end of each import, idempotent):
+  collection wins (→ owned); wantlist only → wanted with the want's `date_added`; wanted and
+  gone from both → passed; passed and back on the wantlist → wanted. Exact `release_id` only;
+  nothing is deleted.
+- **Cleanup never deletes a wanted or passed album:** `cleanupDiscogsReleases` and
+  `deleteAlbumsByFriendAndReleaseIds` only delete `ownership = 'owned'` rows, and the runner and
+  `delete-releases` route keep their files (`keptReleaseIds`).
+- **Notes and rating** follow the want's only while the album's value still equals the last
+  value Discogs sent (`discogs_want_notes`/`discogs_want_rating`), or was blank before the first
+  import; an owner edit is never overwritten, whichever path wrote it.
+- **Owned only:** use `ownedAlbumSql(alias)` / `ownershipFilterSql` from `src/lib/albumOwnership.ts`
+  (indexed by `albums_not_owned_idx`). Album search defaults to owned + wanted; track reads carry
+  `album_ownership`. Badges go through `OwnershipTag` (Wanted: MetaTag; Passed: neutral StatusTag).
+
 ## Background work
 
 `src/instrumentation.ts` is where anything periodic starts, once per server

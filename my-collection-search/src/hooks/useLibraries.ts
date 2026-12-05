@@ -1,13 +1,46 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { lookupDiscogsUser } from "@/services/internalApi/discogs";
-import { fetchLibraries } from "@/services/internalApi/friends";
+import {
+  fetchLibraries,
+  updateLibrarySettings,
+  type LibrariesListResponse,
+} from "@/services/internalApi/friends";
 
 /** Settings → Libraries: each library with its album count and last sync, your account first. */
 export function useLibrariesQuery() {
   return useQuery({ queryKey: queryKeys.libraries(), queryFn: fetchLibraries });
+}
+
+/**
+ * Turn a library's wantlist import on or off (#1384). Optimistic: the switch
+ * moves at once and goes back if the save fails.
+ */
+export function useUpdateLibrarySettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ friendId, importWantlist }: { friendId: number; importWantlist: boolean }) =>
+      updateLibrarySettings(friendId, { import_wantlist: importWantlist }),
+    onMutate: async ({ friendId, importWantlist }) => {
+      await qc.cancelQueries({ queryKey: queryKeys.libraries() });
+      const previous = qc.getQueryData<LibrariesListResponse>(queryKeys.libraries());
+      if (previous) {
+        qc.setQueryData<LibrariesListResponse>(queryKeys.libraries(), {
+          ...previous,
+          results: previous.results.map((library) =>
+            library.id === friendId ? { ...library, import_wantlist: importWantlist } : library,
+          ),
+        });
+      }
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) qc.setQueryData(queryKeys.libraries(), context.previous);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.libraries() }),
+  });
 }
 
 /**
