@@ -33,6 +33,26 @@ vi.mock("@/services/internalApi/discogs", () => ({
 }));
 vi.mock("@/services/internalApi/genres", () => ({ fetchGenreTree: api.fetchGenreTree }));
 vi.mock("@/components/ui/toaster", () => ({ toaster: { create: api.toasterCreate } }));
+vi.mock("@/components/GenrePicker", () => ({
+  default: ({
+    value,
+    onChange,
+  }: {
+    value: { id: string; name: string }[];
+    onChange: (genres: unknown[]) => void;
+  }) => (
+    <button
+      onClick={() =>
+        onChange([
+          ...value,
+          { id: "cumbia", name: "Cumbia", slug: "cumbia", parent_id: null, parent_name: null },
+        ])
+      }
+    >
+      {`Genres: ${value.map((g) => g.name).join(", ")}`}
+    </button>
+  ),
+}));
 
 import EnrichmentAlbumView from "../EnrichmentAlbumView";
 import { useTrackStore } from "@/stores/trackStore";
@@ -308,5 +328,116 @@ describe("EnrichmentAlbumView (#1390)", () => {
     expect((youtube as HTMLSelectElement).value).toBe("https://yt/v");
     await user.click(within(row("a1")).getByRole("checkbox", { name: "Include YouTube" }));
     expect((within(row("a1")).getByLabelText("YouTube") as HTMLSelectElement).disabled).toBe(true);
+  });
+
+  it("runs its lookups once, even when the tracks are handed in again", async () => {
+    const view = (tracks: Track[]) => (
+      <React.StrictMode>
+        <EnrichmentAlbumView
+          tracks={tracks}
+          enrichmentTypes={ALL}
+          aiPrompt="PRE"
+          aiPromptReady
+          onDone={vi.fn()}
+        />
+      </React.StrictMode>
+    );
+    const { rerender } = renderWithProviders(view(TRACKS));
+    await within(row("a1")).findByDisplayValue("Deep dub.");
+    // The wizard rebuilds the array whenever the track store changes.
+    rerender(view([...TRACKS]));
+    expect(api.fetchAlbumMetadata).toHaveBeenCalledTimes(1);
+    expect(api.matchAppleMusicAlbum).toHaveBeenCalledTimes(1);
+    expect(api.lookupDiscogsVideos).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves the owner's edits to genres, descriptors and links", async () => {
+    api.extractDiscogsVideos.mockReturnValue([]);
+    api.fetchYouTubeMusicSearch
+      .mockRejectedValueOnce(new Error("quota"))
+      .mockResolvedValue({ results: [{ id: "v", title: "Video", url: "https://yt/v" }] });
+    api.saveTracksBulk.mockResolvedValue({
+      results: [{ track_id: "a1", friend_id: 1, status: 400, error: "Unknown genre: Cumbia" }],
+      saved: 0,
+      failed: 1,
+    });
+    const sparse = [
+      track("a1", "First", { position: "", duration_seconds: undefined, year: "" }),
+      track("a2", "Second"),
+    ];
+    const { user, onDone } = renderView(vi.fn(), { tracks: sparse });
+    await within(row("a1")).findByDisplayValue("Deep dub.");
+    expect(screen.queryByText(/\(\)/)).toBeNull();
+    expect(within(row("a1")).queryByText("A1")).toBeNull();
+
+    await user.click(within(row("a1")).getByRole("button", { name: /Genres: Dub/ }));
+    await user.type(within(row("a1")).getByLabelText("Descriptors for First"), "dark{Enter}");
+    // First's YouTube search failed, so it has nothing selected; Second's found a video.
+    await waitFor(() => expect(api.fetchYouTubeMusicSearch).toHaveBeenCalledTimes(2));
+    const youtube = await within(row("a1")).findByLabelText("YouTube");
+    await waitFor(() =>
+      expect(within(row("a2")).getByLabelText("YouTube")).toHaveProperty("value", "https://yt/v"),
+    );
+    expect((youtube as HTMLSelectElement).value).toBe("");
+    await user.click(within(row("a2")).getByRole("checkbox", { name: "Include Second" }));
+    await user.click(within(row("a1")).getByRole("checkbox", { name: "Include Apple Music" }));
+    await user.click(screen.getByRole("button", { name: "Save all" }));
+
+    const [body] = api.saveTracksBulk.mock.calls[0][0];
+    expect(body.genres).toEqual(["dub", "cumbia"]);
+    expect(body.descriptors).toEqual(["heavy", "dark"]);
+    expect(body).not.toHaveProperty("apple_music_url");
+    expect(body).not.toHaveProperty("youtube_url");
+    expect(await screen.findByText("Unknown genre: Cumbia")).toBeTruthy();
+    expect(api.toasterCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "1 track not saved" }),
+    );
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("picks a YouTube video by hand", async () => {
+    const { user } = renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
+    const select = await within(row("a1")).findByLabelText("YouTube");
+    await user.selectOptions(select, "https://yt/2");
+    expect((select as HTMLSelectElement).value).toBe("https://yt/2");
+  });
+
+  it("queues audio only for saved tracks with a link and no audio", async () => {
+    api.saveTracksBulk.mockImplementation(async (bodies: { track_id: string }[]) => ({
+      results: bodies.map((body, i) => ({
+        track_id: body.track_id,
+        friend_id: 1,
+        status: 200,
+        track: [
+          { ...body, local_audio_url: "/audio/a.m4a", apple_music_url: "https://am/1" },
+          { ...body, apple_music_url: null, youtube_url: null },
+          { ...body, soundcloud_url: "https://sc/1" },
+        ][i],
+      })),
+      saved: bodies.length,
+      failed: 0,
+    }));
+    const { user, onDone } = renderView(vi.fn(), {
+      enrichmentTypes: { ...ALL, llm: false, fetchAudio: true },
+    });
+    await within(row("b1")).findByLabelText("Apple Music");
+    await user.click(screen.getByRole("button", { name: "Save all" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(api.analyzeTrackAsync).toHaveBeenCalledTimes(1);
+    expect(api.analyzeTrackAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ track_id: "b1", soundcloud_url: "https://sc/1" }),
+    );
+  });
+
+  it("reports a request that fails without an Error", async () => {
+    api.saveTracksBulk.mockRejectedValue("offline");
+    const { user } = renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
+    await within(row("b1")).findByLabelText("Apple Music");
+    await user.click(screen.getByRole("button", { name: "Save all" }));
+    await waitFor(() =>
+      expect(api.toasterCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ description: "offline" }),
+      ),
+    );
   });
 });

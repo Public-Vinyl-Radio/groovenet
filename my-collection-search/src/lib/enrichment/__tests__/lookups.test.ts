@@ -103,3 +103,17 @@ describe("track lookups", () => {
     await expect(lookupYouTube(TRACK)).resolves.toEqual({ results: [] });
   });
 });
+
+describe("cachedLookup after a reset (#1390)", () => {
+  it("keeps a newer lookup when an older one for the same key fails", async () => {
+    let rejectOld: (error: Error) => void = () => {};
+    const old = cachedLookup("k2", () => new Promise((_, reject) => (rejectOld = reject)));
+    clearEnrichmentLookups();
+    const fresh = vi.fn().mockResolvedValue("new");
+    await cachedLookup("k2", fresh);
+    rejectOld(new Error("late"));
+    await expect(old).rejects.toThrow("late");
+    await cachedLookup("k2", fresh);
+    expect(fresh).toHaveBeenCalledTimes(1);
+  });
+});

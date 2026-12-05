@@ -152,17 +152,17 @@ export function buildAlbumPrompt(args: {
   albumMeta: { label?: string | null; country?: string | null };
 }): string {
   const first = args.tracks[0];
-  const albumArtist = first?.artist ?? "";
-  const year = first?.year === null || first?.year === undefined ? "" : String(first.year).trim();
+  const albumArtist = first.artist;
+  const year = String(first.year ?? "").trim();
   const header = [
     args.basePrompt.trim(),
     `Return a JSON object with "needs_search" and "tracks": one entry per track below with track_id, genres, descriptors, notes, artist_match_confidence.`,
-    `Album: ${first?.album ?? ""}`,
+    `Album: ${first.album ?? ""}`,
     `Album artist: ${albumArtist}`,
     year && year !== "0" ? `Year: ${year}` : "",
     args.albumMeta.label ? `Label: ${args.albumMeta.label}` : "",
     args.albumMeta.country ? `Country: ${args.albumMeta.country}` : "",
-    first?.release_id ? `Discogs Release ID: ${first.release_id}` : "",
+    first.release_id ? `Discogs Release ID: ${first.release_id}` : "",
     `Tracks on the album: ${args.tracks.length}`,
     ...albumContextLines(args.context),
   ].filter(Boolean);
@@ -288,7 +288,7 @@ export async function generateAlbumMetadata(args: {
       };
       let result: AlbumModelOutput;
       try {
-        result = await fetchStructured({ ...request, useSearch: true, maxToolCalls: 1 });
+        result = await fetchStructured({ ...request, useSearch: true });
       } catch (error) {
         console.warn("[album-metadata] search-backed pass failed, retrying without search:", error);
         result = await fetchStructured({ ...request, useSearch: false });

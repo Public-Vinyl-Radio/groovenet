@@ -298,4 +298,31 @@ describe("EnrichmentTrackStep — link sources", () => {
       expect(onSave).toHaveBeenCalledWith({ youtube_url: "https://youtube.com/d2" }),
     );
   });
+
+  it("runs a manual Apple Music search, by the typed text or the title (#1390)", async () => {
+    searchApple.mockResolvedValue({ results: [apple("a1")] });
+    searchYouTube.mockResolvedValue({ results: [] });
+    renderAll();
+    await screen.findByText("Apple a1");
+    const field = screen.getByPlaceholderText("Search override...");
+    await userEvent.type(field, "Other Title{Enter}");
+    await waitFor(() =>
+      expect(searchApple).toHaveBeenLastCalledWith({
+        title: "Other Title",
+        artist: undefined,
+        album: undefined,
+      }),
+    );
+    // The section is replaced while a search loads, so find the field again.
+    await screen.findByText("Apple a1");
+    await userEvent.clear(screen.getByPlaceholderText("Search override..."));
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() =>
+      expect(searchApple).toHaveBeenLastCalledWith({
+        title: TRACK.title,
+        artist: TRACK.artist,
+        album: undefined,
+      }),
+    );
+  });
 });

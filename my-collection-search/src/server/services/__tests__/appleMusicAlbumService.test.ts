@@ -113,3 +113,44 @@ describe("AppleMusicAlbumService", () => {
     expect(picked?.id).toBe("b");
   });
 });
+
+describe("AppleMusicAlbumService — sparse catalog data (#1390)", () => {
+  it("uses the global fetch by default", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok({}));
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await new AppleMusicAlbumService(() => "t").match(REQUEST);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(out.album).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("orders songs missing disc or track numbers, and keeps untitled ones", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(ok({ results: { albums: { data: [album("1", "Album", "Artist")] } } }))
+      .mockResolvedValueOnce(
+        ok({
+          data: [
+            {
+              id: "1",
+              relationships: {
+                tracks: {
+                  data: [
+                    song("s2", "Second", 2, 180_000),
+                    { id: "s0", type: "songs", attributes: { url: "https://music/song/s0" } },
+                    song("s1", "First", 1, 200_000),
+                  ],
+                },
+              },
+            },
+          ],
+        }),
+      );
+    const out = await new AppleMusicAlbumService(() => "t", fetchImpl).match(REQUEST);
+    // The album's own attributes are missing, so the search result's are used.
+    expect(out.album).toMatchObject({ id: "1", title: "Album" });
+    expect(out.tracks.map((t) => t.id)).toEqual(["s0", "s1", "s2"]);
+    expect(out.tracks[0]).toMatchObject({ title: undefined, duration: undefined });
+    expect(out.matches[0].result?.id).toBe("s1");
+  });
+});

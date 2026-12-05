@@ -308,9 +308,7 @@ export default function EnrichmentAlbumView({
   const first = tracks[0];
 
   const updateRow = (trackId: string, update: (row: AlbumRow) => AlbumRow) =>
-    setRows((current) =>
-      current[trackId] ? { ...current, [trackId]: update(current[trackId]) } : current,
-    );
+    setRows((current) => ({ ...current, [trackId]: update(current[trackId]) }));
 
   // One AI call for the whole album, once the library's preamble has loaded.
   useEffect(() => {

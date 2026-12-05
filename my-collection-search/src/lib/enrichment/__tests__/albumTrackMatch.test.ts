@@ -105,3 +105,19 @@ describe("parseDurationText", () => {
     expect(parseDurationText("4:xx")).toBeNull();
   });
 });
+
+describe("matchTracks ties (#1390)", () => {
+  it("breaks equal scores by track, then by candidate order", () => {
+    const out = matchTracks(
+      [
+        { index: 5, title: "Song" },
+        { index: 6, title: "Song" },
+      ],
+      [
+        { index: null, title: "Song" },
+        { index: null, title: "Song" },
+      ],
+    );
+    expect(out.map((m) => m.candidate)).toEqual([0, 1]);
+  });
+});

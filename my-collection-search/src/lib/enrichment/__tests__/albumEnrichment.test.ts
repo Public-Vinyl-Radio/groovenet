@@ -211,3 +211,30 @@ describe("rowNeedsReview and chooseLink", () => {
     expect(chooseLink(rows, "nope", "apple", "x")).toBe(rows);
   });
 });
+
+describe("sparse data (#1390)", () => {
+  it("starts a track with no genres, descriptors or notes empty", () => {
+    const bare = { track_id: "x", title: "X", artist: "A" } as Track;
+    expect(initialRows([bare], LINKS).x.draft).toMatchObject({
+      genres: [],
+      descriptors: [],
+      notes: "",
+    });
+  });
+
+  it("matches nothing for no tracks, and labels untitled videos by URL", () => {
+    expect(applyDiscogsVideos({}, [], [{ uri: "https://yt/1" }])).toEqual({
+      rows: {},
+      unmatched: [],
+    });
+    const tracks = [track("a", "First")];
+    const { rows } = applyDiscogsVideos(initialRows(tracks, LINKS), tracks, [
+      { url: "https://yt/u" },
+      { url: "https://yt/v", title: "Artist - Other", duration: "n/a" },
+    ]);
+    expect(rows.a.youtube.options.map((o) => o.label)).toEqual([
+      "Discogs: https://yt/u",
+      "Discogs: Artist - Other",
+    ]);
+  });
+});

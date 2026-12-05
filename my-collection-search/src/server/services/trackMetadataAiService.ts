@@ -218,8 +218,6 @@ export type StructuredRequest<T> = {
   schema: { type: "json_schema"; name: string; schema: Record<string, unknown>; strict: boolean };
   useSearch: boolean;
   maxOutputTokens: number;
-  /** Caps the web searches in one call. */
-  maxToolCalls?: number;
   isValid: (value: unknown) => value is T;
   usage?: AiUsage;
   label?: string;
@@ -246,7 +244,8 @@ export async function fetchStructured<T>(req: StructuredRequest<T>): Promise<T> 
       ? {
           tools: [{ type: "web_search" as const }],
           tool_choice: "required" as const,
-          ...(req.maxToolCalls ? { max_tool_calls: req.maxToolCalls } : {}),
+          // One search per call, track or album (#1390): searches are billed per call.
+          max_tool_calls: 1,
         }
       : {}),
     text: { format: req.schema },
@@ -302,7 +301,6 @@ function fetchMetadata(
     schema,
     useSearch,
     maxOutputTokens: TRACK_OUTPUT_TOKENS,
-    maxToolCalls: 1,
     isValid: isMetadataResult,
     usage,
   });

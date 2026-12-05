@@ -870,3 +870,21 @@ describe("reprobeTrackAudio", () => {
     },
   );
 });
+
+describe("saveTracksBulk (#1390)", () => {
+  it("PATCHes every track in one request", async () => {
+    httpMock.mockReset();
+    httpMock.mockResolvedValue({ results: [], saved: 0, failed: 0 });
+    const { saveTracksBulk } = await import("./tracks");
+    const tracks = [
+      { track_id: "a", friend_id: 1, notes: "n" },
+      { track_id: "b", friend_id: 1, youtube_url: "https://yt" },
+    ] as TrackEditFormProps[];
+    await expect(saveTracksBulk(tracks)).resolves.toEqual({ results: [], saved: 0, failed: 0 });
+    expect(httpMock).toHaveBeenCalledWith("/api/tracks/bulk", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tracks }),
+    });
+  });
+});

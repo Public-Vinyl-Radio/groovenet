@@ -438,3 +438,40 @@ describe("generateTrackMetadata — usage (#1390)", () => {
     });
   });
 });
+
+describe("fetchStructured — edge replies (#1390)", () => {
+  it("skips a message item with no content", async () => {
+    mockCreate.mockResolvedValueOnce({
+      output: [
+        { type: "message" },
+        {
+          type: "message",
+          content: [
+            { type: "refusal", text: "no" },
+            { type: "output_text", text: JSON.stringify(META) },
+          ],
+        },
+      ],
+    });
+    expect((await generateTrackMetadata({ prompt: "p" })).genres).toEqual([DEEP_HOUSE_GENRE]);
+  });
+
+  it("falls back on a model message with no status, and not on an error with neither", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockCreate
+      .mockRejectedValueOnce(new Error("unsupported model"))
+      .mockResolvedValueOnce(outputText(META));
+    await generateTrackMetadata({ prompt: "p" });
+    expect(warn.mock.calls[0][0]).toContain("failed (unknown)");
+    expect(mockCreate.mock.calls[1][0].model).toBe("gpt-4.1-mini");
+
+    mockCreate.mockReset();
+    mockCreate
+      .mockRejectedValueOnce(Object.assign(new Error(), { status: 503 }))
+      .mockResolvedValueOnce(outputText(META));
+    await generateTrackMetadata({ prompt: "p" });
+    // No fallback model: the retry is the no-search pass on the same model.
+    expect(mockCreate.mock.calls.map(([req]) => req.model)).toEqual(["gpt-5-mini", "gpt-5-mini"]);
+    warn.mockRestore();
+  });
+});

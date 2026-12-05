@@ -360,3 +360,51 @@ describe("generateAlbumMetadata", () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 });
+
+describe("generateAlbumMetadata — reply shapes and sparse data (#1390)", () => {
+  it("takes a pre-parsed reply, and reads the text when the parsed one isn't the album shape", async () => {
+    mockFindRefs.mockResolvedValue([track(1)]);
+    mockCreate.mockResolvedValueOnce({
+      output: [
+        {
+          type: "message",
+          content: [
+            { type: "output_text", parsed: { needs_search: false, tracks: [item("100-A1")] } },
+          ],
+        },
+      ],
+    });
+    expect(
+      (await generateAlbumMetadata({ friendId: 1, trackIds: ["100-A1"] })).tracks["100-A1"].status,
+    ).toBe("ok");
+
+    mockCreate.mockResolvedValueOnce({
+      output: [
+        {
+          type: "message",
+          content: [
+            { type: "output_text", parsed: { genre: "old shape" } },
+            {
+              type: "output_text",
+              text: JSON.stringify({ needs_search: false, tracks: [item("100-A1")] }),
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      (await generateAlbumMetadata({ friendId: 1, trackIds: ["100-A1"] })).tracks["100-A1"].status,
+    ).toBe("ok");
+  });
+
+  it("builds a prompt for an album with no year or title, and context with no genres", async () => {
+    mockFindTrack.mockResolvedValue({ ...track(1), release_id: null });
+    mockFindRefs.mockResolvedValue([track(1, { year: undefined, album: undefined })]);
+    answerEveryTrack();
+    await generateAlbumMetadata({ friendId: 1, trackIds: ["100-A1"] });
+    const prompt = mockCreate.mock.calls[0][0].input[1].content as string;
+    expect(prompt).toContain("Album: \n");
+    expect(prompt).not.toContain("Year:");
+    expect(prompt).not.toContain("Album Discogs");
+  });
+});

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import { useEnrichmentStore } from "@/stores/enrichmentStore";
 import { useTrackStore } from "@/stores/trackStore";
@@ -75,6 +75,13 @@ describe("EnrichmentWizard album mode (#1390)", () => {
     expect(screen.getByTestId("page-header-meta").textContent).toBe("Album · 2 tracks");
     expect(await screen.findByText("prompt: PRE")).toBeTruthy();
     expect(prefetch).not.toHaveBeenCalled();
+    await user.click(
+      within(screen.getByTestId("page-header")).getAllByRole("button", {
+        name: "Exit",
+        hidden: true,
+      })[0],
+    );
+    expect(nav.push).toHaveBeenCalledWith("/tracks");
   });
 
   it("records the album's outcome and finishes", async () => {

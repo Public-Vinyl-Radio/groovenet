@@ -96,7 +96,6 @@ export default function EnrichmentWizard() {
     const missing = queue.filter(
       (item) => !useTrackStore.getState().getTrack(item.trackId, item.friendId),
     );
-    if (missing.length === 0) return;
     fetchTracksByIds(missing.map((item) => ({ track_id: item.trackId, friend_id: item.friendId })))
       .then((tracks) => useTrackStore.getState().setTracks(tracks))
       .catch(() => {});
