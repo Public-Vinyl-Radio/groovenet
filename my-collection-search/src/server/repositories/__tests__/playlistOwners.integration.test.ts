@@ -133,6 +133,8 @@ describe("playlist owners (integration)", () => {
   });
 
   dbTest("hides a private playlist from every other profile, by list and by id", async () => {
+    // Current readers also depend on migrations added after playlist ownership.
+    migrate("up");
     const mine = await withDbTransaction((client) =>
       playlists.createPlaylistWithClient(client, "owners-1284-private", samId, "private"),
     );
@@ -214,7 +216,7 @@ describe("playlist owners (integration)", () => {
   dbTest(
     "rolls back and re-applies onto existing playlists",
     async () => {
-      migrate("down", "1");
+      await migrateDownToPrevious();
       const { rows: columns } = await dbQuery(
         "SELECT 1 FROM information_schema.columns WHERE table_name = 'playlists' AND column_name IN ('owner_id', 'visibility')",
       );

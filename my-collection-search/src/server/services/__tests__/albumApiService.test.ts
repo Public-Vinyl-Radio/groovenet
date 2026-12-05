@@ -24,6 +24,7 @@ describe("AlbumApiService.searchAlbums", () => {
       q: "",
       limit: 20,
       offset: 0,
+      sort: "title:asc",
       missingLibraryIdentifier: true,
     });
     for (const [sql] of dbQuery.mock.calls) {
