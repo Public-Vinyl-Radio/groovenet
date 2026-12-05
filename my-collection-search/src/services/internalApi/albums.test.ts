@@ -7,6 +7,8 @@ import {
   getAlbumAbout,
   getAlbumContext,
   getAlbumYourCopy,
+  getAlbumMarket,
+  refreshAlbumMarket,
   searchAlbums,
   updateAlbumWikipedia,
   getAlbumExtractedFacts,
@@ -134,6 +136,21 @@ describe("getAlbumYourCopy (#1332)", () => {
     expect(await getAlbumYourCopy("1/2", 6)).toEqual({ events: [] });
     expect(httpMock).toHaveBeenCalledWith("/api/albums/1%2F2/your-copy?friend_id=6", {
       method: "GET",
+    });
+  });
+});
+
+describe("where to buy (#1396)", () => {
+  it("reads the stored prices, and asks for a refresh", async () => {
+    httpMock.mockReset().mockResolvedValue({ enabled: true });
+    expect(await getAlbumMarket("1/2", 6)).toEqual({ enabled: true });
+    expect(httpMock).toHaveBeenLastCalledWith("/api/albums/1%2F2/market?friend_id=6", {
+      method: "GET",
+    });
+    httpMock.mockResolvedValue({ status: "queued" });
+    expect(await refreshAlbumMarket("1/2", 6)).toEqual({ status: "queued" });
+    expect(httpMock).toHaveBeenLastCalledWith("/api/albums/1%2F2/market?friend_id=6", {
+      method: "POST",
     });
   });
 });

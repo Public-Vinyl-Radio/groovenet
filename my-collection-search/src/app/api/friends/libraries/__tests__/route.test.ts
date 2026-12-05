@@ -20,6 +20,7 @@ describe("GET /api/friends/libraries", () => {
           release_count: 4,
           last_synced_at: null,
           import_wantlist: true,
+          track_market: false,
         },
       ],
     };

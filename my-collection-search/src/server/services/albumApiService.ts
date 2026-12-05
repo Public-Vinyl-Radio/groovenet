@@ -2,6 +2,7 @@ import { albumTaxonomySelectSql } from "@/lib/genres/albumTaxonomySql";
 import { dbQuery } from "@/lib/serverDb";
 import type { Album, Track } from "@/types/track";
 import { albumRepository } from "@/server/repositories/albumRepository";
+import { getMarketSummaries } from "@/server/services/albumMarketService";
 import {
   DEFAULT_OWNERSHIP_FILTER,
   ownershipFilterSql,
@@ -135,7 +136,16 @@ export class AlbumApiService {
 
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
 
+    // Price sorts (#1396): the wanted pressing's last Discogs numbers, only for
+    // libraries that track the market. No data sorts last either way.
+    const marketValue = (column: string) =>
+      `(SELECT m.${column} FROM album_market m
+         JOIN library_settings ls ON ls.friend_id = m.friend_id AND ls.track_market
+         WHERE m.release_id = a.release_id AND m.friend_id = a.friend_id
+           AND a.ownership = 'wanted' AND m.checked_at IS NOT NULL)`;
     const sortMap: Record<string, string> = {
+      "lowest_price:asc": `${marketValue("this_lowest_price")} ASC NULLS LAST, release_id ASC, friend_id ASC`,
+      "num_for_sale:desc": `${marketValue("this_num_for_sale")} DESC NULLS LAST, release_id ASC, friend_id ASC`,
       "created_at:desc": "created_at DESC, release_id DESC, friend_id DESC",
       "date_added:desc": "date_added DESC NULLS LAST, release_id DESC, friend_id DESC",
       "date_added:asc": "date_added ASC NULLS LAST, release_id ASC, friend_id ASC",
@@ -214,15 +224,20 @@ export class AlbumApiService {
       );
     const coverByAlbumKey = await albumRepository.getFirstAudioCoverByAlbumRefs(albumRefs);
 
+    const marketByAlbumKey = await getMarketSummaries(enrichedHits);
+
     const finalHits = enrichedHits.map((hit) => {
       const release_id = hit.release_id;
       const friend_id = hit.friend_id;
       if (typeof release_id !== "string" || typeof friend_id !== "number") {
         return hit;
       }
+      const key = `${release_id}:${friend_id}`;
+      const market = marketByAlbumKey.get(key);
       return {
         ...hit,
-        audio_file_album_art_url: coverByAlbumKey.get(`${release_id}:${friend_id}`) || undefined,
+        audio_file_album_art_url: coverByAlbumKey.get(key) || undefined,
+        ...(market ? { market } : {}),
       };
     });
 

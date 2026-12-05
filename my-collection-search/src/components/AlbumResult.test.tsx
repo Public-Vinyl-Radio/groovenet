@@ -562,3 +562,39 @@ describe("AlbumResult ownership (#1384)", () => {
     expect(screen.getByTestId("ownership-tag").textContent).toBe("Wanted");
   });
 });
+
+describe("AlbumResult Discogs prices (#1396)", () => {
+  const market = {
+    num_for_sale: 4,
+    lowest_price: 15,
+    currency: "USD",
+    repress_available: true,
+    deal: true,
+    checked_at: "2026-12-01T10:00:00.000Z",
+  };
+
+  it("shows the badges on a wanted album's card, row and compact tile", () => {
+    const wanted = { ...full, ownership: "wanted" as const, market };
+    const { unmount } = renderWithProviders(<AlbumResult album={wanted} />);
+    expect(screen.getByTestId("market-price-tag").textContent).toBe("4 for sale from $15.00");
+    expect(screen.getByTestId("market-repress-tag")).toBeTruthy();
+    expect(screen.getByTestId("market-deal-tag")).toBeTruthy();
+    unmount();
+
+    const { unmount: unmountRow } = renderWithProviders(
+      <AlbumTable>
+        <AlbumResult album={wanted} layout="row" />
+      </AlbumTable>,
+    );
+    expect(screen.getByTestId("market-price-tag")).toBeTruthy();
+    unmountRow();
+
+    renderWithProviders(<AlbumResult album={wanted} size="compact" />);
+    expect(screen.getByTestId("market-price-tag")).toBeTruthy();
+  });
+
+  it("shows none without a market summary", () => {
+    renderWithProviders(<AlbumResult album={{ ...full, ownership: "wanted" }} />);
+    expect(screen.queryByTestId("market-price-tag")).toBeNull();
+  });
+});

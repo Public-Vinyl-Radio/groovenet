@@ -98,6 +98,33 @@ describe("useUpdateLibrarySettings (#1384)", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
+  it("saves Discogs price tracking on its own, and moves only that switch (#1396)", async () => {
+    api.updateLibrarySettings.mockResolvedValue({ friend_id: 2, track_market: true });
+    const { result, client } = (() => {
+      const c = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      c.setQueryData(queryKeys.libraries(), {
+        ...listed,
+        results: listed.results.map((l) => ({ ...l, track_market: false })),
+      });
+      api.fetchLibraries.mockReturnValue(new Promise(() => {}));
+      return {
+        client: c,
+        ...renderHook(() => useUpdateLibrarySettings(), { wrapper: wrapper(c) }),
+      };
+    })();
+    act(() => result.current.mutate({ friendId: 2, trackMarket: true }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.updateLibrarySettings).toHaveBeenCalledWith(2, { track_market: true });
+    const cached = client.getQueryData(queryKeys.libraries()) as {
+      results: Array<{ id: number; import_wantlist: boolean; track_market: boolean }>;
+    };
+    expect(cached.results.find((l) => l.id === 2)).toMatchObject({
+      import_wantlist: false,
+      track_market: true,
+    });
+    expect(cached.results.find((l) => l.id === 1)?.track_market).toBe(false);
+  });
+
   it("puts the switch back when the save fails", async () => {
     api.updateLibrarySettings.mockRejectedValue(new Error("nope"));
     api.fetchLibraries.mockReturnValue(new Promise(() => {}));

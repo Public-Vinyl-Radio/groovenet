@@ -9,6 +9,7 @@ export type LibraryWithStats = Friend & {
   has_albums?: boolean;
   last_synced_at: string | null;
   import_wantlist: boolean;
+  track_market: boolean;
 };
 
 type ProgressFn = (line: string) => void;

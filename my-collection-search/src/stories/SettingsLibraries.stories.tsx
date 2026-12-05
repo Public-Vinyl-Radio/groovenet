@@ -30,6 +30,7 @@ const LIBRARIES: LibrariesListResponse = {
       release_count: 412,
       last_synced_at: "2026-10-28T09:12:00.000Z",
       import_wantlist: true,
+      track_market: false,
     },
     {
       id: 2,
@@ -38,6 +39,7 @@ const LIBRARIES: LibrariesListResponse = {
       release_count: 1233,
       last_synced_at: "2026-10-30T18:40:00.000Z",
       import_wantlist: false,
+      track_market: false,
     },
     {
       id: 3,
@@ -46,6 +48,7 @@ const LIBRARIES: LibrariesListResponse = {
       release_count: 584,
       last_synced_at: "2026-09-02T11:05:00.000Z",
       import_wantlist: false,
+      track_market: false,
     },
     {
       id: 4,
@@ -54,6 +57,7 @@ const LIBRARIES: LibrariesListResponse = {
       release_count: 45,
       last_synced_at: null,
       import_wantlist: false,
+      track_market: false,
     },
   ],
 };

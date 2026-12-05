@@ -26,15 +26,34 @@ describe("LibrarySettingsRepository (#1384)", () => {
   });
 
   it("upserts a change, and is null for an unknown library", async () => {
-    dbQuery.mockResolvedValueOnce({ rows: [{ friend_id: 3, import_wantlist: true }] });
+    dbQuery.mockResolvedValueOnce({
+      rows: [{ friend_id: 3, import_wantlist: true, track_market: false }],
+    });
     expect(await repo.update(3, { import_wantlist: true })).toEqual({
       friend_id: 3,
       import_wantlist: true,
+      track_market: false,
     });
     expect(dbQuery.mock.calls[0][0]).toContain("ON CONFLICT (friend_id)");
-    expect(dbQuery.mock.calls[0][1]).toEqual([3, true]);
+    // A setting left out is null, which COALESCE keeps as it was.
+    expect(dbQuery.mock.calls[0][1]).toEqual([3, true, null]);
     dbQuery.mockResolvedValueOnce({ rows: [] });
     expect(await repo.update(99, { import_wantlist: false })).toBeNull();
+  });
+
+  it("changes price tracking alone, and says whether a library tracks the market (#1396)", async () => {
+    dbQuery.mockResolvedValueOnce({
+      rows: [{ friend_id: 3, import_wantlist: false, track_market: true }],
+    });
+    await repo.update(3, { track_market: true });
+    expect(dbQuery.mock.calls[0][1]).toEqual([3, null, true]);
+
+    dbQuery.mockResolvedValueOnce({ rows: [{ track_market: true }] });
+    expect(await repo.isMarketTrackingEnabled(3)).toBe(true);
+    dbQuery.mockResolvedValueOnce({ rows: [] });
+    expect(await repo.isMarketTrackingEnabled(4)).toBe(false);
+    dbQuery.mockResolvedValueOnce({ rows: [{ track_market: false }] });
+    expect(await repo.isMarketTrackingEnabled(5)).toBe(false);
   });
 
   it("reads back without writing when nothing changes", async () => {

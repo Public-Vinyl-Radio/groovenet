@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
     startAlbumAboutBackfill: vi.fn(),
     getAlbumAboutBackfillRun: vi.fn(),
     getAlbum: vi.fn(),
+    getAlbumMarket: vi.fn(),
+    refreshAlbumMarket: vi.fn(),
   },
   Client: vi.fn(),
 }));
@@ -249,6 +251,55 @@ describe("albums list and show: the original year (#1338)", () => {
     expect(out).toMatch(/Old .*│\s+│$/m);
   });
 
+  it("adds a Price column when wanted albums have Discogs prices (#1396)", async () => {
+    mocks.client.searchAlbums.mockResolvedValue({
+      hits: [
+        {
+          release_id: "1",
+          title: "Want",
+          artist: "A",
+          year: "0",
+          track_count: 1,
+          ownership: "wanted",
+          market: {
+            num_for_sale: 3,
+            lowest_price: 12.5,
+            currency: "USD",
+            repress_available: true,
+            deal: true,
+            checked_at: "2026-12-01T10:00:00.000Z",
+          },
+        },
+        {
+          release_id: "2",
+          title: "New",
+          artist: "A",
+          year: "0",
+          track_count: 1,
+          ownership: "wanted",
+        },
+      ],
+      estimatedTotalHits: 2,
+    });
+    await run("--ownership", "wanted", "--sort", "lowest_price:asc");
+    expect(mocks.client.searchAlbums).toHaveBeenCalledWith(
+      expect.objectContaining({ sort: "lowest_price:asc", ownership: ["wanted"] }),
+    );
+    const out = logged().replace(/\u001b\[[0-9;]*m/g, "");
+    expect(out).toMatch(/Price/);
+    expect(out).toMatch(/3 from \$12\.50 · repress · deal/);
+    expect(out).toMatch(/New .*│ -\s+│$/m);
+  });
+
+  it("leaves the Price column out when no album has prices", async () => {
+    mocks.client.searchAlbums.mockResolvedValue({
+      hits: [{ release_id: "1", title: "Own", artist: "A", year: "0", track_count: 1 }],
+      estimatedTotalHits: 1,
+    });
+    await run();
+    expect(logged()).not.toMatch(/Price/);
+  });
+
   it("sends a year range", async () => {
     await run("--year-min", "1955", "--year-max", "1962", "--sort", "year:asc");
     expect(mocks.client.searchAlbums).toHaveBeenCalledWith(
@@ -348,10 +399,66 @@ describe("albums list and show: the original year (#1338)", () => {
       .join("\n");
     expect(help).toMatchInlineSnapshot(`
       "  --sort <s>          Sort (created_at:desc, date_added:desc, year:desc,
-                            year:asc, title:asc, album_rating:desc); year sorts by the
-                            original year, else the pressing year (default:
+                            year:asc, title:asc, album_rating:desc, lowest_price:asc,
+                            num_for_sale:desc); year sorts by the original year, else
+                            the pressing year; the price sorts apply to wanted albums
         --year-min <year>   Earliest original year, inclusive (else the pressing year)
         --year-max <year>   Latest original year, inclusive (else the pressing year)"
     `);
+  });
+});
+
+describe("albums market (#1396)", () => {
+  const logged = () =>
+    (console.log as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .map((call) => call.join(" "))
+      .join("\n");
+  const market = {
+    release_id: "100",
+    friend_id: 1,
+    enabled: true,
+    wanted: false,
+    refreshing: false,
+    checked_at: null,
+    this_pressing: null,
+    suggested_vg_plus: null,
+    suggested_currency: null,
+    cheapest_other: null,
+    cheapest_other_first: false,
+    repress_available: false,
+    deal: false,
+    pressings_checked: 0,
+    master_sell_url: null,
+  };
+  const runMarket = (...args: string[]) => {
+    const program = new Command().exitOverride();
+    addAlbumsCommands(program);
+    return program.parseAsync(["node", "test", "albums", "market", ...args]);
+  };
+
+  it("shows the stored prices for the default library", async () => {
+    mocks.client.getAlbumMarket.mockResolvedValue(market);
+    await runMarket("100");
+    expect(mocks.client.getAlbumMarket).toHaveBeenCalledWith("100", 1);
+    expect(mocks.client.refreshAlbumMarket).not.toHaveBeenCalled();
+    expect(logged()).toMatch(/Only wanted albums have prices/);
+  });
+
+  it("takes a library, and asks for a refresh with --refresh", async () => {
+    mocks.client.getAlbumMarket.mockResolvedValue({ ...market, enabled: false, wanted: true });
+    await runMarket("100", "--friend-id", "7", "--refresh");
+    expect(mocks.client.getAlbumMarket).toHaveBeenCalledWith("100", 7);
+    expect(logged()).toMatch(/Price tracking is off/);
+  });
+
+  it("reports a failure and exits non-zero", async () => {
+    mocks.client.getAlbumMarket.mockRejectedValue(new Error("Album not found"));
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    await runMarket("100");
+    expect(printError).toHaveBeenCalledWith("Album not found");
+    expect(exit).toHaveBeenCalledWith(1);
+    mocks.client.getAlbumMarket.mockRejectedValue("boom");
+    await runMarket("100");
+    expect(printError).toHaveBeenLastCalledWith("boom");
   });
 });
