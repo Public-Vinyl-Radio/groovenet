@@ -211,6 +211,44 @@ describe("generateTrackMetadata — fallbacks", () => {
     expect(mockCreate.mock.calls[0][0].tools).toBeDefined();
     expect(mockCreate.mock.calls[1][0].tools).toBeUndefined();
   });
+  it("sends gpt-5 a low reasoning effort, a real budget and one search (#1390)", async () => {
+    mockCreate.mockResolvedValueOnce(outputText(META));
+    await generateTrackMetadata({ prompt: "p" });
+    const req = mockCreate.mock.calls[0][0];
+    expect(req.model).toBe("gpt-5-mini");
+    expect(req.reasoning).toEqual({ effort: "low" });
+    expect(req.max_output_tokens).toBe(2000);
+    expect(req.max_tool_calls).toBe(1);
+  });
+
+  it("sends no reasoning parameter to the non-reasoning fallback model", async () => {
+    mockCreate
+      .mockRejectedValueOnce(Object.assign(new Error("model not found"), { status: 404 }))
+      .mockResolvedValueOnce(outputText(META));
+    await generateTrackMetadata({ prompt: "p" });
+    expect(mockCreate.mock.calls[1][0].model).toBe("gpt-4.1-mini");
+    expect(mockCreate.mock.calls[1][0]).not.toHaveProperty("reasoning");
+  });
+
+  it("never switches models over a reply cut off by the budget (#1390)", async () => {
+    // The reply every per-track call got before: reasoning and a search, no text.
+    const truncated = {
+      status: "incomplete",
+      incomplete_details: { reason: "max_output_tokens" },
+      output: [{ type: "reasoning" }, { type: "web_search_call" }],
+    };
+    mockCreate.mockResolvedValueOnce(truncated).mockResolvedValueOnce(outputText(META));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await generateTrackMetadata({ prompt: "p" });
+    expect(res.genres).toEqual([DEEP_HOUSE_GENRE]);
+    // The retry is the no-search pass on the same model, not the fallback model.
+    expect(mockCreate.mock.calls.map(([req]) => req.model)).toEqual(["gpt-5-mini", "gpt-5-mini"]);
+    expect(mockCreate.mock.calls[1][0].tools).toBeUndefined();
+    expect(String(warn.mock.calls[0][1])).toMatch(
+      /incomplete before any JSON \(max_output_tokens\)/,
+    );
+    warn.mockRestore();
+  });
 });
 
 // ─── Taxonomy constraint (#374) ────────────────────────────────────────────────

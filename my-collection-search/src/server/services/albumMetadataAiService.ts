@@ -29,9 +29,9 @@ export const MAX_TRACKS_PER_CALL = 15;
 /** The most tracks one request may name. */
 export const MAX_ALBUM_TRACKS = 100;
 
-/** Output budget per call: the per-track call's 300 for each track, plus room for reasoning. */
-const OUTPUT_TOKENS_BASE = 800;
-const OUTPUT_TOKENS_PER_TRACK = 300;
+/** Output budget per call: room for reasoning and the search, then each track's entry. */
+const OUTPUT_TOKENS_BASE = 2000;
+const OUTPUT_TOKENS_PER_TRACK = 400;
 
 const ALBUM_RULES = `
 Album rules:

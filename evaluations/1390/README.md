@@ -37,10 +37,41 @@ Album calls stay the default if they win or tie the blind review. If the owner
 prefers per-track suggestions (sign test p < 0.05), album mode keeps its one
 screen but fires the per-track calls in parallel when it opens instead.
 
-## Results
+## Results (2026-12-05)
 
-Not run yet: the worktree this was built in has no OpenAI key. The PR carries
-the numbers once the owner has run the three steps above.
+10 albums from the owner's library, 115 tracks (Black Star, Scientist, La Clave,
+Costa Brava, David Lewiston, Hermanos Gutiérrez, Commodores, Hot Rats, and
+Arepa 3000 and Debí Tirar Más Fotos to exercise the split at 19 and 17 tracks):
+
+| Arm               | Model calls | Web searches | Input tokens | Output tokens | Cost   | Wall time |
+| ----------------- | ----------- | ------------ | ------------ | ------------- | ------ | --------- |
+| Per track (today) | 230         | 140          | 2,173,642    | 37,129        | $2.018 | 766.2 s   |
+| Per album (#1390) | 17          | 20           | 208,695      | 41,611        | $0.335 | 409.6 s   |
+
+**Album calls are 6× cheaper and 1.9× faster**, and every call returned 200.
+Each album call took 24–54 s against about 6 s per track call, so the gain in
+time comes from making 12 calls instead of 115 one after another. Smaller
+chunks running in parallel would cut it further, at one more search per chunk.
+
+**The run found a bug that predates #1390.** gpt-5-mini counts its reasoning
+tokens against `max_output_tokens`, and the per-track call's 300 were all spent
+on reasoning and a search, leaving no answer (`incomplete: max_output_tokens`;
+at 2,000 it ran five searches and still never answered). The parse error said
+"Model returned non-JSON…", which matched the fallback's `/model/` check, so
+every per-track call silently retried on gpt-4.1-mini: two search-backed calls
+per track, and gpt-4.1-mini's answer. That is why the per-track arm made 230
+calls for 115 tracks. Five of the twelve album chunks fell back the same way.
+
+Fixed in the same PR: reasoning models get `reasoning.effort: "low"` (`minimal`
+can't be combined with web search), a 2,000-token budget per track
+call (about 900 used) and 2,000 + 400 per track for album chunks, one search
+per call, and our own parse errors never trigger the model fallback.
+
+The blind review was skipped: with the bug, it would have compared gpt-4.1-mini
+(per track) against mostly gpt-5-mini (per album), not one call against the
+other. The owner took cost and speed as decisive. A fixed per-track call makes one
+call instead of two, so it should cost roughly half the per-track figure above,
+an estimate that still leaves album calls about 3× cheaper.
 
 ## Clicks for a typical 10-track album
 

@@ -27,6 +27,21 @@ export function getOpenAI(): OpenAI {
 const PRIMARY_MODEL = process.env.OPENAI_TRACK_METADATA_MODEL || "gpt-5-mini";
 const FALLBACK_MODEL = process.env.OPENAI_TRACK_METADATA_FALLBACK_MODEL || "gpt-4.1-mini";
 const SEARCH_MODEL = process.env.OPENAI_TRACK_METADATA_SEARCH_MODEL || PRIMARY_MODEL;
+/**
+ * Reasoning effort for reasoning models (gpt-5, o-series). Their reasoning
+ * tokens count against `max_output_tokens`: at the default effort gpt-5-mini
+ * spent a 300-token budget on reasoning and searches and returned no answer,
+ * so every per-track call silently fell back to the fallback model (#1390).
+ * "minimal" cannot be used with web search.
+ */
+const REASONING_EFFORT = "low" as const;
+/** Output budget for one track: about 900 tokens used at "low" effort with one search. */
+export const TRACK_OUTPUT_TOKENS = 2000;
+
+/** Whether a model takes the `reasoning` parameter; others reject it with a 400. */
+export function isReasoningModel(model: string): boolean {
+  return /^(gpt-5|o\d)/.test(model);
+}
 export const HARD_GUARDRAILS = `
 Non-negotiable rules:
 - Do not guess genre, vibe, energy, BPM, or cultural context from title/artist alone.
@@ -188,7 +203,13 @@ export function parseStructuredResponse<T>(
     }
   }
 
-  throw new TrackMetadataError("Model returned non-JSON output for track metadata");
+  const incomplete = (res as { incomplete_details?: { reason?: string } | null }).incomplete_details
+    ?.reason;
+  throw new TrackMetadataError(
+    incomplete
+      ? `Response incomplete before any JSON (${incomplete})`
+      : "Returned non-JSON output for track metadata",
+  );
 }
 
 export type StructuredRequest<T> = {
@@ -197,7 +218,7 @@ export type StructuredRequest<T> = {
   schema: { type: "json_schema"; name: string; schema: Record<string, unknown>; strict: boolean };
   useSearch: boolean;
   maxOutputTokens: number;
-  /** Caps the web searches in one call; the per-track call leaves it to the model. */
+  /** Caps the web searches in one call. */
   maxToolCalls?: number;
   isValid: (value: unknown) => value is T;
   usage?: AiUsage;
@@ -231,14 +252,23 @@ export async function fetchStructured<T>(req: StructuredRequest<T>): Promise<T> 
     text: { format: req.schema },
     max_output_tokens: req.maxOutputTokens,
   };
+  const forModel = (name: string) => ({
+    ...baseRequest,
+    model: name,
+    ...(isReasoningModel(name) ? { reasoning: { effort: REASONING_EFFORT } } : {}),
+  });
 
   try {
-    const response = await getOpenAI().responses.create(baseRequest);
+    const response = await getOpenAI().responses.create(forModel(model));
     recordUsage(req.usage, response);
     return parseStructuredResponse(response, req.isValid);
   } catch (error) {
     const err = error as { message?: string; status?: number };
+    // Only the API saying the model is missing or rejects the request moves to
+    // the fallback model. Our own parse errors never do: matching "Model ..."
+    // in their message is how every call used to switch models unnoticed.
     const shouldFallback =
+      !(error instanceof TrackMetadataError) &&
       fallbackModel &&
       fallbackModel !== model &&
       (err.status === 404 ||
@@ -253,10 +283,7 @@ export async function fetchStructured<T>(req: StructuredRequest<T>): Promise<T> 
       `[${label}] model '${model}' failed (${err.status ?? "unknown"}), retrying with '${fallbackModel}'`,
     );
 
-    const retryResponse = await getOpenAI().responses.create({
-      ...baseRequest,
-      model: fallbackModel,
-    });
+    const retryResponse = await getOpenAI().responses.create(forModel(fallbackModel));
     recordUsage(req.usage, retryResponse);
     return parseStructuredResponse(retryResponse, req.isValid);
   }
@@ -274,7 +301,8 @@ function fetchMetadata(
     prompt,
     schema,
     useSearch,
-    maxOutputTokens: 300,
+    maxOutputTokens: TRACK_OUTPUT_TOKENS,
+    maxToolCalls: 1,
     isValid: isMetadataResult,
     usage,
   });
