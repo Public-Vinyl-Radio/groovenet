@@ -204,6 +204,8 @@ export function applyAppleSearch(
   rows: AlbumRows,
   trackId: string,
   results: AppleMusicResult[] | null,
+  /** The owner's own search: a top result re-includes the link. */
+  override = false,
 ): AlbumRows {
   const row = rows[trackId];
   if (!row) return rows;
@@ -214,7 +216,11 @@ export function applyAppleSearch(
     ...rows,
     [trackId]: {
       ...row,
-      draft: { ...row.draft, appleMusicUrl: top?.url ?? row.draft.appleMusicUrl },
+      draft: {
+        ...row.draft,
+        appleMusicUrl: top?.url ?? row.draft.appleMusicUrl,
+        appleMusicInclude: override && top ? true : row.draft.appleMusicInclude,
+      },
       apple: { confidence: top ? "low" : "none", options, loading: false },
     },
   };
@@ -299,6 +305,8 @@ export function applyYouTubeSearch(
         duration?: number;
       }[]
     | null,
+  /** The owner's own search: its top result replaces a guess and re-includes the link. */
+  override = false,
 ): AlbumRows {
   const row = rows[trackId];
   if (!row) return rows;
@@ -320,7 +328,7 @@ export function applyYouTubeSearch(
         : null,
     );
   }
-  const keepGuess = row.youtube.confidence === "low" && row.draft.youtubeUrl;
+  const keepGuess = !override && row.youtube.confidence === "low" && row.draft.youtubeUrl;
   const top = results?.find((result) => result.url)?.url ?? "";
   return {
     ...rows,
@@ -329,6 +337,7 @@ export function applyYouTubeSearch(
       draft: {
         ...row.draft,
         youtubeUrl: keepGuess ? row.draft.youtubeUrl : top || row.draft.youtubeUrl,
+        youtubeInclude: override && top ? true : row.draft.youtubeInclude,
       },
       youtube: {
         confidence: keepGuess || top ? "low" : "none",

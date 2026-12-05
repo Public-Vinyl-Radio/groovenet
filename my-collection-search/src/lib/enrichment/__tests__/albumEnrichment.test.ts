@@ -304,3 +304,38 @@ describe("YouTube option details", () => {
     expect(durationMismatch(200, null)).toBe(false);
   });
 });
+
+describe("the owner's own search", () => {
+  const tracks = [track("a", "First", { duration_seconds: 500 })];
+
+  it("replaces a YouTube guess with the top result and re-includes the link", () => {
+    const { rows } = applyDiscogsVideos(initialRows(tracks, LINKS), tracks, [
+      { url: "https://yt/g", title: "First Live", duration: 30 },
+    ]);
+    const excluded = {
+      ...rows,
+      a: { ...rows.a, draft: { ...rows.a.draft, youtubeInclude: false } },
+    };
+    const results = [{ title: "Mine", url: "https://yt/mine" }];
+    expect(applyYouTubeSearch(excluded, "a", results).a.draft.youtubeUrl).toBe("https://yt/g");
+    const searched = applyYouTubeSearch(excluded, "a", results, true);
+    expect(searched.a.draft).toMatchObject({ youtubeUrl: "https://yt/mine", youtubeInclude: true });
+    // Nothing found leaves the include flag alone.
+    expect(applyYouTubeSearch(excluded, "a", [], true).a.draft.youtubeInclude).toBe(false);
+  });
+
+  it("re-includes an Apple Music link when its search finds something", () => {
+    const rows = initialRows(tracks, LINKS);
+    const excluded = {
+      ...rows,
+      a: { ...rows.a, draft: { ...rows.a.draft, appleMusicInclude: false } },
+    };
+    const result = { id: "s", title: "Mine", url: "https://am/mine" };
+    expect(applyAppleSearch(excluded, "a", [result]).a.draft.appleMusicInclude).toBe(false);
+    expect(applyAppleSearch(excluded, "a", [result], true).a.draft).toMatchObject({
+      appleMusicUrl: "https://am/mine",
+      appleMusicInclude: true,
+    });
+    expect(applyAppleSearch(excluded, "a", [], true).a.draft.appleMusicInclude).toBe(false);
+  });
+});

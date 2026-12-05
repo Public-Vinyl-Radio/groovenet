@@ -504,6 +504,65 @@ describe("EnrichmentAlbumView (#1390)", () => {
     await waitFor(() => expect(trigger.textContent).toContain("None"));
   });
 
+  it("searches Apple Music with the owner's own text and selects the top result", async () => {
+    const { user } = renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
+    const trigger = await within(row("b1")).findByLabelText("Apple Music");
+    await user.click(trigger);
+    const input = await screen.findByLabelText("Search Apple Music");
+    const button = screen.getByRole("button", { name: "Search" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    // Enter on an empty box does nothing.
+    await user.type(input, "{Enter}");
+    expect(api.fetchAppleMusicAISearch).not.toHaveBeenCalledWith({ title: expect.anything() });
+
+    api.fetchAppleMusicAISearch.mockClear();
+    api.fetchAppleMusicAISearch.mockResolvedValue({
+      results: [{ ...appleTrack("s77", "Right One"), artist: "Artist", album: "Album" }],
+    });
+    await user.type(input, "right one");
+    await user.click(button);
+    expect(api.fetchAppleMusicAISearch).toHaveBeenCalledWith({ title: "right one" });
+    await waitFor(() => expect(trigger.textContent).toContain("Right One"));
+    expect(within(row("b1")).getAllByText("Check").length).toBeGreaterThan(0);
+  });
+
+  it("searches YouTube from the popover, by Enter, and says when nothing was found", async () => {
+    const { user } = renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
+    const trigger = await within(row("a1")).findByLabelText("YouTube");
+    await user.click(trigger);
+    const input = await screen.findByLabelText("Search YouTube");
+
+    api.fetchYouTubeMusicSearch.mockResolvedValueOnce({ results: [] });
+    await user.type(input, "nothing{Enter}");
+    expect(await screen.findByText("No results found")).toBeTruthy();
+
+    api.fetchYouTubeMusicSearch.mockRejectedValueOnce(new Error("quota"));
+    await user.type(input, "{Enter}");
+    await waitFor(() => expect(api.fetchYouTubeMusicSearch).toHaveBeenCalledTimes(2));
+
+    api.fetchYouTubeMusicSearch.mockResolvedValueOnce({
+      results: [{ id: "m", title: "My Pick", channel: "Me", url: "https://yt/mine" }],
+    });
+    await user.clear(input);
+    await user.type(input, "my pick{Enter}");
+    await waitFor(() => expect(trigger.textContent).toContain("My Pick"));
+    expect(screen.queryByText("No results found")).toBeNull();
+  });
+
+  it("ignores a second submit while a search is running", async () => {
+    const { user } = renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
+    const trigger = await within(row("b1")).findByLabelText("Apple Music");
+    await user.click(trigger);
+    const input = await screen.findByLabelText("Search Apple Music");
+    let finish: (value: unknown) => void = () => {};
+    api.fetchAppleMusicAISearch.mockClear();
+    api.fetchAppleMusicAISearch.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await user.type(input, "slow{Enter}{Enter}");
+    expect(api.fetchAppleMusicAISearch).toHaveBeenCalledTimes(1);
+    finish({ results: [] });
+    expect(await screen.findByText("No results found")).toBeTruthy();
+  });
+
   it("picks a YouTube video by hand", async () => {
     const { user } = renderView(vi.fn(), { enrichmentTypes: { ...ALL, llm: false } });
     const trigger = await within(row("a1")).findByLabelText("YouTube");
