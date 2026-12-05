@@ -16,17 +16,18 @@ import {
   resolveSuggestedGenres,
   toGenreChoices,
   type AlbumGenreContext,
+  type GenreChoice,
 } from "@/server/genres/enrichmentGenres";
 
 let _openai: OpenAI | undefined;
-function getOpenAI(): OpenAI {
+export function getOpenAI(): OpenAI {
   _openai ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   return _openai;
 }
 const PRIMARY_MODEL = process.env.OPENAI_TRACK_METADATA_MODEL || "gpt-5-mini";
 const FALLBACK_MODEL = process.env.OPENAI_TRACK_METADATA_FALLBACK_MODEL || "gpt-4.1-mini";
 const SEARCH_MODEL = process.env.OPENAI_TRACK_METADATA_SEARCH_MODEL || PRIMARY_MODEL;
-const HARD_GUARDRAILS = `
+export const HARD_GUARDRAILS = `
 Non-negotiable rules:
 - Do not guess genre, vibe, energy, BPM, or cultural context from title/artist alone.
 - Use cautious wording unless facts are verifiable.
@@ -37,7 +38,7 @@ Non-negotiable rules:
 - Do not claim nationality, era, or scene unless the exact artist-track match is clear.
 `.trim();
 
-const GENRE_RULES = `
+export const GENRE_RULES = `
 Genre rules:
 - "genres": up to ${MAX_SUGGESTED_GENRES} entries, only from the allowed list, naming what this track is. Usually one.
 - Prefer a narrower genre than the album's Discogs genres and styles when the evidence supports it; repeat an album style only when it is the best fit for this track.
@@ -110,11 +111,51 @@ export class TrackMetadataError extends Error {
 type ParseableResponse = {
   output_text?: string;
   output?: Array<{ type: string; content?: Array<{ type: string; text?: string }> }>;
+  usage?: { input_tokens?: number; output_tokens?: number };
 };
 
-function parseMetadataFromResponse(
-  response: Awaited<ReturnType<OpenAI["responses"]["create"]>>,
-): MetadataResult {
+/** What a suggestion cost (#1390): filled in as calls are made, including failed passes. */
+export type AiUsage = {
+  model_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  web_search_calls: number;
+};
+
+export function emptyUsage(): AiUsage {
+  return { model_calls: 0, input_tokens: 0, output_tokens: 0, web_search_calls: 0 };
+}
+
+function recordUsage(usage: AiUsage | undefined, response: unknown): void {
+  if (!usage) return;
+  const res = response as ParseableResponse;
+  usage.model_calls += 1;
+  usage.input_tokens += res.usage?.input_tokens ?? 0;
+  usage.output_tokens += res.usage?.output_tokens ?? 0;
+  usage.web_search_calls += (res.output ?? []).filter(
+    (item) => item.type === "web_search_call",
+  ).length;
+}
+
+function isMetadataResult(value: unknown): value is MetadataResult {
+  const maybe = value as Partial<MetadataResult>;
+  return (
+    Array.isArray(maybe.genres) &&
+    Array.isArray(maybe.descriptors) &&
+    typeof maybe.notes === "string" &&
+    typeof maybe.needs_search === "boolean" &&
+    (maybe.artist_match_confidence === "high" || maybe.artist_match_confidence === "low")
+  );
+}
+
+/**
+ * The structured JSON in a Responses API reply: a parsed object that passes
+ * `isValid`, else the first text candidate that parses.
+ */
+export function parseStructuredResponse<T>(
+  response: unknown,
+  isValid: (value: unknown) => value is T,
+): T {
   const res = response as ParseableResponse;
   const candidates: string[] = [];
 
@@ -129,17 +170,8 @@ function parseMetadataFromResponse(
 
       // Some SDK/parser paths include parsed JSON directly on content.
       const parsed = (content as unknown as { parsed?: unknown }).parsed;
-      if (parsed && typeof parsed === "object") {
-        const maybe = parsed as Partial<MetadataResult>;
-        if (
-          Array.isArray(maybe.genres) &&
-          Array.isArray(maybe.descriptors) &&
-          typeof maybe.notes === "string" &&
-          typeof maybe.needs_search === "boolean" &&
-          (maybe.artist_match_confidence === "high" || maybe.artist_match_confidence === "low")
-        ) {
-          return maybe as MetadataResult;
-        }
+      if (parsed && typeof parsed === "object" && isValid(parsed)) {
+        return parsed;
       }
 
       if (typeof content.text === "string" && content.text.trim()) {
@@ -150,7 +182,7 @@ function parseMetadataFromResponse(
 
   for (const text of candidates) {
     try {
-      return JSON.parse(text) as MetadataResult;
+      return JSON.parse(text) as T;
     } catch {
       // Try the next candidate.
     }
@@ -159,36 +191,51 @@ function parseMetadataFromResponse(
   throw new TrackMetadataError("Model returned non-JSON output for track metadata");
 }
 
-async function fetchMetadata(
-  systemPrompt: string,
-  prompt: string,
-  schema: MetadataSchema,
-  useSearch: boolean,
-): Promise<MetadataResult> {
-  const model = useSearch ? SEARCH_MODEL : PRIMARY_MODEL;
+export type StructuredRequest<T> = {
+  systemPrompt: string;
+  prompt: string;
+  schema: { type: "json_schema"; name: string; schema: Record<string, unknown>; strict: boolean };
+  useSearch: boolean;
+  maxOutputTokens: number;
+  /** Caps the web searches in one call; the per-track call leaves it to the model. */
+  maxToolCalls?: number;
+  isValid: (value: unknown) => value is T;
+  usage?: AiUsage;
+  label?: string;
+};
+
+/**
+ * One structured Responses API call with the shared guardrails, retried once on
+ * the fallback model when the primary is missing or rejects the request.
+ */
+export async function fetchStructured<T>(req: StructuredRequest<T>): Promise<T> {
+  const model = req.useSearch ? SEARCH_MODEL : PRIMARY_MODEL;
   const fallbackModel = FALLBACK_MODEL;
+  const label = req.label ?? "track-metadata";
   const baseRequest = {
     model,
     input: [
       {
         role: "system" as const,
-        content: `${systemPrompt}\n\n${HARD_GUARDRAILS}\n\n${GENRE_RULES}`,
+        content: `${req.systemPrompt}\n\n${HARD_GUARDRAILS}\n\n${GENRE_RULES}`,
       },
-      { role: "user" as const, content: prompt },
+      { role: "user" as const, content: req.prompt },
     ],
-    ...(useSearch
+    ...(req.useSearch
       ? {
           tools: [{ type: "web_search" as const }],
           tool_choice: "required" as const,
+          ...(req.maxToolCalls ? { max_tool_calls: req.maxToolCalls } : {}),
         }
       : {}),
-    text: { format: schema },
-    max_output_tokens: 300,
+    text: { format: req.schema },
+    max_output_tokens: req.maxOutputTokens,
   };
 
   try {
     const response = await getOpenAI().responses.create(baseRequest);
-    return parseMetadataFromResponse(response);
+    recordUsage(req.usage, response);
+    return parseStructuredResponse(response, req.isValid);
   } catch (error) {
     const err = error as { message?: string; status?: number };
     const shouldFallback =
@@ -203,15 +250,34 @@ async function fetchMetadata(
     }
 
     console.warn(
-      `[track-metadata] model '${model}' failed (${err.status ?? "unknown"}), retrying with '${fallbackModel}'`,
+      `[${label}] model '${model}' failed (${err.status ?? "unknown"}), retrying with '${fallbackModel}'`,
     );
 
     const retryResponse = await getOpenAI().responses.create({
       ...baseRequest,
       model: fallbackModel,
     });
-    return parseMetadataFromResponse(retryResponse);
+    recordUsage(req.usage, retryResponse);
+    return parseStructuredResponse(retryResponse, req.isValid);
   }
+}
+
+function fetchMetadata(
+  systemPrompt: string,
+  prompt: string,
+  schema: MetadataSchema,
+  useSearch: boolean,
+  usage?: AiUsage,
+): Promise<MetadataResult> {
+  return fetchStructured({
+    systemPrompt,
+    prompt,
+    schema,
+    useSearch,
+    maxOutputTokens: 300,
+    isValid: isMetadataResult,
+    usage,
+  });
 }
 
 /**
@@ -241,6 +307,8 @@ export async function generateTrackMetadata(args: {
   prompt: string;
   friendId?: number;
   trackId?: string;
+  /** Filled in with what the call cost, for the route to report (#1390). */
+  usage?: AiUsage;
 }): Promise<TrackMetadataSuggestion> {
   if (!process.env.OPENAI_API_KEY) {
     throw new TrackMetadataError("Missing OPENAI_API_KEY env variable", 500);
@@ -261,10 +329,10 @@ export async function generateTrackMetadata(args: {
   let result: MetadataResult;
   try {
     // Prefer search-backed metadata first to avoid generic hallucinated descriptions.
-    result = await fetchMetadata(systemPrompt, prompt, schema, true);
+    result = await fetchMetadata(systemPrompt, prompt, schema, true, args.usage);
   } catch (error) {
     console.warn("[track-metadata] search-backed pass failed, retrying without search:", error);
-    result = await fetchMetadata(systemPrompt, prompt, schema, false);
+    result = await fetchMetadata(systemPrompt, prompt, schema, false, args.usage);
   }
 
   if (result.needs_search) {
@@ -280,6 +348,14 @@ export async function generateTrackMetadata(args: {
     };
   }
 
+  return toSuggestion(result, choices);
+}
+
+/** The model's genres, descriptors and notes, cleaned: taxonomy genres only, normalised descriptors. */
+export function toSuggestion(
+  result: { genres?: unknown; descriptors?: unknown; notes?: unknown },
+  choices: GenreChoice[],
+): TrackMetadataSuggestion {
   const descriptors = Array.isArray(result.descriptors)
     ? result.descriptors
         .filter((value): value is string => typeof value === "string")

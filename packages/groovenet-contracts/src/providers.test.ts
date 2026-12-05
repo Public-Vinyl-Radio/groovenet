@@ -123,3 +123,52 @@ it("preserves Discogs artist ids and joins on releases and tracks", () => {
   expect(parsed.artists).toEqual(artists);
   expect(parsed.tracklist[0].artists).toEqual(artists);
 });
+
+describe("album enrichment contracts (#1390)", () => {
+  it("accepts an album metadata request and response", async () => {
+    const {
+      providerAlbumMetadataRequestSchema,
+      providerAlbumMetadataResponseSchema,
+      providerAppleMusicAlbumMatchRequestSchema,
+      providerAppleMusicAlbumMatchResponseSchema,
+    } = await import("./providers.js");
+    expect(
+      providerAlbumMetadataRequestSchema.safeParse({ friend_id: 1, track_ids: ["1-A1"] }).success,
+    ).toBe(true);
+    expect(
+      providerAlbumMetadataRequestSchema.safeParse({ friend_id: 1, track_ids: [] }).success,
+    ).toBe(false);
+    const usage = { model_calls: 1, input_tokens: 10, output_tokens: 5, web_search_calls: 1 };
+    expect(
+      providerAlbumMetadataResponseSchema.parse({
+        tracks: { "1-A1": { genres: [], descriptors: [], notes: "", status: "missing" } },
+        usage,
+      }).usage,
+    ).toEqual(usage);
+    expect(
+      providerAppleMusicAlbumMatchRequestSchema.safeParse({
+        artist: "A",
+        album: "B",
+        tracks: [{ track_id: "1-A1", title: "One", duration_seconds: null }],
+      }).success,
+    ).toBe(true);
+    expect(
+      providerAppleMusicAlbumMatchResponseSchema.safeParse({
+        album: null,
+        matches: [{ track_id: "1-A1", result: null, confidence: "none" }],
+        tracks: [],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("registers the new components", () => {
+    for (const name of [
+      "ProviderAlbumMetadataRequest",
+      "ProviderAlbumMetadataResponse",
+      "ProviderAppleMusicAlbumMatchRequest",
+      "ProviderAppleMusicAlbumMatchResponse",
+    ]) {
+      expect(providerJsonSchemas).toHaveProperty(name);
+    }
+  });
+});

@@ -17,9 +17,11 @@ vi.mock("@/components/settings/ApiKeyNotice", () => ({
   default: ({ keys }: { keys: string[] }) => <div data-testid="api-key-notice">{keys.join()}</div>,
 }));
 
+import { clearEnrichmentLookups } from "@/lib/enrichment/lookups";
 import EnrichmentWizard from "../EnrichmentWizard";
 
 beforeEach(() => {
+  clearEnrichmentLookups();
   nav.push.mockReset();
   nav.back.mockReset();
   useEnrichmentStore.getState().setQueue([

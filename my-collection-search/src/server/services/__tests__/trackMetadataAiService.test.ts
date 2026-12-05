@@ -378,3 +378,25 @@ describe("generateTrackMetadata — album context", () => {
     expect(promptOf(1)).toBe("p");
   });
 });
+
+describe("generateTrackMetadata — usage (#1390)", () => {
+  it("counts calls, tokens and web searches across the fallback", async () => {
+    mockCreate
+      .mockRejectedValueOnce(Object.assign(new Error("model not found"), { status: 404 }))
+      .mockResolvedValueOnce({
+        ...outputText(META),
+        output: [{ type: "web_search_call" }, { type: "web_search_call" }],
+        usage: { input_tokens: 50, output_tokens: 7 },
+      });
+    const usage = { model_calls: 0, input_tokens: 0, output_tokens: 0, web_search_calls: 0 };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await generateTrackMetadata({ prompt: "x", usage });
+    warn.mockRestore();
+    expect(usage).toEqual({
+      model_calls: 1,
+      input_tokens: 50,
+      output_tokens: 7,
+      web_search_calls: 2,
+    });
+  });
+});

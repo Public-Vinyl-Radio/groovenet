@@ -37,6 +37,7 @@ vi.mock("@/services/internalApi/discogs", () => ({
 vi.mock("@/components/ui/toaster", () => ({ toaster: { create: toasterCreate } }));
 vi.mock("@/services/internalApi/genres", () => ({ fetchGenreTree }));
 
+import { clearEnrichmentLookups } from "@/lib/enrichment/lookups";
 import EnrichmentTrackStep from "../EnrichmentTrackStep";
 
 const CUMBIA: TrackGenre = {
@@ -84,6 +85,7 @@ function renderStep(track: Track = TRACK, onSave = vi.fn().mockResolvedValue(und
 
 describe("EnrichmentTrackStep — AI genres (#374)", () => {
   beforeEach(() => {
+    clearEnrichmentLookups();
     vi.clearAllMocks();
     fetchGenreTree.mockResolvedValue([]);
   });
@@ -232,6 +234,7 @@ describe("EnrichmentTrackStep — link sources", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    clearEnrichmentLookups();
     fetchGenreTree.mockResolvedValue([]);
     fetchMetadata.mockResolvedValue({ genres: [], descriptors: [], notes: "" });
   });

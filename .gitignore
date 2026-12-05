@@ -67,3 +67,10 @@ site/.netlify/
 # Independent native Brick application builds and instrumented runs.
 apps/groovenet-brick/build*/
 *.profraw
+
+# #1390 eval inputs and outputs: library data
+evaluations/1390/albums.json
+evaluations/1390/results.json
+evaluations/1390/review.md
+evaluations/1390/review-key.json
+evaluations/1390/judgments.json

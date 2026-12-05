@@ -22,10 +22,11 @@ import type { Track, TrackGenre, YoutubeVideo } from "@/types/track";
 import type { AppleMusicResult } from "@/types/apple";
 import type { DiscogsLookupVideo } from "@/types/discogs";
 import type { EnrichmentTypes } from "@/stores/enrichmentStore";
-import { genreChanges, type TrackEditFormProps } from "@/components/track-edit/types";
+import type { TrackEditFormProps } from "@/components/track-edit/types";
 import GenrePicker from "@/components/GenrePicker";
 import { toaster } from "@/components/ui/toaster";
-import { buildTrackMetadataPrompt } from "@/lib/prompts";
+import { buildEnrichmentChanges } from "@/lib/enrichment/trackChanges";
+import { lookupAppleMusic, lookupTrackMetadata, lookupYouTube } from "@/lib/enrichment/lookups";
 import { useTrackMetadataMutation } from "@/hooks/useTrackMetadataMutation";
 import { useYouTubeMusicSearchMutation } from "@/hooks/useYouTubeMusicSearchMutation";
 import { fetchAppleMusicAISearch } from "@/services/aiService";
@@ -88,28 +89,8 @@ export default function EnrichmentTrackStep({
       setLlmLoading(true);
       setLlmError(null);
       try {
-        const prompt = buildTrackMetadataPrompt(
-          {
-            title: track.title,
-            artist: track.artist,
-            album: track.album,
-            year: track.year,
-            duration: track.duration,
-            duration_seconds: track.duration_seconds ?? null,
-            isrc: track.isrc ?? null,
-            release_id: track.release_id ?? null,
-            discogs_url: track.discogs_url ?? null,
-            apple_music_url: track.apple_music_url ?? null,
-            youtube_url: track.youtube_url ?? null,
-            soundcloud_url: track.soundcloud_url ?? null,
-          },
-          aiPrompt,
-        );
-        const data = await fetchMetadata({
-          prompt,
-          friend_id: track.friend_id,
-          track_id: track.track_id,
-        });
+        // Prefetched while the previous track was reviewed, when there was one (#1390).
+        const data = await lookupTrackMetadata(track, aiPrompt, fetchMetadata);
         if (data.genres.length > 0) setLlmGenres(data.genres);
         if (data.descriptors.length > 0) setLlmDescriptors(data.descriptors);
         if (data.notes) setLlmNotes(data.notes);
@@ -127,7 +108,7 @@ export default function EnrichmentTrackStep({
   // Fire Apple Music on mount
   useEffect(() => {
     if (!enrichmentTypes.appleMusic) return;
-    runAppleMusicSearch(track.title, track.artist, track.album);
+    void showAppleMusicResults(() => lookupAppleMusic(track));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -138,7 +119,7 @@ export default function EnrichmentTrackStep({
       setYoutubeLoading(true);
       setYoutubeError(null);
       try {
-        const data = await searchYouTube({ title: track.title, artist: track.artist });
+        const data = await lookupYouTube(track, searchYouTube);
         setYoutubeResults(data.results ?? []);
         if (!selectedYoutubeUrl && data.results?.[0]) {
           setSelectedYoutubeUrl(data.results[0].url ?? "");
@@ -153,11 +134,16 @@ export default function EnrichmentTrackStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const runAppleMusicSearch = async (title?: string, artist?: string, album?: string) => {
+  const runAppleMusicSearch = (title?: string, artist?: string, album?: string) =>
+    showAppleMusicResults(() => fetchAppleMusicAISearch({ title, artist, album }));
+
+  const showAppleMusicResults = async (
+    search: () => ReturnType<typeof fetchAppleMusicAISearch>,
+  ) => {
     setAppleMusicLoading(true);
     setAppleMusicError(null);
     try {
-      const data = await fetchAppleMusicAISearch({ title, artist, album });
+      const data = await search();
       setAppleMusicResults(data.results ?? []);
       if (!selectedAppleUrl && data.results?.[0]) {
         setSelectedAppleUrl(data.results[0].url ?? "");
@@ -189,26 +175,20 @@ export default function EnrichmentTrackStep({
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      const changes: Partial<TrackEditFormProps> = {};
-      if (enrichmentTypes.llm && llmInclude) {
-        // local_tags is no longer written: it stays the raw original that
-        // reconciliation (#372) maps onto the taxonomy.
-        const genreUpdate = genreChanges(track.track_genres, llmGenres);
-        if (genreUpdate.genres) {
-          changes.genres = genreUpdate.genres;
-          changes.genre_source = "enrichment";
-        }
-        if (descriptorsChanged(track.descriptors ?? [], llmDescriptors)) {
-          changes.descriptors = llmDescriptors;
-        }
-        if (llmNotes) changes.notes = llmNotes;
-      }
-      if (enrichmentTypes.appleMusic && appleMusicInclude && selectedAppleUrl) {
-        changes.apple_music_url = selectedAppleUrl;
-      }
-      if (enrichmentTypes.youtube && youtubeInclude && selectedYoutubeUrl) {
-        changes.youtube_url = selectedYoutubeUrl;
-      }
+      const changes = buildEnrichmentChanges(
+        track,
+        {
+          genres: llmGenres,
+          descriptors: llmDescriptors,
+          notes: llmNotes,
+          llmInclude,
+          appleMusicUrl: selectedAppleUrl,
+          appleMusicInclude,
+          youtubeUrl: selectedYoutubeUrl,
+          youtubeInclude,
+        },
+        enrichmentTypes,
+      );
       await onSave(changes);
     } catch (err) {
       // The wizard only advances after a successful save, so staying on this
@@ -542,8 +522,4 @@ export default function EnrichmentTrackStep({
       </Flex>
     </Flex>
   );
-}
-
-function descriptorsChanged(before: string[], after: string[]): boolean {
-  return before.length !== after.length || before.some((value, i) => value !== after[i]);
 }

@@ -111,6 +111,10 @@ import {
   providerAppleMusicSearchResponseSchema as sharedProviderAppleMusicSearchResponseSchema,
   providerTrackMetadataRequestSchema,
   providerTrackMetadataResponseSchema as sharedProviderTrackMetadataResponseSchema,
+  providerAlbumMetadataRequestSchema,
+  providerAlbumMetadataResponseSchema as sharedProviderAlbumMetadataResponseSchema,
+  providerAppleMusicAlbumMatchRequestSchema,
+  providerAppleMusicAlbumMatchResponseSchema as sharedProviderAppleMusicAlbumMatchResponseSchema,
   providerYouTubeMusicSearchRequestSchema,
   providerYouTubeMusicSearchResponseSchema as sharedProviderYouTubeMusicSearchResponseSchema,
   youtubeVideoSchema,
@@ -312,6 +316,13 @@ export const providerTrackMetadataBodySchema = providerTrackMetadataRequestSchem
   friend_id: intFromInputSchema.optional(),
 });
 export const providerTrackMetadataResponseSchema = sharedProviderTrackMetadataResponseSchema;
+export const providerAlbumMetadataBodySchema = providerAlbumMetadataRequestSchema.extend({
+  friend_id: intFromInputSchema,
+});
+export const providerAlbumMetadataResponseSchema = sharedProviderAlbumMetadataResponseSchema;
+export const providerAppleMusicAlbumMatchBodySchema = providerAppleMusicAlbumMatchRequestSchema;
+export const providerAppleMusicAlbumMatchResponseSchema =
+  sharedProviderAppleMusicAlbumMatchResponseSchema;
 export const providerYouTubeMusicSearchBodySchema = providerYouTubeMusicSearchRequestSchema;
 export const providerYouTubeMusicSearchItemSchema = youtubeVideoSchema;
 export const providerYouTubeMusicSearchResponseSchema =
@@ -1144,6 +1155,8 @@ export const trackUpdateBodySchema = z
   })
   .passthrough();
 export type TrackUpdateBody = z.infer<typeof trackUpdateBodySchema>;
+export { trackBulkUpdateRequestSchema as trackBulkUpdateBodySchema } from "@groovenet/contracts";
+export { trackBulkUpdateResponseSchema } from "@groovenet/contracts";
 
 /** The shared wire body, with the scalar fields swapped for the ones carrying the route's 400 messages. */
 export const albumUpdateBodySchema = albumUpdateObjectSchema

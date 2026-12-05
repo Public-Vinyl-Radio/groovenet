@@ -571,6 +571,34 @@ export type TrackFixDurationRequest = z.infer<typeof trackFixDurationRequestSche
 export type TrackFixDurationResponse = z.infer<typeof trackFixDurationResponseSchema>;
 export type TrackGenreFacetsResponse = z.infer<typeof trackGenreFacetsResponseSchema>;
 
+/** `PATCH /api/tracks/bulk` (#1390): several `PATCH /api/tracks` bodies in one request. */
+export const trackBulkUpdateRequestSchema = z.object({
+  tracks: z
+    .array(
+      z
+        .object({ track_id: z.string().min(1), friend_id: z.number().int() })
+        .passthrough()
+        .meta({ description: "A `PATCH /api/tracks` body." }),
+    )
+    .min(1)
+    .max(100),
+});
+export const trackBulkUpdateResultSchema = z.object({
+  track_id: z.string(),
+  friend_id: z.number().int(),
+  status: z.number().int().meta({ description: "What `PATCH /api/tracks` answered for it." }),
+  track: trackSchema.optional(),
+  error: z.string().optional(),
+});
+export const trackBulkUpdateResponseSchema = z.object({
+  results: z.array(trackBulkUpdateResultSchema),
+  saved: z.number().int(),
+  failed: z.number().int(),
+});
+export type TrackBulkUpdateRequest = z.infer<typeof trackBulkUpdateRequestSchema>;
+export type TrackBulkUpdateResult = z.infer<typeof trackBulkUpdateResultSchema>;
+export type TrackBulkUpdateResponse = z.infer<typeof trackBulkUpdateResponseSchema>;
+
 export const trackJsonSchemas = {
   TrackGenre: z.toJSONSchema(trackGenreSchema),
   TrackOtherRating: z.toJSONSchema(trackOtherRatingSchema),
@@ -610,4 +638,6 @@ export const trackJsonSchemas = {
   TrackFixDurationRequest: z.toJSONSchema(trackFixDurationRequestSchema, { io: "input" }),
   TrackFixDurationResponse: z.toJSONSchema(trackFixDurationResponseSchema),
   TrackGenreFacetsResponse: z.toJSONSchema(trackGenreFacetsResponseSchema),
+  TrackBulkUpdateRequest: z.toJSONSchema(trackBulkUpdateRequestSchema, { io: "input" }),
+  TrackBulkUpdateResponse: z.toJSONSchema(trackBulkUpdateResponseSchema),
 };

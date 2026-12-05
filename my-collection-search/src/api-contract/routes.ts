@@ -47,6 +47,7 @@ import { artistAboutContracts } from "./artistAbout";
 import { openDataContracts } from "./openData";
 import { albumExtractedFactsContracts } from "./albumExtractedFacts";
 import { albumAboutContracts } from "./albumAbout";
+import { enrichmentContracts } from "./enrichment";
 import { albumYourCopyContracts } from "./albumYourCopy";
 import {
   artistReconcileRequestSchema,
@@ -4072,6 +4073,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
   ...rankingProfileContracts,
   ...discogsImportContracts,
   ...albumAboutContracts,
+  ...enrichmentContracts,
   ...albumYourCopyContracts,
   ...artistAboutContracts,
   ...openDataContracts,
