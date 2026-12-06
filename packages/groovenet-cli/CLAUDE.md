@@ -26,6 +26,7 @@ tracks              search | show | update | missing-apple-music | deleted
                     restore | recommend | similar-identity | similar-vibe
 albums              list | show | about | about-backfill | context | context-backfill
                     facts | extract-facts
+                    promotions (list | show | promote [--pair F=T] [--dry-run] | keep)
                     update | download | delete
 playlists           list | show | check | create [--private] | visibility | set-tracks
                     generate | log-spins

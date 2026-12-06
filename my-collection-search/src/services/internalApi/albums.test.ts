@@ -13,6 +13,10 @@ import {
   updateAlbumWikipedia,
   getAlbumExtractedFacts,
   updateAlbumExtractedFact,
+  listAlbumPromotions,
+  getAlbumPromotion,
+  promoteAlbumPromotion,
+  keepAlbumPromotion,
 } from "./albums";
 
 describe("searchAlbums", () => {
@@ -168,5 +172,30 @@ describe("extracted facts (#1334)", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ value: null }),
     });
+  });
+});
+
+describe("album promotions (#1387)", () => {
+  beforeEach(() => httpMock.mockReset());
+
+  it("lists for a library, optionally one album", async () => {
+    httpMock.mockResolvedValue({ promotions: [{ id: 1 }] });
+    expect(await listAlbumPromotions(6)).toEqual([{ id: 1 }]);
+    expect(httpMock.mock.calls[0][0]).toBe("/api/albums/promotions?friend_id=6");
+    await listAlbumPromotions(6, "W 1");
+    expect(httpMock.mock.calls[1][0]).toBe("/api/albums/promotions?friend_id=6&release_id=W+1");
+  });
+
+  it("gets, promotes with fixes and keeps", async () => {
+    httpMock.mockResolvedValue({});
+    await getAlbumPromotion(3);
+    expect(httpMock.mock.calls[0]).toEqual(["/api/albums/promotions/3", { method: "GET" }]);
+    await promoteAlbumPromotion(3, [{ from: "a", to: null }]);
+    expect(httpMock.mock.calls[1][0]).toBe("/api/albums/promotions/3/promote");
+    expect(JSON.parse(httpMock.mock.calls[1][1].body)).toEqual({
+      pairs: [{ from: "a", to: null }],
+    });
+    await keepAlbumPromotion(3);
+    expect(httpMock.mock.calls[2]).toEqual(["/api/albums/promotions/3/keep", { method: "POST" }]);
   });
 });

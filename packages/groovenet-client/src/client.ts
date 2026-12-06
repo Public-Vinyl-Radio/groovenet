@@ -2,6 +2,12 @@ import type {
   AlbumExtractedFacts,
   AlbumMarket,
   AlbumMarketRefreshResponse,
+  AlbumPromotion,
+  AlbumPromotionDetail,
+  AlbumPromotionKeepResponse,
+  AlbumPromotionListQuery,
+  AlbumPromotionPromoteRequest,
+  AlbumPromotionPromoteResponse,
   AlbumFactsBackfillEstimate,
   AlbumFactsBackfillRequest,
   AlbumFactsBackfillRun,
@@ -515,6 +521,46 @@ export class GroovenetClient {
       undefined,
       { friend_id: friendId },
     );
+  }
+
+  /**
+   * Wanted albums bought as another pressing (#1387): pending by default.
+   * `release_id` matches either side.
+   */
+  async listAlbumPromotions(query: AlbumPromotionListQuery = {}): Promise<AlbumPromotion[]> {
+    const res = await this.request<{ promotions: AlbumPromotion[] }>(
+      "GET",
+      "/albums/promotions",
+      undefined,
+      query,
+    );
+    return res.promotions;
+  }
+
+  /** One promotion with both tracklists and, while pending, the mapping a promote would use. */
+  async getAlbumPromotion(id: number): Promise<AlbumPromotionDetail> {
+    return this.request<AlbumPromotionDetail>("GET", `/albums/promotions/${id}`);
+  }
+
+  /**
+   * Move the wanted album's audio, ratings, plays, notes and playlist entries to
+   * the owned pressing. `pairs` fixes the mapping; `dry_run` only previews it.
+   * A repeat returns the first result with `already_promoted`.
+   */
+  async promoteAlbumPromotion(
+    id: number,
+    body: AlbumPromotionPromoteRequest = {},
+  ): Promise<AlbumPromotionPromoteResponse> {
+    return this.request<AlbumPromotionPromoteResponse>(
+      "POST",
+      `/albums/promotions/${id}/promote`,
+      body,
+    );
+  }
+
+  /** Keep both: the wanted album stays wanted and the pair is never offered again. */
+  async keepAlbumPromotion(id: number): Promise<AlbumPromotionKeepResponse> {
+    return this.request<AlbumPromotionKeepResponse>("POST", `/albums/promotions/${id}/keep`);
   }
 
   /**

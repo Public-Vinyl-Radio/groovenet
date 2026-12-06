@@ -372,6 +372,21 @@ export type {
   AlbumMarketSummary,
 } from "@groovenet/contracts";
 export type {
+  AlbumPromotion,
+  AlbumPromotionAlbum,
+  AlbumPromotionDetail,
+  AlbumPromotionKeepResponse,
+  AlbumPromotionListQuery,
+  AlbumPromotionMapping,
+  AlbumPromotionPair,
+  AlbumPromotionPairOverride,
+  AlbumPromotionPromoteRequest,
+  AlbumPromotionPromoteResponse,
+  AlbumPromotionResult,
+  AlbumPromotionStatus,
+  AlbumPromotionTrack,
+} from "@groovenet/contracts";
+export type {
   TrackLyrics,
   TrackLyricsDeleteResponse,
   TrackLyricsSource,

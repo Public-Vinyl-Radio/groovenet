@@ -22,6 +22,11 @@ import type {
   AlbumYourCopy,
   AlbumMarket,
   AlbumMarketRefreshResponse,
+  AlbumPromotion,
+  AlbumPromotionDetail,
+  AlbumPromotionKeepResponse,
+  AlbumPromotionPairOverride,
+  AlbumPromotionPromoteResponse,
   ExtractedFactUpdate,
 } from "@groovenet/contracts";
 
@@ -236,6 +241,43 @@ export async function refreshAlbumMarket(
     `/api/albums/${encodeURIComponent(releaseId)}/market?friend_id=${friendId}`,
     { method: "POST" },
   );
+}
+
+/** Pending promotions (#1387) for a library; with `releaseId`, only those naming that album. */
+export async function listAlbumPromotions(
+  friendId: number,
+  releaseId?: string,
+): Promise<AlbumPromotion[]> {
+  const params = new URLSearchParams({ friend_id: String(friendId) });
+  if (releaseId) params.set("release_id", releaseId);
+  const res = await http<{ promotions: AlbumPromotion[] }>(`/api/albums/promotions?${params}`, {
+    method: "GET",
+  });
+  return res.promotions;
+}
+
+/** One promotion with both tracklists and the mapping a promote would use. */
+export async function getAlbumPromotion(id: number): Promise<AlbumPromotionDetail> {
+  return await http<AlbumPromotionDetail>(`/api/albums/promotions/${id}`, { method: "GET" });
+}
+
+/** Promote with the owner's pair fixes. */
+export async function promoteAlbumPromotion(
+  id: number,
+  pairs: AlbumPromotionPairOverride[],
+): Promise<AlbumPromotionPromoteResponse> {
+  return await http<AlbumPromotionPromoteResponse>(`/api/albums/promotions/${id}/promote`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pairs }),
+  });
+}
+
+/** Keep both albums; the pair is not offered again. */
+export async function keepAlbumPromotion(id: number): Promise<AlbumPromotionKeepResponse> {
+  return await http<AlbumPromotionKeepResponse>(`/api/albums/promotions/${id}/keep`, {
+    method: "POST",
+  });
 }
 
 export async function getAlbumPlayableStructure(

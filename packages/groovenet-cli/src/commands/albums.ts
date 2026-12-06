@@ -10,6 +10,7 @@ import { runAlbumAbout, runAlbumAboutBackfill } from "./albumsAbout.js";
 import { marketCell, runAlbumMarket } from "./albumsMarket.js";
 import { addAlbumContextCommands } from "./albumsContext.js";
 import { addAlbumFactsCommands } from "./albumsFacts.js";
+import { addAlbumPromotionCommands } from "./albumsPromotions.js";
 
 function makeClient(): GroovenetClient {
   const cfg = loadConfig();
@@ -304,6 +305,7 @@ export function addAlbumsCommands(program: Command): void {
 
   addAlbumContextCommands(albums);
   addAlbumFactsCommands(albums);
+  addAlbumPromotionCommands(albums);
 
   albums
     .command("update <release-id>")

@@ -18,6 +18,11 @@ export const queryKeys = {
   /** "Where to buy" (#1396): changes on a refresh, which the panel polls for. */
   albumMarket: (releaseId: string, friendId: number) =>
     ["album", releaseId, friendId, "market"] as const,
+  /** Wanted albums bought as another pressing (#1387), for a library or one album. */
+  albumPromotionsRoot: () => ["album-promotions"] as const,
+  albumPromotions: (friendId: number, releaseId?: string) =>
+    ["album-promotions", friendId, releaseId ?? null] as const,
+  albumPromotion: (id: number) => ["album-promotions", "detail", id] as const,
   /** Album context from open sources (#1371): changes only on a backfill or a hide. */
   albumContext: (releaseId: string, friendId: number) =>
     ["album", releaseId, friendId, "context"] as const,

@@ -8,8 +8,8 @@
  * - `wanted`, and neither on the wantlist nor in the collection → `passed`.
  * - `passed` (or owned but sold) and on the wantlist again → `wanted`.
  *
- * Matching is by exact `release_id`; another pressing is #1387. Nothing here
- * deletes a row.
+ * Matching is by exact `release_id`; another pressing is a promotion the owner
+ * confirms (#1387, `albumPromotionRepository`). Nothing here deletes a row.
  */
 import type { PoolClient } from "pg";
 import { dbQuery } from "@/lib/serverDb";
@@ -71,6 +71,12 @@ export class AlbumOwnershipRepository {
          passed_at = NULL
        FROM input i, albums old
        WHERE a.friend_id = $1 AND a.release_id = i.release_id AND old.id = a.id
+         -- Passed because another pressing was bought and promoted (#1387):
+         -- still on the Discogs wantlist is not a reason to want it again.
+         AND NOT (a.ownership = 'passed' AND EXISTS (
+           SELECT 1 FROM album_promotions p
+            WHERE p.friend_id = a.friend_id AND p.wanted_release_id = a.release_id
+              AND p.status = 'promoted'))
          AND (
            a.ownership <> 'wanted'
            OR a.passed_at IS NOT NULL

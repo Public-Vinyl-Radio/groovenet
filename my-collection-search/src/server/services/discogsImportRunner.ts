@@ -507,6 +507,19 @@ export async function runDiscogsImport(
       }
     }
 
+    // Step 7: Another pressing of a wanted album in the collection (#1387) is
+    // recorded as a pending promotion for the owner to confirm; nothing moves.
+    try {
+      const { albumPromotionService } = await import("@/server/services/albumPromotionService");
+      const found = await albumPromotionService.detectAfterImport(username);
+      if (found > 0) {
+        send(`Found ${found} wanted albums bought as another pressing; review them on Albums\n\n`);
+      }
+    } catch (promotionError) {
+      send(`⚠️  Promotion check error: ${message(promotionError)}\n\n`);
+      console.error("[Discogs Sync] Promotion check error:", promotionError);
+    }
+
     analytics.track("discogs_sync_completed", {
       new_releases: newReleases.length,
       removed_releases: removedIds.length,
