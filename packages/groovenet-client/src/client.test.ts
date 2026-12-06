@@ -1681,6 +1681,67 @@ describe("GroovenetClient album market endpoints (#1396)", () => {
   });
 });
 
+describe("GroovenetClient album promotions (#1387)", () => {
+  it("lists promotions, pending unless asked", async () => {
+    const client = clientReturning({ promotions: [{ id: 1 }] });
+    expect(await client.listAlbumPromotions()).toEqual([{ id: 1 }]);
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "GET",
+      url: "/albums/promotions",
+      data: undefined,
+      params: {},
+    });
+    await client.listAlbumPromotions({ friend_id: 2, release_id: "9", status: "kept" });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/albums/promotions",
+      data: undefined,
+      params: { friend_id: 2, release_id: "9", status: "kept" },
+    });
+  });
+
+  it("reads one promotion", async () => {
+    const client = clientReturning({ mapping: null });
+    expect((await client.getAlbumPromotion(3)).mapping).toBeNull();
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "GET",
+      url: "/albums/promotions/3",
+      data: undefined,
+      params: undefined,
+    });
+  });
+
+  it("promotes with fixes, or an empty body by default", async () => {
+    const client = clientReturning({ already_promoted: false });
+    await client.promoteAlbumPromotion(3);
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "POST",
+      url: "/albums/promotions/3/promote",
+      data: {},
+      params: undefined,
+    });
+    const body = { pairs: [{ from: "a", to: null }], dry_run: true };
+    expect((await client.promoteAlbumPromotion(3, body)).already_promoted).toBe(false);
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/albums/promotions/3/promote",
+      data: body,
+      params: undefined,
+    });
+  });
+
+  it("keeps both", async () => {
+    const client = clientReturning({ promotion: { status: "kept" } });
+    expect((await client.keepAlbumPromotion(3)).promotion.status).toBe("kept");
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "POST",
+      url: "/albums/promotions/3/keep",
+      data: undefined,
+      params: undefined,
+    });
+  });
+});
+
 describe("GroovenetClient ISRC endpoints (#1156)", () => {
   it("starts a backfill with an empty request by default", async () => {
     const client = clientReturning({ run_id: "run-1", total: 3 });
