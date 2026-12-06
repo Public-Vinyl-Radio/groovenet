@@ -8,7 +8,7 @@ FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b10886893
 # fails every Apple Music download. Dependabot must NOT bump this: it is ignored
 # in .github/dependabot.yml, and docker-publish.yml smoke-tests `gamdl --help`
 # in the built image. Revisit once gamdl/pywidevine/protobuf support 3.14.
-FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 # `upgrade` pulls in Debian security fixes released after the pinned base image
 # (the image scan fails on a CRITICAL that has a fix), and changing this line
