@@ -50,6 +50,7 @@ import { albumAboutContracts } from "./albumAbout";
 import { enrichmentContracts } from "./enrichment";
 import { albumYourCopyContracts } from "./albumYourCopy";
 import { albumMarketContracts } from "./albumMarket";
+import { albumPromotionContracts } from "./albumPromotions";
 import {
   artistReconcileRequestSchema,
   artistReconcileResponseSchema,
@@ -4102,6 +4103,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
   ...enrichmentContracts,
   ...albumYourCopyContracts,
   ...albumMarketContracts,
+  ...albumPromotionContracts,
   ...artistAboutContracts,
   ...openDataContracts,
   ...albumExtractedFactsContracts,

@@ -51,6 +51,10 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/albums/{releaseId}/market` | albumMarket | contracts |  |
 | POST | `/api/albums/{releaseId}/market` | albumMarket | contracts |  |
 | GET | `/api/albums/{releaseId}/your-copy` | albumYourCopy | contracts |  |
+| GET | `/api/albums/promotions` | albumPromotions | contracts |  |
+| GET | `/api/albums/promotions/{id}` | albumPromotions | contracts |  |
+| POST | `/api/albums/promotions/{id}/keep` | albumPromotions | contracts |  |
+| POST | `/api/albums/promotions/{id}/promote` | albumPromotions | contracts |  |
 | GET | `/api/albums/{releaseId}/artwork` | albums | contracts |  |
 | PUT | `/api/albums/{releaseId}/artwork` | albums | contracts |  |
 | POST | `/api/albums/{releaseId}/artwork/match` | albums | contracts |  |

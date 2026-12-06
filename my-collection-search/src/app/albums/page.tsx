@@ -3,7 +3,7 @@
 import { usePaletteScope } from "@/providers/CommandPaletteProvider";
 
 import React, { Suspense } from "react";
-import { Flex, Spinner } from "@chakra-ui/react";
+import { Box, Flex, Spinner } from "@chakra-ui/react";
 import { LuPlus } from "react-icons/lu";
 import { useSearchParams, useRouter } from "next/navigation";
 import AlbumSearchResults from "@/components/AlbumSearchResults";
@@ -46,6 +46,7 @@ import AlbumSortMenu, { DEFAULT_ALBUM_SORT, albumSortOption } from "@/components
 import { useGenreTaxonomyQuery } from "@/hooks/useGenreTaxonomyQuery";
 import { useUsername } from "@/providers/UsernameProvider";
 import EmptyLibrary from "@/components/onboarding/EmptyLibrary";
+import AlbumPromotionNotice from "@/components/album-promotion/AlbumPromotionNotice";
 import { useLibraryEmpty } from "@/hooks/useLibraryEmpty";
 import { yearRangeFromParams, yearRangeLabel } from "@/lib/trackFilters";
 import {
@@ -316,6 +317,10 @@ function AlbumsPageContent() {
           <EmptyLibrary />
         ) : (
           <>
+            {/* Another pressing of a wanted album was bought (#1387); nothing when none. */}
+            <Box pr="6px" pb="6px" _empty={{ display: "none" }}>
+              <AlbumPromotionNotice friendId={currentUserFriend.id} />
+            </Box>
             <PageHeader.Toolbar>
               <ListSearchRow
                 maxW="640px"

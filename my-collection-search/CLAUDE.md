@@ -926,6 +926,17 @@ Wanted and passed albums live in the same library as owned ones.
 - **Owned only:** use `ownedAlbumSql(alias)` / `ownershipFilterSql` from `src/lib/albumOwnership.ts`
   (indexed by `albums_not_owned_idx`). Album search defaults to owned + wanted; track reads carry
   `album_ownership`. Badges go through `OwnershipTag` (Wanted: MetaTag; Passed: neutral StatusTag).
+- **Another pressing bought (#1387):** each import ends with `albumPromotionService.detectAfterImport`,
+  which records a pending `album_promotions` row for an owned album sharing a Discogs master with a
+  wanted one (never the same release, never without a master). Nothing moves until the owner
+  decides (notice on Albums and the album page, `groovenet albums promotions`). Any recorded pair,
+  whatever its status, is never detected again. Track mapping is pure (`lib/albumPromotion/trackMapping.ts`):
+  owner fixes, position + title, unique title, unique base title, then position only (flagged).
+  Promote is one transaction (`albumPromotionRepository.movePromotion`, the table inventory as SQL):
+  only mapped pairs move; audio pointers move, files never; the wanted album becomes passed, or is
+  removed when nothing is left on it. A promoted, passed album is not flipped back to wanted by
+  `syncOwnership`. A new table keyed by a track or album belongs in `movePromotion` and in
+  `just album-promotions-test`.
 
 ## Background work
 

@@ -60,6 +60,10 @@ vi.mock("@/server/services/trackUpsertService", () => trackUpsert);
 vi.mock("@/server/services/albumUpsertService", () => albumUpsert);
 vi.mock("@/server/services/trackEmbeddingSyncService", () => embeddingSync);
 vi.mock("@/server/services/discogsCollectionRepairService", () => repair);
+const promotions = vi.hoisted(() => ({
+  albumPromotionService: { detectAfterImport: vi.fn(async (): Promise<number> => 0) },
+}));
+vi.mock("@/server/services/albumPromotionService", () => promotions);
 
 import { runDiscogsImport, type DiscogsImportReporter } from "../discogsImportRunner";
 import { setAnalyticsProvider } from "@/lib/analytics/server";
@@ -996,5 +1000,40 @@ describe("runDiscogsImport — wantlist (#1384)", () => {
     const again = runDiscogsImport("dj", { send: () => {}, progress, ensureActive: () => {} });
     await vi.runAllTimersAsync();
     expect(await again).toMatchObject({ wantsFound: 2, wanted: 0, promoted: 0, passed: 0 });
+  });
+});
+
+describe("runDiscogsImport — other pressings of wanted albums (#1387)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    manifest.getManifestReleaseIds.mockReturnValue(["1"]);
+    discogs.getCollectionPage.mockResolvedValue(page([1]));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("checks for promotions at the end of every import and says when it found some", async () => {
+    promotions.albumPromotionService.detectAfterImport.mockResolvedValueOnce(2);
+    const out = await runSync();
+    expect(promotions.albumPromotionService.detectAfterImport).toHaveBeenCalledWith("dj");
+    expect(out).toContain("Found 2 wanted albums bought as another pressing");
+    expect(out).toContain("All operations complete");
+  });
+
+  it("says nothing when there are none", async () => {
+    expect(await runSync()).not.toContain("another pressing");
+  });
+
+  it("reports a failed check and finishes the import", async () => {
+    promotions.albumPromotionService.detectAfterImport.mockRejectedValueOnce(new Error("boom"));
+    const out = await runSync();
+    expect(out).toContain("Promotion check error: boom");
+    expect(out).toContain("All operations complete");
   });
 });
