@@ -66,12 +66,20 @@ function retryAfterMs(headers: Headers | undefined): number | null {
   return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
 }
 
-/** GET a Discogs API URL, retrying a 429 like `getReleaseDetails` documents. */
-async function getWithRetry<T>(url: string, sleep: (ms: number) => Promise<void>): Promise<T> {
+/** Request a Discogs API URL, retrying a 429 like `getReleaseDetails` documents. */
+async function requestWithRetry<T>(
+  url: string,
+  init: RequestInit,
+  sleep: (ms: number) => Promise<void>,
+): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await http<T>(url, {
-        headers: DISCOGS_USER_TOKEN ? { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` } : {},
+        ...init,
+        headers: {
+          ...(DISCOGS_USER_TOKEN ? { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` } : {}),
+          ...(init.headers as Record<string, string> | undefined),
+        },
       });
     } catch (error) {
       const { status, headers } = error as { status?: number; headers?: Headers };
@@ -80,6 +88,10 @@ async function getWithRetry<T>(url: string, sleep: (ms: number) => Promise<void>
     }
   }
 }
+
+/** GET a Discogs API URL, retrying a 429. */
+const getWithRetry = <T>(url: string, sleep: (ms: number) => Promise<void>): Promise<T> =>
+  requestWithRetry<T>(url, {}, sleep);
 
 /**
  * One release's details. A 429 is retried up to
@@ -111,6 +123,60 @@ export async function getWantlistPage(
     `https://api.discogs.com/users/${encodeURIComponent(username)}/wants?page=${page}&per_page=${perPage}`,
     sleep,
   );
+}
+
+/** What `PUT /users/{username}/wants/{release_id}` returns: the want as it now stands. */
+export type DiscogsWantWritten = {
+  id?: number;
+  date_added?: string;
+  rating?: number;
+  notes?: string | null;
+};
+
+/**
+ * Add a release to a user's wantlist (#1416). Only the account whose token the
+ * server holds can be written; Discogs answers 401 for any other. Adding a
+ * release that is already wanted is not an error: Discogs returns the want.
+ * `notes` are sent only when given. A 429 retries like the reads; every other
+ * failure (a 404 for a release that doesn't exist, a 401 without a token)
+ * throws with its `status`.
+ */
+export async function putWant(
+  username: string,
+  releaseId: string,
+  { notes }: { notes?: string } = {},
+  { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {},
+): Promise<DiscogsWantWritten> {
+  const body = notes ? JSON.stringify({ notes }) : undefined;
+  const written = await requestWithRetry<DiscogsWantWritten | null>(
+    `https://api.discogs.com/users/${encodeURIComponent(username)}/wants/${encodeURIComponent(releaseId)}`,
+    { method: "PUT", ...(body ? { body, headers: { "Content-Type": "application/json" } } : {}) },
+    sleep,
+  );
+  return written ?? {};
+}
+
+/**
+ * Remove a release from a user's wantlist (#1416). `removed: false` for a 404:
+ * it was not on the list, which is what the caller wanted. Everything else
+ * that is not a success throws; a 429 retries like the reads.
+ */
+export async function deleteWant(
+  username: string,
+  releaseId: string,
+  { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {},
+): Promise<{ removed: boolean }> {
+  try {
+    await requestWithRetry<unknown>(
+      `https://api.discogs.com/users/${encodeURIComponent(username)}/wants/${encodeURIComponent(releaseId)}`,
+      { method: "DELETE" },
+      sleep,
+    );
+    return { removed: true };
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return { removed: false };
+    throw error;
+  }
 }
 
 /** Whether the server has a Discogs token: master years are only fetched with one. */

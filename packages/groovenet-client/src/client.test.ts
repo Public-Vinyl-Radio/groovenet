@@ -3140,3 +3140,34 @@ describe("album extracted facts (#1334)", () => {
     );
   });
 });
+
+describe("GroovenetClient wantlist writes (#1416)", () => {
+  it("adds a release, with notes only when given", async () => {
+    const client = clientReturning({ release_id: "9", outcome: "added" });
+    expect((await client.addToWantlist("9", { notes: "first press" })).outcome).toBe("added");
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/wantlist",
+      data: { release_id: "9", notes: "first press" },
+      params: undefined,
+    });
+    await client.addToWantlist("9");
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/wantlist",
+      data: { release_id: "9" },
+      params: undefined,
+    });
+  });
+
+  it("removes a release", async () => {
+    const client = clientReturning({ release_id: "9", outcome: "removed" });
+    expect((await client.removeFromWantlist("9")).outcome).toBe("removed");
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "DELETE",
+      url: "/wantlist/9",
+      data: undefined,
+      params: undefined,
+    });
+  });
+});

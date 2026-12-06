@@ -13,6 +13,7 @@
  */
 import type { PoolClient } from "pg";
 import { dbQuery } from "@/lib/serverDb";
+import type { AlbumOwnership } from "@groovenet/contracts";
 
 type Queryable = Pick<PoolClient, "query">;
 
@@ -143,6 +144,58 @@ export class AlbumOwnershipRepository {
       notes: notes.rows.filter((r) => r.notes_changed).length,
       ratings: notes.rows.filter((r) => r.rating_changed).length,
     };
+  }
+
+  /** This library's album for a release: its ownership, or null when there is no row. */
+  async getOwnership(friendId: number, releaseId: string): Promise<AlbumOwnership | null> {
+    const { rows } = await dbQuery<{ ownership: AlbumOwnership }>(
+      `SELECT ownership FROM albums WHERE friend_id = $1 AND release_id = $2`,
+      [friendId, releaseId],
+    );
+    return rows[0]?.ownership ?? null;
+  }
+
+  /**
+   * An album the owner just added to the Discogs wantlist from Groovenet
+   * (#1416): `wanted` with the columns the sync would give it, so the next
+   * import changes no row. A passed album comes back; an owned one is never
+   * touched. `notes` are what Discogs now holds: they fill a blank album note,
+   * and are recorded as Discogs' value either way, so an owner's own edit
+   * still wins. Returns whether a row changed.
+   */
+  async markWanted(
+    friendId: number,
+    releaseId: string,
+    { wantedAt, notes }: { wantedAt: string | null; notes: string },
+  ): Promise<boolean> {
+    const { rowCount } = await dbQuery(
+      `UPDATE albums SET
+         ownership = 'wanted',
+         library_identifier = NULL,
+         wanted_at = COALESCE($3::timestamptz, now()),
+         passed_at = NULL,
+         album_notes = CASE WHEN COALESCE(album_notes, '') = '' THEN $4 ELSE album_notes END,
+         album_rating = COALESCE(album_rating, 0),
+         discogs_want_notes = $4,
+         discogs_want_rating = 0
+       WHERE friend_id = $1 AND release_id = $2 AND ownership <> 'owned'`,
+      [friendId, releaseId, wantedAt, notes],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  /**
+   * An album the owner just took off the Discogs wantlist from Groovenet
+   * (#1416): `passed`, the state the sync gives a want that left the list.
+   * Notes, ratings and audio stay. Returns whether a wanted album changed.
+   */
+  async markPassed(friendId: number, releaseId: string): Promise<boolean> {
+    const { rowCount } = await dbQuery(
+      `UPDATE albums SET ownership = 'passed', passed_at = now()
+       WHERE friend_id = $1 AND release_id = $2 AND ownership = 'wanted'`,
+      [friendId, releaseId],
+    );
+    return (rowCount ?? 0) > 0;
   }
 
   /**

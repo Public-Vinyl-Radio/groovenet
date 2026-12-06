@@ -27,6 +27,7 @@ tracks              search | show | update | missing-apple-music | deleted
 albums              list | show | about | about-backfill | context | context-backfill
                     facts | extract-facts
                     promotions (list | show | promote [--pair F=T] [--dry-run] | keep)
+                    want <id|url> [--notes] | unwant <id>   (Discogs wantlist writes, #1416)
                     update | download | delete
 playlists           list | show | check | create [--private] | visibility | set-tracks
                     generate | log-spins

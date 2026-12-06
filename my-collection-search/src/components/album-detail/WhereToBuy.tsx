@@ -2,7 +2,7 @@
 
 import React from "react";
 import NextLink from "next/link";
-import { Box, Button, Link, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Checkbox, Link, Stack, Text } from "@chakra-ui/react";
 import type {
   AlbumBandcamp,
   AlbumBandcampPackage,
@@ -19,6 +19,9 @@ import {
   useRefreshAlbumBandcamp,
   useRefreshAlbumMarket,
 } from "@/hooks/useAlbumMarket";
+import { useWantOtherPressing } from "@/hooks/useWantlist";
+import { useLibrariesQuery } from "@/hooks/useLibraries";
+import { addToast, wantlistActionFor } from "@/components/album-detail/WantlistActions";
 import { useHousehold } from "@/providers/HouseholdProvider";
 import { useDisplayTimeZone } from "@/providers/DisplayTimeZoneProvider";
 import { formatMarketPrice } from "@/lib/albumMarket";
@@ -127,21 +130,51 @@ function ThisPressing({ data, p }: { data: AlbumMarket; p: AlbumMarketPressing }
   );
 }
 
-function CheapestOther({ data }: { data: AlbumMarket }) {
+/** What "Want this pressing" does (#1416); present only where the owner can write the wantlist. */
+export type WantPressing = {
+  onWant: (pressing: AlbumMarketPressing, removeCurrent: boolean) => void;
+  busy?: boolean;
+};
+
+function CheapestOther({ data, want }: { data: AlbumMarket; want?: WantPressing }) {
+  const [removeCurrent, setRemoveCurrent] = React.useState(false);
   const p = data.cheapest_other;
   if (!p) return null;
   return (
     <Box {...rowGrid} data-testid="market-cheapest-other">
       <Text color="fg.muted">Cheapest other pressing</Text>
-      <Text>
-        {pressingName(p)} · {priceLine(p)}{" "}
-        {data.repress_available && (
-          <MetaTag size="sm" whiteSpace="nowrap">
-            Repress available
-          </MetaTag>
-        )}{" "}
-        <ExternalLink href={p.sell_url}>On Discogs</ExternalLink>
-      </Text>
+      <Box>
+        <Text>
+          {pressingName(p)} · {priceLine(p)}{" "}
+          {data.repress_available && (
+            <MetaTag size="sm" whiteSpace="nowrap">
+              Repress available
+            </MetaTag>
+          )}{" "}
+          <ExternalLink href={p.sell_url}>On Discogs</ExternalLink>
+        </Text>
+        {want && (
+          <Box display="flex" alignItems="center" flexWrap="wrap" gap={3} mt={2}>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={want.busy}
+              onClick={() => want.onWant(p, removeCurrent)}
+            >
+              Want this pressing
+            </Button>
+            <Checkbox.Root
+              size="sm"
+              checked={removeCurrent}
+              onCheckedChange={(e) => setRemoveCurrent(e.checked === true)}
+            >
+              <Checkbox.HiddenInput />
+              <Checkbox.Control />
+              <Checkbox.Label>Also remove the current want</Checkbox.Label>
+            </Checkbox.Root>
+          </Box>
+        )}
+      </Box>
     </Box>
   );
 }
@@ -313,6 +346,7 @@ export function WhereToBuyView({
   onRefreshBandcamp = () => {},
   onDecideBandcamp = () => {},
   bandcampBusy,
+  wantPressing,
 }: {
   data: AlbumMarket | null | undefined;
   timeZone: string;
@@ -322,6 +356,8 @@ export function WhereToBuyView({
   onRefreshBandcamp?: () => void;
   onDecideBandcamp?: (decision: "confirm" | "reject") => void;
   bandcampBusy?: boolean;
+  /** "Want this pressing" on the other pressing's row; omitted when the viewer can't write the wantlist. */
+  wantPressing?: WantPressing;
 }) {
   if (!data || !data.wanted) return null;
   // The panel is for whichever providers the library switched on.
@@ -393,14 +429,14 @@ export function WhereToBuyView({
             {data.this_pressing ? (
               <Stack gap={{ base: 2, md: 1 }}>
                 {lead ? (
-                  <CheapestOther data={data} />
+                  <CheapestOther data={data} want={wantPressing} />
                 ) : (
                   <ThisPressing data={data} p={data.this_pressing} />
                 )}
                 {lead ? (
                   <ThisPressing data={data} p={data.this_pressing} />
                 ) : (
-                  <CheapestOther data={data} />
+                  <CheapestOther data={data} want={wantPressing} />
                 )}
                 {data.master_sell_url && (
                   <Box {...rowGrid}>
@@ -455,6 +491,15 @@ export default function WhereToBuy({
   const refreshBandcamp = useRefreshAlbumBandcamp(releaseId, friendId);
   const decide = useDecideAlbumBandcamp(releaseId, friendId);
   const { data: household } = useHousehold();
+  const { data: libraries } = useLibrariesQuery();
+  const wantOther = useWantOtherPressing();
+  const library = libraries?.results.find((l) => l.id === friendId);
+  const canWrite =
+    wantlistActionFor({
+      isOwnerProfile: Boolean(household?.current?.is_owner),
+      isAccountLibrary: library ? library.is_account : null,
+      ownership: "wanted",
+    }) === "remove";
   const timeZone = useDisplayTimeZone();
   const fail = (title: string) => ({
     onError: (error: unknown) =>
@@ -470,6 +515,26 @@ export default function WhereToBuy({
       timeZone={timeZone}
       isOwner={Boolean(household?.current?.is_owner)}
       bandcampBusy={refreshBandcamp.isPending || decide.isPending}
+      wantPressing={
+        canWrite
+          ? {
+              busy: wantOther.isPending,
+              onWant: (pressing, removeCurrent) =>
+                wantOther.mutate(
+                  { releaseId: pressing.release_id, currentReleaseId: releaseId, removeCurrent },
+                  {
+                    onSuccess: (result) => toaster.create(addToast(result)),
+                    onError: (error) =>
+                      toaster.create({
+                        type: "error",
+                        title: "Couldn't update your wantlist",
+                        description: error instanceof Error ? error.message : "Unknown error",
+                      }),
+                  },
+                ),
+            }
+          : undefined
+      }
       onRefreshBandcamp={() => refreshBandcamp.mutate(undefined, fail("Couldn't look on Bandcamp"))}
       onDecideBandcamp={(decision) =>
         decide.mutate(decision, fail("Couldn't save the Bandcamp decision"))

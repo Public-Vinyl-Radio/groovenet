@@ -391,6 +391,11 @@ export type {
   AlbumPromotionTrack,
 } from "@groovenet/contracts";
 export type {
+  WantlistAddRequest,
+  WantlistAddResponse,
+  WantlistRemoveResponse,
+} from "@groovenet/contracts";
+export type {
   TrackLyrics,
   TrackLyricsDeleteResponse,
   TrackLyricsSource,

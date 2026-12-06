@@ -4,11 +4,13 @@ const http = vi.hoisted(() => vi.fn());
 vi.mock("@/services/http", () => ({ http: (...a: unknown[]) => http(...a) }));
 
 import {
+  deleteWant,
   getMasterYear,
   getReleaseDetails,
   getWantlistPage,
   hasDiscogsToken,
   lookupDiscogsUser,
+  putWant,
 } from "../discogsApiClient";
 
 describe("lookupDiscogsUser()", () => {
@@ -235,5 +237,71 @@ describe("getWantlistPage() (#1384)", () => {
       throw Object.assign(new Error("HTTP 403"), { status: 403 });
     });
     await expect(getWantlistPage("dj")).rejects.toThrow("HTTP 403");
+  });
+});
+
+describe("putWant() and deleteWant() (#1416)", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("PUTs the want with no body when there are no notes", async () => {
+    http.mockResolvedValue({ id: 7, date_added: "2026-12-06T10:00:00-08:00" });
+    await expect(putWant("dj friend", "249504")).resolves.toEqual({
+      id: 7,
+      date_added: "2026-12-06T10:00:00-08:00",
+    });
+    const [url, init] = http.mock.calls[0];
+    expect(url).toBe("https://api.discogs.com/users/dj%20friend/wants/249504");
+    expect(init.method).toBe("PUT");
+    expect(init.body).toBeUndefined();
+  });
+
+  it("sends notes as JSON", async () => {
+    http.mockResolvedValue({});
+    await putWant("dj", "1", { notes: "first press" });
+    const [, init] = http.mock.calls[0];
+    expect(init.body).toBe(JSON.stringify({ notes: "first press" }));
+    expect(init.headers["Content-Type"]).toBe("application/json");
+  });
+
+  it("returns an empty want when Discogs sends no body", async () => {
+    http.mockResolvedValue(null);
+    await expect(putWant("dj", "1")).resolves.toEqual({});
+  });
+
+  it("retries a 429 on a PUT after Retry-After, then throws any other failure", async () => {
+    const sleep = vi.fn(async () => {});
+    http
+      .mockImplementationOnce(async () => {
+        throw Object.assign(new Error("HTTP 429"), {
+          status: 429,
+          headers: new Headers({ "retry-after": "2" }),
+        });
+      })
+      .mockResolvedValueOnce({});
+    await putWant("dj", "1", {}, { sleep });
+    expect(sleep).toHaveBeenCalledWith(2_000);
+    http.mockImplementation(async () => {
+      throw Object.assign(new Error("HTTP 404"), { status: 404 });
+    });
+    await expect(putWant("dj", "1")).rejects.toThrow("HTTP 404");
+  });
+
+  it("DELETEs the want", async () => {
+    http.mockResolvedValue(null);
+    await expect(deleteWant("dj", "249504")).resolves.toEqual({ removed: true });
+    const [url, init] = http.mock.calls[0];
+    expect(url).toBe("https://api.discogs.com/users/dj/wants/249504");
+    expect(init.method).toBe("DELETE");
+  });
+
+  it("treats a 404 on DELETE as already gone and rethrows anything else", async () => {
+    http.mockImplementationOnce(async () => {
+      throw Object.assign(new Error("HTTP 404"), { status: 404 });
+    });
+    await expect(deleteWant("dj", "1")).resolves.toEqual({ removed: false });
+    http.mockImplementationOnce(async () => {
+      throw Object.assign(new Error("HTTP 401"), { status: 401 });
+    });
+    await expect(deleteWant("dj", "1")).rejects.toThrow("HTTP 401");
   });
 });

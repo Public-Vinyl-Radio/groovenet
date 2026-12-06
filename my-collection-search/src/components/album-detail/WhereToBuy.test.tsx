@@ -13,6 +13,15 @@ const mocks = vi.hoisted(() => ({
   refreshBandcamp: vi.fn(),
   decide: vi.fn(),
   owner: false,
+  wantOther: vi.fn(),
+  wantPending: false,
+  libraries: [] as Array<{ id: number; is_account: boolean }>,
+}));
+vi.mock("@/hooks/useWantlist", () => ({
+  useWantOtherPressing: () => ({ mutate: mocks.wantOther, isPending: mocks.wantPending }),
+}));
+vi.mock("@/hooks/useLibraries", () => ({
+  useLibrariesQuery: () => ({ data: { results: mocks.libraries } }),
 }));
 vi.mock("@/hooks/useAlbumMarket", () => ({
   useAlbumMarketQuery: (...args: unknown[]) => mocks.query(...args),
@@ -104,6 +113,8 @@ const view = (data: AlbumMarket | null | undefined, extra: { disabled?: boolean 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.pending = false;
+  mocks.wantPending = false;
+  mocks.libraries = [];
 });
 
 describe("checkedLabel()", () => {
@@ -471,6 +482,83 @@ describe("WhereToBuy with Bandcamp (#1397)", () => {
         title: "Couldn't save the Bandcamp decision",
         description: "Unknown error",
       }),
+    );
+    mocks.owner = false;
+  });
+});
+
+describe("Want this pressing (#1416)", () => {
+  const viewWant = (want?: { onWant: () => void; busy?: boolean }, over = {}) =>
+    renderWithProviders(
+      <WhereToBuyView
+        data={market(over)}
+        timeZone="UTC"
+        onRefresh={mocks.mutate}
+        wantPressing={want}
+      />,
+    );
+
+  it("offers nothing without the right to write the wantlist", () => {
+    viewWant(undefined);
+    expect(screen.queryByRole("button", { name: "Want this pressing" })).toBeNull();
+  });
+
+  it("wants the other pressing, with the current want kept unless asked", async () => {
+    const onWant = vi.fn();
+    const { user } = viewWant({ onWant });
+    await user.click(screen.getByRole("button", { name: "Want this pressing" }));
+    expect(onWant).toHaveBeenLastCalledWith(expect.objectContaining({ release_id: "201" }), false);
+    const box = screen.getByRole("checkbox", { name: "Also remove the current want" });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    await user.click(box);
+    await user.click(screen.getByRole("button", { name: "Want this pressing" }));
+    expect(onWant).toHaveBeenLastCalledWith(expect.objectContaining({ release_id: "201" }), true);
+  });
+
+  it("disables the button while a write runs, and shows it on the other-first layout too", () => {
+    viewWant({ onWant: vi.fn(), busy: true }, { cheapest_other_first: true });
+    expect(
+      (screen.getByRole("button", { name: "Want this pressing" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("shows the button in the container for the owner's account library only", () => {
+    mocks.query.mockReturnValue({ data: market() });
+    mocks.owner = true;
+    mocks.libraries = [{ id: 1, is_account: true }];
+    renderWithProviders(<WhereToBuy releaseId="100" friendId={1} wanted />);
+    expect(screen.getByRole("button", { name: "Want this pressing" })).toBeTruthy();
+    cleanup();
+    mocks.libraries = [{ id: 1, is_account: false }];
+    renderWithProviders(<WhereToBuy releaseId="100" friendId={1} wanted />);
+    expect(screen.queryByRole("button", { name: "Want this pressing" })).toBeNull();
+    cleanup();
+    mocks.libraries = [{ id: 1, is_account: true }];
+    mocks.owner = false;
+    renderWithProviders(<WhereToBuy releaseId="100" friendId={1} wanted />);
+    expect(screen.queryByRole("button", { name: "Want this pressing" })).toBeNull();
+  });
+
+  it("adds the pressing, optionally removing the current want, and toasts each result", async () => {
+    mocks.query.mockReturnValue({ data: market() });
+    mocks.owner = true;
+    mocks.libraries = [{ id: 1, is_account: true }];
+    const { user } = renderWithProviders(<WhereToBuy releaseId="100" friendId={1} wanted />);
+    await user.click(screen.getByRole("checkbox", { name: "Also remove the current want" }));
+    await user.click(screen.getByRole("button", { name: "Want this pressing" }));
+    const [vars, handlers] = mocks.wantOther.mock.calls[0];
+    expect(vars).toEqual({ releaseId: "201", currentReleaseId: "100", removeCurrent: true });
+    handlers.onSuccess({ release_id: "201", outcome: "added", ownership: "wanted", error: null });
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "success", title: "Added to your wantlist" }),
+    );
+    handlers.onError(new Error("Discogs: down"));
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "error", description: "Discogs: down" }),
+    );
+    handlers.onError("x");
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ description: "Unknown error" }),
     );
     mocks.owner = false;
   });

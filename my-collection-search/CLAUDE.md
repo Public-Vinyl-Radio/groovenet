@@ -968,6 +968,31 @@ Bandcamp has no public catalogue API, so this reads its search box JSON and the
   `groovenet albums market <id>` shows it; `--refresh` covers both providers.
 - `just album-bandcamp-test` runs the tables against real Postgres.
 
+## Wantlist writes (#1416)
+
+`POST /api/wantlist` and `DELETE /api/wantlist/{releaseId}` add to and remove from the Discogs
+wantlist. They change the owner's **real** Discogs account, so they need the owner profile and
+only ever target the server account (`DISCOGS_USERNAME` with `DISCOGS_USER_TOKEN`): there is no
+`friend_id`, and a friend's album page only offers "Add to my wantlist", which creates the owner's
+own row. **Never call `putWant`/`deleteWant` against a real account from tests, scripts or an agent**;
+tests mock `http` or inject the service's `deps`.
+
+- **Order:** Discogs first (`discogsApiClient.putWant`/`deleteWant`, 429s retried like the reads;
+  a DELETE 404 is already gone), then Groovenet catches up at once through
+  `wantlistWriteService.addToWantlist`/`removeFromWantlist` (plain functions; Weekly Dig calls the
+  first). Nothing local changes if Discogs refuses.
+- **One ingest:** a new release is fetched, saved, and ingested by `ingestReleaseBatch`
+  (`discogsReleaseIngest.ts`), the same function the import runner calls per batch, then added to
+  the wantlist manifest. A good PUT with a failed ingest answers `outcome: "not_imported"` with
+  the reason, never success; the next import picks it up.
+- **Same state as the sync:** `albumOwnershipRepository.markWanted`/`markPassed` write the columns
+  `syncOwnership` writes (`wanted_at`, `passed_at`, `discogs_want_*`, a NULL rating to 0), so the
+  next import changes no row. A passed album returns to wanted; an owned one is rejected before
+  Discogs is called; a repeat is a no-op. `just wantlist-write-test` proves it with a sync after each write.
+- **UI:** `WantlistActions` (album page: friend's album, wanted album with a confirm) and the
+  "Want this pressing" row in `WhereToBuy` (unchecked "Also remove the current want"); both gated
+  by `wantlistActionFor` (owner profile + the library's `is_account`).
+
 ## Background work
 
 `src/instrumentation.ts` is where anything periodic starts, once per server
