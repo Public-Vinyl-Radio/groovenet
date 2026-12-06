@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.4.4](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.3...v0.4.4) (2026-12-06)
+
+
+### Features
+
+* **albums:** "Your copy" timeline on the album page ([#1364](https://github.com/Public-Vinyl-Radio/groovenet/issues/1364)) ([203966b](https://github.com/Public-Vinyl-Radio/groovenet/commit/203966b77c895a9a6a29b758e4e278dd4d9ec2ff))
+* **albums:** apply ownership to shelf workflows and suggestions ([#1389](https://github.com/Public-Vinyl-Radio/groovenet/issues/1389)) ([f398a47](https://github.com/Public-Vinyl-Radio/groovenet/commit/f398a47e0815d1e829ca4b4416acc1838a78622e))
+* **albums:** Discogs marketplace prices and represses for wanted albums ([#1398](https://github.com/Public-Vinyl-Radio/groovenet/issues/1398)) ([6bcfd7a](https://github.com/Public-Vinyl-Radio/groovenet/commit/6bcfd7aaa198f0b949a1f7eb8367f6dc6c5d403f))
+* **albums:** local-model fact extraction with cited sources, opt-in ([#1379](https://github.com/Public-Vinyl-Radio/groovenet/issues/1379)) ([ceaa0f8](https://github.com/Public-Vinyl-Radio/groovenet/commit/ceaa0f8802ea670f602fb850d4b8d55ba7391e48))
+* **albums:** ownership status and Discogs wantlist import ([#1388](https://github.com/Public-Vinyl-Radio/groovenet/issues/1388)) ([7e0778f](https://github.com/Public-Vinyl-Radio/groovenet/commit/7e0778f35f812321ecb7b8c8937a68117b0e8285))
+* **albums:** show and sort by the original year from Discogs masters ([#1354](https://github.com/Public-Vinyl-Radio/groovenet/issues/1354)) ([a998d0b](https://github.com/Public-Vinyl-Radio/groovenet/commit/a998d0bca42dbeb40dcb4e30e8e70bb935e90bb7))
+* **artists:** artist image and bio from Discogs, with manual edits ([#1355](https://github.com/Public-Vinyl-Radio/groovenet/issues/1355)) ([074fddf](https://github.com/Public-Vinyl-Radio/groovenet/commit/074fddf253d9e19ff9ca9403211895fcbf073e76))
+* **chores:** swap a record out of a stack and log past care with an estimated date ([#1378](https://github.com/Public-Vinyl-Radio/groovenet/issues/1378)) ([6a74bbd](https://github.com/Public-Vinyl-Radio/groovenet/commit/6a74bbd963bec5e01a312e46c781a3ff7ffb1ac7))
+* **cli:** shelf codes in records stack and queue output ([#1373](https://github.com/Public-Vinyl-Radio/groovenet/issues/1373)) ([31510aa](https://github.com/Public-Vinyl-Radio/groovenet/commit/31510aa8e7607130d5f62a969df7b5abc5749de7))
+* **downloads:** show wrapper sign-out and AAC fallback ([#1394](https://github.com/Public-Vinyl-Radio/groovenet/issues/1394)) ([6fe648e](https://github.com/Public-Vinyl-Radio/groovenet/commit/6fe648ed926ef64510f0201a6c8e27c0f076286f))
+* **enrich:** enrich a whole album in one pass, with one AI call per album ([#1391](https://github.com/Public-Vinyl-Radio/groovenet/issues/1391)) ([48eecff](https://github.com/Public-Vinyl-Radio/groovenet/commit/48eecff135b39cbce15e7c2c4af9b34396abab7b))
+* **enrich:** show full YouTube candidate details in album mode ([#1395](https://github.com/Public-Vinyl-Radio/groovenet/issues/1395)) ([b617ebd](https://github.com/Public-Vinyl-Radio/groovenet/commit/b617ebd799acc47c40074a394be6810829725118))
+* **install:** verify Discogs credentials against Discogs when entered ([#1339](https://github.com/Public-Vinyl-Radio/groovenet/issues/1339)) ([89353e9](https://github.com/Public-Vinyl-Radio/groovenet/commit/89353e9ffe2bc3fbebfdd80123bac7291dad39c6))
+* **library:** album context from Wikipedia and Wikidata, opt-in ([#1377](https://github.com/Public-Vinyl-Radio/groovenet/issues/1377)) ([0ef4793](https://github.com/Public-Vinyl-Radio/groovenet/commit/0ef47936dfbfe27b645db682d2fef2a8c0239007))
+* **library:** artist context from Wikipedia, Wikidata and Commons, opt-in ([#1372](https://github.com/Public-Vinyl-Radio/groovenet/issues/1372)) ([a2abcd1](https://github.com/Public-Vinyl-Radio/groovenet/commit/a2abcd1cf0fc548ccb92913b4e573babb319da2e))
+* **recommendations:** era_year for the original year on reissues only ([#1367](https://github.com/Public-Vinyl-Radio/groovenet/issues/1367)) ([3391283](https://github.com/Public-Vinyl-Radio/groovenet/commit/3391283b54e9cb4b28169f69a088bcc135ca82b8))
+* **recommendations:** opt-in era_year for an original-year era signal ([#1363](https://github.com/Public-Vinyl-Radio/groovenet/issues/1363)) ([305877d](https://github.com/Public-Vinyl-Radio/groovenet/commit/305877db7f9066c00c73a1b8cef0cb19f9a819e3))
+
+
+### Bug Fixes
+
+* **deps:** bump cross-spawn to 7.1.2 for CVE-2026-137199 ([#1374](https://github.com/Public-Vinyl-Radio/groovenet/issues/1374)) ([0088247](https://github.com/Public-Vinyl-Radio/groovenet/commit/00882476fe584d8861ef26ddccba99e29a45c345))
+
+
+### Performance Improvements
+
+* **genres:** batch proposal decisions instead of per-row queries ([#1375](https://github.com/Public-Vinyl-Radio/groovenet/issues/1375)) ([693bfad](https://github.com/Public-Vinyl-Radio/groovenet/commit/693bfad57cc02749cec004d9eac8b4b4e5caa693))
+
 ## [0.4.3](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.2...v0.4.3) (2026-11-28)
 
 
