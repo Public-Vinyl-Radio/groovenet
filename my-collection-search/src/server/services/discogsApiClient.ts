@@ -102,6 +102,8 @@ export async function getReleaseDetails(
   releaseId: string,
   { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<DiscogsReleaseDetails> {
+  // A release id is digits; never let anything else shape the request path.
+  if (!/^\d+$/.test(releaseId)) throw new Error(`Invalid Discogs release id: ${releaseId}`);
   return getWithRetry<DiscogsReleaseDetails>(
     `https://api.discogs.com/releases/${releaseId}`,
     sleep,

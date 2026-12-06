@@ -48,6 +48,10 @@ describe("lookupDiscogsUser()", () => {
 });
 
 describe("getReleaseDetails()", () => {
+  it("refuses anything but digits before building the request path", async () => {
+    await expect(getReleaseDetails("1/../users")).rejects.toThrow("Invalid Discogs release id");
+  });
+
   beforeEach(() => vi.resetAllMocks());
 
   const rateLimited = (retryAfter?: string) =>
