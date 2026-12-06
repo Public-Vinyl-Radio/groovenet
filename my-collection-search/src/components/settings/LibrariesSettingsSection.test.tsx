@@ -106,6 +106,7 @@ const LIBRARIES: LibrariesListResponse = {
       last_synced_at: "2026-10-01T12:00:00.000Z",
       import_wantlist: false,
       track_market: false,
+      bandcamp_lookup: false,
     },
     {
       id: 2,
@@ -115,6 +116,7 @@ const LIBRARIES: LibrariesListResponse = {
       last_synced_at: null,
       import_wantlist: false,
       track_market: false,
+      bandcamp_lookup: false,
     },
   ],
 };
@@ -611,5 +613,42 @@ describe("LibrariesSettingsSection: Suggestions", () => {
     const block = screen.getByTestId("suggestions-block");
     expect(block.textContent).toContain("come from for the default library.");
     expect(within(block).queryByRole("radio", { hidden: true })).toBeNull();
+  });
+});
+
+describe("LibrariesSettingsSection: Bandcamp lookup (#1397)", () => {
+  const bandcampSwitch = (name: string) =>
+    within(row(name)).getByRole("checkbox", {
+      name: "Look up Bandcamp (unofficial)",
+      hidden: true,
+    }) as HTMLInputElement;
+
+  it("is its own switch, off by default, and saves the library's choice", async () => {
+    const { user } = renderWithProviders(<Section />);
+    expect(bandcampSwitch("owner").checked).toBe(false);
+    await user.click(bandcampSwitch("collector-2"));
+    expect(mocks.settingsMutate).toHaveBeenCalledWith(
+      { friendId: 2, bandcampLookup: true },
+      expect.objectContaining({ onError: expect.any(Function) }),
+    );
+    const { onError } = mocks.settingsMutate.mock.calls[0][1] as { onError: (e: Error) => void };
+    onError(new Error("nope"));
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Couldn't save the Bandcamp setting", description: "nope" }),
+    );
+    expect(
+      screen.getAllByText(/Look up Bandcamp \(unofficial\): once a week/).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("can't be switched on before the account's first sync", () => {
+    mocks.libraries = {
+      data: { account_username: "owner", discogs_token_set: true, results: [] },
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    renderWithProviders(<Section />);
+    expect(bandcampSwitch("owner").disabled).toBe(true);
   });
 });

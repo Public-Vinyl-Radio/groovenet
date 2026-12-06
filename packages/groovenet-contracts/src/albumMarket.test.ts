@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ALBUM_MARKET_SORTS,
+  albumBandcampDecisionSchema,
+  albumBandcampSchema,
   albumMarketJsonSchemas,
   albumMarketQuerySchema,
   albumMarketRefreshResponseSchema,
@@ -21,7 +23,33 @@ const pressing = {
   sell_url: "https://www.discogs.com/sell/release/100",
 };
 
+const bandcamp = {
+  enabled: true,
+  refreshing: false,
+  checked_at: "2026-12-02T10:00:00.000Z",
+  state: "matched",
+  url: "https://band.bandcamp.com/album/a",
+  title: "A",
+  artist: "Band",
+  label: null,
+  confirmed: false,
+  packages_known: true,
+  vinyl: [
+    {
+      title: "Black",
+      format: "Vinyl LP",
+      price: 20,
+      currency: "USD",
+      sold_out: false,
+      quantity: 4,
+    },
+  ],
+  digital: { available: true, price: 7, currency: "USD", free: false },
+  vinyl_in_stock: true,
+};
+
 const market = {
+  bandcamp,
   release_id: "100",
   friend_id: 1,
   enabled: true,
@@ -80,11 +108,31 @@ describe("album market contracts (#1396)", () => {
     expect(albumMarketRefreshResponseSchema.safeParse({ status: "done" }).success).toBe(false);
   });
 
+  it("validates the Bandcamp row in each state, and the owner's decision (#1397)", () => {
+    expect(albumBandcampSchema.parse(bandcamp)).toEqual(bandcamp);
+    for (const state of ["not_checked", "matched", "possible", "none", "unavailable"]) {
+      expect(albumBandcampSchema.safeParse({ ...bandcamp, state }).success).toBe(true);
+    }
+    expect(albumBandcampSchema.safeParse({ ...bandcamp, state: "maybe" }).success).toBe(false);
+    expect(
+      albumBandcampSchema.safeParse({
+        ...bandcamp,
+        vinyl: [{ ...bandcamp.vinyl[0], quantity: -1 }],
+      }).success,
+    ).toBe(false);
+    expect(albumBandcampDecisionSchema.parse({ decision: "reject" })).toEqual({
+      decision: "reject",
+    });
+    expect(albumBandcampDecisionSchema.safeParse({ decision: "maybe" }).success).toBe(false);
+  });
+
   it("lists the two price sorts and publishes JSON schemas", () => {
     expect(ALBUM_MARKET_SORTS).toEqual(["lowest_price:asc", "num_for_sale:desc"]);
     expect(Object.keys(albumMarketJsonSchemas)).toEqual([
       "AlbumMarket",
       "AlbumMarketRefreshResponse",
+      "AlbumBandcamp",
+      "AlbumBandcampDecision",
     ]);
   });
 });

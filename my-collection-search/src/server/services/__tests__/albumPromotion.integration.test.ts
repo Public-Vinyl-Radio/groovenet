@@ -363,6 +363,15 @@ describe("a full promotion (#1387)", () => {
       `INSERT INTO release_market_snapshots (release_id, master_id, num_for_sale) VALUES ($1, 9200, 3)`,
       [W],
     );
+    // The Bandcamp match and a rejected URL for the wanted record (#1397).
+    await q(
+      `INSERT INTO album_bandcamp (release_id, friend_id, status, url) VALUES ($1, $2, 'possible', 'https://x.bandcamp.com/album/a')`,
+      [W, friend],
+    );
+    await q(
+      `INSERT INTO album_bandcamp_rejections (release_id, friend_id, url) VALUES ($1, $2, 'x.bandcamp.com/album/b')`,
+      [W, friend],
+    );
     await q(`INSERT INTO record_copies (friend_id, release_id, is_default) VALUES ($1, $2, true)`, [
       friend,
       W,
@@ -588,6 +597,12 @@ describe("a full promotion (#1387)", () => {
     expect(await count(`SELECT count(*) AS n FROM album_market WHERE release_id = $1`, [W])).toBe(
       0,
     );
+    expect(await count(`SELECT count(*) AS n FROM album_bandcamp WHERE release_id = $1`, [W])).toBe(
+      0,
+    );
+    expect(
+      await count(`SELECT count(*) AS n FROM album_bandcamp_rejections WHERE release_id = $1`, [W]),
+    ).toBe(0);
     // Stays: shared price history, W's own release facts and its physical copy.
     expect(
       await count(`SELECT count(*) AS n FROM release_market_snapshots WHERE release_id = $1`, [W]),

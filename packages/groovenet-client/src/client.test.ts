@@ -1681,6 +1681,30 @@ describe("GroovenetClient album market endpoints (#1396)", () => {
   });
 });
 
+describe("GroovenetClient Bandcamp lookup (#1397)", () => {
+  it("asks for a lookup now", async () => {
+    const client = clientReturning({ status: "queued" });
+    expect((await client.refreshAlbumBandcamp("1/x", 6)).status).toBe("queued");
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "POST",
+      url: "/albums/1%2Fx/bandcamp",
+      data: undefined,
+      params: { friend_id: 6 },
+    });
+  });
+
+  it("sends the owner's decision", async () => {
+    const client = clientReturning({ state: "none" });
+    expect((await client.decideAlbumBandcamp("1/x", 6, "reject")).state).toBe("none");
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "PATCH",
+      url: "/albums/1%2Fx/bandcamp",
+      data: { decision: "reject" },
+      params: { friend_id: 6 },
+    });
+  });
+});
+
 describe("GroovenetClient album promotions (#1387)", () => {
   it("lists promotions, pending unless asked", async () => {
     const client = clientReturning({ promotions: [{ id: 1 }] });

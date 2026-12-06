@@ -9,6 +9,8 @@ import {
   getAlbumYourCopy,
   getAlbumMarket,
   refreshAlbumMarket,
+  refreshAlbumBandcamp,
+  decideAlbumBandcamp,
   searchAlbums,
   updateAlbumWikipedia,
   getAlbumExtractedFacts,
@@ -155,6 +157,23 @@ describe("where to buy (#1396)", () => {
     expect(await refreshAlbumMarket("1/2", 6)).toEqual({ status: "queued" });
     expect(httpMock).toHaveBeenLastCalledWith("/api/albums/1%2F2/market?friend_id=6", {
       method: "POST",
+    });
+  });
+});
+
+describe("Bandcamp lookup (#1397)", () => {
+  beforeEach(() => httpMock.mockReset().mockResolvedValue({}));
+  it("asks for a lookup and sends the owner's decision", async () => {
+    httpMock.mockResolvedValue({ status: "queued" });
+    expect(await refreshAlbumBandcamp("1/2", 6)).toEqual({ status: "queued" });
+    expect(httpMock).toHaveBeenLastCalledWith("/api/albums/1%2F2/bandcamp?friend_id=6", {
+      method: "POST",
+    });
+    await decideAlbumBandcamp("1/2", 6, "reject");
+    expect(httpMock).toHaveBeenLastCalledWith("/api/albums/1%2F2/bandcamp?friend_id=6", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision: "reject" }),
     });
   });
 });

@@ -598,3 +598,27 @@ describe("AlbumResult Discogs prices (#1396)", () => {
     expect(screen.queryByTestId("market-price-tag")).toBeNull();
   });
 });
+
+describe("AlbumResult On Bandcamp (#1397)", () => {
+  it("badges a wanted album on its card, row and compact tile, even with no Discogs prices", () => {
+    const wanted = { ...full, ownership: "wanted" as const, on_bandcamp: true };
+    const { unmount } = renderWithProviders(<AlbumResult album={wanted} />);
+    expect(screen.getByTestId("bandcamp-tag").textContent).toBe("On Bandcamp");
+    unmount();
+    const { unmount: unmountRow } = renderWithProviders(
+      <AlbumTable>
+        <AlbumResult album={wanted} layout="row" />
+      </AlbumTable>,
+    );
+    expect(screen.getByTestId("album-row-market")).toBeTruthy();
+    expect(screen.getByTestId("bandcamp-tag")).toBeTruthy();
+    unmountRow();
+    renderWithProviders(<AlbumResult album={wanted} size="compact" />);
+    expect(screen.getByTestId("bandcamp-tag")).toBeTruthy();
+  });
+
+  it("has no badge without the flag", () => {
+    renderWithProviders(<AlbumResult album={{ ...full, ownership: "wanted" }} />);
+    expect(screen.queryByTestId("bandcamp-tag")).toBeNull();
+  });
+});

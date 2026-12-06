@@ -7,9 +7,11 @@ const albumRepository = vi.hoisted(() => ({
 }));
 
 const getMarketSummaries = vi.hoisted(() => vi.fn());
+const getBandcampBadges = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/serverDb", () => ({ dbQuery }));
 vi.mock("@/server/services/albumMarketService", () => ({ getMarketSummaries }));
+vi.mock("@/server/services/albumBandcampService", () => ({ getBandcampBadges }));
 vi.mock("@/server/repositories/albumRepository", () => ({ albumRepository }));
 
 import { AlbumApiService } from "../albumApiService";
@@ -20,6 +22,7 @@ describe("AlbumApiService.searchAlbums", () => {
     albumRepository.getFriendUsernamesByIds.mockResolvedValue(new Map());
     albumRepository.getFirstAudioCoverByAlbumRefs.mockResolvedValue(new Map());
     getMarketSummaries.mockResolvedValue(new Map());
+    getBandcampBadges.mockResolvedValue(new Set());
   });
 
   it.each([
@@ -67,6 +70,26 @@ describe("AlbumApiService.searchAlbums", () => {
     expect(
       getMarketSummaries.mock.calls[0][0].map((h: { release_id: string }) => h.release_id),
     ).toEqual(["1", "2"]);
+  });
+
+  it("flags wanted hits with a confirmed Bandcamp LP in stock (#1397)", async () => {
+    getBandcampBadges.mockResolvedValue(new Set(["1:7"]));
+    dbQuery
+      .mockResolvedValueOnce({
+        rows: [
+          { release_id: "1", friend_id: 7, ownership: "wanted" },
+          { release_id: "2", friend_id: 7, ownership: "wanted" },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [{ total: "2" }] });
+    const result = await new AlbumApiService().searchAlbums({
+      q: "",
+      limit: 20,
+      offset: 0,
+      sort: "title",
+    });
+    expect(result.hits[0]).toMatchObject({ release_id: "1", on_bandcamp: true });
+    expect(result.hits[1]).not.toHaveProperty("on_bandcamp");
   });
 
   it("limits albums missing a shelf code to owned releases", async () => {

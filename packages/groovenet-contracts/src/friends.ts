@@ -32,6 +32,8 @@ export const libraryWithStatsSchema = friendSchema.extend({
   import_wantlist: z.boolean(),
   /** Whether wanted albums get Discogs marketplace prices (#1396). Off by default. */
   track_market: z.boolean(),
+  /** Whether wanted albums are looked up on Bandcamp, unofficially (#1397). Off by default. */
+  bandcamp_lookup: z.boolean(),
 });
 
 /** Per-library settings (#1384), changed on Settings → Libraries. */
@@ -39,6 +41,7 @@ export const librarySettingsSchema = z.object({
   friend_id: z.number().int(),
   import_wantlist: z.boolean(),
   track_market: z.boolean(),
+  bandcamp_lookup: z.boolean(),
 });
 
 export const librarySettingsUpdateSchema = z
@@ -50,6 +53,10 @@ export const librarySettingsUpdateSchema = z
     track_market: z.boolean().meta({
       description:
         "Refresh Discogs marketplace prices and represses for wanted albums each week (#1396).",
+    }),
+    bandcamp_lookup: z.boolean().meta({
+      description:
+        "Look wanted albums up on Bandcamp each week. Unofficial: it reads Bandcamp's own pages, which can change without notice (#1397).",
     }),
   })
   .partial()

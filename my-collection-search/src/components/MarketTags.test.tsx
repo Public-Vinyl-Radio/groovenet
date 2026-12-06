@@ -51,3 +51,20 @@ describe("MarketTags (#1396)", () => {
     expect(screen.queryByTestId("market-price-tag")).toBeNull();
   });
 });
+
+describe("MarketTags On Bandcamp (#1397)", () => {
+  it("shows the badge alone, without any Discogs data", () => {
+    renderWithProviders(<MarketTags market={null} onBandcamp />);
+    expect(screen.getByTestId("bandcamp-tag").textContent).toBe("On Bandcamp");
+    expect(screen.queryByTestId("market-price-tag")).toBeNull();
+  });
+
+  it("shows beside the price line, and not otherwise", () => {
+    const { unmount } = renderWithProviders(<MarketTags market={market()} onBandcamp size="xs" />);
+    expect(screen.getByTestId("market-price-tag")).toBeTruthy();
+    expect(screen.getByTestId("bandcamp-tag")).toBeTruthy();
+    unmount();
+    renderWithProviders(<MarketTags market={market()} />);
+    expect(screen.queryByTestId("bandcamp-tag")).toBeNull();
+  });
+});

@@ -38,6 +38,61 @@ export const albumMarketSummarySchema = z.object({
   checked_at: z.string(),
 });
 
+/** One vinyl package on a Bandcamp album page. */
+export const albumBandcampPackageSchema = z.object({
+  /** The package's own name, such as "Black Vinyl". */
+  title: z.string(),
+  /** Bandcamp's format name, such as "Vinyl LP" or "2 x Vinyl LP". */
+  format: z.string(),
+  price: z.number().nullable(),
+  currency: z.string().nullable(),
+  sold_out: z.boolean(),
+  /** Copies Bandcamp says are left; null when it gives no number. */
+  quantity: z.number().int().nonnegative().nullable(),
+});
+
+/** Whether the digital album is for sale, and at what price. */
+export const albumBandcampDigitalSchema = z.object({
+  available: z.boolean(),
+  /** The minimum price; null when Bandcamp lists none. */
+  price: z.number().nullable(),
+  currency: z.string().nullable(),
+  free: z.boolean(),
+});
+
+/**
+ * The Bandcamp provider row (#1397): an unofficial lookup, off unless the
+ * library's `bandcamp_lookup` is on. `matched` shows prices; `possible` only a
+ * link to check; `unavailable` means the last lookup failed or the page layout
+ * changed, and says nothing about the Discogs rows.
+ */
+export const albumBandcampSchema = z.object({
+  /** The library's `bandcamp_lookup` setting. When off, nothing else is filled in. */
+  enabled: z.boolean(),
+  refreshing: z.boolean(),
+  checked_at: z.string().nullable(),
+  state: z.enum(["not_checked", "matched", "possible", "none", "unavailable"]),
+  /** The album page on Bandcamp, for a `matched` or `possible` state. */
+  url: z.string().nullable(),
+  title: z.string().nullable(),
+  artist: z.string().nullable(),
+  label: z.string().nullable(),
+  /** The owner confirmed this match, so refreshes keep it. */
+  confirmed: z.boolean(),
+  /** False when the page listed no package data, so an empty `vinyl` says nothing about stock. */
+  packages_known: z.boolean(),
+  /** Vinyl packages; only when `matched`. */
+  vinyl: z.array(albumBandcampPackageSchema),
+  digital: albumBandcampDigitalSchema.nullable(),
+  /** `matched` and a vinyl package is in stock: the "On Bandcamp" badge. */
+  vinyl_in_stock: z.boolean(),
+});
+
+/** The owner's call on a Bandcamp match. */
+export const albumBandcampDecisionSchema = z.object({
+  decision: z.enum(["confirm", "reject"]),
+});
+
 export const albumMarketSchema = z.object({
   release_id: z.string(),
   friend_id: z.number().int(),
@@ -61,6 +116,8 @@ export const albumMarketSchema = z.object({
   /** Vinyl pressings looked at, this one included. */
   pressings_checked: z.number().int().nonnegative(),
   master_sell_url: z.string().nullable(),
+  /** The Bandcamp row (#1397); independent of `enabled`. */
+  bandcamp: albumBandcampSchema,
 });
 
 export const albumMarketRefreshResponseSchema = z.object({
@@ -70,9 +127,15 @@ export const albumMarketRefreshResponseSchema = z.object({
 export type AlbumMarketPressing = z.infer<typeof albumMarketPressingSchema>;
 export type AlbumMarketSummary = z.infer<typeof albumMarketSummarySchema>;
 export type AlbumMarket = z.infer<typeof albumMarketSchema>;
+export type AlbumBandcamp = z.infer<typeof albumBandcampSchema>;
+export type AlbumBandcampPackage = z.infer<typeof albumBandcampPackageSchema>;
+export type AlbumBandcampDigital = z.infer<typeof albumBandcampDigitalSchema>;
+export type AlbumBandcampDecision = z.infer<typeof albumBandcampDecisionSchema>;
 export type AlbumMarketRefreshResponse = z.infer<typeof albumMarketRefreshResponseSchema>;
 
 export const albumMarketJsonSchemas = {
   AlbumMarket: z.toJSONSchema(albumMarketSchema),
   AlbumMarketRefreshResponse: z.toJSONSchema(albumMarketRefreshResponseSchema),
+  AlbumBandcamp: z.toJSONSchema(albumBandcampSchema),
+  AlbumBandcampDecision: z.toJSONSchema(albumBandcampDecisionSchema),
 };

@@ -1,3 +1,4 @@
+import type { AlbumBandcamp } from "@groovenet/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const repo = vi.hoisted(() => ({
@@ -24,6 +25,11 @@ vi.mock("@/server/repositories/librarySettingsRepository", () => ({
   librarySettingsRepository: settings,
 }));
 vi.mock("@/server/services/discogsApiClient", () => discogs);
+const bandcampService = vi.hoisted(() => ({
+  getAlbumBandcamp: vi.fn(),
+  runBandcampRefresh: vi.fn(),
+}));
+vi.mock("@/server/services/albumBandcampService", () => bandcampService);
 
 import {
   MARKET_BATCH_SIZE,
@@ -74,9 +80,31 @@ function fakeClock() {
   };
 }
 
+const bandcampOff: AlbumBandcamp = {
+  enabled: false,
+  refreshing: false,
+  checked_at: null,
+  state: "not_checked",
+  url: null,
+  title: null,
+  artist: null,
+  label: null,
+  confirmed: false,
+  packages_known: true,
+  vinyl: [],
+  digital: null,
+  vinyl_in_stock: false,
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
   resetMarketPacing();
+  bandcampService.getAlbumBandcamp.mockResolvedValue(bandcampOff);
+  bandcampService.runBandcampRefresh.mockResolvedValue({
+    refreshed: 0,
+    failed: 0,
+    stoppedByRateLimit: false,
+  });
   settings.isMarketTrackingEnabled.mockResolvedValue(true);
   discogs.hasDiscogsToken.mockReturnValue(true);
   repo.saveRun.mockResolvedValue(undefined);
@@ -358,6 +386,35 @@ describe("startMarketRefresh()", () => {
     log.mockRestore();
   });
 
+  it("then runs the Bandcamp pass, logs it and survives its failure (#1397)", async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    repo.listDue.mockResolvedValue([]);
+    bandcampService.runBandcampRefresh.mockResolvedValueOnce({
+      refreshed: 2,
+      failed: 1,
+      stoppedByRateLimit: true,
+    });
+    startMarketRefresh();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(log).toHaveBeenCalledWith("[album-bandcamp] refreshed 2, failed 1 (rate limited)");
+
+    bandcampService.runBandcampRefresh.mockResolvedValueOnce({
+      refreshed: 1,
+      failed: 0,
+      stoppedByRateLimit: false,
+    });
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(log).toHaveBeenCalledWith("[album-bandcamp] refreshed 1, failed 0");
+
+    bandcampService.runBandcampRefresh.mockRejectedValueOnce(new Error("db down"));
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(error).toHaveBeenCalledWith("[album-bandcamp] run failed:", "db down");
+    log.mockRestore();
+    error.mockRestore();
+  });
+
   it("logs nothing for a quiet run, and skips a tick while one is still running", async () => {
     vi.useFakeTimers();
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -510,6 +567,8 @@ describe("getAlbumMarket() and buildAlbumMarket()", () => {
     repo.getOwnership.mockResolvedValue("owned");
     const owned = await getAlbumMarket("100", 1);
     expect(owned).toMatchObject({ enabled: true, wanted: false, this_pressing: null });
+    expect(owned?.bandcamp).toEqual(bandcampOff);
+    expect(bandcampService.getAlbumBandcamp).toHaveBeenLastCalledWith("100", 1, false);
     expect(repo.getSummary).not.toHaveBeenCalled();
   });
 
@@ -522,6 +581,7 @@ describe("getAlbumMarket() and buildAlbumMarket()", () => {
         enabled: true,
         wanted: true,
         row: claimed,
+        bandcamp: bandcampOff,
       }),
     ).toMatchObject({
       refreshing: true,
@@ -536,7 +596,14 @@ describe("getAlbumMarket() and buildAlbumMarket()", () => {
       suggested_vg_plus: null,
     });
     expect(
-      buildAlbumMarket({ releaseId: "100", friendId: 1, enabled: true, wanted: true, row: null }),
+      buildAlbumMarket({
+        releaseId: "100",
+        friendId: 1,
+        enabled: true,
+        wanted: true,
+        row: null,
+        bandcamp: bandcampOff,
+      }),
     ).toMatchObject({ refreshing: false, checked_at: null, this_pressing: null });
   });
 
@@ -547,6 +614,7 @@ describe("getAlbumMarket() and buildAlbumMarket()", () => {
       enabled: true,
       wanted: true,
       row: { ...row, other: null, master_id: null, this_num_for_sale: null },
+      bandcamp: bandcampOff,
     });
     expect(market.cheapest_other).toBeNull();
     expect(market.cheapest_other_first).toBe(false);

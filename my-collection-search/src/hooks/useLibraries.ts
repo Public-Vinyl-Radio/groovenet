@@ -13,6 +13,7 @@ type LibrarySettingsChange = {
   friendId: number;
   importWantlist?: boolean;
   trackMarket?: boolean;
+  bandcampLookup?: boolean;
 };
 
 /** Settings → Libraries: each library with its album count and last sync, your account first. */
@@ -27,12 +28,18 @@ export function useLibrariesQuery() {
 export function useUpdateLibrarySettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ friendId, importWantlist, trackMarket }: LibrarySettingsChange) =>
+    mutationFn: ({
+      friendId,
+      importWantlist,
+      trackMarket,
+      bandcampLookup,
+    }: LibrarySettingsChange) =>
       updateLibrarySettings(friendId, {
         ...(importWantlist !== undefined ? { import_wantlist: importWantlist } : {}),
         ...(trackMarket !== undefined ? { track_market: trackMarket } : {}),
+        ...(bandcampLookup !== undefined ? { bandcamp_lookup: bandcampLookup } : {}),
       }),
-    onMutate: async ({ friendId, importWantlist, trackMarket }) => {
+    onMutate: async ({ friendId, importWantlist, trackMarket, bandcampLookup }) => {
       await qc.cancelQueries({ queryKey: queryKeys.libraries() });
       const previous = qc.getQueryData<LibrariesListResponse>(queryKeys.libraries());
       if (previous) {
@@ -44,6 +51,7 @@ export function useUpdateLibrarySettings() {
                   ...library,
                   ...(importWantlist !== undefined ? { import_wantlist: importWantlist } : {}),
                   ...(trackMarket !== undefined ? { track_market: trackMarket } : {}),
+                  ...(bandcampLookup !== undefined ? { bandcamp_lookup: bandcampLookup } : {}),
                 }
               : library,
           ),

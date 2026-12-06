@@ -27,26 +27,27 @@ describe("LibrarySettingsRepository (#1384)", () => {
 
   it("upserts a change, and is null for an unknown library", async () => {
     dbQuery.mockResolvedValueOnce({
-      rows: [{ friend_id: 3, import_wantlist: true, track_market: false }],
+      rows: [{ friend_id: 3, import_wantlist: true, track_market: false, bandcamp_lookup: false }],
     });
     expect(await repo.update(3, { import_wantlist: true })).toEqual({
       friend_id: 3,
       import_wantlist: true,
       track_market: false,
+      bandcamp_lookup: false,
     });
     expect(dbQuery.mock.calls[0][0]).toContain("ON CONFLICT (friend_id)");
     // A setting left out is null, which COALESCE keeps as it was.
-    expect(dbQuery.mock.calls[0][1]).toEqual([3, true, null]);
+    expect(dbQuery.mock.calls[0][1]).toEqual([3, true, null, null]);
     dbQuery.mockResolvedValueOnce({ rows: [] });
     expect(await repo.update(99, { import_wantlist: false })).toBeNull();
   });
 
   it("changes price tracking alone, and says whether a library tracks the market (#1396)", async () => {
     dbQuery.mockResolvedValueOnce({
-      rows: [{ friend_id: 3, import_wantlist: false, track_market: true }],
+      rows: [{ friend_id: 3, import_wantlist: false, track_market: true, bandcamp_lookup: false }],
     });
     await repo.update(3, { track_market: true });
-    expect(dbQuery.mock.calls[0][1]).toEqual([3, null, true]);
+    expect(dbQuery.mock.calls[0][1]).toEqual([3, null, true, null]);
 
     dbQuery.mockResolvedValueOnce({ rows: [{ track_market: true }] });
     expect(await repo.isMarketTrackingEnabled(3)).toBe(true);
@@ -60,5 +61,20 @@ describe("LibrarySettingsRepository (#1384)", () => {
     dbQuery.mockResolvedValueOnce({ rows: [{ friend_id: 3, import_wantlist: false }] });
     expect(await repo.update(3, {})).toEqual({ friend_id: 3, import_wantlist: false });
     expect(dbQuery.mock.calls[0][0]).not.toContain("INSERT");
+  });
+
+  it("changes the Bandcamp lookup alone, and says whether a library has it on (#1397)", async () => {
+    dbQuery.mockResolvedValueOnce({
+      rows: [{ friend_id: 3, import_wantlist: false, track_market: false, bandcamp_lookup: true }],
+    });
+    await repo.update(3, { bandcamp_lookup: true });
+    expect(dbQuery.mock.calls[0][1]).toEqual([3, null, null, true]);
+
+    dbQuery.mockResolvedValueOnce({ rows: [{ bandcamp_lookup: true }] });
+    expect(await repo.isBandcampLookupEnabled(3)).toBe(true);
+    dbQuery.mockResolvedValueOnce({ rows: [] });
+    expect(await repo.isBandcampLookupEnabled(4)).toBe(false);
+    dbQuery.mockResolvedValueOnce({ rows: [{ bandcamp_lookup: false }] });
+    expect(await repo.isBandcampLookupEnabled(5)).toBe(false);
   });
 });

@@ -63,6 +63,7 @@ describe("friend and library settings contracts", () => {
           last_synced_at: null,
           import_wantlist: false,
           track_market: false,
+          bandcamp_lookup: false,
         },
       ],
     };
@@ -82,11 +83,20 @@ describe("friend and library settings contracts", () => {
 
   it("validates per-library settings and rejects an empty update", () => {
     expect(
-      librarySettingsSchema.parse({ friend_id: 3, import_wantlist: true, track_market: false }),
+      librarySettingsSchema.parse({
+        friend_id: 3,
+        import_wantlist: true,
+        track_market: false,
+        bandcamp_lookup: true,
+      }),
     ).toEqual({
       friend_id: 3,
       import_wantlist: true,
       track_market: false,
+      bandcamp_lookup: true,
+    });
+    expect(librarySettingsUpdateSchema.parse({ bandcamp_lookup: true })).toEqual({
+      bandcamp_lookup: true,
     });
     expect(librarySettingsUpdateSchema.parse({ track_market: true })).toEqual({
       track_market: true,

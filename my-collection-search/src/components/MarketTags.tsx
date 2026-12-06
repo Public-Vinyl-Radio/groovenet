@@ -15,15 +15,37 @@ export function marketPriceLabel(market: AlbumMarketSummary): string {
  * Discogs marketplace badges for a wanted album in a list (#1396): the price
  * line, "Repress available" and "Deal". Nothing before the first refresh, and
  * only wanted albums in libraries that track prices carry a `market` at all.
+ * "On Bandcamp" (#1397) stands on its own: it needs the other setting, not this one.
  */
 export function MarketTags({
   market,
+  onBandcamp = false,
   size = "sm",
 }: {
   market: AlbumMarketSummary | null | undefined;
+  /** A confirmed Bandcamp match with an LP in stock (#1397): the lookup is its own opt-in. */
+  onBandcamp?: boolean;
   size?: TagSize;
 }) {
-  if (!market) return null;
+  if (!market && !onBandcamp) return null;
+  return (
+    <>
+      {market && <DiscogsTags market={market} size={size} />}
+      {onBandcamp && (
+        <MetaTag
+          size={size}
+          whiteSpace="nowrap"
+          data-testid="bandcamp-tag"
+          title="A Bandcamp page for this record has an LP in stock (unofficial lookup)"
+        >
+          On Bandcamp
+        </MetaTag>
+      )}
+    </>
+  );
+}
+
+function DiscogsTags({ market, size }: { market: AlbumMarketSummary; size: TagSize }) {
   return (
     <>
       <MetaTag

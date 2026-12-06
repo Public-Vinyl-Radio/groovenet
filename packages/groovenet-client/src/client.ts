@@ -1,5 +1,7 @@
 import type {
   AlbumExtractedFacts,
+  AlbumBandcamp,
+  AlbumBandcampDecision,
   AlbumMarket,
   AlbumMarketRefreshResponse,
   AlbumPromotion,
@@ -519,6 +521,36 @@ export class GroovenetClient {
       "POST",
       `/albums/${encodeURIComponent(releaseId)}/market`,
       undefined,
+      { friend_id: friendId },
+    );
+  }
+
+  /**
+   * Look a wanted album up on Bandcamp now (#1397; 202, runs in the background).
+   * 409 when the library has the unofficial lookup off.
+   */
+  async refreshAlbumBandcamp(
+    releaseId: string,
+    friendId: number,
+  ): Promise<AlbumMarketRefreshResponse> {
+    return this.request<AlbumMarketRefreshResponse>(
+      "POST",
+      `/albums/${encodeURIComponent(releaseId)}/bandcamp`,
+      undefined,
+      { friend_id: friendId },
+    );
+  }
+
+  /** Confirm or reject the Bandcamp match (#1397; owner profile only). */
+  async decideAlbumBandcamp(
+    releaseId: string,
+    friendId: number,
+    decision: AlbumBandcampDecision["decision"],
+  ): Promise<AlbumBandcamp> {
+    return this.request<AlbumBandcamp>(
+      "PATCH",
+      `/albums/${encodeURIComponent(releaseId)}/bandcamp`,
+      { decision },
       { friend_id: friendId },
     );
   }

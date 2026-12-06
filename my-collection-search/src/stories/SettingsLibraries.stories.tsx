@@ -31,6 +31,7 @@ const LIBRARIES: LibrariesListResponse = {
       last_synced_at: "2026-10-28T09:12:00.000Z",
       import_wantlist: true,
       track_market: false,
+      bandcamp_lookup: false,
     },
     {
       id: 2,
@@ -40,6 +41,7 @@ const LIBRARIES: LibrariesListResponse = {
       last_synced_at: "2026-10-30T18:40:00.000Z",
       import_wantlist: false,
       track_market: false,
+      bandcamp_lookup: false,
     },
     {
       id: 3,
@@ -49,6 +51,7 @@ const LIBRARIES: LibrariesListResponse = {
       last_synced_at: "2026-09-02T11:05:00.000Z",
       import_wantlist: false,
       track_market: false,
+      bandcamp_lookup: false,
     },
     {
       id: 4,
@@ -58,6 +61,7 @@ const LIBRARIES: LibrariesListResponse = {
       last_synced_at: null,
       import_wantlist: false,
       track_market: false,
+      bandcamp_lookup: false,
     },
   ],
 };

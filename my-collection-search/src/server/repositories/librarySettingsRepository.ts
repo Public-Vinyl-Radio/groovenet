@@ -11,7 +11,8 @@ export class LibrarySettingsRepository {
   async get(friendId: number): Promise<LibrarySettings | null> {
     const { rows } = await dbQuery<LibrarySettings>(
       `SELECT f.id AS friend_id, COALESCE(s.import_wantlist, false) AS import_wantlist,
-              COALESCE(s.track_market, false) AS track_market
+              COALESCE(s.track_market, false) AS track_market,
+              COALESCE(s.bandcamp_lookup, false) AS bandcamp_lookup
        FROM friends f
        LEFT JOIN library_settings s ON s.friend_id = f.id
        WHERE f.id = $1`,
@@ -41,24 +42,44 @@ export class LibrarySettingsRepository {
     return rows[0]?.track_market === true;
   }
 
+  /** Whether this library looks its wanted albums up on Bandcamp, unofficially (#1397). */
+  async isBandcampLookupEnabled(friendId: number): Promise<boolean> {
+    const { rows } = await dbQuery<{ bandcamp_lookup: boolean }>(
+      `SELECT bandcamp_lookup FROM library_settings WHERE friend_id = $1`,
+      [friendId],
+    );
+    return rows[0]?.bandcamp_lookup === true;
+  }
+
   /** Change the given settings; null when the library doesn't exist. */
   async update(
     friendId: number,
-    patch: { import_wantlist?: boolean; track_market?: boolean },
+    patch: { import_wantlist?: boolean; track_market?: boolean; bandcamp_lookup?: boolean },
   ): Promise<LibrarySettings | null> {
-    if (patch.import_wantlist === undefined && patch.track_market === undefined) {
+    if (
+      patch.import_wantlist === undefined &&
+      patch.track_market === undefined &&
+      patch.bandcamp_lookup === undefined
+    ) {
       return this.get(friendId);
     }
     const { rows } = await dbQuery<LibrarySettings>(
-      `INSERT INTO library_settings (friend_id, import_wantlist, track_market, updated_at)
-       SELECT f.id, COALESCE($2::boolean, false), COALESCE($3::boolean, false), now()
+      `INSERT INTO library_settings (friend_id, import_wantlist, track_market, bandcamp_lookup, updated_at)
+       SELECT f.id, COALESCE($2::boolean, false), COALESCE($3::boolean, false),
+              COALESCE($4::boolean, false), now()
        FROM friends f WHERE f.id = $1
        ON CONFLICT (friend_id)
        DO UPDATE SET import_wantlist = COALESCE($2::boolean, library_settings.import_wantlist),
                      track_market = COALESCE($3::boolean, library_settings.track_market),
+                     bandcamp_lookup = COALESCE($4::boolean, library_settings.bandcamp_lookup),
                      updated_at = now()
-       RETURNING friend_id, import_wantlist, track_market`,
-      [friendId, patch.import_wantlist ?? null, patch.track_market ?? null],
+       RETURNING friend_id, import_wantlist, track_market, bandcamp_lookup`,
+      [
+        friendId,
+        patch.import_wantlist ?? null,
+        patch.track_market ?? null,
+        patch.bandcamp_lookup ?? null,
+      ],
     );
     return rows[0] ?? null;
   }

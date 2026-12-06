@@ -125,6 +125,25 @@ describe("useUpdateLibrarySettings (#1384)", () => {
     expect(cached.results.find((l) => l.id === 1)?.track_market).toBe(false);
   });
 
+  it("saves the Bandcamp lookup on its own (#1397)", async () => {
+    api.updateLibrarySettings.mockResolvedValue({ friend_id: 2, bandcamp_lookup: true });
+    api.fetchLibraries.mockReturnValue(new Promise(() => {}));
+    const c = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    c.setQueryData(queryKeys.libraries(), {
+      ...listed,
+      results: listed.results.map((l) => ({ ...l, bandcamp_lookup: false })),
+    });
+    const { result } = renderHook(() => useUpdateLibrarySettings(), { wrapper: wrapper(c) });
+    act(() => result.current.mutate({ friendId: 2, bandcampLookup: true }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.updateLibrarySettings).toHaveBeenCalledWith(2, { bandcamp_lookup: true });
+    const cached = c.getQueryData(queryKeys.libraries()) as {
+      results: Array<{ id: number; bandcamp_lookup: boolean; track_market?: boolean }>;
+    };
+    expect(cached.results.find((l) => l.id === 2)?.bandcamp_lookup).toBe(true);
+    expect(cached.results.find((l) => l.id === 1)?.bandcamp_lookup).toBe(false);
+  });
+
   it("puts the switch back when the save fails", async () => {
     api.updateLibrarySettings.mockRejectedValue(new Error("nope"));
     api.fetchLibraries.mockReturnValue(new Promise(() => {}));

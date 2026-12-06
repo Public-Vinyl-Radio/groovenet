@@ -38,6 +38,21 @@ const market = {
   deal: true,
   pressings_checked: 1,
   master_sell_url: null,
+  bandcamp: {
+    enabled: false,
+    refreshing: false,
+    checked_at: null,
+    state: "not_checked",
+    url: null,
+    title: null,
+    artist: null,
+    label: null,
+    confirmed: false,
+    packages_known: true,
+    vinyl: [],
+    digital: null,
+    vinyl_in_stock: false,
+  },
 };
 
 type Handler = (
