@@ -20,7 +20,13 @@ describe("wantlist API wrappers (#1416)", () => {
   });
 
   it("deletes the release's want", async () => {
-    await removeFromWantlist("9/x");
-    expect(httpMock).toHaveBeenCalledWith("/api/wantlist/9%2Fx", { method: "DELETE" });
+    await removeFromWantlist("249504");
+    expect(httpMock).toHaveBeenCalledWith("/api/wantlist/249504", { method: "DELETE" });
+  });
+
+  it("refuses anything that is not a release id before building the URL", async () => {
+    httpMock.mockClear();
+    await expect(removeFromWantlist("9/../x")).rejects.toThrow("Invalid release id");
+    expect(httpMock).not.toHaveBeenCalled();
   });
 });

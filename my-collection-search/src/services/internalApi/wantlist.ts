@@ -19,7 +19,9 @@ export async function addToWantlist(
 
 /** Take a release off the owner's Discogs wantlist; its album becomes passed. */
 export async function removeFromWantlist(releaseId: string): Promise<WantlistRemoveResponse> {
-  return await http<WantlistRemoveResponse>(`/api/wantlist/${encodeURIComponent(releaseId)}`, {
+  // Only a Discogs release id may reach the URL path.
+  if (!/^[1-9]\d{0,17}$/.test(releaseId)) throw new Error("Invalid release id");
+  return await http<WantlistRemoveResponse>(`/api/wantlist/${releaseId}`, {
     method: "DELETE",
   });
 }
