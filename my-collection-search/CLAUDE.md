@@ -938,6 +938,36 @@ Wanted and passed albums live in the same library as owned ones.
   `syncOwnership`. A new table keyed by a track or album belongs in `movePromotion` and in
   `just album-promotions-test`.
 
+## Bandcamp lookup for wanted albums (#1397)
+
+Opt-in per library (`library_settings.bandcamp_lookup`, off by default, separate from
+`track_market`; Settings → Libraries, labelled unofficial). Badges only, no alerts.
+Bandcamp has no public catalogue API, so this reads its search box JSON and the
+`data-tralbum` / ld+json data its album pages embed. Either can change without notice.
+
+- **One door out:** `BandcampHttp` (`bandcampHttp.ts`), a sibling of `OpenDataHttp` (which still
+  refuses Bandcamp). It checks the library's setting before every request, allows only
+  https `bandcamp.com` / `*.bandcamp.com`, treats a redirect off those hosts as an error,
+  paces all of Bandcamp as one host (4 s, process-wide), retries 429/503 with Retry-After and
+  sends `OPEN_DATA_USER_AGENT`. Never fetch Bandcamp any other way. Off means zero requests.
+- **Pure parsing and matching:** `src/lib/bandcamp/` (`parse.ts`, `matching.ts`), tested on
+  recorded pages in `__tests__/fixtures/` (see its README for which are derived). A parse
+  failure becomes "Bandcamp lookup unavailable" in the panel; the Discogs rows still render.
+  A search hit is only a candidate: at most 3 album pages are fetched, and the page's
+  tracklist is compared with Discogs'. `matched` needs title, artist and tracklist to agree
+  (bonus tracks allowed); `possible` shows a link and never a price; `none` otherwise.
+  Thresholds are in `THRESHOLDS`.
+- **Storage:** `album_bandcamp` (one row per wanted album, with claim and failure columns) and
+  `album_bandcamp_rejections` (canonical URL, so a rejected page is never offered again).
+  Both cascade with the album and are in `movePromotion`'s inventory.
+- **Refresh:** `runBandcampRefresh` runs on the hourly market tick after `runMarketRefresh`,
+  10 albums per tick, `BANDCAMP_REFRESH_DAYS` (7); a failure waits 6 h, a claim lasts 15 min.
+  `POST /api/albums/{id}/bandcamp` refreshes one; `PATCH` (owner only) confirms or rejects.
+- **Read:** `AlbumMarket.bandcamp` carries the row, so one GET serves both providers.
+  Album search hits carry `on_bandcamp` for a confirmed or matched page with an LP in stock.
+  `groovenet albums market <id>` shows it; `--refresh` covers both providers.
+- `just album-bandcamp-test` runs the tables against real Postgres.
+
 ## Background work
 
 `src/instrumentation.ts` is where anything periodic starts, once per server

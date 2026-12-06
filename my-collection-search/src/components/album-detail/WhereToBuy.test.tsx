@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
-import type { AlbumMarket } from "@groovenet/contracts";
+import { cleanup, screen, within } from "@testing-library/react";
+import type { AlbumBandcamp, AlbumMarket } from "@groovenet/contracts";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 const mocks = vi.hoisted(() => ({
@@ -10,14 +10,24 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   toast: vi.fn(),
   pending: false,
+  refreshBandcamp: vi.fn(),
+  decide: vi.fn(),
+  owner: false,
 }));
 vi.mock("@/hooks/useAlbumMarket", () => ({
   useAlbumMarketQuery: (...args: unknown[]) => mocks.query(...args),
   useRefreshAlbumMarket: () => ({ mutate: mocks.mutate, isPending: mocks.pending }),
+  useRefreshAlbumBandcamp: () => ({ mutate: mocks.refreshBandcamp, isPending: false }),
+  useDecideAlbumBandcamp: () => ({ mutate: mocks.decide, isPending: false }),
+}));
+vi.mock("@/providers/HouseholdProvider", () => ({
+  useHousehold: () => ({ data: { current: { is_owner: mocks.owner } } }),
 }));
 vi.mock("@/components/ui/toaster", () => ({ toaster: { create: mocks.toast } }));
 
 import WhereToBuy, {
+  BandcampRow,
+  LOW_STOCK,
   MarketProviderRow,
   WHERE_TO_BUY_ANCHOR,
   WhereToBuyView,
@@ -35,6 +45,22 @@ const pressing = (over = {}) => ({
   currency: "USD",
   sell_url: "https://www.discogs.com/sell/release/100",
   ...over,
+});
+
+const bandcampOff = (): AlbumBandcamp => ({
+  enabled: false,
+  refreshing: false,
+  checked_at: null,
+  state: "not_checked",
+  url: null,
+  title: null,
+  artist: null,
+  label: null,
+  confirmed: false,
+  packages_known: true,
+  vinyl: [],
+  digital: null,
+  vinyl_in_stock: false,
 });
 
 const market = (over: Partial<AlbumMarket> = {}): AlbumMarket => ({
@@ -61,6 +87,7 @@ const market = (over: Partial<AlbumMarket> = {}): AlbumMarket => ({
   deal: true,
   pressings_checked: 4,
   master_sell_url: "https://www.discogs.com/sell/list?master_id=55&format=Vinyl",
+  bandcamp: bandcampOff(),
   ...over,
 });
 
@@ -186,7 +213,7 @@ describe("WhereToBuyView (#1396)", () => {
     expect(screen.getByText("Looking up prices on Discogs…")).toBeTruthy();
   });
 
-  it("points to Settings when the library does not track prices", () => {
+  it("points to Settings when the library looks nowhere", () => {
     view(market({ enabled: false }));
     expect(screen.getByText(/Price tracking is off for this library/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Settings → Libraries" }).getAttribute("href")).toBe(
@@ -243,5 +270,208 @@ describe("WhereToBuy (#1396)", () => {
     expect((screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+});
+
+const bc = (over: Partial<AlbumBandcamp> = {}): AlbumBandcamp => ({
+  ...bandcampOff(),
+  enabled: true,
+  state: "matched",
+  checked_at: "2026-12-02T10:00:00.000Z",
+  url: "https://band.bandcamp.com/album/a",
+  title: "A",
+  artist: "Band",
+  label: "Some Label",
+  vinyl: [
+    {
+      title: "Black Vinyl",
+      format: "Vinyl LP",
+      price: 28,
+      currency: "USD",
+      sold_out: false,
+      quantity: 138,
+    },
+    {
+      title: "Sky Blue",
+      format: "Vinyl LP",
+      price: 30,
+      currency: "USD",
+      sold_out: false,
+      quantity: 3,
+    },
+    { title: "Red", format: "Vinyl LP", price: null, currency: null, sold_out: true, quantity: 0 },
+  ],
+  digital: { available: true, price: 9, currency: "USD", free: false },
+  vinyl_in_stock: true,
+  ...over,
+});
+
+const bcView = (data: AlbumBandcamp, extra: { owner?: boolean; discogs?: boolean } = {}) =>
+  renderWithProviders(
+    <WhereToBuyView
+      data={market({ enabled: extra.discogs ?? true, bandcamp: data })}
+      timeZone="UTC"
+      onRefresh={mocks.mutate}
+      isOwner={extra.owner}
+      onRefreshBandcamp={mocks.refreshBandcamp}
+      onDecideBandcamp={mocks.decide}
+    />,
+  );
+
+describe("the Bandcamp row (#1397)", () => {
+  it("shows each LP's price and stock, digital, the badge and a link", () => {
+    bcView(bc());
+    const row = screen.getByTestId("bandcamp-row");
+    const packages = within(row).getAllByTestId("bandcamp-package");
+    expect(packages.map((p) => p.textContent)).toEqual([
+      "VinylBlack Vinyl: $28.00 · in stock",
+      `Sky Blue: $30.00 · in stock · 3 left`,
+      "Red: no price · sold out",
+    ]);
+    expect(LOW_STOCK).toBe(10);
+    expect(row.textContent).toContain("Digital$9.00");
+    expect(screen.getByTestId("bandcamp-badge").textContent).toBe("On Bandcamp");
+    expect(within(row).getByRole("link", { name: "On Bandcamp" }).getAttribute("href")).toBe(
+      "https://band.bandcamp.com/album/a",
+    );
+    expect(row.textContent).toContain("Some Label");
+    expect(screen.getByText("Checked Dec 2, 2026")).toBeTruthy();
+    // The Discogs row is still there.
+    expect(screen.getAllByTestId("market-provider")).toHaveLength(2);
+  });
+
+  it("has no badge without an LP in stock, and says what is missing", () => {
+    bcView(bc({ vinyl_in_stock: false, label: null, url: null, vinyl: [], digital: null }));
+    expect(screen.queryByTestId("bandcamp-badge")).toBeNull();
+    expect(screen.getByText("No vinyl listed")).toBeTruthy();
+    cleanup();
+    bcView(bc({ vinyl: [], packages_known: false }));
+    expect(screen.getByText("Package details not available")).toBeTruthy();
+  });
+
+  it("describes digital: free, unpriced, not for sale", () => {
+    bcView(bc({ digital: { available: true, price: 0, currency: "USD", free: true } }));
+    expect(screen.getByTestId("bandcamp-row").textContent).toContain("Digitalfree");
+    cleanup();
+    bcView(bc({ digital: { available: true, price: null, currency: null, free: false } }));
+    expect(screen.getByTestId("bandcamp-row").textContent).toContain("Digitalfor sale");
+    cleanup();
+    bcView(bc({ digital: { available: false, price: null, currency: null, free: false } }));
+    expect(screen.getByTestId("bandcamp-row").textContent).toContain("Digitalnot for sale");
+  });
+
+  it("links a possible match to check, with no price", () => {
+    bcView(bc({ state: "possible", vinyl: [], digital: null, vinyl_in_stock: false }));
+    expect(screen.getByText(/Possible match on Bandcamp, check/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "A · Band" }).getAttribute("href")).toBe(
+      "https://band.bandcamp.com/album/a",
+    );
+    expect(screen.queryByTestId("bandcamp-package")).toBeNull();
+  });
+
+  it("says unavailable without touching the Discogs row", () => {
+    bcView(bc({ state: "unavailable", vinyl: [], digital: null, vinyl_in_stock: false }));
+    expect(screen.getByText(/Bandcamp lookup unavailable/)).toBeTruthy();
+    expect(screen.getByTestId("market-this-pressing")).toBeTruthy();
+  });
+
+  it("covers not found, not yet looked up and looking", () => {
+    bcView(bc({ state: "none", vinyl: [], digital: null }));
+    expect(screen.getByText("Not found on Bandcamp.")).toBeTruthy();
+    cleanup();
+    bcView(bc({ state: "not_checked", checked_at: null }));
+    expect(screen.getByText(/Not looked up yet/)).toBeTruthy();
+    expect(screen.getByText("Not checked yet")).toBeTruthy();
+    cleanup();
+    bcView(bc({ state: "not_checked", checked_at: null, refreshing: true }));
+    expect(screen.getByText("Looking on Bandcamp…")).toBeTruthy();
+    expect(screen.getByText("Checking…")).toBeTruthy();
+  });
+
+  it("shows Bandcamp alone when Discogs prices are off, and nothing when both are", () => {
+    bcView(bc(), { discogs: false });
+    expect(screen.getAllByTestId("market-provider")).toHaveLength(1);
+    expect(screen.queryByText(/Price tracking is off/)).toBeNull();
+  });
+
+  it("refreshes through its own button", async () => {
+    const { user } = bcView(bc());
+    const row = screen.getAllByTestId("market-provider")[1];
+    await user.click(within(row).getByRole("button", { name: "Refresh" }));
+    expect(mocks.refreshBandcamp).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate).not.toHaveBeenCalled();
+  });
+
+  it("offers confirm and reject to the owner only, and confirm only until confirmed", async () => {
+    bcView(bc({ state: "possible" }));
+    expect(screen.queryByRole("button", { name: "Confirm match" })).toBeNull();
+    cleanup();
+    const { user } = bcView(bc({ state: "possible" }), { owner: true });
+    await user.click(screen.getByRole("button", { name: "Confirm match" }));
+    await user.click(screen.getByRole("button", { name: "Not this album" }));
+    expect(mocks.decide.mock.calls.map((c) => c[0])).toEqual(["confirm", "reject"]);
+    cleanup();
+    bcView(bc({ confirmed: true }), { owner: true });
+    expect(screen.queryByRole("button", { name: "Confirm match" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Not this album" })).toBeTruthy();
+  });
+
+  it("renders standalone and disables Refresh while busy", () => {
+    renderWithProviders(
+      <BandcampRow
+        data={bc({ refreshing: true })}
+        timeZone="UTC"
+        isOwner={false}
+        onRefresh={() => {}}
+        onDecide={() => {}}
+        busy
+      />,
+    );
+    expect((screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+});
+
+describe("WhereToBuyView defaults (#1397)", () => {
+  it("does nothing when no Bandcamp handlers are given", async () => {
+    const { user } = renderWithProviders(
+      <WhereToBuyView
+        data={market({ bandcamp: bc({ state: "possible" }) })}
+        timeZone="UTC"
+        onRefresh={mocks.mutate}
+        isOwner
+      />,
+    );
+    const row = screen.getAllByTestId("market-provider")[1];
+    await user.click(within(row).getByRole("button", { name: "Refresh" }));
+    await user.click(screen.getByRole("button", { name: "Confirm match" }));
+    expect(mocks.refreshBandcamp).not.toHaveBeenCalled();
+    expect(mocks.decide).not.toHaveBeenCalled();
+  });
+});
+
+describe("WhereToBuy with Bandcamp (#1397)", () => {
+  it("wires the Bandcamp row to its mutations, owner-aware, and toasts failures", async () => {
+    mocks.owner = true;
+    mocks.query.mockReturnValue({ data: market({ bandcamp: bc({ state: "possible" }) }) });
+    const { user } = renderWithProviders(<WhereToBuy releaseId="100" friendId={1} wanted />);
+    const row = screen.getAllByTestId("market-provider")[1];
+    await user.click(within(row).getByRole("button", { name: "Refresh" }));
+    expect(mocks.refreshBandcamp.mock.calls[0][1].onError).toBeTypeOf("function");
+    mocks.refreshBandcamp.mock.calls[0][1].onError(new Error("blocked"));
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Couldn't look on Bandcamp", description: "blocked" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Not this album" }));
+    expect(mocks.decide.mock.calls[0][0]).toBe("reject");
+    mocks.decide.mock.calls[0][1].onError("x");
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        title: "Couldn't save the Bandcamp decision",
+        description: "Unknown error",
+      }),
+    );
+    mocks.owner = false;
   });
 });

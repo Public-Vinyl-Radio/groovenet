@@ -252,10 +252,11 @@ export function addAlbumsCommands(program: Command): void {
     .command("market <release-id>")
     .description(
       "Where to buy a wanted album: Discogs prices for this pressing and the cheapest other " +
-        "vinyl pressing (stored; --refresh asks for new ones)",
+        "vinyl pressing, and the unofficial Bandcamp lookup when the library has it on " +
+        "(stored; --refresh asks for new ones)",
     )
     .option("--friend-id <n>", "Friend ID", intOption)
-    .option("--refresh", "Refresh from Discogs now and wait for the result")
+    .option("--refresh", "Refresh from Discogs and Bandcamp now and wait for the result")
     .option("--json", "Output as JSON")
     .action(
       async (releaseId: string, opts: { friendId?: number; refresh?: boolean; json?: boolean }) => {

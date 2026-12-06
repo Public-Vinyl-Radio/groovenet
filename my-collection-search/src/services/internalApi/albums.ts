@@ -20,6 +20,8 @@ import type {
   AlbumContext,
   AlbumExtractedFacts,
   AlbumYourCopy,
+  AlbumBandcamp,
+  AlbumBandcampDecision,
   AlbumMarket,
   AlbumMarketRefreshResponse,
   AlbumPromotion,
@@ -240,6 +242,33 @@ export async function refreshAlbumMarket(
   return await http<AlbumMarketRefreshResponse>(
     `/api/albums/${encodeURIComponent(releaseId)}/market?friend_id=${friendId}`,
     { method: "POST" },
+  );
+}
+
+/** Look the album up on Bandcamp now (#1397); runs in the background and the panel polls for it. */
+export async function refreshAlbumBandcamp(
+  releaseId: string,
+  friendId: number,
+): Promise<AlbumMarketRefreshResponse> {
+  return await http<AlbumMarketRefreshResponse>(
+    `/api/albums/${encodeURIComponent(releaseId)}/bandcamp?friend_id=${friendId}`,
+    { method: "POST" },
+  );
+}
+
+/** Confirm or reject the Bandcamp match (#1397); owner profile only. */
+export async function decideAlbumBandcamp(
+  releaseId: string,
+  friendId: number,
+  decision: AlbumBandcampDecision["decision"],
+): Promise<AlbumBandcamp> {
+  return await http<AlbumBandcamp>(
+    `/api/albums/${encodeURIComponent(releaseId)}/bandcamp?friend_id=${friendId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision }),
+    },
   );
 }
 

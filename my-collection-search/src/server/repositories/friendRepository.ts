@@ -16,6 +16,7 @@ export class FriendRepository {
         has_albums: boolean;
         import_wantlist: boolean;
         track_market: boolean;
+        bandcamp_lookup: boolean;
       }
     >
   > {
@@ -25,16 +26,18 @@ export class FriendRepository {
         has_albums: boolean;
         import_wantlist: boolean;
         track_market: boolean;
+        bandcamp_lookup: boolean;
       }
     >(
       `SELECT f.id, f.username, COUNT(a.release_id) FILTER (WHERE ${ownedAlbumSql("a")})::int AS release_count,
               COUNT(a.release_id) > 0 AS has_albums,
               COALESCE(s.import_wantlist, false) AS import_wantlist,
-              COALESCE(s.track_market, false) AS track_market
+              COALESCE(s.track_market, false) AS track_market,
+              COALESCE(s.bandcamp_lookup, false) AS bandcamp_lookup
        FROM friends f
        LEFT JOIN albums a ON a.friend_id = f.id
        LEFT JOIN library_settings s ON s.friend_id = f.id
-       GROUP BY f.id, f.username, f.added_at, s.import_wantlist, s.track_market
+       GROUP BY f.id, f.username, f.added_at, s.import_wantlist, s.track_market, s.bandcamp_lookup
        ORDER BY f.added_at DESC`,
     );
     return result.rows;

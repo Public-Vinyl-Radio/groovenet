@@ -11,9 +11,12 @@
  * Two triggers, never a page view: an hourly job refreshes albums whose summary
  * is older than `DISCOGS_MARKET_REFRESH_DAYS` (7), and the album page asks for
  * one on demand. Both end in `refreshAlbumMarket`, which checks the setting
- * again before the first request.
+ * again before the first request. The same hourly tick then runs the Bandcamp
+ * pass (`albumBandcampService`, #1397), which has its own setting and needs no
+ * Discogs token; a failure in one pass never stops the other.
  */
 import type {
+  AlbumBandcamp,
   AlbumMarket,
   AlbumMarketRefreshResponse,
   AlbumMarketSummary,
@@ -35,6 +38,7 @@ import {
   type SnapshotInput,
 } from "@/server/repositories/albumMarketRepository";
 import { librarySettingsRepository } from "@/server/repositories/librarySettingsRepository";
+import { getAlbumBandcamp, runBandcampRefresh } from "@/server/services/albumBandcampService";
 import {
   getMarketplaceStats,
   getMasterVersions,
@@ -218,6 +222,16 @@ export function startMarketRefresh(): void {
       }
     } catch (error) {
       console.error("[album-market] run failed:", errorMessage(error));
+    }
+    try {
+      const bandcamp = await runBandcampRefresh();
+      if (bandcamp.refreshed || bandcamp.failed) {
+        console.log(
+          `[album-bandcamp] refreshed ${bandcamp.refreshed}, failed ${bandcamp.failed}${bandcamp.stoppedByRateLimit ? " (rate limited)" : ""}`,
+        );
+      }
+    } catch (error) {
+      console.error("[album-bandcamp] run failed:", errorMessage(error));
     } finally {
       running = false;
     }
@@ -272,7 +286,8 @@ export async function getAlbumMarket(
   const enabled = await librarySettingsRepository.isMarketTrackingEnabled(friendId);
   const row: MarketSummaryRow | null =
     enabled && wanted ? await albumMarketRepository.getSummary(releaseId, friendId) : null;
-  return buildAlbumMarket({ releaseId, friendId, enabled, wanted, row });
+  const bandcamp = await getAlbumBandcamp(releaseId, friendId, wanted);
+  return buildAlbumMarket({ releaseId, friendId, enabled, wanted, row, bandcamp });
 }
 
 /** Shape a stored summary into the panel's response. Pure. */
@@ -282,8 +297,9 @@ export function buildAlbumMarket(input: {
   enabled: boolean;
   wanted: boolean;
   row: MarketSummaryRow | null;
+  bandcamp: AlbumBandcamp;
 }): AlbumMarket {
-  const { releaseId, friendId, enabled, wanted, row } = input;
+  const { releaseId, friendId, enabled, wanted, row, bandcamp } = input;
   const checked = row?.checked_at ?? null;
   const hasRun = row != null && checked != null;
   const this_pressing = hasRun
@@ -317,6 +333,7 @@ export function buildAlbumMarket(input: {
     deal: hasRun ? row.deal : false,
     pressings_checked: hasRun ? row.pressings_checked : 0,
     master_sell_url: hasRun && row.master_id ? discogsMasterSellUrl(row.master_id) : null,
+    bandcamp,
   };
 }
 

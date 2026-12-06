@@ -21,6 +21,7 @@ describe("GET /api/friends/libraries", () => {
           last_synced_at: null,
           import_wantlist: true,
           track_market: false,
+          bandcamp_lookup: false,
         },
       ],
     };

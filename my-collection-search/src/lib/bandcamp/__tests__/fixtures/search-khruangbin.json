@@ -1,0 +1,34 @@
+{
+ "auto": {
+  "results": [
+   {
+    "type": "a",
+    "id": 906393946,
+    "name": "Con Todo El Mundo (N & S America Edition)",
+    "band_name": "Khruangbin",
+    "item_url_path": "https://khruangbin.bandcamp.com/album/con-todo-el-mundo-n-s-america-edition"
+   },
+   {
+    "type": "a",
+    "id": 152628405,
+    "name": "Con Todo El Mundo (World ex N & S America)",
+    "band_name": "Khruangbin",
+    "item_url_path": "https://khruangbin.bandcamp.com/album/con-todo-el-mundo-world-ex-n-s-america"
+   },
+   {
+    "type": "a",
+    "id": 1803850119,
+    "name": "Hasta El Cielo (Con Todo El Mundo in Dub) (N & S America Edition)",
+    "band_name": "Khruangbin",
+    "item_url_path": "https://khruangbin.bandcamp.com/album/hasta-el-cielo-con-todo-el-mundo-in-dub-n-s-america-edition"
+   },
+   {
+    "type": "a",
+    "id": 3765595577,
+    "name": "Hasta El Cielo (Con Todo El Mundo in dub) - Excluding N & S America",
+    "band_name": "Khruangbin",
+    "item_url_path": "https://khruangbin.bandcamp.com/album/hasta-el-cielo-con-todo-el-mundo-in-dub-excluding-n-s-america"
+   }
+  ]
+ }
+}

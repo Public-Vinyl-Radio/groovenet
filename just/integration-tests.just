@@ -422,6 +422,26 @@ album-market-test:
   {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
   {{mise_exec}} npm run test:album-market --prefix {{app_dir}}
 
+# Bandcamp lookup (#1397): the refresh claim, the due list, a saved result, confirm and reject, the badge query and the cascade against a throwaway pgvector db.
+album-bandcamp-test:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  name="groovenet-albumbandcamptest-$$"
+  port="${ALBUM_BANDCAMP_TEST_PORT:-55473}"
+  cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+  trap cleanup EXIT
+  echo "→ starting throwaway pgvector ($name) on :$port"
+  docker run -d --name "$name" --tmpfs /var/lib/postgresql/data \
+    -e POSTGRES_USER=djplaylist -e POSTGRES_PASSWORD=test -e POSTGRES_DB=djplaylist \
+    -p "$port:5432" pgvector/pgvector:pg15 >/dev/null
+  for i in $(seq 1 60); do
+    docker exec "$name" pg_isready -h 127.0.0.1 -U djplaylist -d djplaylist >/dev/null 2>&1 && break
+    sleep 1
+  done
+  export DATABASE_URL="postgres://djplaylist:test@localhost:$port/djplaylist"
+  {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
+  {{mise_exec}} npm run test:album-bandcamp --prefix {{app_dir}}
+
 # Wanted-album promotions (#1387): detection by master, a full promotion across every table in the inventory, removal, keep both and a repeat, against a throwaway pgvector db.
 album-promotions-test:
   #!/usr/bin/env bash

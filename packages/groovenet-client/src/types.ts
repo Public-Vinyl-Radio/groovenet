@@ -366,6 +366,10 @@ export type {
   AlbumPressing,
 } from "@groovenet/contracts";
 export type {
+  AlbumBandcamp,
+  AlbumBandcampDecision,
+  AlbumBandcampDigital,
+  AlbumBandcampPackage,
   AlbumMarket,
   AlbumMarketPressing,
   AlbumMarketRefreshResponse,

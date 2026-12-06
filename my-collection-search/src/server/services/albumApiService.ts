@@ -3,6 +3,7 @@ import { dbQuery } from "@/lib/serverDb";
 import type { Album, Track } from "@/types/track";
 import { albumRepository } from "@/server/repositories/albumRepository";
 import { getMarketSummaries } from "@/server/services/albumMarketService";
+import { getBandcampBadges } from "@/server/services/albumBandcampService";
 import {
   DEFAULT_OWNERSHIP_FILTER,
   ownershipFilterSql,
@@ -225,6 +226,7 @@ export class AlbumApiService {
     const coverByAlbumKey = await albumRepository.getFirstAudioCoverByAlbumRefs(albumRefs);
 
     const marketByAlbumKey = await getMarketSummaries(enrichedHits);
+    const onBandcamp = await getBandcampBadges(enrichedHits);
 
     const finalHits = enrichedHits.map((hit) => {
       const release_id = hit.release_id;
@@ -238,6 +240,7 @@ export class AlbumApiService {
         ...hit,
         audio_file_album_art_url: coverByAlbumKey.get(key) || undefined,
         ...(market ? { market } : {}),
+        ...(onBandcamp.has(key) ? { on_bandcamp: true } : {}),
       };
     });
 

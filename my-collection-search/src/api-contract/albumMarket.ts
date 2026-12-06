@@ -1,4 +1,6 @@
 import {
+  albumBandcampDecisionSchema,
+  albumBandcampSchema,
   albumMarketQuerySchema,
   albumMarketRefreshResponseSchema,
   albumMarketSchema,
@@ -80,6 +82,70 @@ export const albumMarketContracts: ApiContractRoute[] = [
         "409": errorResponse(
           "The album is not wanted, the library does not track prices, or the server has no Discogs token",
         ),
+        "500": errorResponse("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "refreshAlbumBandcamp",
+    method: "post",
+    path: "/api/albums/{releaseId}/bandcamp",
+    summary:
+      "Look a wanted album up on Bandcamp now (unofficial, runs in the background); poll the market GET for `bandcamp.refreshing`",
+    tags: ["Albums"],
+    paramsSchema: z.object({ releaseId: z.string() }),
+    querySchema: albumMarketQuerySchema,
+    successSchema: albumMarketRefreshResponseSchema,
+    errorSchema: z.object({ error: z.string() }),
+    openapi: {
+      parameters,
+      responses: {
+        "202": {
+          description: "Queued, or a lookup was already running",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/AlbumMarketRefreshResponse" },
+            },
+          },
+        },
+        "400": errorResponse("Missing or invalid friend_id"),
+        "404": errorResponse("Album not found in this library"),
+        "409": errorResponse("The album is not wanted, or the library has the lookup off"),
+        "500": errorResponse("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "decideAlbumBandcamp",
+    method: "patch",
+    path: "/api/albums/{releaseId}/bandcamp",
+    summary:
+      "Confirm or reject the album's Bandcamp match (owner only). A confirmed match is kept by refreshes; a rejected URL is never offered for this album again",
+    tags: ["Albums"],
+    paramsSchema: z.object({ releaseId: z.string() }),
+    querySchema: albumMarketQuerySchema,
+    bodySchema: albumBandcampDecisionSchema,
+    successSchema: albumBandcampSchema,
+    errorSchema: z.object({ error: z.string() }),
+    openapi: {
+      parameters,
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": { schema: { $ref: "#/components/schemas/AlbumBandcampDecision" } },
+        },
+      },
+      responses: {
+        "200": {
+          description: "The Bandcamp row after the decision",
+          content: {
+            "application/json": { schema: { $ref: "#/components/schemas/AlbumBandcamp" } },
+          },
+        },
+        "400": errorResponse("Invalid friend_id or decision"),
+        "403": errorResponse("Owner profile required"),
+        "404": errorResponse("Album not found in this library"),
+        "409": errorResponse("The album is not wanted, the lookup is off, or there is no match"),
         "500": errorResponse("Server error"),
       },
     },

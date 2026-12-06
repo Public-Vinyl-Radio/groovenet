@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import chalk from "chalk";
-import type { AlbumMarket, AlbumMarketSummary } from "@groovenet/client";
-import { formatMarket, formatPrice, marketCell, runAlbumMarket } from "./albumsMarket.js";
+import type { AlbumBandcamp, AlbumMarket, AlbumMarketSummary } from "@groovenet/client";
+import {
+  formatBandcamp,
+  formatMarket,
+  formatPrice,
+  marketCell,
+  runAlbumMarket,
+} from "./albumsMarket.js";
 
 chalk.level = 0;
 
@@ -17,6 +23,62 @@ const pressing = (over = {}) => ({
   sell_url: "https://www.discogs.com/sell/release/100",
   ...over,
 });
+
+const bandcamp = (over: Partial<AlbumBandcamp> = {}): AlbumBandcamp => ({
+  enabled: true,
+  refreshing: false,
+  checked_at: "2026-12-01T10:00:00.000Z",
+  state: "matched",
+  url: "https://band.bandcamp.com/album/a",
+  title: "A",
+  artist: "Band",
+  label: "Some Label",
+  confirmed: false,
+  packages_known: true,
+  vinyl: [
+    {
+      title: "Black Vinyl",
+      format: "Vinyl LP",
+      price: 28,
+      currency: "USD",
+      sold_out: false,
+      quantity: 14,
+    },
+    {
+      title: "Sky Blue",
+      format: "Vinyl LP",
+      price: null,
+      currency: null,
+      sold_out: true,
+      quantity: 0,
+    },
+    {
+      title: "Test press",
+      format: "Vinyl LP",
+      price: 40,
+      currency: "USD",
+      sold_out: false,
+      quantity: null,
+    },
+  ],
+  digital: { available: true, price: 9, currency: "USD", free: false },
+  vinyl_in_stock: true,
+  ...over,
+});
+
+const bandcampOff = (): AlbumBandcamp =>
+  bandcamp({
+    enabled: false,
+    state: "not_checked",
+    url: null,
+    title: null,
+    artist: null,
+    label: null,
+    vinyl: [],
+    digital: null,
+    vinyl_in_stock: false,
+    checked_at: null,
+  });
 
 const market = (over: Partial<AlbumMarket> = {}): AlbumMarket => ({
   release_id: "100",
@@ -42,6 +104,7 @@ const market = (over: Partial<AlbumMarket> = {}): AlbumMarket => ({
   deal: true,
   pressings_checked: 4,
   master_sell_url: "https://www.discogs.com/sell/list?master_id=55&format=Vinyl",
+  bandcamp: bandcampOff(),
   ...over,
 });
 
@@ -138,10 +201,70 @@ describe("formatMarket()", () => {
   });
 });
 
+describe("formatBandcamp() (#1397)", () => {
+  const text = (over: Partial<AlbumBandcamp>) => formatBandcamp(bandcamp(over)).join("\n");
+
+  it("prints nothing while the lookup is off", () => {
+    expect(formatBandcamp(bandcampOff())).toEqual([]);
+    expect(formatMarket(market()).join("\n")).not.toContain("Bandcamp");
+  });
+
+  it("lists each LP with its price and stock, digital and the link", () => {
+    const out = text({});
+    expect(out).toContain("Black Vinyl (Vinyl LP): $28.00 · in stock (14 left)");
+    expect(out).toContain("Sky Blue (Vinyl LP): no price · sold out");
+    expect(out).toContain("Test press (Vinyl LP): $40.00 · in stock");
+    expect(out).not.toContain("Test press (Vinyl LP): $40.00 · in stock (");
+    expect(out).toContain("Digital: $9.00");
+    expect(out).toContain("https://band.bandcamp.com/album/a");
+    expect(out).toContain("Some Label");
+    expect(text({ confirmed: true })).toContain("confirmed by the owner");
+  });
+
+  it("says what digital is when it is free, unpriced or not for sale", () => {
+    expect(text({ digital: { available: true, price: 0, currency: "USD", free: true } })).toContain(
+      "Digital: free",
+    );
+    expect(
+      text({ digital: { available: true, price: null, currency: null, free: false } }),
+    ).toContain("Digital: for sale");
+    expect(
+      text({ digital: { available: false, price: null, currency: null, free: false } }),
+    ).toContain("Digital: not for sale");
+    expect(text({ digital: null })).not.toContain("Digital:");
+  });
+
+  it("tells no vinyl from no package data", () => {
+    expect(text({ vinyl: [], packages_known: true })).toContain("No vinyl listed.");
+    expect(text({ vinyl: [], packages_known: false })).toContain("Package details not available.");
+  });
+
+  it("covers every other state", () => {
+    expect(text({ state: "unavailable" })).toContain("Bandcamp lookup unavailable");
+    expect(text({ state: "not_checked" })).toContain("run with --refresh");
+    expect(text({ state: "not_checked", refreshing: true })).toContain("Looking on Bandcamp");
+    expect(text({ state: "none" })).toContain("Not found on Bandcamp.");
+    expect(text({ state: "possible" })).toContain(
+      "Possible match on Bandcamp, check: https://band.bandcamp.com/album/a",
+    );
+  });
+
+  it("follows the Discogs section, and survives Discogs being off", () => {
+    const out = formatMarket(market({ bandcamp: bandcamp() }));
+    expect(out.findIndex((l) => l.includes("This pressing"))).toBeLessThan(
+      out.findIndex((l) => l.includes("Bandcamp (unofficial)")),
+    );
+    const noDiscogs = formatMarket(market({ enabled: false, bandcamp: bandcamp() }));
+    expect(noDiscogs[0]).toContain("Settings → Libraries");
+    expect(noDiscogs.join("\n")).toContain("Black Vinyl");
+  });
+});
+
 describe("runAlbumMarket()", () => {
   const client = (reads: AlbumMarket[]) => ({
     getAlbumMarket: vi.fn(async () => reads.shift() as AlbumMarket),
     refreshAlbumMarket: vi.fn(async () => ({ status: "queued" as const })),
+    refreshAlbumBandcamp: vi.fn(async () => ({ status: "queued" as const })),
   });
   const io = () => {
     const lines: string[] = [];
@@ -166,6 +289,41 @@ describe("runAlbumMarket()", () => {
     expect(c.getAlbumMarket).toHaveBeenCalledTimes(3);
     expect(sleep).toHaveBeenCalledTimes(2);
     expect(out.lines.join("\n")).toContain("This pressing");
+  });
+
+  it("refreshes Bandcamp too, and waits for either to finish", async () => {
+    const c = client([
+      market({ bandcamp: bandcamp() }),
+      market({ bandcamp: bandcamp({ refreshing: true }) }),
+      market({ bandcamp: bandcamp() }),
+    ]);
+    await runAlbumMarket(c, "100", { friendId: 1, refresh: true, sleep: async () => {} }, io().io);
+    expect(c.refreshAlbumMarket).toHaveBeenCalledWith("100", 1);
+    expect(c.refreshAlbumBandcamp).toHaveBeenCalledWith("100", 1);
+    expect(c.getAlbumMarket).toHaveBeenCalledTimes(3);
+  });
+
+  it("refreshes only the provider that is on", async () => {
+    const onlyBandcamp = client([
+      market({ enabled: false, bandcamp: bandcamp() }),
+      market({ enabled: false, bandcamp: bandcamp() }),
+    ]);
+    await runAlbumMarket(
+      onlyBandcamp,
+      "100",
+      { friendId: 1, refresh: true, sleep: async () => {} },
+      io().io,
+    );
+    expect(onlyBandcamp.refreshAlbumMarket).not.toHaveBeenCalled();
+    expect(onlyBandcamp.refreshAlbumBandcamp).toHaveBeenCalledTimes(1);
+    const onlyDiscogs = client([market(), market()]);
+    await runAlbumMarket(
+      onlyDiscogs,
+      "100",
+      { friendId: 1, refresh: true, sleep: async () => {} },
+      io().io,
+    );
+    expect(onlyDiscogs.refreshAlbumBandcamp).not.toHaveBeenCalled();
   });
 
   it("does not ask to refresh an album that cannot be, and says when it is still running", async () => {

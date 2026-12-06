@@ -104,6 +104,8 @@ type LibraryRowData = {
   importWantlist: boolean;
   /** Whether wanted albums get Discogs marketplace prices (#1396); off by default. */
   trackMarket: boolean;
+  /** Whether wanted albums are looked up on Bandcamp, unofficially (#1397); off by default. */
+  bandcampLookup: boolean;
 };
 
 const columnLabel = {
@@ -120,6 +122,8 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : "Unkno
 const WANTLIST_HINT_ID = "import-wantlist-hint";
 /** And for the Track Discogs prices switch (#1396). */
 const MARKET_HINT_ID = "track-market-hint";
+/** And for the Bandcamp lookup switch (#1397). */
+const BANDCAMP_HINT_ID = "bandcamp-lookup-hint";
 
 const DESKTOP_COLUMNS = "minmax(0, 1fr) 110px 150px 296px";
 
@@ -132,6 +136,7 @@ function toRows(results: LibraryWithStats[], account: string | null): LibraryRow
     lastSyncedAt: library.last_synced_at,
     importWantlist: library.import_wantlist,
     trackMarket: library.track_market,
+    bandcampLookup: library.bandcamp_lookup,
   }));
   if (account && !rows.some((row) => row.isAccount)) {
     rows.unshift({
@@ -142,6 +147,7 @@ function toRows(results: LibraryWithStats[], account: string | null): LibraryRow
       lastSyncedAt: null,
       importWantlist: false,
       trackMarket: false,
+      bandcampLookup: false,
     });
   }
   return rows;
@@ -163,6 +169,7 @@ type LibraryRowProps = {
   onRemove: () => void;
   onImportWantlistChange: (checked: boolean) => void;
   onTrackMarketChange: (checked: boolean) => void;
+  onBandcampLookupChange: (checked: boolean) => void;
 };
 
 function LibraryRow({
@@ -176,6 +183,7 @@ function LibraryRow({
   onRemove,
   onImportWantlistChange,
   onTrackMarketChange,
+  onBandcampLookupChange,
 }: LibraryRowProps) {
   const releases =
     row.releaseCount === null ? "Not synced" : `${row.releaseCount.toLocaleString()}`;
@@ -263,6 +271,19 @@ function LibraryRow({
           <Switch.Control />
           <Switch.Label fontSize="13px" lineHeight="18px">
             Track Discogs prices
+          </Switch.Label>
+        </Switch.Root>
+        <Switch.Root
+          size="sm"
+          mt={2}
+          checked={row.bandcampLookup}
+          disabled={row.id === null}
+          onCheckedChange={(details) => onBandcampLookupChange(details.checked)}
+        >
+          <Switch.HiddenInput aria-describedby={BANDCAMP_HINT_ID} />
+          <Switch.Control />
+          <Switch.Label fontSize="13px" lineHeight="18px">
+            Look up Bandcamp (unofficial)
           </Switch.Label>
         </Switch.Root>
       </Box>
@@ -571,6 +592,19 @@ export default function LibrariesSettingsSection() {
             },
           )
         }
+        onBandcampLookupChange={(checked) =>
+          updateLibrarySettings.mutate(
+            { friendId: row.id as number, bandcampLookup: checked },
+            {
+              onError: (err) =>
+                toaster.create({
+                  type: "error",
+                  title: "Couldn't save the Bandcamp setting",
+                  description: errorText(err),
+                }),
+            },
+          )
+        }
       />
     ));
   }
@@ -630,6 +664,12 @@ export default function LibrariesSettingsSection() {
         Track Discogs prices: once a week, and when you ask on an album, Groovenet looks up what
         wanted records and their other vinyl pressings cost on the Discogs marketplace. Wanted
         albums only; it needs the server&apos;s Discogs token.
+      </Text>
+      <Text id={BANDCAMP_HINT_ID} fontSize="sm" color="fg.muted" mt={{ base: -2, md: -3 }}>
+        Look up Bandcamp (unofficial): once a week, and when you ask on an album, Groovenet searches
+        Bandcamp for wanted records and reads the album page for vinyl price and stock. Bandcamp has
+        no public API and restricts automated access, so this reads its own pages, slowly, and may
+        stop working without notice. Off by default; no alerts.
       </Text>
 
       <SuggestionsBlock library={defaultLibrary} />

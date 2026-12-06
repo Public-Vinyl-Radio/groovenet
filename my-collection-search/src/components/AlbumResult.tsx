@@ -297,9 +297,12 @@ function FullAlbumResult({
               <Text fontSize="13px" lineHeight="18px" color="fg.muted" {...ellipsis}>
                 {[resolvedAlbum.label, displayYear].filter(Boolean).join(" · ")}
               </Text>
-              {resolvedAlbum.market && (
+              {(resolvedAlbum.market || resolvedAlbum.on_bandcamp) && (
                 <Flex gap={1.5} mt={1} flexWrap="wrap" data-testid="album-row-market">
-                  <MarketTags market={resolvedAlbum.market} />
+                  <MarketTags
+                    market={resolvedAlbum.market}
+                    onBandcamp={resolvedAlbum.on_bandcamp}
+                  />
                 </Flex>
               )}
               {missingTags.length > 0 && (
@@ -422,7 +425,11 @@ function FullAlbumResult({
           whiteSpace="nowrap"
         >
           <OwnershipTag ownership={resolvedAlbum.ownership} size="xs" />
-          <MarketTags market={resolvedAlbum.market} size="xs" />
+          <MarketTags
+            market={resolvedAlbum.market}
+            onBandcamp={resolvedAlbum.on_bandcamp}
+            size="xs"
+          />
           {libraryId}
           {trackCount > 0 && <Text as="span">{tracksText}</Text>}
           {resolvedAlbum.catalog_number && (
@@ -523,7 +530,7 @@ function CompactAlbumCard({ album, meta }: { album: Album; meta?: React.ReactNod
           {album.ownership && album.ownership !== "owned" && (
             <Flex as="span" mt="4px" gap="4px" flexWrap="wrap">
               <OwnershipTag ownership={album.ownership} size="xs" />
-              <MarketTags market={album.market} size="xs" />
+              <MarketTags market={album.market} onBandcamp={album.on_bandcamp} size="xs" />
             </Flex>
           )}
           {meta !== undefined ? (

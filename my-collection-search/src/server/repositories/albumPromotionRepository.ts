@@ -454,6 +454,16 @@ export class AlbumPromotionRepository {
       friendId,
       w,
     ]);
+    // The Bandcamp lookup and the URLs rejected for the wanted record go with its prices (#1397).
+    await run(null, `DELETE FROM album_bandcamp WHERE friend_id = $1 AND release_id = $2`, [
+      friendId,
+      w,
+    ]);
+    await run(
+      null,
+      `DELETE FROM album_bandcamp_rejections WHERE friend_id = $1 AND release_id = $2`,
+      [friendId, w],
+    );
 
     // Removed when nothing of the owner's is left on W; passed otherwise.
     const { rows: left } = await db.query<{ has_leftovers: boolean }>(

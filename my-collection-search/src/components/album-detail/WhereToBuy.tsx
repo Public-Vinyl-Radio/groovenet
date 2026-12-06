@@ -3,12 +3,23 @@
 import React from "react";
 import NextLink from "next/link";
 import { Box, Button, Link, Stack, Text } from "@chakra-ui/react";
-import type { AlbumMarket, AlbumMarketPressing } from "@groovenet/contracts";
+import type {
+  AlbumBandcamp,
+  AlbumBandcampPackage,
+  AlbumMarket,
+  AlbumMarketPressing,
+} from "@groovenet/contracts";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { MetaTag, StatusTag } from "@/components/ui/RoleTags";
 import { toaster } from "@/components/ui/toaster";
-import { useAlbumMarketQuery, useRefreshAlbumMarket } from "@/hooks/useAlbumMarket";
+import {
+  useAlbumMarketQuery,
+  useDecideAlbumBandcamp,
+  useRefreshAlbumBandcamp,
+  useRefreshAlbumMarket,
+} from "@/hooks/useAlbumMarket";
+import { useHousehold } from "@/providers/HouseholdProvider";
 import { useDisplayTimeZone } from "@/providers/DisplayTimeZoneProvider";
 import { formatMarketPrice } from "@/lib/albumMarket";
 
@@ -142,19 +153,209 @@ export function checkedLabel(data: AlbumMarket, timeZone: string): string {
   return `Checked ${new Date(data.checked_at).toLocaleDateString([], { dateStyle: "medium", timeZone })}`;
 }
 
+/** Bandcamp says "only N left" for a few; a bigger number is not worth a line. */
+export const LOW_STOCK = 10;
+
+function packageLine(p: AlbumBandcampPackage): string {
+  const price = p.price != null ? formatMarketPrice(p.price, p.currency) : "no price";
+  const stock = p.sold_out
+    ? "sold out"
+    : p.quantity != null && p.quantity <= LOW_STOCK
+      ? `in stock · ${p.quantity} left`
+      : "in stock";
+  return `${p.title}: ${price} · ${stock}`;
+}
+
+function digitalLine(b: AlbumBandcamp): string | null {
+  if (!b.digital) return null;
+  if (!b.digital.available) return "Digital not for sale";
+  if (b.digital.free) return "Digital free";
+  return b.digital.price != null
+    ? `Digital ${formatMarketPrice(b.digital.price, b.digital.currency)}`
+    : "Digital for sale";
+}
+
+/**
+ * The Bandcamp provider row (#1397): an unofficial lookup, so it is the one
+ * row allowed to say "unavailable" without anything else in the panel changing.
+ * `matched` shows price and stock, `possible` only a link to check.
+ */
+export function BandcampRow({
+  data,
+  timeZone,
+  isOwner,
+  onRefresh,
+  onDecide,
+  busy,
+}: {
+  data: AlbumBandcamp;
+  timeZone: string;
+  isOwner: boolean;
+  onRefresh: () => void;
+  onDecide: (decision: "confirm" | "reject") => void;
+  busy?: boolean;
+}) {
+  const meta = data.refreshing
+    ? "Checking…"
+    : data.checked_at
+      ? `Checked ${new Date(data.checked_at).toLocaleDateString([], { dateStyle: "medium", timeZone })}`
+      : "Not checked yet";
+  const digital = digitalLine(data);
+  return (
+    <MarketProviderRow
+      name="Bandcamp"
+      meta={meta}
+      action={
+        <Button size="xs" variant="outline" onClick={onRefresh} disabled={busy || data.refreshing}>
+          Refresh
+        </Button>
+      }
+    >
+      <Stack gap={1} data-testid="bandcamp-row" data-state={data.state}>
+        {data.state === "unavailable" && (
+          <Text fontSize="sm" color="fg.muted">
+            Bandcamp lookup unavailable. It reads Bandcamp&apos;s own pages, which can change; the
+            Discogs prices above are not affected.
+          </Text>
+        )}
+        {data.state === "not_checked" && (
+          <Text fontSize="sm" color="fg.muted">
+            {data.refreshing
+              ? "Looking on Bandcamp…"
+              : "Not looked up yet. It is checked weekly, or press Refresh."}
+          </Text>
+        )}
+        {data.state === "none" && (
+          <Text fontSize="sm" color="fg.muted">
+            Not found on Bandcamp.
+          </Text>
+        )}
+        {data.state === "possible" && data.url && (
+          <Text fontSize="sm">
+            Possible match on Bandcamp, check:{" "}
+            <ExternalLink href={data.url}>
+              {data.title} · {data.artist}
+            </ExternalLink>
+          </Text>
+        )}
+        {data.state === "matched" && (
+          <>
+            {data.vinyl.map((p, i) => (
+              <Box {...rowGrid} key={`${p.title}-${i}`} data-testid="bandcamp-package">
+                <Text color="fg.muted">{i === 0 ? "Vinyl" : ""}</Text>
+                <Text>{packageLine(p)}</Text>
+              </Box>
+            ))}
+            {data.vinyl.length === 0 && (
+              <Box {...rowGrid}>
+                <Text color="fg.muted">Vinyl</Text>
+                <Text>
+                  {data.packages_known ? "No vinyl listed" : "Package details not available"}
+                </Text>
+              </Box>
+            )}
+            {digital && (
+              <Box {...rowGrid}>
+                <Text color="fg.muted">Digital</Text>
+                <Text>{digital.replace(/^Digital /, "")}</Text>
+              </Box>
+            )}
+            <Text fontSize="sm">
+              {data.vinyl_in_stock && (
+                <>
+                  <MetaTag size="sm" whiteSpace="nowrap" data-testid="bandcamp-badge">
+                    On Bandcamp
+                  </MetaTag>{" "}
+                </>
+              )}
+              {data.url && <ExternalLink href={data.url}>On Bandcamp</ExternalLink>}
+              {data.label && (
+                <Text as="span" color="fg.muted">
+                  {" "}
+                  · {data.label}
+                </Text>
+              )}
+            </Text>
+          </>
+        )}
+        {isOwner && (data.state === "possible" || data.state === "matched") && (
+          <Box display="flex" gap={2} mt={1}>
+            {!data.confirmed && (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => onDecide("confirm")}
+              >
+                Confirm match
+              </Button>
+            )}
+            <Button size="xs" variant="ghost" disabled={busy} onClick={() => onDecide("reject")}>
+              Not this album
+            </Button>
+          </Box>
+        )}
+        <Text fontSize="xs" color="fg.muted">
+          Unofficial: read from Bandcamp&apos;s own pages.
+        </Text>
+      </Stack>
+    </MarketProviderRow>
+  );
+}
+
 /** The panel from loaded data. Only a wanted album has one. */
 export function WhereToBuyView({
   data,
   timeZone,
   onRefresh,
   refreshDisabled,
+  isOwner = false,
+  onRefreshBandcamp = () => {},
+  onDecideBandcamp = () => {},
+  bandcampBusy,
 }: {
   data: AlbumMarket | null | undefined;
   timeZone: string;
   onRefresh: () => void;
   refreshDisabled?: boolean;
+  isOwner?: boolean;
+  onRefreshBandcamp?: () => void;
+  onDecideBandcamp?: (decision: "confirm" | "reject") => void;
+  bandcampBusy?: boolean;
 }) {
   if (!data || !data.wanted) return null;
+  // The panel is for whichever providers the library switched on.
+  if (!data.enabled && !data.bandcamp.enabled) {
+    return (
+      <Stack
+        as="section"
+        gap={3}
+        id={WHERE_TO_BUY_ANCHOR}
+        scrollMarginTop="calc(var(--header-h, 52px) + 16px)"
+        aria-labelledby="where-to-buy-heading"
+      >
+        <SectionHeading id="where-to-buy-heading" minH="36px">
+          Where to buy
+        </SectionHeading>
+        <Box
+          borderWidth="outline"
+          borderColor="border.ink"
+          boxShadow="md"
+          borderRadius="md"
+          overflow="clip"
+        >
+          <Box px={{ base: 3, md: 4 }} py={3} fontSize="sm" color="fg.muted">
+            Price tracking is off for this library. Turn on Track Discogs prices (or the unofficial
+            Bandcamp lookup) in{" "}
+            <Link asChild color="fg" textDecoration="underline">
+              <NextLink href="/settings/libraries">Settings → Libraries</NextLink>
+            </Link>
+            .
+          </Box>
+        </Box>
+      </Stack>
+    );
+  }
   const lead = data.cheapest_other_first;
   return (
     <Stack
@@ -174,15 +375,7 @@ export function WhereToBuyView({
         borderRadius="md"
         overflow="clip"
       >
-        {!data.enabled ? (
-          <Box px={{ base: 3, md: 4 }} py={3} fontSize="sm" color="fg.muted">
-            Price tracking is off for this library. Turn on Track Discogs prices in{" "}
-            <Link asChild color="fg" textDecoration="underline">
-              <NextLink href="/settings/libraries">Settings → Libraries</NextLink>
-            </Link>
-            .
-          </Box>
-        ) : (
+        {data.enabled && (
           <MarketProviderRow
             name="Discogs"
             meta={checkedLabel(data, timeZone)}
@@ -232,6 +425,16 @@ export function WhereToBuyView({
             )}
           </MarketProviderRow>
         )}
+        {data.bandcamp.enabled && (
+          <BandcampRow
+            data={data.bandcamp}
+            timeZone={timeZone}
+            isOwner={isOwner}
+            onRefresh={onRefreshBandcamp}
+            onDecide={onDecideBandcamp}
+            busy={bandcampBusy}
+          />
+        )}
       </Box>
     </Stack>
   );
@@ -249,11 +452,28 @@ export default function WhereToBuy({
 }) {
   const { data } = useAlbumMarketQuery(releaseId, friendId, wanted);
   const refresh = useRefreshAlbumMarket(releaseId, friendId);
+  const refreshBandcamp = useRefreshAlbumBandcamp(releaseId, friendId);
+  const decide = useDecideAlbumBandcamp(releaseId, friendId);
+  const { data: household } = useHousehold();
   const timeZone = useDisplayTimeZone();
+  const fail = (title: string) => ({
+    onError: (error: unknown) =>
+      toaster.create({
+        type: "error",
+        title,
+        description: error instanceof Error ? error.message : "Unknown error",
+      }),
+  });
   return (
     <WhereToBuyView
       data={data}
       timeZone={timeZone}
+      isOwner={Boolean(household?.current?.is_owner)}
+      bandcampBusy={refreshBandcamp.isPending || decide.isPending}
+      onRefreshBandcamp={() => refreshBandcamp.mutate(undefined, fail("Couldn't look on Bandcamp"))}
+      onDecideBandcamp={(decision) =>
+        decide.mutate(decision, fail("Couldn't save the Bandcamp decision"))
+      }
       refreshDisabled={refresh.isPending}
       onRefresh={() =>
         refresh.mutate(undefined, {

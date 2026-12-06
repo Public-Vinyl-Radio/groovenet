@@ -50,6 +50,8 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/albums/{releaseId}/about` | albumAbout | contracts |  |
 | GET | `/api/albums/{releaseId}/market` | albumMarket | contracts |  |
 | POST | `/api/albums/{releaseId}/market` | albumMarket | contracts |  |
+| POST | `/api/albums/{releaseId}/bandcamp` | albumMarket | contracts | Unofficial Bandcamp lookup now (#1397). |
+| PATCH | `/api/albums/{releaseId}/bandcamp` | albumMarket | contracts | Owner only; confirm or reject the Bandcamp match (#1397). |
 | GET | `/api/albums/{releaseId}/your-copy` | albumYourCopy | contracts |  |
 | GET | `/api/albums/promotions` | albumPromotions | contracts |  |
 | GET | `/api/albums/promotions/{id}` | albumPromotions | contracts |  |
