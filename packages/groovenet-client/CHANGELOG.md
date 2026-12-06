@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.4.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.3.0...groovenet-client-v4.4.0) (2026-12-06)
+
+
+### Features
+
+* **albums:** apply ownership to shelf workflows and suggestions ([#1389](https://github.com/Public-Vinyl-Radio/groovenet/issues/1389)) ([f398a47](https://github.com/Public-Vinyl-Radio/groovenet/commit/f398a47e0815d1e829ca4b4416acc1838a78622e))
+* **albums:** Discogs marketplace prices and represses for wanted albums ([#1398](https://github.com/Public-Vinyl-Radio/groovenet/issues/1398)) ([6bcfd7a](https://github.com/Public-Vinyl-Radio/groovenet/commit/6bcfd7aaa198f0b949a1f7eb8367f6dc6c5d403f))
+* **albums:** local-model fact extraction with cited sources, opt-in ([#1379](https://github.com/Public-Vinyl-Radio/groovenet/issues/1379)) ([ceaa0f8](https://github.com/Public-Vinyl-Radio/groovenet/commit/ceaa0f8802ea670f602fb850d4b8d55ba7391e48))
+* **albums:** ownership status and Discogs wantlist import ([#1388](https://github.com/Public-Vinyl-Radio/groovenet/issues/1388)) ([7e0778f](https://github.com/Public-Vinyl-Radio/groovenet/commit/7e0778f35f812321ecb7b8c8937a68117b0e8285))
+* **albums:** promote a wanted album when you buy a different pressing ([#1413](https://github.com/Public-Vinyl-Radio/groovenet/issues/1413)) ([d07cc7e](https://github.com/Public-Vinyl-Radio/groovenet/commit/d07cc7edf3d23bbe41a71b9e00c28f418ce37c04))
+* **albums:** show and sort by the original year from Discogs masters ([#1354](https://github.com/Public-Vinyl-Radio/groovenet/issues/1354)) ([a998d0b](https://github.com/Public-Vinyl-Radio/groovenet/commit/a998d0bca42dbeb40dcb4e30e8e70bb935e90bb7))
+* **artists:** artist image and bio from Discogs, with manual edits ([#1355](https://github.com/Public-Vinyl-Radio/groovenet/issues/1355)) ([074fddf](https://github.com/Public-Vinyl-Radio/groovenet/commit/074fddf253d9e19ff9ca9403211895fcbf073e76))
+* **chores:** swap a record out of a stack and log past care with an estimated date ([#1378](https://github.com/Public-Vinyl-Radio/groovenet/issues/1378)) ([6a74bbd](https://github.com/Public-Vinyl-Radio/groovenet/commit/6a74bbd963bec5e01a312e46c781a3ff7ffb1ac7))
+* **library:** album context from Wikipedia and Wikidata, opt-in ([#1377](https://github.com/Public-Vinyl-Radio/groovenet/issues/1377)) ([0ef4793](https://github.com/Public-Vinyl-Radio/groovenet/commit/0ef47936dfbfe27b645db682d2fef2a8c0239007))
+* **library:** artist context from Wikipedia, Wikidata and Commons, opt-in ([#1372](https://github.com/Public-Vinyl-Radio/groovenet/issues/1372)) ([a2abcd1](https://github.com/Public-Vinyl-Radio/groovenet/commit/a2abcd1cf0fc548ccb92913b4e573babb319da2e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/contracts bumped from 1.14.0 to 1.15.0
+
 ## [4.3.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.2.0...groovenet-client-v4.3.0) (2026-11-28)
 
 
