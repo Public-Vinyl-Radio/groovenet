@@ -32,7 +32,9 @@ Tools, grouped:
 
 - **tracks** — `search_tracks`, `get_track_details`, `update_track`,
   `get_missing_apple_music`
-- **albums** — `search_albums`, `get_album`, `update_album`, `download_album`
+- **albums** — `search_albums`, `get_album`, `update_album`, `download_album`,
+  `add_to_wantlist`, `remove_from_wantlist` (#1416: they change the owner's real
+  Discogs wantlist; owner profile only)
 - **playlists** — `list_playlists`, `get_playlist`, `get_playlist_tracks`,
   `check_playlist`, `create_playlist`, `generate_ai_playlist`
 - **artists** — `search_artists`, `get_artist`, `get_artist_albums` (one

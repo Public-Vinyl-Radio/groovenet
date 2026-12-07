@@ -687,6 +687,22 @@ artist is matched again 180 days after its last match. On the artist page,
 none) and hides the Wikipedia summary; both survive re-fetches. Bandcamp is a
 link only: it is never contacted.
 
+### Add to and remove from the Discogs wantlist (#1416)
+
+```sh
+groovenet albums want 249504 --notes "first press"             # a release ID …
+groovenet albums want https://www.discogs.com/release/249504-X # … or its discogs.com URL
+groovenet albums unwant 249504
+```
+
+These change your **real Discogs wantlist** (the server's own account, through its personal
+token) and need the owner profile. `want` puts the release on the wantlist, then imports it at
+once, so it shows up as a wanted album; a record you already own is refused, and one you had
+passed comes back as wanted. If Discogs took the want but Groovenet could not import the release,
+the command says so, exits 1, and the next Discogs import picks it up. `unwant` takes it off and
+marks the album passed (notes, ratings and audio stay). Doing either twice is safe. Friends'
+libraries are read-only. The MCP server has `add_to_wantlist` and `remove_from_wantlist`.
+
 ### Album context from open sources (#1371)
 
 Uses the same **Settings → Open data** switch. Albums are matched through their

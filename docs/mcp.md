@@ -16,12 +16,14 @@ description: Connect an MCP client to your GrooveNet collection.
 
 ### Albums
 
-| Tool             | Description                                                 |
-| ---------------- | ----------------------------------------------------------- |
-| `search_albums`  | Search/list albums (sort by date, year, title, rating)      |
-| `get_album`      | Album details + full track list                             |
-| `update_album`   | Update rating, notes, condition, purchase price, library ID |
-| `download_album` | Queue all missing tracks for download                       |
+| Tool                   | Description                                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `search_albums`        | Search/list albums (sort by date, year, title, rating)                                                     |
+| `get_album`            | Album details + full track list                                                                            |
+| `update_album`         | Update rating, notes, condition, purchase price, library ID                                                |
+| `download_album`       | Queue all missing tracks for download                                                                      |
+| `add_to_wantlist`      | Add a release to the owner's real Discogs wantlist; it is wanted in Groovenet at once (owner profile only) |
+| `remove_from_wantlist` | Take a release off the Discogs wantlist; its album becomes passed (owner profile only)                     |
 
 ### Playlists
 

@@ -5,6 +5,9 @@ import type {
   AlbumMarket,
   AlbumMarketRefreshResponse,
   AlbumPromotion,
+  WantlistAddRequest,
+  WantlistAddResponse,
+  WantlistRemoveResponse,
   AlbumPromotionDetail,
   AlbumPromotionKeepResponse,
   AlbumPromotionListQuery,
@@ -552,6 +555,35 @@ export class GroovenetClient {
       `/albums/${encodeURIComponent(releaseId)}/bandcamp`,
       { decision },
       { friend_id: friendId },
+    );
+  }
+
+  /**
+   * Put a release on the owner's Discogs wantlist and make it a wanted album
+   * now (#1416; owner profile only). `outcome: "not_imported"` means Discogs
+   * has the want but Groovenet could not ingest it yet (see `error`); the next
+   * import picks it up. 409 when the record is already in the collection.
+   */
+  async addToWantlist(
+    releaseId: string,
+    options: { notes?: string } = {},
+  ): Promise<WantlistAddResponse> {
+    const body: WantlistAddRequest = {
+      release_id: releaseId,
+      ...(options.notes ? { notes: options.notes } : {}),
+    };
+    return this.request<WantlistAddResponse>("POST", "/wantlist", body);
+  }
+
+  /**
+   * Take a release off the owner's Discogs wantlist and mark its album passed
+   * now (#1416; owner profile only). Removing one that is not there is
+   * `outcome: "unchanged"`, not an error.
+   */
+  async removeFromWantlist(releaseId: string): Promise<WantlistRemoveResponse> {
+    return this.request<WantlistRemoveResponse>(
+      "DELETE",
+      `/wantlist/${encodeURIComponent(releaseId)}`,
     );
   }
 

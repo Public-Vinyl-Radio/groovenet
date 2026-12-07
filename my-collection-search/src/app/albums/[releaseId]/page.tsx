@@ -19,6 +19,7 @@ import AboutTheAlbum from "@/components/album-detail/AboutTheAlbum";
 import AlbumExtractedFacts from "@/components/album-detail/AlbumExtractedFacts";
 import YourCopy from "@/components/album-detail/YourCopy";
 import WhereToBuy from "@/components/album-detail/WhereToBuy";
+import WantlistActions from "@/components/album-detail/WantlistActions";
 import AlbumPromotionNotice from "@/components/album-promotion/AlbumPromotionNotice";
 import { useAlbumYourCopyQuery } from "@/hooks/useAlbumYourCopyQuery";
 import AlbumSpinPanel from "@/components/spins/AlbumSpinPanel";
@@ -206,6 +207,11 @@ function AlbumDetailContent() {
       {/* A pending promotion naming this album, as wanted or bought (#1387). */}
       <Box mb={{ base: 6, md: 8 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
         <AlbumPromotionNotice friendId={friendId} releaseId={releaseId} />
+      </Box>
+
+      {/* Add to or remove from the Discogs wantlist (#1416); owner profile only. */}
+      <Box mb={{ base: 6, md: 8 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+        <WantlistActions releaseId={releaseId} friendId={friendId} ownership={album.ownership} />
       </Box>
 
       <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px">

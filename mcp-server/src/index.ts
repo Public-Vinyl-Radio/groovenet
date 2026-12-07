@@ -323,6 +323,35 @@ const tools = [
     },
   },
   {
+    name: "add_to_wantlist",
+    description:
+      "Add a release to the owner's real Discogs wantlist and make it a wanted album in Groovenet " +
+      "now. This changes the owner's Discogs account, so only call it when the user asked for that " +
+      "record. Owner profile only. Repeating it is safe. A record already in the collection is refused.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        release_id: { type: "string", description: "The Discogs release ID (digits only)" },
+        notes: { type: "string", description: "A note to put on the Discogs want (optional)" },
+      },
+      required: ["release_id"],
+    },
+  },
+  {
+    name: "remove_from_wantlist",
+    description:
+      "Remove a release from the owner's real Discogs wantlist and mark its album passed in " +
+      "Groovenet now (notes, ratings and audio are kept). This changes the owner's Discogs account, " +
+      "so only call it when the user asked. Owner profile only. Repeating it is safe.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        release_id: { type: "string", description: "The Discogs release ID (digits only)" },
+      },
+      required: ["release_id"],
+    },
+  },
+  {
     name: "list_playlists",
     description:
       "List the playlists you can see: every household playlist plus your own private ones, each with its owner's profile name.",
@@ -1440,6 +1469,36 @@ ${track.soundcloud_url ? `- SoundCloud: ${track.soundcloud_url}` : ""}
               result.tracksQueued === 0
                 ? "No tracks need downloading (all already have audio files)."
                 : `✓ Queued ${result.tracksQueued} track(s) for download.`,
+          },
+        ],
+      };
+    }
+
+    case "add_to_wantlist": {
+      const result = await client.addToWantlist(args.release_id!, {
+        ...(args.notes ? { notes: args.notes } : {}),
+      });
+      const text =
+        result.outcome === "not_imported"
+          ? `⚠ Release ${result.release_id} is on the Discogs wantlist, but Groovenet could not import it yet (${result.error ?? "unknown error"}). The next Discogs import will pick it up.`
+          : result.outcome === "unchanged"
+            ? `Release ${result.release_id} was already wanted. Nothing changed.`
+            : result.outcome === "restored"
+              ? `✓ Release ${result.release_id} is back on the Discogs wantlist and wanted again.`
+              : `✓ Added release ${result.release_id} to the Discogs wantlist; it is wanted now.`;
+      return { content: [{ type: "text", text }] };
+    }
+
+    case "remove_from_wantlist": {
+      const result = await client.removeFromWantlist(args.release_id!);
+      return {
+        content: [
+          {
+            type: "text",
+            text:
+              result.outcome === "removed"
+                ? `✓ Removed release ${result.release_id} from the Discogs wantlist; it is passed now.`
+                : `Release ${result.release_id} is off the wantlist. Nothing changed here.`,
           },
         ],
       };

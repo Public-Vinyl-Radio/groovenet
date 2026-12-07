@@ -17,15 +17,9 @@
  */
 import fs from "fs";
 import { analytics } from "@/lib/analytics/server";
-import { dbPool } from "@/lib/serverDb";
 import type { DiscogsImportProgress } from "@/server/repositories/discogsImportRepository";
-import {
-  getCollectionPage,
-  getReleaseDetails,
-  hasDiscogsToken,
-} from "@/server/services/discogsApiClient";
-import { albumFactsRepository } from "@/server/repositories/albumFactsRepository";
-import { fillMasterYears } from "@/server/services/albumFactsService";
+import { getCollectionPage, getReleaseDetails } from "@/server/services/discogsApiClient";
+import { ingestReleaseBatch } from "@/server/services/discogsReleaseIngest";
 import { cleanupDiscogsReleases } from "@/server/services/discogsCleanupService";
 import { repairDiscogsCollectionFields } from "@/server/services/discogsCollectionRepairService";
 import {
@@ -34,7 +28,6 @@ import {
   getManifestPath,
   getManifestReleaseIds,
   getReleaseWritePath,
-  getTracksFromManifestReleases,
   getWantlistManifestPath,
   getWantlistManifestReleaseIds,
   hasDownloadedRelease,
@@ -315,111 +308,14 @@ export async function runDiscogsImport(
 
     // Upsert one batch's tracks and albums, then queue its embeddings.
     const ingestBatch = async (releaseIds: string[]) => {
-      try {
-        const { upsertTracks } = await import("@/server/services/trackUpsertService");
-
-        send(`Loading tracks from new releases...\n\n`);
-        const batchTracks = getTracksFromManifestReleases(username, releaseIds);
-        send(`Loaded ${batchTracks.length} tracks\n\n`);
-
-        send(`Upserting tracks to Postgres...\n\n`);
-        const { upserted, errors: upsertErrors } = await upsertTracks(batchTracks);
-        trackErrors.push(...upsertErrors);
-        console.log(`[Discogs Sync] Upserted ${upserted.length} tracks`);
-        send(`Upserted ${upserted.length} tracks to Postgres\n\n`);
-
-        const failuresByRelease = new Map<string, TrackUpsertFailure[]>();
-        for (const failure of upsertErrors) {
-          const releaseId = failure.releaseId ?? "unknown";
-          const failures = failuresByRelease.get(releaseId) ?? [];
-          failures.push(failure);
-          failuresByRelease.set(releaseId, failures);
-        }
-        for (const [releaseId, failures] of failuresByRelease) {
-          send(`Release ${releaseId} fetched with track upsert failures (${failures.length}):\n`);
-          for (const failure of failures) {
-            send(`  - Track ${failure.trackId}@${failure.username}: ${failure.error}\n`);
-          }
-          send("\n");
-        }
-
-        // Ingest albums
-        send(`\n--- Ingesting Albums ---\n\n`);
-
-        try {
-          const { getAlbumsFromManifestReleases, upsertAlbums } =
-            await import("@/server/services/albumUpsertService");
-
-          send(`Loading albums from new releases...\n`);
-          const batchAlbums = await getAlbumsFromManifestReleases(username, releaseIds);
-          send(`Loaded ${batchAlbums.length} albums\n\n`);
-
-          send(`Upserting albums to Postgres...\n`);
-          // A new want comes in as `wanted`, never briefly as owned (#1384).
-          const upsertedAlbums = await upsertAlbums(
-            dbPool,
-            batchAlbums.map((album) =>
-              wantOnlySet.has(album.release_id)
-                ? { ...album, ownership: "wanted" as const }
-                : album,
-            ),
-            { preserveManualFields: true },
-          );
-          console.log(`[Discogs Sync] Upserted ${upsertedAlbums.length} albums`);
-          send(`Upserted ${upsertedAlbums.length} albums to Postgres\n\n`);
-
-          send(`✅ Album ingest complete!\n\n`);
-
-          // Master years for "About this record" (#1331): the one fact the
-          // release file lacks. Fetched here, once per master and rate
-          // limited, never on a page view; a failure never fails the import.
-          try {
-            const masterIds = batchAlbums.flatMap((a) =>
-              a.release_facts?.master_id ? [a.release_facts.master_id] : [],
-            );
-            const missing = masterIds.length
-              ? await albumFactsRepository.listMissingMasters({ masterIds })
-              : [];
-            if (missing.length > 0 && hasDiscogsToken()) {
-              send(`Fetching ${missing.length} master release year(s)...\n\n`);
-              const counts = await fillMasterYears(missing, {
-                delayMs: releaseDelayMs,
-                ensureActive,
-              });
-              send(
-                `Master years: ${counts.fetched} fetched, ${counts.not_found} not found, ${counts.failed} failed\n\n`,
-              );
-            }
-          } catch (masterError) {
-            // A lost lease stops the fetch here; the import's next
-            // `ensureActive` between releases ends the run.
-            send(`⚠️  Master year fetch error: ${message(masterError)}\n\n`);
-          }
-        } catch (albumError) {
-          send(`⚠️  Album ingest error: ${message(albumError)}\n\n`);
-          console.error("[Album Ingest Error]", albumError);
-          // Continue even if album ingest fails
-        }
-
-        // Embeddings. Identity embeddings read album metadata, so they
-        // run after the album upsert, never at track upsert. Enqueued,
-        // not generated here (#385) — a provider outage no longer makes a
-        // sync wait on OpenAI; check About → status for embedding health
-        // instead of a per-sync error line.
-        try {
-          const { syncIdentityEmbeddings } =
-            await import("@/server/services/trackEmbeddingSyncService");
-          const embedded = await syncIdentityEmbeddings(upserted);
-          send(`Embeddings: ${embedded.queued} queued for background generation\n\n`);
-        } catch (embeddingError) {
-          console.error("[Embedding Sync Error]", embeddingError);
-          send(`⚠️  Failed to queue embeddings: ${message(embeddingError)}\n\n`);
-        }
-      } catch (e) {
-        ingestError = message(e);
-        send(`\n❌ Auto-ingest error: ${ingestError}\n\n`);
-        console.error("[Auto-ingest Error]", e);
-      }
+      const result = await ingestReleaseBatch(username, releaseIds, {
+        send,
+        ensureActive,
+        releaseDelayMs,
+        wantOnlyIds: wantOnlySet,
+      });
+      trackErrors.push(...result.trackErrors);
+      if (result.ingestError) ingestError = result.ingestError;
     };
 
     // Step 3: Fetch, checkpoint and ingest new IDs a batch at a time.
