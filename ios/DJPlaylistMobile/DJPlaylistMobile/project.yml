@@ -15,6 +15,7 @@ targets:
           - project.yml
     settings:
       base:
+        CURRENT_PROJECT_VERSION: 2
         PRODUCT_BUNDLE_IDENTIFIER: com.saeg.djplaylistmobile
         SWIFT_VERSION: 5.0
     info:

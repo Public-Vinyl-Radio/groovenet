@@ -5,6 +5,9 @@ struct SettingsView: View {
     @State private var friends: [Friend] = []
     @State private var isLoadingFriends = false
 
+    private let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+    private let bundleIdentifier = Bundle.main.bundleIdentifier
+
     var body: some View {
         NavigationStack {
             Form {
@@ -18,6 +21,17 @@ struct SettingsView: View {
                         Spacer()
                     }
                     .listRowBackground(Color.clear)
+                }
+
+                Section("App") {
+                    LabeledContent("Build", value: buildNumber ?? "Unknown")
+                    LabeledContent {
+                        Text(bundleIdentifier ?? "Unknown")
+                            .font(.footnote.monospaced())
+                            .textSelection(.enabled)
+                    } label: {
+                        Text("Bundle ID")
+                    }
                 }
 
                 Section("Server") {

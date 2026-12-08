@@ -6,6 +6,8 @@ struct PlaylistDetailView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var audioPlayer: AudioPlayerService
 
+    @EnvironmentObject private var offlinePlaylists: OfflinePlaylistStore
+
     let playlist: Playlist
 
     @State private var tracks: [Track] = []
@@ -22,6 +24,7 @@ struct PlaylistDetailView: View {
     @State private var showDeleteConfirmation = false
     @State private var isDeletingPlaylist = false
     @State private var showWebApp = false
+    @State private var showOfflineCopy = false
     @State private var showRecommendations = false
     @State private var recommendedTracks: [Track] = []
     @State private var isLoadingRecommendations = false
@@ -35,6 +38,10 @@ struct PlaylistDetailView: View {
     private var service: PlaylistService? {
         guard let url = appState.normalizedServerURL else { return nil }
         return PlaylistService(client: APIClient(serverURL: url))
+    }
+
+    private var savedPlaylist: SavedPlaylist? {
+        offlinePlaylists.savedPlaylists(serverURL: appState.normalizedServerURL).first { $0.id == playlist.id }
     }
 
     private var webAppPlaylistURL: URL? {
@@ -96,6 +103,17 @@ struct PlaylistDetailView: View {
                         playPlaylist()
                     }
 
+                    if savedPlaylist != nil {
+                        Button("Open Offline Copy", systemImage: "arrow.down.circle.fill") {
+                            showOfflineCopy = true
+                        }
+                    } else {
+                        Button("Keep Offline", systemImage: "arrow.down.circle") {
+                            Task { await keepOffline() }
+                        }
+                        .disabled(tracks.isEmpty || hasUnsavedOrderChanges || offlinePlaylists.downloadProgress != nil)
+                    }
+
                     Button("Get Recommendations", systemImage: "wand.and.sparkles") {
                         addedRecommendationIDs = []
                         showRecommendations = true
@@ -116,6 +134,12 @@ struct PlaylistDetailView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .accessibilityLabel("Playlist Actions")
+            }
+        }
+        .navigationDestination(isPresented: $showOfflineCopy) {
+            if let savedPlaylist {
+                OfflinePlaylistView(playlist: savedPlaylist)
             }
         }
         .task {
@@ -169,6 +193,19 @@ struct PlaylistDetailView: View {
             let fetchedTracks = try await service.fetchTracks(for: playlist.id)
             tracks = fetchedTracks
             originalTrackOrder = trackOrderIDs(for: fetchedTracks)
+        } catch is CancellationError {
+            return
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func keepOffline() async {
+        guard let serverURL = appState.normalizedServerURL else { return }
+        do {
+            try await offlinePlaylists.save(
+                playlist, tracks: tracks, using: APIClient(serverURL: serverURL)
+            )
         } catch is CancellationError {
             return
         } catch {

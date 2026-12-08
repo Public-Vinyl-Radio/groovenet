@@ -14,7 +14,7 @@ struct Playlist: Decodable, Identifiable, Hashable {
     }
 }
 
-struct Track: Decodable, Identifiable, Hashable {
+struct Track: Codable, Identifiable, Hashable {
     let trackID: String
     let friendID: Int?
     let releaseID: String?
@@ -184,6 +184,28 @@ struct Track: Decodable, Identifiable, Hashable {
         } else {
             artist = nil
         }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(trackID, forKey: .trackID)
+        try container.encodeIfPresent(friendID, forKey: .friendID)
+        try container.encodeIfPresent(releaseID, forKey: .releaseID)
+        try container.encodeIfPresent(position, forKey: .position)
+        try container.encodeIfPresent(title, forKey: .title)
+        try container.encodeIfPresent(artist, forKey: .artist)
+        try container.encodeIfPresent(albumName, forKey: .albumName)
+        try container.encodeIfPresent(physicalIdentifier, forKey: .physicalIdentifier)
+        try container.encodeIfPresent(duration, forKey: .duration)
+        try container.encodeIfPresent(albumThumbnailURL, forKey: .albumThumbnailURL)
+        try container.encodeIfPresent(audioFileAlbumArtURL, forKey: .audioFileAlbumArtURL)
+        try container.encodeIfPresent(localAudioURL, forKey: .localAudioURL)
+        try container.encodeIfPresent(bpm, forKey: .bpm)
+        try container.encodeIfPresent(embedding, forKey: .embedding)
+        try container.encodeIfPresent(durationSeconds, forKey: .durationSeconds)
+        try container.encodeIfPresent(appleMusicURL, forKey: .appleMusicURL)
+        try container.encodeIfPresent(discogsURL, forKey: .discogsURL)
+        try container.encodeIfPresent(youtubeURL, forKey: .youtubeURL)
     }
 
     private static func decodeOptionalString(

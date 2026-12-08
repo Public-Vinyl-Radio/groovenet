@@ -16,9 +16,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "71A0FCCB2FAA429D00481B1B"
-               BuildableName = "DJPlaylist&#x200b;Mobile.app"
-               BlueprintName = "DJPlaylist&#x200b;Mobile"
-               ReferencedContainer = "container:DJPlaylist&#x200b;Mobile.xcodeproj">
+               BuildableName = "DJPlaylistMobile.app"
+               BlueprintName = "DJPlaylistMobile"
+               ReferencedContainer = "container:DJPlaylistMobile.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -46,9 +46,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "71A0FCCB2FAA429D00481B1B"
-            BuildableName = "DJPlaylist&#x200b;Mobile.app"
-            BlueprintName = "DJPlaylist&#x200b;Mobile"
-            ReferencedContainer = "container:DJPlaylist&#x200b;Mobile.xcodeproj">
+            BuildableName = "DJPlaylistMobile.app"
+            BlueprintName = "DJPlaylistMobile"
+            ReferencedContainer = "container:DJPlaylistMobile.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <AdditionalOptions>
@@ -70,9 +70,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "71A0FCCB2FAA429D00481B1B"
-            BuildableName = "DJPlaylist&#x200b;Mobile.app"
-            BlueprintName = "DJPlaylist&#x200b;Mobile"
-            ReferencedContainer = "container:DJPlaylist&#x200b;Mobile.xcodeproj">
+            BuildableName = "DJPlaylistMobile.app"
+            BlueprintName = "DJPlaylistMobile"
+            ReferencedContainer = "container:DJPlaylistMobile.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

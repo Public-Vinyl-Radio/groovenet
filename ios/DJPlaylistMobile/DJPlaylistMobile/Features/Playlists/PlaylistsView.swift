@@ -2,6 +2,8 @@ import SwiftUI
 
 struct PlaylistsView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var offlinePlaylists: OfflinePlaylistStore
+    @State private var listingUnavailable = false
     @State private var playlists: [Playlist] = []
     @State private var selectedPlaylist: Playlist?
     @State private var searchText = ""
@@ -20,63 +22,92 @@ struct PlaylistsView: View {
         }
     }
 
+    private var savedPlaylists: [SavedPlaylist] {
+        let saved = offlinePlaylists.savedPlaylists(serverURL: appState.normalizedServerURL)
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return saved }
+        return saved.filter { $0.name.localizedCaseInsensitiveContains(query) }
+    }
+
     var body: some View {
         NavigationStack {
-            List(filteredPlaylists) { playlist in
-                Button {
-                    Task { await loadTracks(for: playlist) }
-                } label: {
-                    HStack(alignment: .top, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(playlist.name)
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-                                .multilineTextAlignment(.leading)
-
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 12) {
-                                    Label(
-                                        "\(playlist.tracks?.count ?? 0) tracks",
-                                        systemImage: "music.note"
-                                    )
-
-                                    if let duration = playlistDuration(for: playlist) {
-                                        Label(duration, systemImage: "clock")
-                                    }
-                                }
-
-                                if let createdAt = playlist.createdAt {
-                                    Label(
-                                        formatDate(createdAt),
-                                        systemImage: "calendar"
-                                    )
-                                }
+            List {
+                if !savedPlaylists.isEmpty {
+                    Section("Available Offline") {
+                        ForEach(savedPlaylists) { playlist in
+                            NavigationLink {
+                                OfflinePlaylistView(playlist: playlist)
+                            } label: {
+                                Label(playlist.name, systemImage: "arrow.down.circle")
                             }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                         }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
+                    }
+                }
+                if listingUnavailable, !savedPlaylists.isEmpty {
+                    Section {
+                        Label("Couldn’t load server playlists", systemImage: "wifi.exclamationmark")
+                            .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 4)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                Section("Server Playlists") {
+                    ForEach(filteredPlaylists) { playlist in
+                        Button {
+                            Task { await loadTracks(for: playlist) }
+                        } label: {
+                            HStack(alignment: .top, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(playlist.name)
+                                        .font(.headline)
+                                        .foregroundStyle(.primary)
+                                        .multilineTextAlignment(.leading)
+
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        HStack(spacing: 12) {
+                                            Label(
+                                                "\(playlist.tracks?.count ?? 0) tracks",
+                                                systemImage: "music.note"
+                                            )
+
+                                            if let duration = playlistDuration(for: playlist) {
+                                                Label(duration, systemImage: "clock")
+                                            }
+                                        }
+
+                                        if let createdAt = playlist.createdAt {
+                                            Label(
+                                                formatDate(createdAt),
+                                                systemImage: "calendar"
+                                            )
+                                        }
+                                    }
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                }
+
+                                Spacer()
+
+                                Image(systemName: "chevron.right")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                    }
+                }
             }
             .overlay {
-                if isLoadingPlaylists && playlists.isEmpty {
+                if isLoadingPlaylists && playlists.isEmpty && savedPlaylists.isEmpty {
                     ProgressView("Loading playlists...")
-                } else if !isLoadingPlaylists && filteredPlaylists.isEmpty {
+                } else if !isLoadingPlaylists && filteredPlaylists.isEmpty && savedPlaylists.isEmpty {
                     ContentUnavailableView(
                         searchText.isEmpty ? "No Playlists" : "No Results",
                         systemImage: "music.note.list",
                         description: Text(searchText.isEmpty
-                            ? "No playlists were returned by the server."
+                            ? (listingUnavailable ? "Couldn’t load playlists from the server." : "No playlists were returned by the server.")
                             : "Try a different search term.")
                     )
                 }
@@ -140,8 +171,11 @@ struct PlaylistsView: View {
 
         do {
             playlists = try await service.fetchPlaylists()
+            listingUnavailable = false
+        } catch is CancellationError {
+            return
         } catch {
-            errorMessage = error.localizedDescription
+            listingUnavailable = true
         }
     }
 
