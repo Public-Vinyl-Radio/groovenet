@@ -81,7 +81,7 @@ export async function getGenrePage(
       .filter((row) => row.parent_id === genre.id)
       .map(toRef)
       .sort(byCount),
-    related: await resolveRelated(flat, genre, totals, RELATED),
+    related: await resolveRelated(flat, genre, totals, RELATED, { requireTracks: true }),
     counts: { ...counts, tracks_total: totals.get(genre.id) ?? 0 },
     stats,
     top_tracks: topTracks.map(jsonDates) as GenrePageResponse["top_tracks"],

@@ -17,7 +17,7 @@ import {
 import GenreBadge from "@/components/GenreBadge";
 import { MetaTag } from "@/components/ui/RoleTags";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { ViewModeSwitch } from "@/components/layout/ListHeader";
+import HeaderMenu, { viewModeEntry, type HeaderMenuEntry } from "@/components/layout/HeaderMenu";
 import { TrackListHeader } from "@/components/TrackResult";
 import { useTrackViewMode, type TrackViewMode } from "@/hooks/useTrackViewMode";
 import { FiPlay, FiShuffle } from "react-icons/fi";
@@ -29,7 +29,7 @@ import { useTrack } from "@/hooks/useTrack";
 import { useInfiniteScrollSentinel } from "@/hooks/useInfiniteScrollSentinel";
 import GenreBpmSpread from "@/components/genres/GenreBpmSpread";
 import { GenreCrate } from "@/components/genres/GenreCrate";
-import PageHeader, { type HeaderAction } from "@/components/layout/PageHeader";
+import PageHeader from "@/components/layout/PageHeader";
 import PageContainer from "@/components/layout/PageContainer";
 import { useGenrePageQuery } from "@/hooks/useGenrePageQuery";
 import { useGenreResults, type GenreView } from "@/hooks/useGenreResults";
@@ -134,27 +134,52 @@ function GenreContent({
   const refs = results.data?.pages.flatMap((page) => page.refs) ?? [];
   const emptySlots = (columns: number) =>
     refs.length === 0 ? columns : (columns - (refs.length % columns)) % columns;
-  // Play all is the header's one solid button (a play key on phones). Shuffle
-  // is a labelled button on desktop and a kebab item on phones.
+  // The header's ⋯ holds View (tracks, desktop: phones are always cards), Play all and Shuffle.
   const unplayable = playback.busy || !stats.playable_tracks;
-  const headerActions: HeaderAction[] = [
+  const unplayableReason = playback.busy
+    ? "Starting playback…"
+    : !stats.playable_tracks
+      ? "No playable tracks in this genre yet."
+      : undefined;
+  const menuEntries: HeaderMenuEntry[] = [
     {
+      type: "action",
+      value: "play-all",
       label: "Play all",
       icon: <FiPlay />,
-      onClick: () => void playback.play(false),
-      primary: true,
+      onSelect: () => void playback.play(false),
       disabled: unplayable,
-      loading: playback.busy,
-      phone: "icon",
+      reason: unplayableReason,
     },
     {
+      type: "action",
+      value: "shuffle",
       label: "Shuffle",
       icon: <FiShuffle />,
-      onClick: () => void playback.play(true),
+      onSelect: () => void playback.play(true),
       disabled: unplayable,
-      phone: "menu",
+      reason: unplayableReason,
     },
   ];
+  if (view === "tracks" && isDesktop) {
+    menuEntries.unshift(
+      viewModeEntry<TrackViewMode>(viewMode, setViewMode, { list: "row", grid: "card" }),
+    );
+  }
+  const viewToggle = (
+    <SegmentedControl
+      framed
+      aria-label="Collection view"
+      w={isDesktop ? undefined : "full"}
+      alignSelf={isDesktop ? undefined : "stretch"}
+      items={[
+        { value: "albums", label: "Albums" },
+        { value: "tracks", label: "Tracks" },
+      ]}
+      value={view}
+      onValueChange={(next) => setView(next as GenreView)}
+    />
+  );
   const statItems = [
     {
       label: "BPM range",
@@ -189,10 +214,13 @@ function GenreContent({
           {genre.name}
         </PageHeader.Title>
         <PageHeader.Actions
-          actions={headerActions}
           desktop={
-            view === "tracks" ? <ViewModeSwitch value={viewMode} onChange={setViewMode} /> : null
+            <>
+              {isDesktop && viewToggle}
+              <HeaderMenu label="Genre actions" entries={menuEntries} />
+            </>
           }
+          phone={<HeaderMenu label="Genre actions" entries={menuEntries} placement="phone" />}
         />
       </PageHeader>
       <Stack gap={5}>
@@ -259,17 +287,15 @@ function GenreContent({
           alignItems="start"
         >
           <Stack gap={4} minW={0}>
-            <SegmentedControl
-              framed
-              aria-label="Collection view"
-              alignSelf={{ base: "stretch", md: "start" }}
-              items={[
-                { value: "albums", label: `Albums [${counts.albums_total.toLocaleString()}]` },
-                { value: "tracks", label: `Tracks [${counts.tracks_total.toLocaleString()}]` },
-              ]}
-              value={view}
-              onValueChange={(next) => setView(next as GenreView)}
-            />
+            {!isDesktop && (
+              <Stack gap={2}>
+                {viewToggle}
+                <Text color="fg.muted" fontFamily="label" fontSize="xs">
+                  {counts.tracks_total.toLocaleString()} tracks ·{" "}
+                  {counts.albums_total.toLocaleString()} albums
+                </Text>
+              </Stack>
+            )}
             {view === "albums" && page.children.length > 0 && (
               <Box as="section" aria-label="Subgenres" pb={2} pe={1.5}>
                 <GenreCrate title="Subgenres" genres={page.children} maxRows={GENRE_LIST_CAP} />

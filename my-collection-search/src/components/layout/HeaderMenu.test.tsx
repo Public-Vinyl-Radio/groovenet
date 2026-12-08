@@ -82,6 +82,30 @@ describe("HeaderMenu (#1419)", () => {
     );
   });
 
+  it("shows a disabled action's reason as its tooltip, and none when enabled", async () => {
+    const { user } = renderWithProviders(
+      <HeaderMenu
+        label="Genre actions"
+        entries={[
+          {
+            type: "action",
+            value: "a",
+            label: "Play all",
+            disabled: true,
+            reason: "Nothing yet",
+            onSelect: vi.fn(),
+          },
+          { type: "action", value: "b", label: "Shuffle", reason: "ignored", onSelect: vi.fn() },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Genre actions" }));
+    expect(screen.getByRole("menuitem", { name: "Play all" }).getAttribute("title")).toBe(
+      "Nothing yet",
+    );
+    expect(screen.getByRole("menuitem", { name: "Shuffle" }).getAttribute("title")).toBeNull();
+  });
+
   it("runs an action and closes", async () => {
     const onAdd = vi.fn();
     const { user } = renderWithProviders(

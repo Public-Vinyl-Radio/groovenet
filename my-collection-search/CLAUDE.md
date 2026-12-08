@@ -495,7 +495,12 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
   and "View sync log", which links to Settings → Libraries because `DiscogsSyncDialog`
   needs Settings' providers.
 
-  The playlist page is the one exception (#1231): its View (List / Grid) and Order by live in the
+  The genre page (#1420) is an exception too: its header holds the Albums / Tracks toggle (no
+  counts; the header meta has them, and phones show them in a line under a full-width toggle)
+  then the ⋯ (`Genre actions`: View on desktop Tracks, Play all, Shuffle). A disabled action
+  can carry a `reason` (its tooltip).
+
+  The playlist page is the other exception (#1231): its View (List / Grid) and Order by live in the
   kebab menu, not the header, because that header holds the playlist's own actions and Order by
   only matters at the moment you sort.
 
