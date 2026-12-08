@@ -3,12 +3,23 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
-import AlbumSortMenu, {
+import HeaderMenu from "@/components/layout/HeaderMenu";
+import {
   ALBUM_PRICE_SORT_OPTIONS,
   ALBUM_SORT_OPTIONS,
+  albumSortEntry,
   albumSortOption,
   albumSortOptions,
 } from "./AlbumSortMenu";
+
+function SortMenu(props: { value: string; onChange: (sort: string) => void; withPrice?: boolean }) {
+  return (
+    <HeaderMenu
+      label="Albums actions"
+      entries={[albumSortEntry(props.value, props.onChange, props.withPrice)]}
+    />
+  );
+}
 
 describe("AlbumSortMenu (#751)", () => {
   it("labels the options in sentence case", () => {
@@ -28,17 +39,20 @@ describe("AlbumSortMenu (#751)", () => {
     expect(albumSortOption("year:asc").label).toBe("Oldest releases");
   });
 
-  it("is a labelled SORT button in the desktop search row (#794)", async () => {
+  it("is the Sort by radio group in the header ⋯ menu (#1419)", async () => {
     const onChange = vi.fn();
-    const { user } = renderWithProviders(
-      <AlbumSortMenu value="created_at:desc" onChange={onChange} />,
-    );
-    const trigger = screen.getByRole("button", { name: "Sort: Recently added" });
-    expect(trigger.textContent).toBe("SortRecently added");
-    await user.click(trigger);
-    expect(await screen.findAllByRole("menuitem")).toHaveLength(ALBUM_SORT_OPTIONS.length);
-    await user.click(screen.getByRole("menuitem", { name: "Oldest releases" }));
+    const { user } = renderWithProviders(<SortMenu value="created_at:desc" onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: "Albums actions" }));
+    expect(await screen.findAllByRole("menuitemradio")).toHaveLength(ALBUM_SORT_OPTIONS.length);
+    expect(
+      screen.getByRole("menuitemradio", { name: "Recently added" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    await user.click(screen.getByRole("menuitemradio", { name: "Oldest releases" }));
     expect(onChange).toHaveBeenCalledWith("year:asc");
+  });
+
+  it("checks the default for an unknown sort", () => {
+    expect(albumSortEntry("bogus", vi.fn()).value).toBe("created_at:desc");
   });
 
   it("offers the two Discogs price sorts only while wanted albums are listed (#1396)", async () => {
@@ -49,19 +63,18 @@ describe("AlbumSortMenu (#751)", () => {
 
     const onChange = vi.fn();
     const { user } = renderWithProviders(
-      <AlbumSortMenu value="created_at:desc" onChange={onChange} withPrice />,
+      <SortMenu value="created_at:desc" onChange={onChange} withPrice />,
     );
-    await user.click(screen.getByRole("button", { name: "Sort: Recently added" }));
-    expect(await screen.findAllByRole("menuitem")).toHaveLength(9);
-    await user.click(screen.getByRole("menuitem", { name: "Lowest price" }));
+    await user.click(screen.getByRole("button", { name: "Albums actions" }));
+    expect(await screen.findAllByRole("menuitemradio")).toHaveLength(9);
+    await user.click(screen.getByRole("menuitemradio", { name: "Lowest price" }));
     expect(onChange).toHaveBeenCalledWith("lowest_price:asc");
   });
 
   it("leaves them out without wanted albums", async () => {
-    const { user } = renderWithProviders(
-      <AlbumSortMenu value="created_at:desc" onChange={vi.fn()} />,
-    );
-    await user.click(screen.getByRole("button", { name: "Sort: Recently added" }));
-    expect(screen.queryByRole("menuitem", { name: "Lowest price" })).toBeNull();
+    const { user } = renderWithProviders(<SortMenu value="created_at:desc" onChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Albums actions" }));
+    await screen.findAllByRole("menuitemradio");
+    expect(screen.queryByRole("menuitemradio", { name: "Lowest price" })).toBeNull();
   });
 });

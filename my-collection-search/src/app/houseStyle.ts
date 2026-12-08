@@ -656,6 +656,13 @@ export const pageHeader = {
     "& [role=tablist]": { gap: { base: 0, md: 1 } },
   },
   toolbar: { mb: { base: 4, md: 6 } },
+  /**
+   * The list-page rhythm (#1419), set once for Tracks, Albums, Artists, Genres
+   * and Playlists: rule → chip line 12px, chip line → list 16px, and rule →
+   * list 16px when there are no chips. `PageHeader list` takes the first;
+   * `FilterChips` the other two.
+   */
+  list: { ruleToChips: "12px", chipsToList: "16px", ruleToList: "16px" },
 } as const;
 
 // Diagonal stripes for a disabled control: readable without colour.

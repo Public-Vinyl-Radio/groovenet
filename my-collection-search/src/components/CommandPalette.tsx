@@ -166,9 +166,21 @@ export default function CommandPalette() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, isPlaying, play, pause, playNext, playPrev, playlist, setOpen]);
 
+  // Read when the palette opens, not as a dependency: the page's query is what
+  // was searched last, and typing in the palette must not reset to it.
+  const pageQueryRef = React.useRef<string | undefined>(undefined);
+  const pageQuery = pageScope?.onSearch ? pageScope.query : undefined;
+  // Declared before the open effect, so it has run by the time that one reads it.
+  React.useEffect(() => {
+    pageQueryRef.current = pageQuery;
+  }, [pageQuery]);
+
   React.useEffect(() => {
     if (!open) return;
-    setQuery("");
+    // A page with a query pre-fills it, highlighting "Search <scope> for …" (#1419).
+    const prefill = pageQueryRef.current?.trim() ?? "";
+    setQuery(prefill);
+    if (prefill) setHighlighted(`${PINNED_PREFIX}scope`);
     setScopeRemoved(false);
     setSub(null);
     setSheet(null);

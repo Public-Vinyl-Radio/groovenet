@@ -93,6 +93,19 @@ export const trackRowGridCss = {
 export const TRACK_ROW_HEIGHT = 80;
 /** Cover sizes of the track card and the dense card; `AlbumResult` imports the card size. */
 export const TRACK_CARD_COVER_SIZE = { base: "64px", md: "120px" };
+/**
+ * The one tag line on a track or album card (#1419): its height is fixed, so
+ * the cards' heights don't depend on how many tags they carry.
+ */
+export const TRACK_CARD_TAG_LINE_H = { base: "20px", md: "24px" };
+/**
+ * A track or album card's height at each width (#1419): the 2px outline, 12px
+ * padding, three text lines, the meta line and the tag line. Album cards and
+ * track cards share it so the Albums and Tracks grids match.
+ */
+export const TRACK_CARD_MIN_H = { base: "124px", md: "160px" };
+/** The card's meta line from md: one line, the height of a 20px tag ("No BPM"). */
+export const TRACK_CARD_META_LINE_H = "20px";
 export const TRACK_DENSE_CARD_COVER_SIZE = { base: "60px", md: "80px" };
 /** The LIST view cover, shared by the track row and the album row so the two lists match. */
 export const LIST_ROW_COVER_SIZE = "60px";
@@ -1086,6 +1099,7 @@ export default function TrackResult({
       mb="14px"
       width="100%"
       minW={0}
+      minH={TRACK_CARD_MIN_H}
       // A flagged track (no BPM, no embedding) keeps its tint; the outline stays ink.
       bg={hasDataIssue ? "bg.error" : undefined}
       _hover={{ bg: hasDataIssue ? undefined : "bg.muted", ...containerHoverReveal }}
@@ -1224,6 +1238,10 @@ export default function TrackResult({
             alignItems="center"
             columnGap={2}
             rowGap={1}
+            // From md one line of fixed height (#1419): what doesn't fit wraps out of
+            // sight whole, never cut, so every card keeps TRACK_CARD_MIN_H.
+            h={{ md: TRACK_CARD_META_LINE_H }}
+            overflow={{ md: "hidden" }}
             mt={{ base: "6px", md: 2 }}
             fontSize="xs"
             lineHeight="16px"
@@ -1347,6 +1365,7 @@ export default function TrackResult({
           gap={2}
           minW={0}
           mt={2}
+          h={TRACK_CARD_TAG_LINE_H}
         >
           {genresShown && (
             <Box flex={1} minW={0}>
@@ -1354,7 +1373,7 @@ export default function TrackResult({
                 data-testid="track-genres"
                 items={genreBadges.items}
                 kind={genreBadges.kind}
-
+                fitDesktop
                 size={{ base: "xs", md: "sm" }}
               />
             </Box>

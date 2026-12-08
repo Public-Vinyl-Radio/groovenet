@@ -7,7 +7,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders, setViewportWidth } from "@/test/renderWithProviders";
 import type { Album } from "@/types/track";
-import { LIST_ROW_COVER_SIZE, TRACK_CARD_COVER_SIZE } from "@/components/TrackResult";
+import {
+  LIST_ROW_COVER_SIZE,
+  TRACK_CARD_COVER_SIZE,
+  TRACK_ROW_HEIGHT,
+} from "@/components/TrackResult";
 
 const routerPush = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: routerPush }) }));
@@ -256,19 +260,22 @@ describe("AlbumResult card", () => {
     expect(screen.getByRole("link", { name: "Blue Lines" }).getAttribute("href")).toBe(
       "/albums/rel?friend_id=7",
     );
-    expect(screen.getByText(/Virgin/).textContent).toContain("UK");
-    expect(screen.getByText(/Virgin/).textContent).toContain("(1991)");
+    expect(screen.getByText(/Virgin · UK/).textContent).toContain("(1991)");
     const meta = screen.getByTestId("album-card-meta").textContent;
     expect(meta).toContain("LP-42");
     expect(meta).toContain("9 tracks");
     expect(meta).toContain("Cat WBRLP1");
-    expect(meta).toContain("No audio");
-    expect(screen.getByText("Electronic")).toBeTruthy();
-    expect(screen.getByText("Trip Hop")).toBeTruthy();
+    // Missing tags lead the fitted tag line now, before the genres (#1419).
+    expect(measuredTags(screen.getByTestId("album-genres"))).toEqual([
+      "No audio",
+      "Electronic",
+      "Trip Hop",
+    ]);
   });
 
-  it("shows at most two genre tags and counts the rest", () => {
-    renderWithProviders(
+  it("shows at most two genre tags on a phone and lists the rest from +N (#1419)", async () => {
+    setViewportWidth(390);
+    const { user } = renderWithProviders(
       <AlbumResult
         album={{ ...full, genres: ["Electronic", "Rock"], styles: ["Trip Hop", "Downtempo"] }}
       />,
@@ -279,7 +286,36 @@ describe("AlbumResult card", () => {
     expect(genres.textContent).not.toContain("Trip Hop");
     const more = screen.getByLabelText("2 more genres");
     expect(more.textContent).toBe("+2");
-    expect(more.getAttribute("title")).toBe("Trip Hop, Downtempo");
+    expect(more.hasAttribute("title")).toBe(false);
+    await user.click(more);
+    const popover = await screen.findByTestId("overflow-tags-popover");
+    expect(popover.textContent).toContain("2 more genres");
+    expect(popover.textContent).toContain("Trip Hop");
+    expect(popover.textContent).toContain("Downtempo");
+  });
+
+  it("keeps a phone card's status tags ahead of its genres on one scrolling line", () => {
+    setViewportWidth(390);
+    renderWithProviders(
+      <AlbumResult album={{ ...full, ownership: "wanted" }} missingTags={["missing_audio"]} />,
+    );
+    const line = screen.getByTestId("album-genres");
+    expect(getComputedStyle(line).flexWrap).toBe("nowrap");
+    expect(line.textContent).toBe("WantedNo audioElectronicTrip Hop");
+  });
+
+  it("collapses a desktop card's tags that don't fit into +N, which doesn't open the album", async () => {
+    const { user } = renderWithProviders(
+      <AlbumResult album={{ ...full, ownership: "wanted" }} missingTags={["missing_audio"]} />,
+    );
+    // jsdom lays nothing out, so only the first tag fits beside the count.
+    const more = screen.getByLabelText("3 more tags");
+    routerPush.mockClear();
+    await user.click(more);
+    const popover = await screen.findByTestId("overflow-tags-popover");
+    expect(popover.textContent).toContain("No audio");
+    expect(popover.textContent).toContain("Trip Hop");
+    expect(routerPush).not.toHaveBeenCalled();
   });
 
   it("has no +N at two tags or fewer, and a row keeps them all", () => {
@@ -289,7 +325,7 @@ describe("AlbumResult card", () => {
 
   it("shows the original year, with the pressing when it differs (#1338)", () => {
     renderWithProviders(<AlbumResult album={{ ...full, year: "2024", original_year: 1959 }} />);
-    expect(screen.getByText(/Virgin/).textContent).toContain("(1959 · this pressing 2024)");
+    expect(screen.getByText(/Virgin · UK/).textContent).toContain("(1959 · this pressing 2024)");
   });
 
   it("omits optional parts and the year 0", () => {
@@ -299,7 +335,8 @@ describe("AlbumResult card", () => {
     expect(meta).not.toContain("tracks");
     expect(meta).not.toContain("Cat");
     expect(screen.queryByText(/\(0\)/)).toBeNull();
-    expect(screen.getByTestId("album-genres").getAttribute("aria-label")).toBeNull();
+    // No genres and no status: the tag line keeps its height but draws nothing.
+    expect(screen.queryByTestId("album-genres")).toBeNull();
   });
 
   it("saves a rating", async () => {
@@ -393,6 +430,38 @@ describe("AlbumResult row", () => {
     expect(row.textContent).toContain("Electronic");
     expect(screen.getByRole("columnheader", { name: "Release" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Genre" })).toBeTruthy();
+  });
+
+  it("is exactly TRACK_ROW_HEIGHT, its cells centred (#1419)", () => {
+    renderWithProviders(
+      <AlbumTable>
+        <AlbumResult album={{ ...full, ownership: "wanted" }} layout="row" />
+      </AlbumTable>,
+    );
+    const row = screen.getByTestId("album-row");
+    expect(getComputedStyle(row).height).toBe(`${TRACK_ROW_HEIGHT}px`);
+    for (const cell of row.querySelectorAll("td")) {
+      expect(getComputedStyle(cell).height).toBe(`${TRACK_ROW_HEIGHT}px`);
+      expect(getComputedStyle(cell).paddingTop).toBe("0px");
+    }
+  });
+
+  it("collapses Release tags that don't fit into +N on one line", async () => {
+    const { user } = renderWithProviders(
+      <AlbumTable>
+        <AlbumResult
+          album={{ ...full, ownership: "wanted", on_bandcamp: true }}
+          layout="row"
+          missingTags={["missing_audio"]}
+        />
+      </AlbumTable>,
+    );
+    const tags = screen.getByTestId("album-row-tags");
+    expect(getComputedStyle(tags.firstElementChild as Element).flexWrap).toBe("nowrap");
+    await user.click(within(tags).getByLabelText("2 more tags"));
+    const popover = await screen.findByTestId("overflow-tags-popover");
+    expect(popover.textContent).toContain("On Bandcamp");
+    expect(popover.textContent).toContain("No audio");
   });
 
   it("copes with a bare album", () => {
@@ -575,18 +644,26 @@ describe("AlbumResult Discogs prices (#1396)", () => {
 
   it("shows the badges on a wanted album's card, row and compact tile", () => {
     const wanted = { ...full, ownership: "wanted" as const, market };
+    setViewportWidth(390);
     const { unmount } = renderWithProviders(<AlbumResult album={wanted} />);
     expect(screen.getByTestId("market-price-tag").textContent).toBe("4 for sale from $15.00");
     expect(screen.getByTestId("market-repress-tag")).toBeTruthy();
     expect(screen.getByTestId("market-deal-tag")).toBeTruthy();
     unmount();
+    setViewportWidth(1280);
 
     const { unmount: unmountRow } = renderWithProviders(
       <AlbumTable>
         <AlbumResult album={wanted} layout="row" />
       </AlbumTable>,
     );
-    expect(screen.getByTestId("market-price-tag")).toBeTruthy();
+    // The row fits them into the Release column after the ownership tag (#1419).
+    expect(measuredTags(screen.getByTestId("album-row-tags"))).toEqual([
+      "Wanted",
+      "4 for sale from $15.00",
+      "Repress available",
+      "Deal",
+    ]);
     unmountRow();
 
     renderWithProviders(<AlbumResult album={wanted} size="compact" />);
@@ -602,16 +679,17 @@ describe("AlbumResult Discogs prices (#1396)", () => {
 describe("AlbumResult On Bandcamp (#1397)", () => {
   it("badges a wanted album on its card, row and compact tile, even with no Discogs prices", () => {
     const wanted = { ...full, ownership: "wanted" as const, on_bandcamp: true };
+    setViewportWidth(390);
     const { unmount } = renderWithProviders(<AlbumResult album={wanted} />);
     expect(screen.getByTestId("bandcamp-tag").textContent).toBe("On Bandcamp");
     unmount();
+    setViewportWidth(1280);
     const { unmount: unmountRow } = renderWithProviders(
       <AlbumTable>
         <AlbumResult album={wanted} layout="row" />
       </AlbumTable>,
     );
-    expect(screen.getByTestId("album-row-market")).toBeTruthy();
-    expect(screen.getByTestId("bandcamp-tag")).toBeTruthy();
+    expect(measuredTags(screen.getByTestId("album-row-tags"))).toEqual(["Wanted", "On Bandcamp"]);
     unmountRow();
     renderWithProviders(<AlbumResult album={wanted} size="compact" />);
     expect(screen.getByTestId("bandcamp-tag")).toBeTruthy();

@@ -10,7 +10,7 @@ import { SectionLabel } from "@/components/ui/SectionLabel";
 import { ArtistJumpIndex, JUMP_ROW_HEIGHT } from "@/components/artists/ArtistJumpIndex";
 import PageContainer from "@/components/layout/PageContainer";
 import PageHeader from "@/components/layout/PageHeader";
-import { ListSearchRow, SearchField } from "@/components/layout/ListHeader";
+import FilterChips, { queryChips } from "@/components/FilterChips";
 import { artistCountsLabel } from "@/components/ArtistFilter";
 import {
   ARTIST_FULL_PAGE_SIZE,
@@ -125,8 +125,6 @@ function ArtistsPageContent() {
   const urlQuery = searchParams.get("q") ?? "";
   // `?letter=` was the filter's URL; it's a jump target now (#1116).
   const legacyLetter = indexLetterFromParam(searchParams.get("letter"));
-  const [input, setInput] = React.useState(urlQuery);
-  React.useEffect(() => setInput(urlQuery), [urlQuery]);
 
   const writeUrl = React.useCallback(
     (nextQuery: string) => {
@@ -141,21 +139,8 @@ function ArtistsPageContent() {
     [pathname, router, searchParams],
   );
 
-  usePaletteScope({
-    id: "artists",
-    label: "Artists",
-    onSearch: (q) => {
-      setInput(q);
-      writeUrl(q);
-    },
-  });
-
-  // Search as the viewer types, once they pause.
-  React.useEffect(() => {
-    if (input.trim() === urlQuery) return;
-    const handle = setTimeout(() => writeUrl(input), 250);
-    return () => clearTimeout(handle);
-  }, [input, urlQuery, writeUrl]);
+  // The palette is the page's search (#1419); the query lives in `?q=`.
+  usePaletteScope({ id: "artists", label: "Artists", query: urlQuery, onSearch: writeUrl });
 
   const grouped = urlQuery === "";
   const { artists, total, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
@@ -229,27 +214,19 @@ function ArtistsPageContent() {
 
   return (
     <PageContainer>
-      <PageHeader>
+      <PageHeader list>
         <PageHeader.Title meta={total === undefined ? undefined : artistCountLabel(total)}>
           Artists
         </PageHeader.Title>
+        <PageHeader.Actions search />
       </PageHeader>
+      <FilterChips
+        chips={queryChips(urlQuery)}
+        // The query is the only chip here.
+        onToggle={() => writeUrl("")}
+      />
       <Stack gap={4}>
-        <PageHeader.Toolbar>
-          <ListSearchRow
-            maxW="640px"
-            mb={0}
-            field={
-              <SearchField
-                value={input}
-                onChange={setInput}
-                onEnter={() => writeUrl(input)}
-                label="Search artists"
-                placeholder="Search artists by name or alias"
-              />
-            }
-          />
-        </PageHeader.Toolbar>
+        {/* Navigation, not search: directly under the rule, hidden while searching. */}
         {grouped && available.size > 0 && (
           <ArtistJumpIndex available={available} active={active} onJump={jump} />
         )}

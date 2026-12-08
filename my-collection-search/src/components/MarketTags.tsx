@@ -11,6 +11,91 @@ export function marketPriceLabel(market: AlbumMarketSummary): string {
   return `${market.num_for_sale} for sale from ${formatMarketPrice(market.lowest_price, market.currency)}`;
 }
 
+/** One market badge, keyed, for a fitted tag line (#1419). */
+export type MarketTagItem = { key: string; label: string; element: React.ReactElement };
+
+/**
+ * The market badges as separate items, in display order: the price line,
+ * "Repress available", "Deal", then "On Bandcamp". `withTestIds: false` gives
+ * the measuring copy a fitted line needs without duplicate test ids.
+ */
+export function marketTagItems(
+  market: AlbumMarketSummary | null | undefined,
+  onBandcamp = false,
+  size: TagSize = "sm",
+  withTestIds = true,
+): MarketTagItem[] {
+  const id = (value: string) => (withTestIds ? value : undefined);
+  const items: MarketTagItem[] = [];
+  if (market) {
+    const price = marketPriceLabel(market);
+    items.push({
+      key: "market-price",
+      label: price,
+      element: (
+        <MetaTag
+          size={size}
+          whiteSpace="nowrap"
+          data-testid={id("market-price-tag")}
+          title="Lowest Discogs asking price for this pressing, before shipping"
+        >
+          {price}
+        </MetaTag>
+      ),
+    });
+    if (market.repress_available) {
+      items.push({
+        key: "market-repress",
+        label: "Repress available",
+        element: (
+          <MetaTag
+            size={size}
+            whiteSpace="nowrap"
+            data-testid={id("market-repress-tag")}
+            title="Another pressing from the last five years has copies for sale"
+          >
+            Repress available
+          </MetaTag>
+        ),
+      });
+    }
+    if (market.deal) {
+      items.push({
+        key: "market-deal",
+        label: "Deal",
+        element: (
+          <StatusTag
+            tone="success"
+            size={size}
+            whiteSpace="nowrap"
+            data-testid={id("market-deal-tag")}
+            title="The lowest price is under the suggested price for a VG+ copy"
+          >
+            Deal
+          </StatusTag>
+        ),
+      });
+    }
+  }
+  if (onBandcamp) {
+    items.push({
+      key: "bandcamp",
+      label: "On Bandcamp",
+      element: (
+        <MetaTag
+          size={size}
+          whiteSpace="nowrap"
+          data-testid={id("bandcamp-tag")}
+          title="A Bandcamp page for this record has an LP in stock (unofficial lookup)"
+        >
+          On Bandcamp
+        </MetaTag>
+      ),
+    });
+  }
+  return items;
+}
+
 /**
  * Discogs marketplace badges for a wanted album in a list (#1396): the price
  * line, "Repress available" and "Deal". Nothing before the first refresh, and
@@ -27,56 +112,13 @@ export function MarketTags({
   onBandcamp?: boolean;
   size?: TagSize;
 }) {
-  if (!market && !onBandcamp) return null;
+  const items = marketTagItems(market, onBandcamp, size);
+  if (items.length === 0) return null;
   return (
     <>
-      {market && <DiscogsTags market={market} size={size} />}
-      {onBandcamp && (
-        <MetaTag
-          size={size}
-          whiteSpace="nowrap"
-          data-testid="bandcamp-tag"
-          title="A Bandcamp page for this record has an LP in stock (unofficial lookup)"
-        >
-          On Bandcamp
-        </MetaTag>
-      )}
-    </>
-  );
-}
-
-function DiscogsTags({ market, size }: { market: AlbumMarketSummary; size: TagSize }) {
-  return (
-    <>
-      <MetaTag
-        size={size}
-        whiteSpace="nowrap"
-        data-testid="market-price-tag"
-        title="Lowest Discogs asking price for this pressing, before shipping"
-      >
-        {marketPriceLabel(market)}
-      </MetaTag>
-      {market.repress_available && (
-        <MetaTag
-          size={size}
-          whiteSpace="nowrap"
-          data-testid="market-repress-tag"
-          title="Another pressing from the last five years has copies for sale"
-        >
-          Repress available
-        </MetaTag>
-      )}
-      {market.deal && (
-        <StatusTag
-          tone="success"
-          size={size}
-          whiteSpace="nowrap"
-          data-testid="market-deal-tag"
-          title="The lowest price is under the suggested price for a VG+ copy"
-        >
-          Deal
-        </StatusTag>
-      )}
+      {items.map(({ key, element }) => (
+        <React.Fragment key={key}>{element}</React.Fragment>
+      ))}
     </>
   );
 }

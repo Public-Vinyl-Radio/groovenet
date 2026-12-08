@@ -4,19 +4,14 @@ import { usePaletteScope } from "@/providers/CommandPaletteProvider";
 
 import React, { Suspense } from "react";
 import { Box, Flex, Spinner } from "@chakra-ui/react";
-import { LuPlus } from "react-icons/lu";
+import { LuImage, LuPlus } from "react-icons/lu";
 import { useSearchParams, useRouter } from "next/navigation";
 import AlbumSearchResults from "@/components/AlbumSearchResults";
 import { useTrackViewMode } from "@/hooks/useTrackViewMode";
 import PageContainer from "@/components/layout/PageContainer";
 import PageHeader from "@/components/layout/PageHeader";
-import {
-  HeaderButton,
-  ListSearchRow,
-  SearchField,
-  ViewModeSwitch,
-} from "@/components/layout/ListHeader";
-import FilterChips from "@/components/FilterChips";
+import HeaderMenu, { viewModeEntry } from "@/components/layout/HeaderMenu";
+import FilterChips, { QUERY_CHIP_KEY, queryChips } from "@/components/FilterChips";
 import FiltersPanel from "@/components/FiltersPanel";
 import {
   addedGenreChips,
@@ -41,8 +36,8 @@ import AlbumFiltersModal, {
   showAlbumsLabel,
   type AlbumFilterControls,
 } from "@/components/AlbumFiltersModal";
-import AlbumSearchMenu, { AlbumOptionsMenu } from "@/components/AlbumSearchMenu";
-import AlbumSortMenu, { DEFAULT_ALBUM_SORT, albumSortOption } from "@/components/AlbumSortMenu";
+import AlbumSearchMenu from "@/components/AlbumSearchMenu";
+import { DEFAULT_ALBUM_SORT, albumSortEntry, albumSortOption } from "@/components/AlbumSortMenu";
 import { useGenreTaxonomyQuery } from "@/hooks/useGenreTaxonomyQuery";
 import { useUsername } from "@/providers/UsernameProvider";
 import EmptyLibrary from "@/components/onboarding/EmptyLibrary";
@@ -70,13 +65,12 @@ function AlbumsPageContent() {
   // Rows/Cards, shared with the tracks page; phones always get cards.
   const { viewMode, setViewMode, layout } = useTrackViewMode();
 
-  const [query, setQuery] = React.useState(searchParams.get("q") || "");
+  // The query lives in the URL (`?q=`), written by the palette (#1419).
+  const query = searchParams.get("q") || "";
   const [sort, setSort] = React.useState(searchParams.get("sort") || DEFAULT_ALBUM_SORT);
 
-  // A genre badge (#376) navigates here with a new URL; the inputs follow it.
-  const urlQuery = searchParams.get("q") || "";
+  // A genre badge (#376) navigates here with a new URL; the sort follows it.
   const urlSort = searchParams.get("sort") || DEFAULT_ALBUM_SORT;
-  React.useEffect(() => setQuery(urlQuery), [urlQuery]);
   React.useEffect(() => setSort(urlSort), [urlSort]);
 
   const missing: Record<string, boolean> = Object.fromEntries(
@@ -130,8 +124,10 @@ function AlbumsPageContent() {
     return params;
   };
 
-  const clearAll = () => {
+  // The filters' Reset: filters only. The chip line's Clear all also drops the query.
+  const clearAll = (withQuery = false) => {
     const params = new URLSearchParams(searchParams.toString());
+    if (withQuery) params.delete("q");
     ALBUM_MISSING_OPTIONS.forEach(({ key }) => params.delete(key));
     params.delete("genre");
     params.delete("similar");
@@ -161,16 +157,18 @@ function AlbumsPageContent() {
     router.replace(`/albums?${params.toString()}`);
   };
 
-  const handleSearch = () => router.push(`/albums?${buildParams().toString()}`);
-
   usePaletteScope({
     id: "albums",
     label: "Albums",
-    onSearch: (q) => {
-      setQuery(q);
-      router.push(`/albums?${buildParams({ q }).toString()}`);
-    },
+    query,
+    onSearch: (q) => router.push(`/albums?${buildParams({ q }).toString()}`),
   });
+
+  const clearQuery = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("q");
+    router.replace(`/albums?${params.toString()}`);
+  };
 
   const handleSortChange = (newSort: string) => {
     setSort(newSort);
@@ -207,6 +205,10 @@ function AlbumsPageContent() {
   };
 
   const handleAlbumFilterToggle = (key: string) => {
+    if (key === QUERY_CHIP_KEY) {
+      clearQuery();
+      return;
+    }
     if (key === INCLUDE_SIMILAR_CHIP_KEY) {
       setIncludeSimilar(false);
       return;
@@ -264,12 +266,13 @@ function AlbumsPageContent() {
     onToggleOwnership: (value) => setOwnership(toggleOwnership(ownership, value)),
     activeCount: filterCount,
     resultCount: total,
-    onReset: clearAll,
+    onReset: () => clearAll(),
   };
+  const withPrice = ownership.includes("wanted");
 
   return (
     <PageContainer>
-      <PageHeader>
+      <PageHeader list>
         <PageHeader.Title
           meta={
             total === null
@@ -288,14 +291,41 @@ function AlbumsPageContent() {
               desktop: "hidden",
             },
           ]}
+          search
           desktop={
             <>
-              <AlbumOptionsMenu onOpenArtwork={() => router.push("/albums/artwork")} />
-              <ViewModeSwitch value={viewMode} onChange={setViewMode} />
-              <HeaderButton variant="solid" onClick={() => router.push("/albums/add")}>
-                <LuPlus aria-hidden="true" />
-                Add album
-              </HeaderButton>
+              <FiltersPanel
+                open={panelOpen}
+                onOpenChange={setPanelOpen}
+                scope="Albums"
+                activeCount={filterCount}
+                onReset={() => clearAll()}
+                showLabel={showAlbumsLabel(total)}
+              >
+                <AlbumFilterSections {...filterControls} />
+              </FiltersPanel>
+              <HeaderMenu
+                label="Albums actions"
+                entries={[
+                  {
+                    type: "action",
+                    value: "add",
+                    label: "Add album…",
+                    icon: <LuPlus aria-hidden="true" />,
+                    accent: true,
+                    onSelect: () => router.push("/albums/add"),
+                  },
+                  viewModeEntry(viewMode, setViewMode, { list: "row", grid: "card" }),
+                  albumSortEntry(sort, handleSortChange, withPrice),
+                  {
+                    type: "action",
+                    value: "artwork",
+                    label: "Album artwork review",
+                    icon: <LuImage aria-hidden="true" />,
+                    onSelect: () => router.push("/albums/artwork"),
+                  },
+                ]}
+              />
             </>
           }
           phone={
@@ -307,7 +337,7 @@ function AlbumsPageContent() {
           }
         />
       </PageHeader>
-      <Flex gap={3} direction="column">
+      <Box>
         {emptiness === "loading" ? (
           <Flex justify="center" py={8}>
             <Spinner />
@@ -318,57 +348,23 @@ function AlbumsPageContent() {
         ) : (
           <>
             {/* Another pressing of a wanted album was bought (#1387); nothing when none. */}
-            <Box pr="6px" pb="6px" _empty={{ display: "none" }}>
+            <Box pr="6px" pb="6px" mb={3} _empty={{ display: "none" }}>
               <AlbumPromotionNotice friendId={currentUserFriend.id} />
             </Box>
-            <PageHeader.Toolbar>
-              <ListSearchRow
-                maxW="640px"
-                mb={0}
-                field={
-                  <SearchField
-                    value={query}
-                    onChange={setQuery}
-                    onEnter={handleSearch}
-                    label="Search albums"
-                    placeholder="Search albums"
-                  />
-                }
-                controls={
-                  <>
-                    <AlbumSortMenu
-                      value={sort}
-                      onChange={handleSortChange}
-                      withPrice={ownership.includes("wanted")}
-                    />
-                    <FiltersPanel
-                      open={panelOpen}
-                      onOpenChange={setPanelOpen}
-                      scope="Albums"
-                      activeCount={filterCount}
-                      onReset={clearAll}
-                      showLabel={showAlbumsLabel(total)}
-                    >
-                      <AlbumFilterSections {...filterControls} />
-                    </FiltersPanel>
-                  </>
-                }
-              />
-            </PageHeader.Toolbar>
-
             <AlbumFiltersModal
               open={filtersOpen}
               onOpenChange={setFiltersOpen}
               sort={{
                 value: sort,
                 onChange: handleSortChange,
-                withPrice: ownership.includes("wanted"),
+                withPrice,
               }}
               {...filterControls}
             />
 
             <FilterChips
               chips={[
+                ...queryChips(query),
                 ...genreFilterChips(genres, taxonomy),
                 ...includeSimilarChips(includeSimilar, genres, addedGenres),
                 ...addedGenreChips(addedGenres ?? []),
@@ -378,9 +374,9 @@ function AlbumsPageContent() {
                 ...missingChips,
               ]}
               onToggle={handleAlbumFilterToggle}
-              onClearAll={filterCount > 0 ? clearAll : undefined}
+              onClearAll={filterCount > 0 || query ? () => clearAll(true) : undefined}
               // A sort other than the default is named passively on phones ("414 albums · Oldest
-              // releases"); desktop shows it in the SORT button and the count in the title.
+              // releases"); desktop checks it in the ⋯ menu and has the count in the title.
               summary={
                 sort !== DEFAULT_ALBUM_SORT && total !== null
                   ? `${albumCountLabel(total)} · ${albumSortOption(sort).label}`
@@ -407,7 +403,7 @@ function AlbumsPageContent() {
             </Suspense>
           </>
         )}
-      </Flex>
+      </Box>
     </PageContainer>
   );
 }

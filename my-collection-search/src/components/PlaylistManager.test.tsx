@@ -37,7 +37,11 @@ const providerState = vi.hoisted(() => ({
   loadingId: null as number | null,
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+const urlState = vi.hoisted(() => ({ search: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mocks.push }),
+  useSearchParams: () => new URLSearchParams(urlState.search),
+}));
 vi.mock("@/providers/PlaylistsProvider", () => ({
   usePlaylists: () => ({
     playlists: providerState.playlists ?? playlists,
@@ -76,8 +80,14 @@ afterEach(() => {
   providerState.playlists = null;
   providerState.loading = false;
   providerState.loadingId = null;
+  urlState.search = "";
   localStorage.clear();
 });
+
+/** The header ⋯ menu (#1419); desktop and phone render the same entries. */
+async function openHeaderMenu(user: { click: (el: Element) => Promise<void> }) {
+  await user.click(screen.getAllByRole("button", { name: "Playlists actions", hidden: true })[0]);
+}
 
 async function openRowModal() {
   const rendered = renderWithProviders(<PlaylistManager />);
@@ -169,29 +179,42 @@ describe("PlaylistManager header and toolbar (#765)", () => {
     expect(screen.getByTestId("page-header-meta").textContent).toBe("1 playlist");
   });
 
-  it("filters by name and updates the count", async () => {
+  it("filters by a ?q= deep link, shows it as a chip, and clears it (#1419)", async () => {
+    urlState.search = "q=zzz";
     const { user } = renderWithProviders(<PlaylistManager />);
-    await user.type(screen.getByRole("searchbox", { name: "Search playlists" }), "zzz");
     expect(screen.getByText('No playlists match "zzz"')).toBeTruthy();
     expect(screen.getByTestId("page-header-meta").textContent).toBe("0 playlists");
+    await user.click(screen.getByRole("button", { name: /Remove filter Search: zzz/i }));
+    expect(screen.getByTestId("page-header-meta").textContent).toBe("1 playlist");
+    expect(screen.queryByRole("button", { name: /Search: zzz/i })).toBeNull();
   });
 
-  it("opens the file picker from the header Import action", async () => {
+  it("clears the query with Clear all", async () => {
+    urlState.search = "q=zzz";
+    const { user } = renderWithProviders(<PlaylistManager />);
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(screen.getByTestId("page-header-meta").textContent).toBe("1 playlist");
+  });
+
+  it("opens the file picker from the header ⋯ menu's Import (#1419)", async () => {
     const { user, container } = renderWithProviders(<PlaylistManager />);
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     const click = vi.spyOn(input, "click");
-    await user.click(screen.getAllByRole("button", { name: "Import playlist", hidden: true })[0]);
+    await openHeaderMenu(user);
+    await user.click(await screen.findByRole("menuitem", { name: "Import playlist…" }));
     expect(click).toHaveBeenCalledTimes(1);
   });
 
-  it("remembers the Cards/List choice", async () => {
+  it("remembers the Cards/List choice from the ⋯ menu's View group", async () => {
     localStorage.clear();
     const { user } = renderWithProviders(<PlaylistManager />);
-    await user.click(screen.getByRole("radio", { name: "List", hidden: true }));
+    await openHeaderMenu(user);
+    await user.click(await screen.findByRole("menuitemradio", { name: "List" }));
     expect(localStorage.getItem("playlistsViewMode")).toBe("list");
+    await openHeaderMenu(user);
     expect(
-      (screen.getByRole("radio", { name: "List", hidden: true }) as HTMLInputElement).checked,
-    ).toBe(true);
+      (await screen.findByRole("menuitemradio", { name: "List" })).getAttribute("aria-checked"),
+    ).toBe("true");
   });
 
   it("shows single-column skeletons while loading in list view", () => {
@@ -221,10 +244,12 @@ describe("PlaylistManager header and toolbar (#765)", () => {
   it("renders the desktop table in list view", async () => {
     const { user } = renderWithProviders(<PlaylistManager />);
     expect(screen.queryByRole("table")).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "List", hidden: true }));
+    await openHeaderMenu(user);
+    await user.click(await screen.findByRole("menuitemradio", { name: "List" }));
     expect(screen.getByRole("table", { name: "Playlists" })).toBeTruthy();
     expect(screen.queryByTestId("playlist-card")).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "Grid", hidden: true }));
+    await openHeaderMenu(user);
+    await user.click(await screen.findByRole("menuitemradio", { name: "Grid" }));
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByTestId("playlist-card")).toBeTruthy();
   });
@@ -255,14 +280,14 @@ describe("PlaylistManager header and toolbar (#765)", () => {
     try {
       const { user } = renderWithProviders(<PlaylistManager />);
       expect(screen.getByTestId("playlist-card")).toBeTruthy();
-      await user.click(screen.getByRole("button", { name: "Playlists actions" }));
+      await openHeaderMenu(user);
       const list = await screen.findByRole("menuitemradio", { name: "List" });
       expect(list.getAttribute("aria-checked")).toBe("false");
       await user.click(list);
       expect(localStorage.getItem("playlistsViewMode")).toBe("list");
       expect(screen.getByTestId("playlist-phone-row")).toBeTruthy();
 
-      await user.click(screen.getByRole("button", { name: "Playlists actions" }));
+      await openHeaderMenu(user);
       expect(
         (await screen.findByRole("menuitemradio", { name: "List" })).getAttribute("aria-checked"),
       ).toBe("true");
@@ -282,29 +307,36 @@ describe("PlaylistManager header and toolbar (#765)", () => {
         container.querySelector('input[type="file"]') as HTMLInputElement,
         "click",
       );
-      await user.click(screen.getByRole("button", { name: "Playlists actions" }));
-      await user.click(await screen.findByRole("menuitem", { name: "Import playlist" }));
+      await openHeaderMenu(user);
+      await user.click(await screen.findByRole("menuitem", { name: "Import playlist…" }));
       expect(click).toHaveBeenCalledTimes(1);
     } finally {
       setViewportWidth(1280);
     }
   });
 
-  it("puts the view switch in the header and the search on the shared field", () => {
-    renderWithProviders(<PlaylistManager />);
+  it("has only the search button and ⋯ in the header, and no inline search (#1419)", () => {
+    renderWithProviders(
+      <CommandPaletteProvider>
+        <PlaylistManager />
+      </CommandPaletteProvider>,
+    );
     const actions = screen.getByTestId("page-header-desktop-actions");
-    expect(within(actions).getByRole("radio", { name: "List", hidden: true })).toBeTruthy();
-    expect(within(actions).getByRole("radio", { name: "Grid", hidden: true })).toBeTruthy();
+    expect(within(actions).getAllByRole("button", { hidden: true })).toHaveLength(2);
+    expect(within(actions).getByTestId("header-search-button").textContent).toContain(
+      "Search playlists",
+    );
     expect(
-      within(actions).getByRole("button", { name: "Import playlist", hidden: true }),
+      within(actions).getByRole("button", { name: "Playlists actions", hidden: true }),
     ).toBeTruthy();
-    expect(screen.getByTestId("search-field")).toBeTruthy();
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
   it("opens a playlist from its table row and shares the card's actions", async () => {
     mocks.fetchTracksByIds.mockResolvedValue(tracks);
     const { user } = renderWithProviders(<PlaylistManager />);
-    await user.click(screen.getByRole("radio", { name: "List", hidden: true }));
+    await openHeaderMenu(user);
+    await user.click(await screen.findByRole("menuitemradio", { name: "List" }));
     await user.click(screen.getByTestId("playlist-table-row"));
     expect(mocks.push).toHaveBeenCalledWith("/playlists/5");
     await user.click(
@@ -321,7 +353,8 @@ describe("PlaylistManager header and toolbar (#765)", () => {
     mocks.fetchTracksByIds.mockResolvedValue(tracks);
     mocks.createSet.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("no"));
     const { user } = renderWithProviders(<PlaylistManager />);
-    await user.click(screen.getByRole("radio", { name: "List", hidden: true }));
+    await openHeaderMenu(user);
+    await user.click(await screen.findByRole("menuitemradio", { name: "List" }));
     const kebab = () =>
       within(screen.getByTestId("playlist-table-row")).getAllByRole("button", {
         name: "Playlist actions",
@@ -358,7 +391,8 @@ describe("PlaylistManager header and toolbar (#765)", () => {
   it("marks the table row of the playlist with a pending action", async () => {
     providerState.loadingId = 5;
     const { user, container } = renderWithProviders(<PlaylistManager />);
-    await user.click(screen.getByRole("radio", { name: "List", hidden: true }));
+    await openHeaderMenu(user);
+    await user.click(await screen.findByRole("menuitemradio", { name: "List" }));
     expect(container.querySelector(".chakra-spinner")).toBeTruthy();
   });
 

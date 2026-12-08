@@ -131,6 +131,39 @@ export function TrackFilterSections({
   );
 }
 
+/**
+ * Keyword / Hybrid / Semantic and a line on what the mode does: first in the
+ * phone modal and, since the inline search row went (#1419), first in the
+ * desktop FILTERS panel. The palette's tracks scope searches in this mode.
+ */
+export function SearchModeSection({
+  mode,
+  onModeChange,
+  first = false,
+}: {
+  mode: TrackSearchMode;
+  onModeChange: (mode: TrackSearchMode) => void;
+  first?: boolean;
+}) {
+  return (
+    <Section label="Search mode" first={first}>
+      <SegmentGroup.Root
+        value={mode}
+        aria-label="Search mode"
+        h="44px"
+        css={{ "& label": { flex: 1, justifyContent: "center", height: "100%" } }}
+        onValueChange={(details) => onModeChange(details.value as TrackSearchMode)}
+      >
+        <SegmentGroup.Indicator />
+        <SegmentGroup.Items items={SEARCH_MODE_ITEMS} />
+      </SegmentGroup.Root>
+      <Text fontSize="13px" color="fg.muted" data-testid="search-mode-hint">
+        {SEARCH_MODE_HINTS[mode]}
+      </Text>
+    </Section>
+  );
+}
+
 type Props = TrackFilterControls & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -164,21 +197,7 @@ export default function TrackSearchOptionsModal({
         />
       }
     >
-      <Section label="Search mode" first>
-        <SegmentGroup.Root
-          value={mode}
-          aria-label="Search mode"
-          h="44px"
-          css={{ "& label": { flex: 1, justifyContent: "center", height: "100%" } }}
-          onValueChange={(details) => onModeChange(details.value as TrackSearchMode)}
-        >
-          <SegmentGroup.Indicator />
-          <SegmentGroup.Items items={SEARCH_MODE_ITEMS} />
-        </SegmentGroup.Root>
-        <Text fontSize="13px" color="fg.muted" data-testid="search-mode-hint">
-          {SEARCH_MODE_HINTS[mode]}
-        </Text>
-      </Section>
+      <SearchModeSection mode={mode} onModeChange={onModeChange} first />
 
       <TrackFilterSections {...filters} />
     </RetroDialog>

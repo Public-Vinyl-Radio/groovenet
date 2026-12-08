@@ -3,6 +3,8 @@ import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
+import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
+import { PaletteScopeControls } from "@/test/PaletteScopeControls";
 
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -59,6 +61,23 @@ const openFilters = async (user: ReturnType<typeof renderWithProviders>["user"])
   await user.click(await screen.findByRole("menuitem", { name: /^Sort & filter/ }));
   return screen.findByRole("dialog", { name: "Sort & filter" });
 };
+type User = ReturnType<typeof renderWithProviders>["user"];
+
+/** The page with the palette's scope exposed: "Run scoped search" searches "blue" (#1419). */
+const renderWithPalette = () =>
+  renderWithProviders(
+    <CommandPaletteProvider>
+      <AlbumsPage />
+      <PaletteScopeControls query="blue" />
+    </CommandPaletteProvider>,
+  );
+
+/** The desktop header's ⋯ menu (#1419). */
+const openDesktopMenu = async (user: User) => {
+  const row = await screen.findByTestId("page-header-desktop-actions");
+  await user.click(within(row).getByRole("button", { name: "Albums actions", hidden: true }));
+  return screen.findByTestId("header-menu");
+};
 const genreNode = (id: string, name: string, parent_id: string | null = null) => ({
   id,
   name,
@@ -107,10 +126,9 @@ describe("albums page genre filter (#375)", () => {
 
   it("keeps the genres on a new search", async () => {
     mocks.searchParams = new URLSearchParams("genre=jazz");
-    const { user } = renderWithProviders(<AlbumsPage />);
+    const { user } = renderWithPalette();
 
-    const input = screen.getByRole("searchbox", { name: "Search albums" });
-    await user.type(input, "blue{Enter}");
+    await user.click(screen.getByText("Run scoped search"));
 
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/albums?q=blue&genre=jazz"));
   });
@@ -160,10 +178,9 @@ describe("albums page missing filter (#447)", () => {
 
   it("clears every check with Clear all, and keeps them on a new search", async () => {
     mocks.searchParams = new URLSearchParams("missing_audio=1&missing_local_cover_art_url=1");
-    const { user } = renderWithProviders(<AlbumsPage />);
+    const { user } = renderWithPalette();
 
-    const input = screen.getByRole("searchbox", { name: "Search albums" });
-    await user.type(input, "blue{Enter}");
+    await user.click(screen.getByText("Run scoped search"));
     await waitFor(() =>
       expect(mocks.push).toHaveBeenCalledWith(
         "/albums?q=blue&missing_local_cover_art_url=1&missing_audio=1",
@@ -188,11 +205,10 @@ describe("albums page missing filter (#447)", () => {
 
   it("shows a year range from the URL as a chip, which removes it, and keeps it on a new search", async () => {
     mocks.searchParams = new URLSearchParams("year_min=1955&year_max=1962&genre=jazz");
-    const { user } = renderWithProviders(<AlbumsPage />);
+    const { user } = renderWithPalette();
     expect(screen.getByRole("button", { name: "Albums actions, 2 filters on" })).toBeTruthy();
 
-    const input = screen.getByRole("searchbox", { name: "Search albums" });
-    await user.type(input, "blue{Enter}");
+    await user.click(screen.getByText("Run scoped search"));
     await waitFor(() =>
       expect(mocks.push).toHaveBeenCalledWith(
         "/albums?q=blue&genre=jazz&year_min=1955&year_max=1962",
@@ -295,12 +311,8 @@ describe("albums page artwork review link (#494)", () => {
   it("opens artwork review from the desktop kebab and the phone kebab", async () => {
     const { user } = renderWithProviders(<AlbumsPage />);
 
-    await user.click(
-      await screen.findByRole("button", { name: "More album options", hidden: true }),
-    );
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Album artwork review", hidden: true }),
-    );
+    await openDesktopMenu(user);
+    await user.click(await screen.findByRole("menuitem", { name: "Album artwork review" }));
     await user.click(screen.getByRole("button", { name: /^Albums actions/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Album artwork review" }));
 
@@ -320,18 +332,20 @@ describe("albums page view toggle (#730)", () => {
   it("switches between rows and cards, remembering the choice", async () => {
     const { user, unmount } = renderWithProviders(<AlbumsPage />);
     expect((await screen.findByTestId("results")).getAttribute("data-layout")).toBe("row");
-    const grid = () =>
-      screen.getByRole("radio", { name: "Grid", hidden: true }) as HTMLInputElement;
-    expect(
-      (screen.getByRole("radio", { name: "List", hidden: true }) as HTMLInputElement).checked,
-    ).toBe(true);
-    await user.click(screen.getByText("Grid"));
+    const checked = (name: string) =>
+      screen.getByRole("menuitemradio", { name }).getAttribute("aria-checked");
+    await openDesktopMenu(user);
+    expect(checked("List")).toBe("true");
+    await user.click(screen.getByRole("menuitemradio", { name: "Grid" }));
     expect(localStorage.getItem("searchViewMode")).toBe("card");
-    expect(grid().checked).toBe(true);
     expect(screen.getByTestId("results").getAttribute("data-layout")).toBe("card");
     unmount();
-    renderWithProviders(<AlbumsPage />);
-    await waitFor(() => expect(grid().checked).toBe(true));
+    const again = renderWithProviders(<AlbumsPage />);
+    await waitFor(() =>
+      expect(screen.getByTestId("results").getAttribute("data-layout")).toBe("card"),
+    );
+    await openDesktopMenu(again.user);
+    expect(checked("Grid")).toBe("true");
   });
 
   it("opens the add form from the phone's icon button", async () => {
@@ -340,11 +354,29 @@ describe("albums page view toggle (#730)", () => {
     expect(mocks.push).toHaveBeenCalledWith("/albums/add");
   });
 
-  it("opens the add form from ADD ALBUM in the desktop page row (#794)", async () => {
+  it("opens the add form from Add album…, first in the desktop ⋯ menu (#1419)", async () => {
     const { user } = renderWithProviders(<AlbumsPage />);
-    const row = await screen.findByTestId("page-header-desktop-actions");
-    await user.click(within(row).getByRole("button", { name: "Add album", hidden: true }));
+    const menu = await openDesktopMenu(user);
+    const items = menu.querySelectorAll<HTMLElement>('[role^="menuitem"]');
+    expect(items[0].textContent).toBe("Add album…");
+    expect(
+      within(menu)
+        .getAllByRole("group")
+        .map((group) => group.getAttribute("aria-label")),
+    ).toEqual(["View", "Sort by"]);
+    await user.click(items[0]);
     expect(mocks.push).toHaveBeenCalledWith("/albums/add");
+  });
+
+  it("has the search button, FILTERS and ⋯, in that order, and nothing else", async () => {
+    renderWithPalette();
+    const row = await screen.findByTestId("page-header-desktop-actions");
+    const buttons = within(row).getAllByRole("button", { hidden: true });
+    expect(buttons).toHaveLength(3);
+    expect(buttons[0].textContent).toContain("Search albums");
+    expect(buttons[1].textContent).toContain("Filters");
+    expect(buttons[2].getAttribute("aria-label")).toBe("Albums actions");
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
 });
 
@@ -409,12 +441,13 @@ describe("albums page simplified search (#751)", () => {
     expect(screen.queryByTestId("filter-summary")).toBeNull();
   });
 
-  it("sorts from SORT in the desktop search row", async () => {
+  it("sorts from the desktop ⋯ menu's Sort by group (#1419)", async () => {
     const { user } = renderWithProviders(<AlbumsPage />);
-    await user.click(
-      await screen.findByRole("button", { name: "Sort: Recently added", hidden: true }),
-    );
-    await user.click(await screen.findByRole("menuitem", { name: "Title A–Z", hidden: true }));
+    await openDesktopMenu(user);
+    expect(
+      screen.getByRole("menuitemradio", { name: "Recently added" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    await user.click(screen.getByRole("menuitemradio", { name: "Title A–Z" }));
     expect(mocks.push).toHaveBeenCalledWith("/albums?sort=title%3Aasc");
   });
 });
@@ -451,6 +484,14 @@ describe("albums page desktop header (#794)", () => {
     const panel = await openPanel(user);
     await user.click(within(panel).getByRole("button", { name: "Local cover" }));
     expect(mocks.replace).toHaveBeenLastCalledWith("/albums?missing_local_cover_art_url=1");
+  });
+
+  it("resets every filter from the panel's Reset, keeping the query", async () => {
+    mocks.searchParams = new URLSearchParams("q=dub&missing_audio=1");
+    const { user } = renderWithProviders(<AlbumsPage />);
+    const panel = await openPanel(user);
+    await user.click(within(panel).getByRole("button", { name: "Reset" }));
+    expect(mocks.replace).toHaveBeenLastCalledWith("/albums?q=dub");
   });
 
   it("removes a genre from its tag in the panel", async () => {
@@ -522,9 +563,8 @@ describe("albums page artist filter (#709)", () => {
 
   it("keeps artists on a new search", async () => {
     mocks.searchParams = new URLSearchParams("artist=meridian-brothers");
-    const { user } = renderWithProviders(<AlbumsPage />);
-    const input = screen.getByRole("searchbox", { name: "Search albums" });
-    await user.type(input, "blue{Enter}");
+    const { user } = renderWithPalette();
+    await user.click(screen.getByText("Run scoped search"));
     await waitFor(() =>
       expect(mocks.push).toHaveBeenCalledWith("/albums?q=blue&artist=meridian-brothers"),
     );

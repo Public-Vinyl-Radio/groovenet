@@ -6,6 +6,7 @@ export function PaletteScopeControls({ query = "dusty" }: { query?: string }) {
   return (
     <div>
       <span data-testid="palette-scope">{scope?.id}</span>
+      <span data-testid="palette-scope-query">{scope?.query ?? ""}</span>
       {scope?.onSearch && (
         <button onClick={() => scope.onSearch?.(query)}>Run scoped search</button>
       )}

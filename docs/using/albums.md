@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Open **Albums** to browse the collection as records. Search for a title or artist, use the sort control, and open **Filters** for genre or missing library identifier, local cover and audio.
+Open **Albums** to browse the collection as records. Choose **Search albums** (or press ⌘K) to find a title or artist through the command palette, and open **Filters** for genre or missing library identifier, local cover and audio. The **⋯** menu starts with **Add album…**, then **View** (list or grid) and **Sort by**. On a phone, sorting is the first section of **Sort & filter**.
 
 Open a record to see its tracklist and release details. Add a library identifier to locate it on your shelves. Rate it or leave notes while the record is in front of you.
 

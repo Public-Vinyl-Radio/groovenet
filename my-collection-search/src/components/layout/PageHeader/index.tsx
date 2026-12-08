@@ -121,7 +121,7 @@ function LegacyPageHeader({
  */
 function PageHeader(props: PageHeaderProps) {
   if (props.title !== undefined) return <LegacyPageHeader {...props} />;
-  return <PageHeaderRoot>{props.children}</PageHeaderRoot>;
+  return <PageHeaderRoot list={props.list}>{props.children}</PageHeaderRoot>;
 }
 
 PageHeader.Context = PageHeaderContext;

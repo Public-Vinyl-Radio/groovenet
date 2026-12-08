@@ -74,22 +74,23 @@ describe("FilterChips", () => {
     expect(screen.queryByTestId("filter-summary")).toBeNull();
   });
 
-  it("takes no space on phones with neither chips nor a count", () => {
-    const { container, rerender } = renderWithProviders(
-      <FilterChips chips={[]} onToggle={vi.fn()} />,
-    );
-    expect(getComputedStyle(container.firstElementChild as Element).display).toBe("none");
+  it("draws no line on phones with neither chips nor a count, only the rule-to-list gap (#1419)", () => {
+    const { rerender } = renderWithProviders(<FilterChips chips={[]} onToggle={vi.fn()} />);
+    expect(getComputedStyle(screen.getByTestId("filter-row")).display).toBe("none");
+    // The header's rule → chips gap plus this makes rule → list 16px.
+    expect(getComputedStyle(screen.getByTestId("filter-chip-line")).height).toBe("4px");
 
     rerender(<FilterChips chips={[]} onToggle={vi.fn()} summary="0 results" />);
-    expect(getComputedStyle(container.firstElementChild as Element).display).toBe("block");
+    expect(getComputedStyle(screen.getByTestId("filter-row")).display).toBe("flex");
+    expect(getComputedStyle(screen.getByTestId("filter-chip-line")).paddingBottom).toBe("16px");
   });
 
   it("keeps the count to desktop where the page shows it elsewhere on phones", () => {
-    const { container } = renderWithProviders(
+    renderWithProviders(
       <FilterChips chips={[]} onToggle={vi.fn()} summary="81 albums" summaryOnPhones={false} />,
     );
     expect(getComputedStyle(screen.getByTestId("filter-summary")).display).toBe("none");
-    expect(getComputedStyle(container.firstElementChild as Element).display).toBe("none");
+    expect(getComputedStyle(screen.getByTestId("filter-row")).display).toBe("none");
   });
 
   it("renders no desktop row, and keeps none in reserve, with no chips and no count", () => {

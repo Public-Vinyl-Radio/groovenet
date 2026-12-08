@@ -7,12 +7,7 @@ import TrackSearchMenu from "@/components/TrackSearchMenu";
 import PlaylistMonthDivider from "@/components/PlaylistMonthDivider";
 import PageHeader from "@/components/layout/PageHeader";
 import HeaderCancelButton from "@/components/layout/HeaderCancelButton";
-import {
-  HeaderButton,
-  ListSearchRow,
-  SearchField,
-  ViewModeSwitch,
-} from "@/components/layout/ListHeader";
+import { HeaderButton, ViewModeSwitch } from "@/components/layout/ListHeader";
 import HomeHeader from "@/components/home/HomeHeader";
 import AlbumHeader from "@/components/album-detail/AlbumHeader";
 import { SectionHeading } from "@/components/ui/SectionHeading";
@@ -205,16 +200,6 @@ function PageVariants() {
               selectMode={false}
               onOpenOptions={noop}
               onToggleSelect={noop}
-            />
-          }
-        />
-        <ListSearchRow
-          field={
-            <SearchField
-              value=""
-              onChange={noop}
-              label="Search tracks"
-              placeholder="Search tracks"
             />
           }
         />

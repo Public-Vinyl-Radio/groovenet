@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Add tracks to a playlist from the track actions, then open **Playlists** and select it. Drag entries to set the order. Save the playlist when the sequence works.
+Add tracks to a playlist from the track actions, then open **Playlists** and select it. **Search playlists** in the header (or ⌘K) finds one by name; the **⋯** menu beside it switches **View**, chooses whose playlists to **Show** (all, yours or another profile's, shown as a chip you can remove) and imports a playlist file. Drag entries to set the order. Save the playlist when the sequence works.
 
 The actions menu offers **Greedy order**, **Genetic order** and **Cohesive blocks**. These reorder selected material around musical transitions. Greedy order is a quick pass; genetic order searches for a sequence; cohesive blocks keeps related material together. The server-backed genetic and cohesive-blocks modes need BPM and audio-vibe embeddings. Enrich and analyse missing tracks first.
 

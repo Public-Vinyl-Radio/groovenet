@@ -20,7 +20,14 @@ import { placeActions, type HeaderAction } from "./placeActions";
 const phoneOnly = { base: "flex", md: "none" } as const;
 const desktopOnly = { base: "none", md: "flex" } as const;
 
-export type PageHeaderRootProps = { children?: React.ReactNode };
+export type PageHeaderRootProps = {
+  children?: React.ReactNode;
+  /**
+   * A list page (#1419): the header sits closer to the chip line, which sets
+   * the rest of the rhythm (`pageHeader.list`).
+   */
+  list?: boolean;
+};
 
 /**
  * The header: on phones a solid 52px bar, sticky just under the status-bar
@@ -29,10 +36,15 @@ export type PageHeaderRootProps = { children?: React.ReactNode };
  * `data-page-header` on <html>, which drops the shell's legacy top padding
  * (houseStyle `--content-pt`).
  */
-export function PageHeaderRoot({ children }: PageHeaderRootProps) {
+export function PageHeaderRoot({ children, list = false }: PageHeaderRootProps) {
   useRootFlag("data-page-header", true);
   return (
-    <Box as="header" data-testid="page-header" css={pageHeader.root}>
+    <Box
+      as="header"
+      data-testid="page-header"
+      data-list={list ? "" : undefined}
+      css={list ? { ...pageHeader.root, mb: pageHeader.list.ruleToChips } : pageHeader.root}
+    >
       {children}
     </Box>
   );
@@ -227,20 +239,33 @@ export type PageHeaderActionsProps = {
    * solid, then ⋯. Phones: up to two 44px icons, then ⋯.
    */
   actions?: HeaderAction[];
-  /** Custom controls before the desktop buttons (ViewModeSwitch, a search trigger). */
+  /** Custom controls before the desktop buttons (FILTERS, a page's ⋯ menu). */
   desktop?: React.ReactNode;
+  /**
+   * From `md` up, the wide "Search <scope> ⌘K" button first in the actions
+   * (#1419): list pages search through the palette, not an inline field.
+   */
+  search?: boolean;
   /** A custom control after the phone icons (a page's own menu, a month switcher). */
   phone?: React.ReactNode;
 };
 
-export function PageHeaderActions({ actions = [], desktop, phone }: PageHeaderActionsProps) {
+export function PageHeaderActions({
+  actions = [],
+  desktop,
+  phone,
+  search = false,
+}: PageHeaderActionsProps) {
   const placed = placeActions(actions);
   // Every phone header carries the palette's search button (#1145).
   const hasSearch = Boolean(useOptionalCommandPalette());
   const hasPhone =
     hasSearch || placed.phoneIcons.length > 0 || placed.phoneMenu.length > 0 || Boolean(phone);
   const hasDesktop =
-    placed.desktopButtons.length > 0 || placed.desktopMenu.length > 0 || Boolean(desktop);
+    (search && hasSearch) ||
+    placed.desktopButtons.length > 0 ||
+    placed.desktopMenu.length > 0 ||
+    Boolean(desktop);
   if (!hasPhone && !hasDesktop) return null;
 
   return (
@@ -290,6 +315,7 @@ export function PageHeaderActions({ actions = [], desktop, phone }: PageHeaderAc
           wrap="wrap"
           gap={3}
         >
+          {search && <PaletteSearchButton variant="desktop" />}
           {desktop}
           {placed.desktopButtons.map((action) => (
             <HeaderButton

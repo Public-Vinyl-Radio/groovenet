@@ -136,16 +136,31 @@ class CapturingIntersectionObserver {
   disconnect() {}
 }
 
-/** SELECT in the desktop page row (hidden from the a11y tree by jsdom's base breakpoint). */
-const selectTracksButton = () => screen.getByRole("button", { name: "Select", hidden: true });
+type User = ReturnType<typeof renderWithProviders>["user"];
 
-const searchInput = () =>
-  screen.getByRole("searchbox", { name: "Search tracks" }) as HTMLInputElement;
+/** The desktop header's ⋯ (hidden from the a11y tree by jsdom's base breakpoint). */
+const openDesktopMenu = async (user: User) => {
+  const actions = screen.getByTestId("page-header-desktop-actions");
+  await user.click(within(actions).getByRole("button", { name: "Tracks actions", hidden: true }));
+};
 
-/** Picks a mode from the menu at the end of the desktop search field. */
-const chooseMode = async (user: ReturnType<typeof renderWithProviders>["user"], label: string) => {
-  await user.click(screen.getByRole("button", { name: /^Search mode:/, hidden: true }));
-  await user.click(await screen.findByRole("menuitemradio", { name: new RegExp(`^${label}`) }));
+/** "Select tracks", a toggle in the desktop ⋯ until #1422 takes multi-select out. */
+const toggleSelecting = async (user: User) => {
+  await openDesktopMenu(user);
+  await user.click(await screen.findByRole("menuitemcheckbox", { name: "Select tracks" }));
+};
+
+/** Switches to the grid from the desktop ⋯ menu's View group. */
+const chooseView = async (user: User, name: "List" | "Grid") => {
+  await openDesktopMenu(user);
+  await user.click(await screen.findByRole("menuitemradio", { name }));
+};
+
+/** Picks a mode from the Search mode section at the top of the FILTERS panel (#1419). */
+const chooseMode = async (user: User, label: string) => {
+  await user.click(screen.getByRole("button", { name: /^Filters/, hidden: true }));
+  const panel = await screen.findByRole("dialog", { name: "Filters" });
+  await user.click(within(panel).getByText(label));
 };
 const lastSearchMode = () => mocks.useSearchResults.mock.calls.at(-1)?.[0].searchMode;
 const lastGenres = () => mocks.useSearchResults.mock.calls.at(-1)?.[0].genres;
@@ -252,18 +267,35 @@ describe("SearchResults search mode", () => {
       "/tracks?mode=semantic&genre=cumbia&genre=salsa&artist=mirlos&bpm_min=120&missingAudio=1&q=dusty",
     );
   });
-  it("starts on keyword search, with no mode in the URL", () => {
+  it("starts on keyword search, with no mode in the URL and no mode chip", () => {
     renderWithProviders(<SearchResults />);
 
     expect(lastSearchMode()).toBe("lexical");
-    expect(searchInput().placeholder).toBe("Search");
+    expect(screen.queryByRole("button", { name: /Remove filter Mode:/i })).toBeNull();
   });
 
-  it("reads the mode from the URL", () => {
+  it("reads the mode from the URL and names it in a chip", () => {
     mocks.searchParams = new URLSearchParams("mode=semantic");
     renderWithProviders(<SearchResults />);
     expect(lastSearchMode()).toBe("semantic");
-    expect(searchInput().placeholder).toMatch(/describe a sound/i);
+    expect(screen.getByRole("button", { name: /Remove filter Mode: Semantic/i })).toBeTruthy();
+  });
+
+  it("goes back to keyword from the mode chip", async () => {
+    mocks.searchParams = new URLSearchParams("mode=hybrid");
+    const { user } = renderWithProviders(<SearchResults />);
+    await user.click(screen.getByRole("button", { name: /Remove filter Mode: Hybrid/i }));
+    await waitFor(() => expect(lastSearchMode()).toBe("lexical"));
+    expect(mocks.replace).toHaveBeenLastCalledWith("/tracks");
+  });
+
+  it("puts the search mode first in the FILTERS panel", async () => {
+    const { user } = renderWithProviders(<SearchResults />);
+    await user.click(screen.getByRole("button", { name: /^Filters/, hidden: true }));
+    const panel = await screen.findByRole("dialog", { name: "Filters" });
+    const group = within(panel).getByRole("radiogroup", { name: "Search mode" });
+    const genre = within(panel).getByRole("combobox", { name: "Filter by genre" });
+    expect(group.compareDocumentPosition(genre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("falls back to keyword for an unknown mode in the URL", () => {
@@ -291,18 +323,9 @@ describe("SearchResults search mode", () => {
     await waitFor(() => expect(mocks.replace).toHaveBeenLastCalledWith("/tracks?q=cumbia"));
   });
 
-  it("reports the mode with each executed query", async () => {
-    mocks.searchParams = new URLSearchParams("mode=semantic");
-    const { user } = renderWithProviders(<SearchResults />);
-
-    await user.type(searchInput(), "brass");
-
-    await waitFor(() =>
-      expect(mocks.track).toHaveBeenCalledWith(
-        "search_query_executed",
-        expect.objectContaining({ query_length: 5, search_mode: "semantic" }),
-      ),
-    );
+  it("has no inline search field (#1419)", () => {
+    renderWithProviders(<SearchResults />);
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
 });
 
@@ -740,7 +763,7 @@ describe("SearchResults rows/cards view", () => {
     withResults();
     const { user, unmount } = renderWithProviders(<SearchResults />);
 
-    await user.click(screen.getByText("Grid"));
+    await chooseView(user, "Grid");
     expect(screen.getByTestId("track-t1").dataset.layout).toBe("card");
     expect(localStorage.getItem("searchViewMode")).toBe("card");
 
@@ -755,7 +778,7 @@ describe("SearchResults rows/cards view", () => {
     const { user } = renderWithProviders(<SearchResults />);
     expect(screen.getByTestId("track-t1").dataset.layout).toBe("card");
 
-    await user.click(screen.getByText("List"));
+    await chooseView(user, "List");
 
     expect(screen.getByTestId("track-t1").dataset.layout).toBe("row");
     expect(localStorage.getItem("searchViewMode")).toBe("row");
@@ -799,7 +822,7 @@ describe("SearchResults selection and bulk actions", () => {
     withSelectableResults();
     const { user } = renderWithProviders(<SearchResults />);
 
-    await user.click(selectTracksButton());
+    await toggleSelecting(user);
     await user.click(screen.getByRole("button", { name: "Select t1" }));
     expect(screen.getByText("1 selected")).toBeTruthy();
 
@@ -814,7 +837,7 @@ describe("SearchResults selection and bulk actions", () => {
     withSelectableResults();
     const { user } = renderWithProviders(<SearchResults />);
 
-    await user.click(selectTracksButton());
+    await toggleSelecting(user);
     await user.click(screen.getByRole("button", { name: "Select t1" }));
     await user.click(screen.getByRole("button", { name: "Select t2" }));
     expect(screen.getByText("2 selected")).toBeTruthy();
@@ -830,8 +853,8 @@ describe("SearchResults selection and bulk actions", () => {
     withSelectableResults();
     const { user } = renderWithProviders(<SearchResults />);
 
-    await user.click(screen.getByText("Grid"));
-    await user.click(selectTracksButton());
+    await chooseView(user, "Grid");
+    await toggleSelecting(user);
     await user.click(screen.getByRole("button", { name: "Select t1" }));
 
     expect(screen.getByTestId("track-t1").dataset.selected).toBe("true");
@@ -841,7 +864,7 @@ describe("SearchResults selection and bulk actions", () => {
     withSelectableResults();
     const { user } = renderWithProviders(<SearchResults />);
 
-    await user.click(selectTracksButton());
+    await toggleSelecting(user);
     await user.click(screen.getByRole("button", { name: "Select t1" }));
     await user.click(screen.getByRole("button", { name: "Enrich" }));
 
@@ -853,7 +876,7 @@ describe("SearchResults selection and bulk actions", () => {
     withSelectableResults();
     const { user } = renderWithProviders(<SearchResults />);
 
-    await user.click(selectTracksButton());
+    await toggleSelecting(user);
     await user.click(screen.getByRole("button", { name: "Select t1" }));
     await user.click(screen.getByRole("button", { name: "Select t2" }));
     await user.click(screen.getByRole("button", { name: "Download audio" }));
@@ -892,7 +915,7 @@ describe("SearchResults selection and bulk actions", () => {
     }));
     const { user } = renderWithProviders(<SearchResults />);
 
-    await user.click(selectTracksButton());
+    await toggleSelecting(user);
     await user.click(screen.getByRole("button", { name: "Select t1" }));
     await user.click(screen.getByRole("button", { name: "Select t3" }));
     await user.click(screen.getByRole("button", { name: "Download audio" }));
@@ -967,11 +990,56 @@ describe("SearchResults desktop header (#794)", () => {
     expect(lastGenres()).toEqual(["cumbia"]);
   });
 
-  it("marks SELECT pressed while selecting", async () => {
+  it("checks Select tracks in the ⋯ menu while selecting", async () => {
     const { user } = renderWithProviders(<SearchResults />);
-    expect(selectTracksButton().getAttribute("aria-pressed")).toBe("false");
-    await user.click(selectTracksButton());
-    expect(selectTracksButton().getAttribute("aria-pressed")).toBe("true");
+    const selectItem = async () => screen.findByRole("menuitemcheckbox", { name: "Select tracks" });
+    await openDesktopMenu(user);
+    expect((await selectItem()).getAttribute("aria-checked")).toBe("false");
+    await user.click(await selectItem());
+    await openDesktopMenu(user);
+    expect((await selectItem()).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("has the search button, FILTERS and ⋯, in that order, and nothing else", () => {
+    renderWithProviders(
+      <CommandPaletteProvider>
+        <SearchResults />
+      </CommandPaletteProvider>,
+    );
+    const actions = screen.getByTestId("page-header-desktop-actions");
+    const buttons = within(actions).getAllByRole("button", { hidden: true });
+    expect(buttons).toHaveLength(3);
+    expect(buttons[0].textContent).toContain("Search tracks");
+    expect(buttons[1].textContent).toContain("Filters");
+    expect(buttons[2].getAttribute("aria-label")).toBe("Tracks actions");
+  });
+
+  it("shows the query from ?q= as the first chip, hands it to the palette, and clears it", async () => {
+    mocks.searchParams = new URLSearchParams("q=cumbia&genre=salsa");
+    mocks.query = "cumbia";
+    const { user } = renderWithProviders(
+      <CommandPaletteProvider>
+        <SearchResults />
+        <PaletteScopeControls />
+      </CommandPaletteProvider>,
+    );
+    expect(mocks.setQuery).toHaveBeenCalledWith("cumbia");
+    const chips = within(screen.getByTestId("filter-row")).getAllByRole("button");
+    expect(chips[0].getAttribute("aria-label")).toBe("Remove filter Search: cumbia");
+    expect(screen.getByTestId("palette-scope-query").textContent).toBe("cumbia");
+    mocks.setQuery.mockClear();
+    await user.click(chips[0]);
+    expect(mocks.setQuery).toHaveBeenCalledWith("");
+  });
+
+  it("clears the query and the mode with Clear all", async () => {
+    mocks.searchParams = new URLSearchParams("q=cumbia&mode=semantic");
+    mocks.query = "cumbia";
+    const { user } = renderWithProviders(<SearchResults />);
+    mocks.setQuery.mockClear();
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(mocks.setQuery).toHaveBeenCalledWith("");
+    await waitFor(() => expect(lastSearchMode()).toBe("lexical"));
   });
 });
 

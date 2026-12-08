@@ -7,7 +7,6 @@ import { Box, Flex, Grid, Spinner } from "@chakra-ui/react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { LuListChecks } from "react-icons/lu";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { analytics } from "@/lib/analytics/client";
 import TrackSelectionBar from "@/components/TrackSelectionBar";
 import { useEnrichmentStore } from "@/stores/enrichmentStore";
 import { useTrackStore } from "@/stores/trackStore";
@@ -17,14 +16,13 @@ import { toaster } from "@/components/ui/toaster";
 import { useTrackViewMode } from "@/hooks/useTrackViewMode";
 import TrackResultStore from "@/components/TrackResultStore";
 import { TrackListHeader, TRACK_ROW_HEIGHT } from "@/components/TrackResult";
-import { SEARCH_MODE_PLACEHOLDERS, isTrackSearchMode } from "@/components/search/searchModes";
-import SearchModeMenu from "@/components/search/SearchModeMenu";
+import { isTrackSearchMode, searchModeChips, MODE_CHIP_KEY } from "@/components/search/searchModes";
 import type { TrackSearchMode } from "@/api-contract/schemas";
 import { useSearchResults } from "@/hooks/useSearchResults";
 import TrackActionsMenu from "@/components/TrackActionsMenu";
 import { useInfiniteScrollSentinel } from "@/hooks/useInfiniteScrollSentinel";
 import { useTrack } from "@/hooks/useTrack";
-import FilterChips from "@/components/FilterChips";
+import FilterChips, { QUERY_CHIP_KEY, queryChips } from "@/components/FilterChips";
 import {
   addedGenreChips,
   genreFilterChips,
@@ -40,15 +38,11 @@ import {
   type ArtistName,
 } from "@/components/ArtistFilter";
 import PageHeader from "@/components/layout/PageHeader";
-import {
-  HeaderButton,
-  ListSearchRow,
-  SearchField,
-  ViewModeSwitch,
-} from "@/components/layout/ListHeader";
+import HeaderMenu, { viewModeEntry } from "@/components/layout/HeaderMenu";
 import FiltersPanel from "@/components/FiltersPanel";
 import TrackSearchMenu from "@/components/TrackSearchMenu";
 import TrackSearchOptionsModal, {
+  SearchModeSection,
   TrackFilterSections,
   showResultsLabel,
   type TrackFilterControls,
@@ -151,7 +145,6 @@ const SearchResults: React.FC = () => {
   const {
     query,
     setQuery,
-    onQueryChange,
     estimatedResults,
     trackInfo,
     playlistCounts,
@@ -313,6 +306,14 @@ const SearchResults: React.FC = () => {
 
   const handleFilterToggle = React.useCallback(
     (key: string) => {
+      if (key === QUERY_CHIP_KEY) {
+        setQuery("");
+        return;
+      }
+      if (key === MODE_CHIP_KEY) {
+        setSearchMode("lexical");
+        return;
+      }
       if (key === INCLUDE_SIMILAR_CHIP_KEY) {
         setIncludeSimilar(false);
         return;
@@ -339,9 +340,10 @@ const SearchResults: React.FC = () => {
       }
       setActiveFilters((prev) => toggleTracksFilter(prev, key as keyof TracksFilter));
     },
-    [attributes, removeGenre, removeArtist],
+    [attributes, removeGenre, removeArtist, setQuery],
   );
 
+  // The filters panel's Reset: filters only, never the query or the mode.
   const handleClearAllFilters = React.useCallback(() => {
     setActiveFilters(createEmptyFilters());
     setGenres([]);
@@ -350,9 +352,16 @@ const SearchResults: React.FC = () => {
     setArtists([]);
     setAttributes({});
   }, []);
+  // The chip line's Clear all: the query and a non-default mode go too.
+  const handleClearAllChips = React.useCallback(() => {
+    handleClearAllFilters();
+    setQuery("");
+    setSearchMode("lexical");
+  }, [handleClearAllFilters, setQuery]);
   const attributeChips = attributeFilterChips(attributes);
   const activeFilterCount =
     getActiveFilterCount(activeFilters) + genres.length + artists.length + attributeChips.length;
+  const chipsClearable = activeFilterCount > 0 || query.trim() !== "" || searchMode !== "lexical";
 
   // One filter state for the phone modal and the desktop panel (#794).
   const filterControls: TrackFilterControls = {
@@ -384,50 +393,23 @@ const SearchResults: React.FC = () => {
     onLoadMore: loadMore,
   });
 
-  // Debounced input state
-  const [debouncedValue, setDebouncedValue] = React.useState(query);
+  // The palette is the page's search (#1419): it runs in the page's current mode.
   usePaletteScope({
     id: "tracks",
     label: "Tracks",
+    query,
     onSearch: (q) => {
       setQuery(q);
-      setDebouncedValue(q);
       const params = new URLSearchParams(searchParamsString);
       params.set("q", q);
       router.push(`/tracks?${params.toString()}`);
     },
   });
-  React.useEffect(() => {
-    setDebouncedValue(query);
-  }, [query]);
-
-  React.useEffect(() => {
-    const handler = setTimeout(() => {
-      if (debouncedValue !== query) {
-        // Only call if changed
-        onQueryChange({
-          target: { value: debouncedValue },
-        } as React.ChangeEvent<HTMLInputElement>);
-
-        if (debouncedValue.length > 0) {
-          analytics.track("search_query_executed", {
-            query_length: debouncedValue.length,
-            has_filters: activeFilterCount > 0,
-            filter_count: activeFilterCount,
-            search_mode: searchMode,
-          });
-        }
-      }
-    }, 300);
-    return () => clearTimeout(handler);
-  }, [debouncedValue, onQueryChange, query, activeFilterCount, searchMode]);
 
   // Hydrate query and filters from URL on first mount
   React.useEffect(() => {
     const urlQ = searchParams?.get("q") ?? "";
-    if (urlQ && urlQ !== debouncedValue) {
-      setDebouncedValue(urlQ);
-    }
+    if (urlQ) setQuery(urlQ);
     const fromUrl = tracksFilterFromParams(searchParams);
     if (Object.values(fromUrl).some(Boolean)) {
       setActiveFilters(fromUrl);
@@ -440,10 +422,17 @@ const SearchResults: React.FC = () => {
   // the page's own writes are remembered until they show up.
   const seenUrlRef = React.useRef(searchParamsString);
   const pendingUrlsRef = React.useRef(new Set<string>());
+  // The first pass has nothing to write: the state was just read from the URL,
+  // and the mount hydration above hasn't landed yet.
+  const urlSyncedRef = React.useRef(false);
 
   // Keep URL in sync when query or filters change
   React.useEffect(() => {
     if (!pathname) return;
+    if (!urlSyncedRef.current) {
+      urlSyncedRef.current = true;
+      return;
+    }
     const urlChanged = searchParamsString !== seenUrlRef.current;
     seenUrlRef.current = searchParamsString;
     if (urlChanged && !pendingUrlsRef.current.delete(searchParamsString)) {
@@ -451,7 +440,6 @@ const SearchResults: React.FC = () => {
       const urlQ = fromUrl.get("q") ?? "";
       const urlMode = fromUrl.get("mode");
       setQuery(urlQ);
-      setDebouncedValue(urlQ);
       setGenres(fromUrl.getAll("genre"));
       setIncludeSimilar(fromUrl.get("similar") === "1");
       setSimilarExclude(fromUrl.getAll("similar_exclude"));
@@ -500,7 +488,7 @@ const SearchResults: React.FC = () => {
 
   return (
     <Box mb={"100px"}>
-      <PageHeader>
+      <PageHeader list>
         <PageHeader.Title
           meta={
             initialLoading
@@ -511,18 +499,34 @@ const SearchResults: React.FC = () => {
           Tracks
         </PageHeader.Title>
         <PageHeader.Actions
+          search
           desktop={
             <>
-              <HeaderButton
-                quiet
-                variant={selectMode ? "solid" : "outline"}
-                aria-pressed={selectMode}
-                onClick={toggleSelectMode}
+              <FiltersPanel
+                open={panelOpen}
+                onOpenChange={setPanelOpen}
+                scope="Tracks"
+                activeCount={activeFilterCount}
+                onReset={handleClearAllFilters}
+                showLabel={showResultsLabel(estimatedResults)}
               >
-                <LuListChecks aria-hidden="true" />
-                Select
-              </HeaderButton>
-              <ViewModeSwitch value={viewMode} onChange={handleViewModeChange} />
+                <SearchModeSection mode={searchMode} onModeChange={setSearchMode} first />
+                <TrackFilterSections {...filterControls} />
+              </FiltersPanel>
+              <HeaderMenu
+                label="Tracks actions"
+                entries={[
+                  viewModeEntry(viewMode, handleViewModeChange, { list: "row", grid: "card" }),
+                  {
+                    type: "toggle",
+                    value: "select",
+                    label: "Select tracks",
+                    icon: <LuListChecks aria-hidden="true" />,
+                    checked: selectMode,
+                    onChange: () => toggleSelectMode(),
+                  },
+                ]}
+              />
             </>
           }
           phone={
@@ -544,32 +548,6 @@ const SearchResults: React.FC = () => {
         <EmptyLibrary />
       ) : (
         <>
-          <PageHeader.Toolbar>
-            <ListSearchRow
-              field={
-                <SearchField
-                  value={debouncedValue}
-                  onChange={setDebouncedValue}
-                  label="Search tracks"
-                  placeholder={SEARCH_MODE_PLACEHOLDERS[searchMode]}
-                  endElement={<SearchModeMenu value={searchMode} onChange={setSearchMode} />}
-                />
-              }
-              controls={
-                <FiltersPanel
-                  open={panelOpen}
-                  onOpenChange={setPanelOpen}
-                  scope="Tracks"
-                  activeCount={activeFilterCount}
-                  onReset={handleClearAllFilters}
-                  showLabel={showResultsLabel(estimatedResults)}
-                >
-                  <TrackFilterSections {...filterControls} first />
-                </FiltersPanel>
-              }
-            />
-          </PageHeader.Toolbar>
-
           <TrackSearchOptionsModal
             open={optionsOpen}
             onOpenChange={setOptionsOpen}
@@ -580,6 +558,8 @@ const SearchResults: React.FC = () => {
 
           <FilterChips
             chips={[
+              ...queryChips(query),
+              ...searchModeChips(searchMode),
               ...genreFilterChips(genres, taxonomy, genreCounts),
               ...includeSimilarChips(
                 includeSimilar,
@@ -594,11 +574,11 @@ const SearchResults: React.FC = () => {
               ...attributeChips,
             ]}
             onToggle={handleFilterToggle}
-            onClearAll={activeFilterCount > 0 ? handleClearAllFilters : undefined}
+            onClearAll={chipsClearable ? handleClearAllChips : undefined}
           />
 
           {initialLoading ? (
-            <Box mt={8}>
+            <Box>
               {[...Array(8)].map((_, i) => (
                 <Box key={i} mb={4}>
                   <Box height="255px" borderRadius="md" bg="bg.muted" />
@@ -611,7 +591,6 @@ const SearchResults: React.FC = () => {
                 // Rows view: dense, grid-aligned, virtualised (fixed row height).
                 // One outlined block with one shadow for the whole stack; rows only rule.
                 <Box
-                  mt={3}
                   borderWidth="outline"
                   borderRadius="md"
                   borderColor="border.ink"
@@ -666,7 +645,6 @@ const SearchResults: React.FC = () => {
                 // padding leaves room for the cards' 6px hard shadow; the shell's bottom padding
                 // is what clears the fixed bottom nav on a phone.
                 <Grid
-                  mt={3}
                   templateColumns={{ base: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }}
                   columnGap={5}
                   rowGap={{ base: 0, md: "6px" }}
