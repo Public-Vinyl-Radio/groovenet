@@ -9,6 +9,7 @@ import { CommandPaletteProvider, useCommandPalette } from "@/providers/CommandPa
 import { SettingsDialogsProvider } from "@/providers/SettingsDialogProvider";
 import { SyncStreamsProvider } from "@/providers/SyncStreamsProvider";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const friend = vi.hoisted(() => ({ value: { id: 7, username: "dj" } as null | object }));
 vi.mock("@/providers/UsernameProvider", () => ({
   useUsername: () => ({ friend: friend.value, isHydrated: true }),

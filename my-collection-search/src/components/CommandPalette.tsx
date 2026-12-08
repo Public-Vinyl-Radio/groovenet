@@ -41,6 +41,7 @@ import {
 import { toaster } from "@/components/ui/toaster";
 import { analytics } from "@/lib/analytics/client";
 import type { AnalyticsEvents } from "@/lib/analytics/events";
+import { SIDEBAR_TOGGLE_EVENT, comboKeys, useIsMac, useShortcut } from "@/lib/shortcuts";
 import styles from "./CommandPalette.module.css";
 
 type TrackHit = Track;
@@ -99,6 +100,8 @@ export default function CommandPalette() {
     enqueueNext,
   } = usePlaybackPlayer();
   const isPhone = useIsPhone();
+  const sidebarCombo = useShortcut("sidebar.toggle");
+  const mac = useIsMac();
   const { openForTrack, playlistDialog, nameDialog } = useAddToPlaylistDialog();
 
   const { paletteOpen: open, setPaletteOpen: setOpen, scope: pageScope } = useCommandPalette();
@@ -853,6 +856,33 @@ export default function CommandPalette() {
                       </Command.Group>
 
                       <Command.Separator className={styles.separator} />
+
+                      {!isPhone && (
+                        <>
+                          <Command.Group heading="Layout" className={styles.group}>
+                            <Command.Item
+                              value="Toggle sidebar"
+                              onSelect={() => {
+                                used("toggle_sidebar");
+                                close();
+                                window.dispatchEvent(new Event(SIDEBAR_TOGGLE_EVENT));
+                              }}
+                              className={styles.item}
+                            >
+                              <span className={styles.itemTitle}>Toggle Sidebar</span>
+                              <span className={styles.shortcutGroup}>
+                                {comboKeys(sidebarCombo, mac).map((key, index) => (
+                                  <kbd key={`${key}-${index}`} className={styles.kbd}>
+                                    {key}
+                                  </kbd>
+                                ))}
+                              </span>
+                            </Command.Item>
+                          </Command.Group>
+
+                          <Command.Separator className={styles.separator} />
+                        </>
+                      )}
 
                       <Command.Group heading="Player" className={styles.group}>
                         <Command.Item

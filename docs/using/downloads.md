@@ -29,7 +29,7 @@ Downloading Apple Music needs a cookie file from your own account, set up under 
 
 Downloads don't happen in the browser. Each request is a job on a queue, and the download worker picks them up, downloads the file, and saves it to the audio store shared with the app. When the file is in place, the worker queues a second job to analyse it, so a failed analysis shows up as its own failed job rather than hiding a good download.
 
-Open **Jobs** to watch the queue. The page lists jobs with a count of the total, waiting, active, done and failed, and a state filter. Open a job's details for its logs, which is where to look when one fails. You can refresh the list or clear all jobs. The **Failed jobs** count on Home links straight to the failed ones.
+Open **Jobs** to watch the queue. One strip under the title shows the count for All, Waiting, Active, Completed and Failed; click a state to filter the list to it. Open a job's details for its logs, which is where to look when one fails. **Refresh jobs** and **Clear all jobs** are in the ⋯ menu. The **Failed jobs** count on Home links straight to the failed ones.
 
 ## From the terminal
 

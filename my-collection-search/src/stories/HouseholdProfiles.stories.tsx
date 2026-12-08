@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Box } from "@chakra-ui/react";
 import { ProfilePicker } from "@/components/ProfilePicker";
-import ProfileMenu from "@/components/ProfileMenu";
+import ProfileSwitchButton from "@/components/ProfileSwitchButton";
 import HouseholdSettingsSection from "@/components/settings/HouseholdSettingsSection";
 import { HouseholdProvider } from "@/providers/HouseholdProvider";
 import { queryKeys } from "@/lib/queryKeys";
@@ -76,7 +76,7 @@ export const PickerError: Story = { args: { error: "Could not select profile. Tr
 export const Switcher: Story = {
   render: () => (
     <Preview>
-      <ProfileMenu />
+      <ProfileSwitchButton />
     </Preview>
   ),
 };

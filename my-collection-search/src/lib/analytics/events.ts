@@ -117,6 +117,7 @@ export type AnalyticsEvents = {
   command_palette_used: {
     scope:
       | "global"
+      | "home"
       | "tracks"
       | "albums"
       | "artists"
@@ -127,6 +128,8 @@ export type AnalyticsEvents = {
       | "playlist";
     command:
       | "navigate"
+      | "sync_discogs"
+      | "toggle_sidebar"
       | "play_pause"
       | "next_track"
       | "previous_track"
