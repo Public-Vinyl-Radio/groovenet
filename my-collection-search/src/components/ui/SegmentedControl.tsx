@@ -17,6 +17,8 @@ type CommonProps = {
   /** Layout in the parent, e.g. full width on a phone. */
   w?: ConditionalValue<string>;
   alignSelf?: ConditionalValue<string>;
+  /** Cell side padding, for strips whose labels are tight on a phone. */
+  cellPx?: ConditionalValue<number | string>;
 };
 
 export type SegmentedControlProps = CommonProps &
@@ -48,6 +50,7 @@ const segmentLabel = { fontSize: "xs", letterSpacing: "0.06em" } as const;
 export function SegmentedControl({
   items,
   framed = false,
+  cellPx,
   tabs = false,
   value,
   onValueChange,
@@ -72,6 +75,7 @@ export function SegmentedControl({
       borderRadius: "0",
       borderInlineStartWidth: index ? "rule" : 0,
       borderColor: "border.ink",
+      ...(cellPx !== undefined ? { px: cellPx } : {}),
       boxShadow: "none",
       // The hover tint must not wash out the selected segment's ink fill.
       _selected: { bg: "neutral.solid", color: "neutral.contrast" },

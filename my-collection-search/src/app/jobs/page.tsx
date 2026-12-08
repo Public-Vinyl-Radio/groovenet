@@ -286,7 +286,15 @@ function JobsPageContent() {
   ].map((item) => ({
     value: item.value,
     label: (
-      <>
+      // Label over count on a phone (five cells at 390px), side by side from md.
+      <Box
+        as="span"
+        display="flex"
+        flexDirection={{ base: "column", md: "row" }}
+        alignItems="center"
+        gap={{ base: 0, md: 1 }}
+        lineHeight="short"
+      >
         <span>
           {item.phoneLabel ? (
             <>
@@ -300,17 +308,16 @@ function JobsPageContent() {
           ) : (
             item.label
           )}
-        </span>{" "}
+        </span>
         {/* The state colour is never the only signal; the selected cell keeps its ink contrast. */}
         <Text
           as="span"
           fontWeight="bold"
-          ms={1}
           color={stateFilter === item.value ? undefined : item.color}
         >
           {item.count}
         </Text>
-      </>
+      </Box>
     ),
   }));
 
@@ -367,6 +374,7 @@ function JobsPageContent() {
           <SegmentedControl
             framed
             w="100%"
+            cellPx={{ base: 1, md: 4 }}
             aria-label="Job state"
             items={stateItems}
             value={stateFilter}
