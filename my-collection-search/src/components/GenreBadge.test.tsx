@@ -3,7 +3,7 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
-import GenreBadge, { GenreBadgeList, GenreBadgeRow } from "./GenreBadge";
+import GenreBadge, { GenreBadgeList, GenreBadgeRow, desktopSize, mobileSize } from "./GenreBadge";
 
 describe("GenreBadge", () => {
   it("links a taxonomy genre to its genre page", () => {
@@ -170,5 +170,22 @@ describe("GenreBadgeRow badge props (#722)", () => {
     expect(overflow.hasAttribute("data-overflow")).toBe(true);
     // The phone row's tags give way with an ellipsis rather than cut mid-letter.
     expect(getComputedStyle(overflow.parentElement as HTMLElement).flexWrap).toBe("nowrap");
+  });
+});
+
+describe("tag sizes out of a responsive size (#1419)", () => {
+  it("takes the phone size: the base, else sm", () => {
+    expect(mobileSize(undefined)).toBe("sm");
+    expect(mobileSize("xs")).toBe("xs");
+    expect(mobileSize({ base: "xs", md: "sm" })).toBe("xs");
+    expect(mobileSize({ md: "xs" })).toBe("sm");
+  });
+
+  it("takes the desktop size: md, else the base, else sm", () => {
+    expect(desktopSize(undefined)).toBe("sm");
+    expect(desktopSize("xs")).toBe("xs");
+    expect(desktopSize({ base: "xs", md: "sm" })).toBe("sm");
+    expect(desktopSize({ base: "xs" })).toBe("xs");
+    expect(desktopSize({})).toBe("sm");
   });
 });

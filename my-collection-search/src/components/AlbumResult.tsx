@@ -188,7 +188,8 @@ function FullAlbumResult({
 }) {
   const artworkSrc = artworkOf(resolvedAlbum);
   // Phones keep the card's scrolling tag line; md+ fits it (#1419).
-  const isPhone = useBreakpointValue({ base: true, md: false }) ?? true;
+  // Phone until the breakpoint is known, as the first paint on a phone must be.
+  const isPhone = useBreakpointValue({ base: true, md: false }) !== false;
   const [rating, setRating] = useState(resolvedAlbum?.album_rating || 0);
 
   const updateMutation = useUpdateAlbumMutation();

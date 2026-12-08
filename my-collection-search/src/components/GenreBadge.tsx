@@ -72,14 +72,14 @@ export function GenreBadgeList({
 export const GENRE_NOUN = ["genre", "genres"] as const;
 
 /** The phone size out of a responsive one (`{ base: "xs", md: "sm" }` → "xs"). */
-function mobileSize(size: GenreBadgeProps["size"]): TagSize {
+export function mobileSize(size: GenreBadgeProps["size"]): TagSize {
   if (size === undefined) return "sm";
   if (typeof size === "string") return size;
   return (size as Partial<Record<string, TagSize>>).base ?? "sm";
 }
 
 /** The desktop size out of a responsive one (`{ base: "xs", md: "sm" }` → "sm"). */
-function desktopSize(size: GenreBadgeProps["size"]): TagSize {
+export function desktopSize(size: GenreBadgeProps["size"]): TagSize {
   if (size === undefined) return "sm";
   if (typeof size === "string") return size;
   const value = size as Partial<Record<string, TagSize>>;

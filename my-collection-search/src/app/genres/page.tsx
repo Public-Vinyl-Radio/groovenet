@@ -4,7 +4,7 @@ import { usePaletteScope } from "@/providers/CommandPaletteProvider";
 
 import React, { Suspense } from "react";
 import NextLink from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Box, Checkbox, Flex, Grid, Link, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { GenreIndexCrate } from "@/components/genres/GenreCrate";
 import AlbumResult from "@/components/AlbumResult";
@@ -189,7 +189,6 @@ export default function GenresPage() {
 
 function GenresPageContent() {
   const router = useRouter();
-  const pathname = usePathname() ?? "/genres";
   const searchParams = useSearchParams();
   const { friend } = useUsername();
   const { data: tree, error: taxonomyError } = useGenreTaxonomyQuery();
@@ -212,9 +211,9 @@ function GenresPageContent() {
       if (q) params.set("q", q);
       else params.delete("q");
       const query = params.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname);
+      router.replace(query ? `/genres?${query}` : "/genres");
     },
-    [pathname, router, searchParams],
+    [router, searchParams],
   );
   usePaletteScope({ id: "genres", label: "Genres", query: search, onSearch: setSearch });
   const [openCrateId, setOpenCrateId] = React.useState<string | null>(null);
