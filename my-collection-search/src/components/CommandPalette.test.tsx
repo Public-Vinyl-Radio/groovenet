@@ -554,7 +554,7 @@ describe("page scopes (#1141)", () => {
     expect(onSearch).toHaveBeenCalledWith("dub");
   });
   it("starts empty for a scope without a query, or one that can't search", async () => {
-    mocks.scope = { id: "home", label: "Home", query: "ignored" };
+    mocks.scope = { id: "artists", label: "Artists", query: "ignored" };
     renderWithProviders(<CommandPalette />);
     expect((screen.getByRole("combobox") as HTMLInputElement).value).toBe("");
   });

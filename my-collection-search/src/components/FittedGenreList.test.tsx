@@ -66,6 +66,18 @@ describe("FittedGenreList", () => {
         y: 0,
       } as DOMRect;
     });
+    // With a ResizeObserver, the "+N" popover's positioning also watches for layout shifts.
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+          return [];
+        }
+      },
+    );
     vi.stubGlobal(
       "ResizeObserver",
       class {
