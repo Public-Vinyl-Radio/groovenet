@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct TracksView: View {
+struct BasicTracksView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var audioPlayer: AudioPlayerService
     @State private var tracks: [Track] = []
@@ -186,7 +186,7 @@ struct TracksView: View {
 }
 
 #Preview {
-    TracksView()
+    BasicTracksView()
         .environmentObject(AppState())
         .environmentObject(AudioPlayerService())
 }

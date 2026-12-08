@@ -18,29 +18,33 @@ final class DownloadService: ObservableObject {
     }
 
     func downloadTrack(_ track: Track, using client: APIClient) async throws {
-        guard let localAudioURL = track.localAudioURL, !localAudioURL.isEmpty else {
-            throw APIError.serverError(statusCode: 400, message: "Track has no local_audio_url")
+        guard let filename = Self.filename(for: track) else {
+            throw AudioPlayerError.missingAudioURL
         }
-
-        let filename = extractFilename(from: localAudioURL)
-        guard !filename.isEmpty else {
-            throw APIError.serverError(statusCode: 400, message: "Could not derive audio filename")
-        }
-
-        var components = URLComponents(url: client.baseURL, resolvingAgainstBaseURL: false)
-        components?.path = "/api/audio"
-        components?.queryItems = [URLQueryItem(name: "filename", value: filename)]
-
-        guard let audioURL = components?.url else {
+        guard let audioURL = Self.audioURL(filename: filename, serverURL: client.baseURL) else {
             throw APIError.invalidServerURL
         }
 
-        let destination = Self.downloadsDirectory.appendingPathComponent(filename)
+        let destination = Self.downloadedFileURL(for: filename)
         try await client.downloadFile(from: audioURL, to: destination)
         refreshDownloadedFiles()
     }
 
-    private func extractFilename(from raw: String) -> String {
+    static func audioURL(filename: String, serverURL: URL) -> URL? {
+        var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false)
+        components?.path = "/api/audio"
+        components?.queryItems = [URLQueryItem(name: "filename", value: filename)]
+        return components?.url
+    }
+
+    static func filename(for track: Track) -> String? {
+        guard let raw = track.localAudioURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else { return nil }
+        let filename = extractFilename(from: raw)
+        return filename.isEmpty ? nil : filename
+    }
+
+    private static func extractFilename(from raw: String) -> String {
         if let parsed = URL(string: raw) {
             if let nested = URLComponents(url: parsed, resolvingAgainstBaseURL: false)?
                 .queryItems?

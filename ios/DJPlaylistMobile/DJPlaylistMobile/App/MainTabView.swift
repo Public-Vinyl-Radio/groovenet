@@ -51,6 +51,11 @@ struct MainTabView: View {
                     Label("Playlists", systemImage: "music.note.list")
                 }
 
+            OfflinePlaylistsView()
+                .tabItem {
+                    Label("Offline", systemImage: "arrow.down.circle")
+                }
+
             AlbumsView()
                 .tabItem {
                     Label("Albums", systemImage: "opticaldisc")

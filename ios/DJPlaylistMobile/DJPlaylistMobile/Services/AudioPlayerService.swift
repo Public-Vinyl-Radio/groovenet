@@ -65,7 +65,8 @@ final class AudioPlayerService: ObservableObject {
     private var cachedArtworkTrackID: String?
     private var pendingTracks: [Track] = []
     private var pendingServerURL: URL?
-    private var isPreparingMore = false
+    private var preparationTask: Task<Void, Never>?
+    private var isPlayingOffline = false
     private let lookAheadCount = 3
     private var interruptionObserver: NSObjectProtocol?
     private var wasPlayingBeforeInterruption = false
@@ -103,6 +104,9 @@ final class AudioPlayerService: ObservableObject {
 
         try configureAudioSession()
 
+        preparationTask?.cancel()
+        preparationTask = nil
+        isPlayingOffline = false
         pendingTracks = Array(tracks[startIndex...])
         pendingServerURL = serverURL
 
@@ -127,6 +131,9 @@ final class AudioPlayerService: ObservableObject {
     }
 
     func stop() {
+        preparationTask?.cancel()
+        preparationTask = nil
+        isPlayingOffline = false
         player.pause()
         player.removeAllItems()
         queueEntries = []
@@ -148,6 +155,17 @@ final class AudioPlayerService: ObservableObject {
 
     func playQueuedPlaylist(_ tracks: [Track], serverURL: URL) async throws {
         try await play(tracks: tracks, startingAt: 0, serverURL: serverURL)
+    }
+
+    func playDownloadedTracks(_ tracks: [(Track, URL)]) throws {
+        guard !tracks.isEmpty else { return }
+        try configureAudioSession()
+        stop()
+        isPlayingOffline = true
+        replaceQueue(with: tracks.map { QueueEntry(track: $0.0, playbackURL: $0.1) }, startAt: 0)
+        player.play()
+        updatePlaybackState()
+        refreshNowPlayingInfo()
     }
 
     private func replaceQueue(with entries: [QueueEntry], startAt startIndex: Int) {
@@ -389,7 +407,7 @@ final class AudioPlayerService: ObservableObject {
             currentIndex += 1
             prepareMoreIfNeeded()
         } else {
-            let seedTrack = currentTrack
+            let seedTrack = isPlayingOffline ? nil : currentTrack
             stop()
             // Defer trigger so it survives stop() clearing currentTrack
             if let seed = seedTrack {
@@ -401,6 +419,7 @@ final class AudioPlayerService: ObservableObject {
     }
 
     func appendPendingTracks(_ tracks: [Track], serverURL: URL) {
+        guard !isPlayingOffline else { return }
         autoplayTriggerTrack = nil
         guard !tracks.isEmpty else { return }
 
@@ -419,6 +438,7 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func prepareMoreIfNeeded() {
+        guard !isPlayingOffline else { return }
         let itemsAhead = queueEntries.count - currentIndex - 1
         guard itemsAhead < lookAheadCount else { return }
 
@@ -429,15 +449,15 @@ final class AudioPlayerService: ObservableObject {
             return
         }
 
-        guard !isPreparingMore, let serverURL = pendingServerURL else { return }
-
-        isPreparingMore = true
+        guard preparationTask == nil, let serverURL = pendingServerURL else { return }
         let batch = Array(pendingTracks.prefix(lookAheadCount))
         pendingTracks.removeFirst(min(lookAheadCount, pendingTracks.count))
 
-        Task {
-            defer { isPreparingMore = false }
+        preparationTask = Task {
+            guard !Task.isCancelled else { return }
             let entries = (try? await prepareQueueEntries(for: batch, serverURL: serverURL)) ?? []
+            guard !Task.isCancelled else { return }
+            defer { if !Task.isCancelled { preparationTask = nil } }
             for entry in entries {
                 queueEntries.append(entry)
                 queuedTrackIDs.append(entry.track.id)
@@ -476,8 +496,8 @@ final class AudioPlayerService: ObservableObject {
 
     private func handlePlaybackFailure(_ error: Error?) {
         let message = error?.localizedDescription ?? "Playback failed."
-        errorMessage = AudioPlayerError.playbackFailed(message).localizedDescription
         stop()
+        errorMessage = AudioPlayerError.playbackFailed(message).localizedDescription
     }
 
     private func refreshNowPlayingInfo() {
@@ -506,7 +526,7 @@ final class AudioPlayerService: ObservableObject {
 
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
 
-        if cachedArtworkTrackID != entry.track.id {
+        if !isPlayingOffline, cachedArtworkTrackID != entry.track.id {
             artworkLoadTask?.cancel()
             cachedArtwork = nil
             cachedArtworkTrackID = entry.track.id
@@ -550,40 +570,8 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func streamURL(for track: Track, serverURL: URL) -> URL? {
-        guard let rawAudioURL = track.localAudioURL?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !rawAudioURL.isEmpty else {
-            return nil
-        }
-
-        let filename = extractFilename(from: rawAudioURL)
-        guard !filename.isEmpty else { return nil }
-
-        var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false)
-        components?.path = "/api/audio"
-        components?.queryItems = [URLQueryItem(name: "filename", value: filename)]
-        return components?.url
-    }
-
-    private func extractFilename(from raw: String) -> String {
-        if let parsed = URL(string: raw) {
-            if let nested = URLComponents(url: parsed, resolvingAgainstBaseURL: false)?
-                .queryItems?
-                .first(where: { $0.name == "filename" })?
-                .value,
-               !nested.isEmpty {
-                return nested
-            }
-
-            let lastPath = parsed.lastPathComponent
-            if !lastPath.isEmpty {
-                return lastPath
-            }
-        }
-
-        return raw
-            .replacingOccurrences(of: "app/audio/", with: "")
-            .replacingOccurrences(of: "audio/", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let filename = DownloadService.filename(for: track) else { return nil }
+        return DownloadService.audioURL(filename: filename, serverURL: serverURL)
     }
 
     private func playbackURL(for track: Track, streamURL: URL) throws -> URL {
@@ -601,8 +589,7 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func downloadedAudioFileURL(for track: Track) -> URL? {
-        let filename = extractFilename(from: track.localAudioURL ?? "")
-        guard !filename.isEmpty else { return nil }
+        guard let filename = DownloadService.filename(for: track) else { return nil }
         return DownloadService.downloadedFileURL(for: filename)
     }
 
