@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
+import React from "react";
 import {
   SHORTCUTS,
   SHORTCUTS_STORAGE_KEY,
@@ -14,6 +16,7 @@ import {
   resetShortcut,
   setShortcut,
   stringifyCombo,
+  useShortcut,
   validateCombo,
 } from "./shortcuts";
 
@@ -143,5 +146,41 @@ describe("overrides and validation", () => {
     expect(validateCombo("sidebar.toggle", "Mod+Shift+s")).toBeNull();
     expect(validateCombo("sidebar.toggle", "Mod+b")).toBeNull();
     expect(validateCombo("sidebar.toggle", "Alt+b")).toBeNull();
+  });
+});
+
+describe("more key forms", () => {
+  it("keeps named keys as they are and falls back to the typed key for other Alt keys", () => {
+    expect(parseCombo("Mod+Enter")).toMatchObject({ mod: true, key: "Enter" });
+    expect(
+      matchesCombo("Alt+ArrowUp", key({ key: "ArrowUp", code: "ArrowUp", altKey: true }), false),
+    ).toBe(true);
+  });
+
+  it("draws every modifier on both platforms", () => {
+    expect(comboKeys("Mod+Alt+Shift+s", true)).toEqual(["⌘", "⌥", "⇧", "S"]);
+    expect(comboKeys("Mod+Alt+Shift+s", false)).toEqual(["Ctrl", "Alt", "Shift", "S"]);
+    expect(comboKeys("Alt+Escape", true)).toEqual(["⌥", "Escape"]);
+    expect(comboKeys("Alt+Escape", false)).toEqual(["Alt", "Escape"]);
+    expect(comboKeys("Shift+Mod+x", true)).toEqual(["⌘", "⇧", "X"]);
+  });
+
+  it("names every modifier for aria-keyshortcuts", () => {
+    expect(ariaKeyShortcuts("Mod+Alt+Shift+s", true)).toBe("Meta+Alt+Shift+S");
+    expect(ariaKeyShortcuts("Mod+Alt+Shift+s", false)).toBe("Control+Alt+Shift+S");
+    expect(ariaKeyShortcuts("Alt+Escape", true)).toBe("Alt+Escape");
+    expect(ariaKeyShortcuts("Shift+x", true)).toBe("Shift+X");
+  });
+
+  it("renders the default combo on the server", () => {
+    function Probe() {
+      return React.createElement("span", null, useShortcut("sidebar.toggle"));
+    }
+    expect(renderToString(React.createElement(Probe))).toContain("Mod+b");
+  });
+
+  it("reads the platform from navigator.platform only", () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("iPad");
+    expect(isMacPlatform()).toBe(true);
   });
 });

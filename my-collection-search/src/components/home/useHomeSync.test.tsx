@@ -88,6 +88,16 @@ describe("useHomeSync", () => {
     expect(state.importer.start).toHaveBeenCalledWith("alice");
   });
 
+  it("resumes the server account when no username is known", () => {
+    state.libraries = { account_username: null, discogs_token_set: true };
+    state.importer = { ...state.importer, running: true };
+    const { rerender } = renderHook(() => useHomeSync());
+    state.importer = { ...state.importer, running: false, failure: "Stopped" };
+    rerender();
+    state.toast.mock.calls[0][0].action.onClick();
+    expect(state.importer.start).toHaveBeenCalledWith(undefined);
+  });
+
   it("does not toast a failure left over from an earlier visit", () => {
     state.importer = { ...state.importer, failure: "Old failure" };
     renderHook(() => useHomeSync());

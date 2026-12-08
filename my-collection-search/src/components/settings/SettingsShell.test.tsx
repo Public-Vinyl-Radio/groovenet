@@ -31,6 +31,10 @@ vi.mock("./LibrariesSettingsSection", () => ({
   ),
   LIBRARIES_INTRO: "The Discogs collections GrooveNet syncs.",
 }));
+vi.mock("./KeyboardShortcutsSettingsSection", () => ({
+  default: () => "shortcuts section",
+  KEYBOARD_SHORTCUTS_INTRO: "Every shortcut in the app.",
+}));
 vi.mock("./LocalModelSettingsSection", () => ({
   default: () => "local model section",
   LOCAL_MODEL_INTRO: "Album facts from a local model.",
@@ -89,6 +93,12 @@ describe("SettingsShell on desktop", () => {
       heading.id,
     );
     expect(screen.getByText("apple music section")).toBeTruthy();
+  });
+
+  it("frames Keyboard shortcuts with its intro (#1421)", () => {
+    renderWithProviders(<SettingsShell section="shortcuts" />);
+    expect(screen.getAllByText("shortcuts section").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Every shortcut in the app.").length).toBeGreaterThan(0);
   });
 
   it("frames Ranking with its intro", () => {

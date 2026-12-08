@@ -31,26 +31,28 @@ export function useHomeSync(): HomeSync {
   // A failure toasts once, when a running import turns into a failed one: a failure left
   // over from an earlier visit is already in Settings, and toasting it on every load nags.
   const wasRunning = React.useRef(false);
-  const { running, failure, start } = importer;
+  const { running, failure } = importer;
+  // The server account, or nothing: `start(undefined)` imports `DISCOGS_USERNAME`.
+  const startAccount = () => importer.start(account ?? undefined);
+  const startAccountRef = React.useRef(startAccount);
+  React.useEffect(() => {
+    startAccountRef.current = startAccount;
+  });
   React.useEffect(() => {
     if (wasRunning.current && !running && failure) {
       toaster.create({
         type: "error",
         title: "Discogs sync stopped",
         description: failure,
-        action: { label: "Resume import", onClick: () => start(account ?? undefined) },
+        action: { label: "Resume import", onClick: () => startAccountRef.current() },
       });
     }
     wasRunning.current = running;
-  }, [running, failure, start, account]);
+  }, [running, failure]);
 
   // Stable, so a palette scope built from it can be memoised (a new scope every render
   // would re-render Home forever through the palette provider).
-  const startRef = React.useRef(() => {});
-  React.useEffect(() => {
-    startRef.current = () => start(account ?? undefined);
-  });
-  const startStable = React.useCallback(() => startRef.current(), []);
+  const startStable = React.useCallback(() => startAccountRef.current(), []);
 
   if (!isOwner || !libraries.data) return { state: "hidden" };
   const missing = [

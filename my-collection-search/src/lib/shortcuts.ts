@@ -68,8 +68,7 @@ export type Combo = { mod: boolean; alt: boolean; shift: boolean; key: string };
 const MODIFIER_KEYS = new Set(["control", "meta", "alt", "shift", "altgraph", "os"]);
 
 export function isMacPlatform(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 }
 
 /** `isMac`, false on the server and first render, so markup matches before hydration. */
@@ -82,7 +81,7 @@ export function useIsMac(): boolean {
 export function parseCombo(text: string): Combo | null {
   const parts = text.split("+");
   // A "+" key is the empty string after the split; fold it back.
-  const key = text.endsWith("++") ? "+" : (parts.pop() ?? "");
+  const key = text.endsWith("++") ? "+" : (parts.pop() as string);
   const mods = new Set(parts.filter(Boolean));
   if (!key || [...mods].some((m) => !["Mod", "Alt", "Shift"].includes(m))) return null;
   return {
