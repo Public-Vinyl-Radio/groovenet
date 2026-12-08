@@ -32,13 +32,16 @@ vi.mock("@/components/onboarding/EmptyLibrary", () => ({
 }));
 vi.mock("@/hooks/useGenreTaxonomyQuery", () => ({ useGenreTaxonomyQuery: () => ({ genres: [] }) }));
 vi.mock("@/components/AlbumSearchResults", () => ({ default: () => <div>results</div> }));
-vi.mock("@/components/FilterChips", () => ({
+vi.mock("@/components/FilterChips", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/FilterChips")>()),
   default: ({
     chips,
     onToggle,
+    onClearAll,
   }: {
     chips: { key: string; label: string }[];
     onToggle: (key: string) => void;
+    onClearAll?: () => void;
   }) => (
     <div data-testid="chips">
       {chips.map((chip) => (
@@ -46,6 +49,7 @@ vi.mock("@/components/FilterChips", () => ({
           {`chip:${chip.label}`}
         </button>
       ))}
+      {onClearAll && <button onClick={onClearAll}>clear all chips</button>}
     </div>
   ),
 }));
@@ -143,6 +147,54 @@ it("scoped album search preserves sort and filters", async () => {
   expect(url.searchParams.getAll("genre")).toEqual(["cumbia", "salsa"]);
   expect(url.searchParams.get("artist")).toBe("mirlos");
   expect(url.searchParams.get("missing_audio")).toBe("1");
+});
+
+describe("AlbumsPage search through the palette (#1419)", () => {
+  const initial = paletteMocks.params;
+  const lastReplace = () =>
+    new URL(paletteMocks.replace.mock.calls.at(-1)![0], "http://localhost").searchParams;
+
+  beforeEach(() => paletteMocks.replace.mockReset());
+  afterEach(() => {
+    paletteMocks.params = initial;
+  });
+
+  it("shows ?q= as the first chip, which clears only the query", async () => {
+    paletteMocks.params = new URLSearchParams("q=dub&missing_audio=1");
+    const { user } = renderWithProviders(
+      <CommandPaletteProvider>
+        <AlbumsPage />
+        <PaletteScopeControls />
+      </CommandPaletteProvider>,
+    );
+    const chips = (await screen.findByTestId("chips")).querySelectorAll("button");
+    expect(chips[0].textContent).toBe("chip:Search: dub");
+    expect(screen.getByTestId("palette-scope-query").textContent).toBe("dub");
+    await user.click(chips[0]);
+    expect(lastReplace().has("q")).toBe(false);
+    expect(lastReplace().get("missing_audio")).toBe("1");
+  });
+
+  it("clears the query with the filters from Clear all", async () => {
+    paletteMocks.params = new URLSearchParams("q=dub&sort=year_desc");
+    const { user } = renderWithProviders(<AlbumsPage />);
+    await user.click(await screen.findByText("clear all chips"));
+    expect(lastReplace().has("q")).toBe(false);
+    expect(lastReplace().get("sort")).toBe("year_desc");
+  });
+
+  it("offers Clear all for a query alone", async () => {
+    paletteMocks.params = new URLSearchParams("q=dub");
+    renderWithProviders(<AlbumsPage />);
+    expect(await screen.findByText("clear all chips")).toBeTruthy();
+  });
+
+  it("has no Clear all without a query or filters", async () => {
+    paletteMocks.params = new URLSearchParams("");
+    renderWithProviders(<AlbumsPage />);
+    await screen.findByTestId("chips");
+    expect(screen.queryByText("clear all chips")).toBeNull();
+  });
 });
 
 describe("AlbumsPage ownership filter (#1384)", () => {

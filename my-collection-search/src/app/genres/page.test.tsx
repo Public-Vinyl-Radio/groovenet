@@ -3,7 +3,7 @@ import React from "react";
 import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
 import { PaletteScopeControls } from "@/test/PaletteScopeControls";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, within, waitFor } from "@testing-library/react";
+import { act, screen, within, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 const mocks = vi.hoisted(() => ({
@@ -22,6 +22,39 @@ const mocks = vi.hoisted(() => ({
   useTrackGenreFacets: vi.fn(),
   useRecentAlbumsQuery: vi.fn(),
 }));
+// A URL that follows `router.replace`, so the page re-reads `?q=` as it would in the app.
+const nav = vi.hoisted(() => {
+  let search = "";
+  const listeners = new Set<() => void>();
+  return {
+    get: () => search,
+    set(next: string) {
+      search = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    replace: vi.fn(),
+  };
+});
+vi.mock("next/navigation", async () => {
+  const ReactModule = await import("react");
+  return {
+    useRouter: () => ({
+      replace: (url: string) => {
+        nav.replace(url);
+        nav.set(url.split("?")[1] ?? "");
+      },
+    }),
+    usePathname: () => "/genres",
+    useSearchParams: () => {
+      const search = ReactModule.useSyncExternalStore(nav.subscribe, nav.get);
+      return ReactModule.useMemo(() => new URLSearchParams(search), [search]);
+    },
+  };
+});
 vi.mock("@/providers/UsernameProvider", () => ({ useUsername: () => ({ friend: mocks.friend }) }));
 vi.mock("@/hooks/useGenreTaxonomyQuery", () => ({ useGenreTaxonomyQuery: () => mocks.taxonomy }));
 vi.mock("@/hooks/useTrackGenreFacets", () => ({
@@ -71,6 +104,7 @@ const tree = [
 describe("genres discovery page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    nav.set("");
     mocks.friend = { id: 6 };
     mocks.taxonomy = { data: tree, error: null };
     mocks.facets = {
@@ -152,18 +186,19 @@ describe("genres discovery page", () => {
   });
 
   it("searches across the taxonomy including empty genres, and clears back to discovery", async () => {
+    nav.set("q=boler");
     const { user } = renderWithProviders(<GenresPage />);
-    const search = screen.getByRole("searchbox", { name: "Find a genre" });
-    await user.type(search, "boler");
+    expect(screen.queryByRole("searchbox")).toBeNull();
     const results = within(screen.getByRole("list", { name: "Matching genres" }));
     expect(results.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Latin30",
       "Bolero0",
     ]);
     expect(screen.queryByRole("article")).toBeNull();
-    await user.type(search, "xyz");
+    act(() => nav.set("q=bolerxyz"));
     expect(screen.getByText("No genres match.")).toBeTruthy();
-    await user.clear(search);
+    await user.click(screen.getByRole("button", { name: /Remove filter Search: bolerxyz/i }));
+    expect(nav.replace).toHaveBeenLastCalledWith("/genres");
     expect(screen.getByRole("article", { name: "Latin crate" })).toBeTruthy();
   });
 
@@ -260,6 +295,9 @@ it("filters genres through its registered scope", async () => {
     </CommandPaletteProvider>,
   );
   await user.click(screen.getByText("Run scoped search"));
-  expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("Cumbia");
+  expect(nav.replace).toHaveBeenLastCalledWith("/genres?q=Cumbia");
+  expect(screen.getByRole("button", { name: /Remove filter Search: Cumbia/i })).toBeTruthy();
   expect(screen.getByTestId("palette-scope").textContent).toBe("genres");
+  expect(screen.getByTestId("palette-scope-query").textContent).toBe("Cumbia");
+  expect(screen.getByTestId("header-search-button").textContent).toContain("Search genres");
 });

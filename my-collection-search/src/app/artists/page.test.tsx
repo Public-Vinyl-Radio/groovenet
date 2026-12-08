@@ -262,16 +262,29 @@ describe("ArtistsPage (#709, #1116)", () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
-  it("searches once typing pauses, and at once on Enter", async () => {
-    const { user } = renderWithProviders(<ArtistsPage />);
-    const field = screen.getByRole("searchbox", { name: "Search artists" });
-    await user.type(field, "mir");
-    await waitFor(() => expect(mocks.replace).toHaveBeenLastCalledWith("/artists?q=mir"));
+  it("searches through the palette, with no inline field, and opens it from the header (#1419)", async () => {
+    const { user } = renderWithProviders(
+      <CommandPaletteProvider>
+        <ArtistsPage />
+        <PaletteScopeControls query=" mir " />
+      </CommandPaletteProvider>,
+    );
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByTestId("header-search-button").textContent).toContain("Search artists");
+    await user.click(screen.getByText("Run scoped search"));
+    expect(mocks.replace).toHaveBeenCalledWith("/artists?q=mir");
+  });
 
-    mocks.replace.mockClear();
-    await user.clear(field);
-    await user.type(field, " x {Enter}");
-    expect(mocks.replace).toHaveBeenCalledWith("/artists?q=x");
+  it("shows a ?q= search as a chip and hands it to the palette", async () => {
+    mocks.searchParams = new URLSearchParams("q=los");
+    renderWithProviders(
+      <CommandPaletteProvider>
+        <ArtistsPage />
+        <PaletteScopeControls />
+      </CommandPaletteProvider>,
+    );
+    expect(screen.getByRole("button", { name: /Remove filter Search: los/i })).toBeTruthy();
+    expect(screen.getByTestId("palette-scope-query").textContent).toBe("los");
   });
 
   it("shows flat ranked results with no index or headers while searching", async () => {
@@ -294,12 +307,12 @@ describe("ArtistsPage (#709, #1116)", () => {
     expect(mocks.fetchArtistLetters).not.toHaveBeenCalled();
   });
 
-  it("drops the words from the URL when the field is emptied", async () => {
+  it("drops the words from the URL when the query chip is removed", async () => {
     mocks.searchParams = new URLSearchParams("q=mir");
     mocks.pathname = null;
     const { user } = renderWithProviders(<ArtistsPage />);
-    await user.clear(screen.getByRole("searchbox", { name: "Search artists" }));
-    await waitFor(() => expect(mocks.replace).toHaveBeenLastCalledWith("/artists"));
+    await user.click(screen.getByRole("button", { name: /Remove filter Search: mir/i }));
+    expect(mocks.replace).toHaveBeenLastCalledWith("/artists");
   });
 
   it("loads the next page of search results on Show more", async () => {

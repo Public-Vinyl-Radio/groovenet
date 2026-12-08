@@ -42,10 +42,10 @@ describe("client analytics", () => {
     stubBrowser();
     const { initAnalytics, analytics } = await loadClient();
     initAnalytics({ provider: "none" });
-    analytics.track("search_query_executed", {
-      query_length: 3,
-      has_filters: false,
-      filter_count: 0,
+    analytics.track("playlist_exported", {
+      playlist_id: 1,
+      track_count: 3,
+      export_format: "pdf",
     });
     expect(mockInit).not.toHaveBeenCalled();
     expect(mockCapture).not.toHaveBeenCalled();
@@ -90,14 +90,14 @@ describe("client analytics", () => {
     const memory = new MemoryAnalyticsProvider();
     setAnalyticsProvider(memory);
     initAnalytics({ provider: "posthog", key: "phc_x", uiHost: "https://us.posthog.com" });
-    analytics.track("search_query_executed", {
-      query_length: 1,
-      has_filters: false,
-      filter_count: 0,
+    analytics.track("playlist_exported", {
+      playlist_id: 1,
+      track_count: 1,
+      export_format: "pdf",
     });
     analytics.identify("user-1");
     expect(mockInit).not.toHaveBeenCalled();
-    expect(memory.events.map((e) => e.event)).toEqual(["search_query_executed"]);
+    expect(memory.events.map((e) => e.event)).toEqual(["playlist_exported"]);
     expect(memory.identified).toEqual([{ distinctId: "user-1", traits: undefined }]);
 
     analytics.reset();
@@ -112,10 +112,10 @@ describe("client analytics", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { initAnalytics, analytics } = await loadClient();
     initAnalytics({ provider: "posthog", key: "phc_x", uiHost: "https://us.posthog.com" });
-    analytics.track("search_query_executed", {
-      query_length: 1,
-      has_filters: false,
-      filter_count: 0,
+    analytics.track("playlist_exported", {
+      playlist_id: 1,
+      track_count: 1,
+      export_format: "pdf",
     });
     expect(mockCapture).not.toHaveBeenCalled();
     warn.mockRestore();

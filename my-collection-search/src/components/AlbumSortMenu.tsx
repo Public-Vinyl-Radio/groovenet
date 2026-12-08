@@ -1,9 +1,6 @@
 "use client";
 
-import React from "react";
-import { Menu, Text } from "@chakra-ui/react";
-import { LuArrowUpDown, LuChevronDown } from "react-icons/lu";
-import { HeaderButton } from "@/components/layout/ListHeader";
+import type { HeaderMenuRadioGroup } from "@/components/layout/HeaderMenu";
 
 export const DEFAULT_ALBUM_SORT = "created_at:desc";
 
@@ -31,45 +28,20 @@ export const albumSortOptions = (withPrice: boolean) =>
 export const albumSortOption = (value: string) =>
   albumSortOptions(true).find((opt) => opt.value === value) ?? ALBUM_SORT_OPTIONS[0];
 
-type Props = {
-  value: string;
-  onChange: (sort: string) => void;
-  /** Offer the price sorts (wanted albums are in the list). */
-  withPrice?: boolean;
-};
-
 /**
- * The seven-option sort menu (#751), as the desktop search row's
- * `SORT RECENTLY ADDED ▾` (#794). Phones sort from the filters modal.
+ * Sort by, as the Albums header ⋯ menu's radio group (#1419). The SORT button
+ * left the search row with the inline search; phones sort from the filters modal.
  */
-export default function AlbumSortMenu({ value, onChange, withPrice = false }: Props) {
-  const current = albumSortOption(value);
-  return (
-    <Menu.Root positioning={{ placement: "bottom-end" }}>
-      <Menu.Trigger asChild>
-        <HeaderButton size="search" px="14px" aria-label={`Sort: ${current.label}`}>
-          <LuArrowUpDown aria-hidden="true" />
-          <Text as="span" color="fg.muted">
-            Sort
-          </Text>
-          {current.label}
-          <LuChevronDown aria-hidden="true" />
-        </HeaderButton>
-      </Menu.Trigger>
-      <Menu.Positioner>
-        <Menu.Content>
-          {albumSortOptions(withPrice).map((opt) => (
-            <Menu.Item
-              key={opt.value}
-              value={opt.value}
-              onClick={() => onChange(opt.value)}
-              fontWeight={value === opt.value ? "bold" : "normal"}
-            >
-              {opt.label}
-            </Menu.Item>
-          ))}
-        </Menu.Content>
-      </Menu.Positioner>
-    </Menu.Root>
-  );
+export function albumSortEntry(
+  value: string,
+  onChange: (sort: string) => void,
+  withPrice = false,
+): HeaderMenuRadioGroup {
+  return {
+    type: "radio",
+    label: "Sort by",
+    value: albumSortOption(value).value,
+    options: albumSortOptions(withPrice),
+    onChange,
+  };
 }

@@ -135,10 +135,13 @@ describe("TrackResult genre badges (#470)", () => {
     const row = screen.getByTestId("track-genres");
     // jsdom has no media queries, so the phone row (base) and the wrapping desktop row both render.
     expect(within(row).getAllByText("+2")).toHaveLength(1);
-    const phoneRow = within(row).getByText("+2").parentElement as HTMLElement;
+    // The +N is the OverflowTags button (#1419), in its own wrapper on the phone line.
+    const phoneRow = within(row).getByText("+2").closest("span[data-overflow]")!
+      .parentElement as HTMLElement;
     expect(getComputedStyle(phoneRow).flexWrap).toBe("nowrap");
     expect(phoneRow.children).toHaveLength(4);
     expect(within(phoneRow).queryByText("Merengue")).toBeNull();
+    expect(within(row).getByText("+2").getAttribute("aria-haspopup")).toBe("dialog");
   });
 });
 
@@ -840,11 +843,13 @@ describe("TrackResult row layout (#685)", () => {
     expect(tag.getAttribute("title")).toBe("Open Rock en Español");
   });
 
-  it("wraps genre tags on the card instead of shrinking them", () => {
+  it("fits the card's genre tags to one fixed-height line from md (#1419)", () => {
     renderWithProviders(<TrackResult track={track} />);
 
     const desktopRow = screen.getByTestId("track-genres").firstElementChild as HTMLElement;
-    expect(getComputedStyle(desktopRow).flexWrap).toBe("wrap");
+    expect(getComputedStyle(desktopRow).display).toBe("none");
+    const line = screen.getByTestId("track-genres").parentElement!.parentElement!;
+    expect(getComputedStyle(line).height).toBe("20px");
   });
 
   it("is tall enough for three lines", () => {

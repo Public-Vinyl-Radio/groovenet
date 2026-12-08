@@ -2,15 +2,16 @@
 
 import { usePaletteScope } from "@/providers/CommandPaletteProvider";
 
-import React from "react";
+import React, { Suspense } from "react";
 import NextLink from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Box, Checkbox, Flex, Grid, Link, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { GenreIndexCrate } from "@/components/genres/GenreCrate";
 import AlbumResult from "@/components/AlbumResult";
 import AlbumCardGrid, { ALBUM_CARD_MIN_H } from "@/components/AlbumCardGrid";
 import PageContainer from "@/components/layout/PageContainer";
 import PageHeader from "@/components/layout/PageHeader";
-import { SearchField } from "@/components/layout/ListHeader";
+import FilterChips, { queryChips } from "@/components/FilterChips";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import RetroDialog from "@/components/ui/RetroDialog";
 import { useGenreTaxonomyQuery } from "@/hooks/useGenreTaxonomyQuery";
@@ -179,6 +180,17 @@ function GenreMix({ entries }: { entries: CountedGenreNode[] }) {
 
 /** `/genres` (#815): discover the collection through its parent/child taxonomy. */
 export default function GenresPage() {
+  return (
+    <Suspense fallback={null}>
+      <GenresPageContent />
+    </Suspense>
+  );
+}
+
+function GenresPageContent() {
+  const router = useRouter();
+  const pathname = usePathname() ?? "/genres";
+  const searchParams = useSearchParams();
   const { friend } = useUsername();
   const { data: tree, error: taxonomyError } = useGenreTaxonomyQuery();
   const {
@@ -191,8 +203,20 @@ export default function GenresPage() {
     enabled: friend !== null && friend !== undefined,
   });
   const arrivals = useRecentAlbumsQuery(friend?.id);
-  const [search, setSearch] = React.useState("");
-  usePaletteScope({ id: "genres", label: "Genres", onSearch: setSearch });
+  // The palette is the page's search (#1419); the query lives in `?q=`.
+  const search = searchParams.get("q") ?? "";
+  const setSearch = React.useCallback(
+    (next: string) => {
+      const params = new URLSearchParams(searchParams.toString());
+      const q = next.trim();
+      if (q) params.set("q", q);
+      else params.delete("q");
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname);
+    },
+    [pathname, router, searchParams],
+  );
+  usePaletteScope({ id: "genres", label: "Genres", query: search, onSearch: setSearch });
   const [openCrateId, setOpenCrateId] = React.useState<string | null>(null);
   const [showEmpty, setShowEmpty] = React.useState(false);
   const entries = React.useMemo(
@@ -233,24 +257,19 @@ export default function GenresPage() {
 
   return (
     <PageContainer>
-      <PageHeader>
+      <PageHeader list>
         <PageHeader.Title
           meta={genreCount === undefined ? undefined : `${genreCount.toLocaleString()} genres`}
         >
           Genres
         </PageHeader.Title>
-        <PageHeader.Actions />
+        <PageHeader.Actions search />
       </PageHeader>
-      <PageHeader.Toolbar>
-        <Box maxW="320px">
-          <SearchField
-            label="Find a genre"
-            placeholder="Find a genre"
-            value={search}
-            onChange={setSearch}
-          />
-        </Box>
-      </PageHeader.Toolbar>
+      <FilterChips
+        chips={queryChips(search)}
+        // The query is the only chip here.
+        onToggle={() => setSearch("")}
+      />
       <Stack gap={7}>
         {error ? (
           <Text role="alert" color="fg.error">

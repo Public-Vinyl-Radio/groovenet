@@ -5,18 +5,32 @@ import Cover from "@/components/Cover";
 import React, { useState } from "react";
 import NextLink from "next/link";
 import { Box, Flex, Table, Text, Link, useBreakpointValue } from "@chakra-ui/react";
-import { CountTag, MetaTag, StatusTag } from "@/components/ui/RoleTags";
+import { CategoryTag, MetaTag, StatusTag, type TagSize } from "@/components/ui/RoleTags";
+import OverflowTags from "@/components/ui/OverflowTags";
 import { OwnershipTag } from "@/components/OwnershipTag";
-import { MarketTags } from "@/components/MarketTags";
+import { MarketTags, marketTagItems } from "@/components/MarketTags";
 import { Album } from "@/types/track";
 import { useUpdateAlbumMutation } from "@/hooks/useAlbumsQuery";
 import { useAlbum } from "@/hooks/useAlbum";
 import { useAlbumActions } from "@/hooks/useAlbumActions";
 import { discogsGenreBadges } from "@/lib/genres/links";
 import { useGenreLookup } from "@/hooks/useGenreTaxonomyQuery";
-import GenreBadge, { FittedGenreList } from "@/components/GenreBadge";
+import GenreBadge, {
+  FittedGenreList,
+  FittedTagList,
+  GENRE_NOUN,
+  type FittedTag,
+} from "@/components/GenreBadge";
 import ArtistLink from "@/components/ArtistLink";
-import { RatingStars, TRACK_CARD_COVER_SIZE, LIST_ROW_COVER_SIZE } from "@/components/TrackResult";
+import {
+  RatingStars,
+  TRACK_CARD_COVER_SIZE,
+  TRACK_CARD_META_LINE_H,
+  TRACK_CARD_MIN_H,
+  TRACK_CARD_TAG_LINE_H,
+  TRACK_ROW_HEIGHT,
+  LIST_ROW_COVER_SIZE,
+} from "@/components/TrackResult";
 import { displayYear as originalOrPressingYear, yearWithPressing } from "@/lib/albumYear";
 
 /**
@@ -30,24 +44,51 @@ export const ALBUM_MISSING_TAGS = {
 } as const;
 export type AlbumMissingKey = keyof typeof ALBUM_MISSING_TAGS;
 
-function MissingTags({ keys }: { keys: AlbumMissingKey[] }) {
-  if (keys.length === 0) return null;
+function missingTag(key: AlbumMissingKey, size: TagSize) {
   return (
-    <>
-      {keys.map((key) => (
-        <StatusTag
-          key={key}
-          tone={ALBUM_MISSING_TAGS[key].tone}
-          size="sm"
-          whiteSpace="nowrap"
-          flexShrink={0}
-        >
-          {ALBUM_MISSING_TAGS[key].label}
-        </StatusTag>
-      ))}
-    </>
+    <StatusTag tone={ALBUM_MISSING_TAGS[key].tone} size={size} whiteSpace="nowrap" flexShrink={0}>
+      {ALBUM_MISSING_TAGS[key].label}
+    </StatusTag>
   );
 }
+
+/**
+ * What an album row's Release column and a card's tag line carry besides
+ * genres (#1419): ownership first, then the market badges, then the active
+ * Missing checks, each with a plain copy to measure.
+ */
+export function albumStatusTags(
+  album: Album,
+  missingTags: AlbumMissingKey[],
+  size: TagSize,
+): FittedTag[] {
+  const tags: FittedTag[] = [];
+  if (album.ownership === "wanted" || album.ownership === "passed") {
+    tags.push({
+      key: "ownership",
+      node: <OwnershipTag ownership={album.ownership} size={size} />,
+      measure: <OwnershipTag ownership={album.ownership} size={size} data-testid={null} />,
+    });
+  }
+  const shown = marketTagItems(album.market, album.on_bandcamp, size);
+  const measured = marketTagItems(album.market, album.on_bandcamp, size, false);
+  shown.forEach((item, index) =>
+    tags.push({ key: item.key, node: item.element, measure: measured[index].element }),
+  );
+  missingTags.forEach((key) =>
+    tags.push({
+      key: `missing:${key}`,
+      node: missingTag(key, size),
+      measure: missingTag(key, size),
+    }),
+  );
+  return tags;
+}
+
+const TAG_NOUN = ["tag", "tags"] as const;
+/** "2 more genres" when only genres are hidden, else "3 more tags". */
+const tagNoun = (hidden: FittedTag[]) =>
+  hidden.every(({ key }) => key.startsWith("discogs-")) ? GENRE_NOUN : TAG_NOUN;
 
 const ellipsis = {
   overflow: "hidden",
@@ -55,9 +96,11 @@ const ellipsis = {
   whiteSpace: "nowrap",
 } as const;
 
+// Every row is TRACK_ROW_HEIGHT (#1419), the content centred: the same padding as a track row.
 const cell = {
-  py: "2px",
+  py: 0,
   px: 4,
+  h: `${TRACK_ROW_HEIGHT}px`,
   borderColor: "border",
   borderBottomWidth: "rule",
   verticalAlign: "middle",
@@ -144,6 +187,8 @@ function FullAlbumResult({
   missingTags: AlbumMissingKey[];
 }) {
   const artworkSrc = artworkOf(resolvedAlbum);
+  // Phones keep the card's scrolling tag line; md+ fits it (#1419).
+  const isPhone = useBreakpointValue({ base: true, md: false }) ?? true;
   const [rating, setRating] = useState(resolvedAlbum?.album_rating || 0);
 
   const updateMutation = useUpdateAlbumMutation();
@@ -199,32 +244,34 @@ function FullAlbumResult({
     });
   };
 
-  // A card shows the first two tags and counts the rest. A list row fits whole
-  // tags to its cell's width (FittedGenreList) and counts the rest the same way.
-  const MAX_CARD_GENRES = 2;
-  const hiddenGenres = cardGenres.slice(MAX_CARD_GENRES);
-  const cardGenreBadges = (
+  // A phone card shows the first two genres on one scrolling line; "+N" opens
+  // the rest. From `md` the card's tag line is fitted like a list row's.
+  const MAX_PHONE_GENRES = 2;
+  const hiddenGenres = cardGenres.slice(MAX_PHONE_GENRES);
+  const phoneGenreBadges = (
     <>
-      {cardGenres.slice(0, MAX_CARD_GENRES).map(({ item, kind }) => (
-        <GenreBadge
-          key={`${kind}:${item.label}`}
-          item={item}
-          kind={kind}
-
-          size="sm"
-        />
+      {cardGenres.slice(0, MAX_PHONE_GENRES).map(({ item, kind }) => (
+        <GenreBadge key={`${kind}:${item.label}`} item={item} kind={kind} size="xs" />
       ))}
-      {hiddenGenres.length > 0 && (
-        <CountTag
-          size="sm"
-          title={hiddenGenres.map(({ item }) => item.label).join(", ")}
-          aria-label={`${hiddenGenres.length} more genres`}
-        >
-          +{hiddenGenres.length}
-        </CountTag>
-      )}
+      <OverflowTags
+        items={hiddenGenres}
+        itemKey={({ item, kind }) => `${kind}:${item.label}`}
+        renderItem={({ item, kind }) => <GenreBadge item={item} kind={kind} size="xs" />}
+        noun={GENRE_NOUN}
+        size="xs"
+      />
     </>
   );
+  const genreTags = (size: TagSize): FittedTag[] =>
+    cardGenres.map(({ item, kind }) => ({
+      key: `${kind}:${item.label}`,
+      node: <GenreBadge item={item} kind={kind} size={size} />,
+      measure: (
+        <CategoryTag size={size} flexShrink={0} unreconciled={!item.slug}>
+          {item.label}
+        </CategoryTag>
+      ),
+    }));
 
   const menu = (
     // The menu's button is sized by its own component; the phone gets a 44px target.
@@ -260,6 +307,7 @@ function FullAlbumResult({
     return (
       <Table.Row
         data-testid="album-row"
+        h={`${TRACK_ROW_HEIGHT}px`}
         bg="transparent"
         _hover={{ bg: "bg.muted", ...revealRating }}
         _focusWithin={revealRating}
@@ -297,30 +345,25 @@ function FullAlbumResult({
               <Text fontSize="13px" lineHeight="18px" color="fg.muted" {...ellipsis}>
                 {[resolvedAlbum.label, displayYear].filter(Boolean).join(" · ")}
               </Text>
-              {(resolvedAlbum.market || resolvedAlbum.on_bandcamp) && (
-                <Flex gap={1.5} mt={1} flexWrap="wrap" data-testid="album-row-market">
-                  <MarketTags
-                    market={resolvedAlbum.market}
-                    onBandcamp={resolvedAlbum.on_bandcamp}
-                  />
-                </Flex>
-              )}
-              {missingTags.length > 0 && (
-                <Flex gap={1.5} mt={1} flexWrap="wrap">
-                  <MissingTags keys={missingTags} />
-                </Flex>
-              )}
             </Flex>
           </Flex>
         </Table.Cell>
-        <Table.Cell {...cell}>
-          <Flex gap={1.5} flexWrap="wrap" align="center">
+        {/* One line whatever the album carries: the ID, then ownership, market and
+            missing tags fitted to the width, the rest behind "+N" (#1419). */}
+        <Table.Cell {...cell} overflow="hidden">
+          <Flex gap={1.5} align="center" flexWrap="nowrap" minW={0}>
             {resolvedAlbum.library_identifier && (
-              <MetaTag variant="id" size="sm" whiteSpace="nowrap">
+              <MetaTag variant="id" size="sm" whiteSpace="nowrap" flexShrink={0}>
                 {resolvedAlbum.library_identifier}
               </MetaTag>
             )}
-            <OwnershipTag ownership={resolvedAlbum.ownership} />
+            <Box flex="1" minW={0}>
+              <FittedTagList
+                data-testid="album-row-tags"
+                items={albumStatusTags(resolvedAlbum, missingTags, "sm")}
+                noun={TAG_NOUN}
+              />
+            </Box>
           </Flex>
         </Table.Cell>
         <Table.Cell
@@ -360,6 +403,8 @@ function FullAlbumResult({
       mb="14px"
       width="100%"
       minW={0}
+      // The track card's height at each width (#1419): same cover, same lines.
+      minH={TRACK_CARD_MIN_H}
       _hover={{ bg: "bg.muted", ...revealRating }}
       _focusWithin={revealRating}
     >
@@ -367,7 +412,7 @@ function FullAlbumResult({
         {cover(TRACK_CARD_COVER_SIZE)}
       </Box>
 
-      <Flex direction="column" flex={1} minW={0} gap="2px" pr={{ base: "36px", md: "40px" }}>
+      <Flex direction="column" flex={1} minW={0} pr={{ base: "36px", md: "40px" }}>
         <Link
           as={NextLink}
           href={albumHref}
@@ -380,6 +425,7 @@ function FullAlbumResult({
         >
           {resolvedAlbum.title}
         </Link>
+        {/* Desktop stacks artist and label; a phone has one `Artist · Label` line, as a track card does. */}
         <Text
           fontSize={{ base: "14px", md: "16px" }}
           lineHeight={{ base: "20px", md: "24px" }}
@@ -392,44 +438,51 @@ function FullAlbumResult({
             credits={resolvedAlbum.artists}
             friendId={resolvedAlbum.friend_id}
           />
+          {resolvedAlbum.label && (
+            <Text
+              as="span"
+              display={{ base: "inline", md: "none" }}
+              color="fg.muted"
+              fontWeight="400"
+            >
+              {` · ${resolvedAlbum.label}`}
+            </Text>
+          )}
         </Text>
         <Text
-          fontSize={{ base: "13px", md: "14px" }}
-          lineHeight={{ base: "18px", md: "20px" }}
+          display={{ base: "none", md: "block" }}
+          fontSize="14px"
+          lineHeight="20px"
           color="fg.muted"
           {...ellipsis}
         >
           {resolvedAlbum.label}
-          {/* Phones drop the country: one short line. */}
-          {resolvedAlbum.country && (
-            <Text
-              as="span"
-              display={{ base: "none", md: "inline" }}
-            >{` · ${resolvedAlbum.country}`}</Text>
-          )}
+          {resolvedAlbum.country && ` · ${resolvedAlbum.country}`}
           {displayYear && ` (${displayYear})`}
         </Text>
 
+        {/* One plain line, as on a track card: the year on phones, the ID, tracks, catalogue. */}
         <Flex
           data-testid="album-card-meta"
           alignItems="center"
           columnGap={2}
           rowGap={1}
-          flexWrap={{ base: "nowrap", md: "wrap" }}
-          mt={{ base: "4px", md: 2 }}
-          minH="16px"
+          // One line: what doesn't fit wraps out of sight whole, never cut.
+          flexWrap="wrap"
+          overflow="hidden"
+          mt={{ base: "6px", md: 2 }}
+          h={TRACK_CARD_META_LINE_H}
           fontFamily="label"
           fontSize="xs"
           lineHeight="16px"
           color="fg.muted"
           whiteSpace="nowrap"
         >
-          <OwnershipTag ownership={resolvedAlbum.ownership} size="xs" />
-          <MarketTags
-            market={resolvedAlbum.market}
-            onBandcamp={resolvedAlbum.on_bandcamp}
-            size="xs"
-          />
+          {displayYear && (
+            <Text as="span" display={{ base: "inline", md: "none" }}>
+              {displayYear}
+            </Text>
+          )}
           {libraryId}
           {trackCount > 0 && <Text as="span">{tracksText}</Text>}
           {resolvedAlbum.catalog_number && (
@@ -437,29 +490,47 @@ function FullAlbumResult({
               Cat {resolvedAlbum.catalog_number}
             </Text>
           )}
-          <Box display={{ base: "none", md: "block" }}>
-            <RatingStars value={rating} onChange={handleRatingChange} />
-          </Box>
-          <MissingTags keys={missingTags} />
         </Flex>
 
-        {/* Desktop wraps; a phone keeps one scrolling line so every card is the same height. */}
-        <Flex
-          data-testid="album-genres"
-          aria-label={hasGenres ? "Genres" : undefined}
-          gap={1.5}
-          mt={2}
-          minH={{ base: "20px", md: hasGenres ? "22px" : 0 }}
-          flexWrap={{ base: "nowrap", md: "wrap" }}
-          overflowX={{ base: "auto", md: "visible" }}
-          mr={{ base: "-36px", md: 0 }}
-          css={{
-            scrollbarWidth: "none",
-            "&::-webkit-scrollbar": { display: "none" },
-            "@media (max-width: 47.99em)": { "& > *": { flexShrink: 0 } },
-          }}
-        >
-          {cardGenreBadges}
+        {/* One fixed-height tag line (#1419): ownership, market and missing tags, then
+            genres. From md it is fitted with "+N"; a phone keeps one scrolling line. */}
+        <Flex alignItems="center" gap={2} mt={2} h={TRACK_CARD_TAG_LINE_H} minW={0}>
+          {isPhone ? (
+            <Flex
+              data-testid="album-genres"
+              aria-label={hasGenres ? "Genres" : undefined}
+              flex="1"
+              minW={0}
+              gap={1.5}
+              alignItems="center"
+              flexWrap="nowrap"
+              overflowX="auto"
+              mr="-36px"
+              css={{
+                scrollbarWidth: "none",
+                "&::-webkit-scrollbar": { display: "none" },
+                "& > *": { flexShrink: 0 },
+              }}
+            >
+              {albumStatusTags(resolvedAlbum, missingTags, "xs").map(({ key, node }) => (
+                <React.Fragment key={key}>{node}</React.Fragment>
+              ))}
+              {phoneGenreBadges}
+            </Flex>
+          ) : (
+            <>
+              <Box flex="1" minW={0}>
+                <FittedTagList
+                  data-testid="album-genres"
+                  items={[...albumStatusTags(resolvedAlbum, missingTags, "sm"), ...genreTags("sm")]}
+                  noun={tagNoun}
+                />
+              </Box>
+              <Box flexShrink={0} ml="auto">
+                <RatingStars value={rating} onChange={handleRatingChange} />
+              </Box>
+            </>
+          )}
         </Flex>
         {meta !== undefined && (
           <Flex data-testid="album-card-extra" mt={2} minW={0} gap={1.5} flexWrap="wrap">

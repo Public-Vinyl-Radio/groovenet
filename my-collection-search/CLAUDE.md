@@ -87,7 +87,15 @@
 - **Command palette (#1141):** pages register search and existing action handlers
   with `usePaletteScope` from `CommandPaletteProvider`. The latest mounted scope
   wins; updates keep its priority and unmount restores the previous scope. List
-  pages own their query/filter URL writes. Track detail opts its header menu into
+  pages own their query/filter URL writes. **List pages search only through the
+  palette (#1419, reversing #1143's "inline search stays"):** Tracks, Albums, Artists,
+  Genres and Playlists have no search field. Their scope passes `query` (the page's
+  current words) and `onSearch`; opening the palette pre-fills `query` and highlights
+  "Search <scope> for …". The page shows the words as the first chip (`queryChips`,
+  "Search: cumbia"), which clears them, as does Clear all; `?q=` deep links still work.
+  Desktop headers open it from `PaletteSearchButton variant="desktop"` (a 240px
+  "Search <scope> ⌘K" outline button, first in the actions, via
+  `PageHeader.Actions search`). Track detail opts its header menu into
   registration with `paletteScope`; menus on cards never register. Backspace in
   an empty palette input clears the scope until the next opening. Palette usage
   analytics carry only command and scope enums, never search text.
@@ -417,7 +425,10 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
   key (dot, bold Camelot code, key name, which phones drop to the tooltip), notes icon.
   On a card the key is plain text, not a tag; a "!" follows it, and the BPM, only below
   the confidence threshold. Genre tags go through `GenreBadgeRow` (Category tags):
-  wrapping on desktop, one line with the first three and a "+N" CountTag on a phone. The "+" and the star rating
+  one fitted line on desktop (`GenreBadgeRow fitDesktop`), one line with the first three on a
+  phone, and in both the hidden rest behind `OverflowTags`' "+N". **Fixed heights (#1419):** the
+  meta line (`TRACK_CARD_META_LINE_H`) and tag line (`TRACK_CARD_TAG_LINE_H`) never wrap, so
+  every card is `TRACK_CARD_MIN_H`, shared with album cards so the two grids match. The "+" and the star rating
   show on hover on desktop only. On a phone a rated track shows `★4` on the meta line
   after the key (#1119); it is a sibling button (never inside a link) that stops
   propagation and opens `TrackRatingDialog`, five 44px stars plus "Clear rating", saving
@@ -426,7 +437,9 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
   `TrackActionsMenu` recognises through `TrackCardContext`.
 - **Album cards** (`AlbumResult layout="card"`; #1121): one album card everywhere, the
   Track card's shape (title in the Body face; outline, `shadow-md`, `mb: 14px`, the 120/64px cover beside title,
-  artist, label · country (year), meta line, genre tags, hover rating, corner menu).
+  artist, label · country (year), meta line, genre tags, hover rating, corner menu). Its tag line
+  is the ownership, market, Bandcamp and missing tags, then genres: fitted with "+N" from `md`
+  (`FittedTagList`), one scrolling line on phones; on phones label joins the artist line.
   Grids use the full card **at every width, phones included** (one column), through
   `AlbumCardGrid`: one column, two from `md`, 20px column gap, room for the shadow. The
   Albums GRID, a genre's Albums tab and the artist page share it. `size="compact"` is only
@@ -438,17 +451,30 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
   instead of an `isMobile` branch. `meta` is the caller's slot: on compact it replaces the
   mono `year · format` line (Home passes plays + the rating chip); on full it is its own
   line under the meta line (the artist page's "Appears on"). `layout="row"` is the album
-  table, the Albums LIST view; there are no other album layouts.
-- **List header** (Tracks, Albums; #794): three rows, no toolbar box, every control a
-  2px outline with mono capital labels (`components/layout/ListHeader.tsx`).
-  1. Page row: `PageHeader` with `desktopActions` (SELECT, `ViewModeSwitch` LIST / GRID,
-     the Albums kebab, ADD ALBUM as the one solid button). Phones keep the header kebab.
-  2. Search row (`ListSearchRow`): the 48px `SearchField` (44px on phones; text in the
-     body face at 16px), with Tracks' `SearchModeMenu` fused onto its right end, then
-     Albums' SORT and FILTERS last. Its controls are desktop only.
-  3. Chip row: `FilterChips`, with the mono result count (`summary`) at its right end. With no
-     chips and no summary it renders nothing (no reserved height), so the list sits one gap under
-     the search row and shifts down a row when the first chip appears.
+  table, the Albums LIST view; there are no other album layouts. Its rows are exactly
+  `TRACK_ROW_HEIGHT`, content centred, with the ownership, market, Bandcamp and missing tags
+  fitted into the Release column after the library ID (#1419).
+- **"+N" (`OverflowTags`, `components/ui`; #1419):** wherever a tag line is cut short
+  (`FittedTagList` / `FittedGenreList`, `GenreBadgeRow`'s phone line, album cards and rows) the count
+  is a button that opens a Chakra popover listing the hidden tags as the row draws them (genres stay
+  links): an overline heading ("2 more genres"), at most 280px wide, scrolling past 240px. Its clicks
+  stop at the wrapper, so a row's own click never fires; no native `title`.
+- **List header** (Tracks, Albums, Artists, Genres, Playlists; #794, compacted in #1419): two
+  rows, no toolbar box, every control a 40px, 2px outline with mono capital labels
+  (`components/layout/ListHeader.tsx`, `PageHeader list`).
+  1. Page row: the search button, then FILTERS (Tracks, Albums; keeps its `· N` count), then
+     the ⋯ `HeaderMenu`. Nothing else. Phones keep the header search icon and kebab.
+  2. Chip row: `FilterChips`, query chip first, with the mono result count (`summary`) at its
+     right end. Artists' A–Z row stays directly under the rule.
+
+  Spacing is `pageHeader.list` in `houseStyle.ts`: rule → chips 12px, chips → list 16px, rule →
+  list 16px when there are no chips (the chip line keeps the 4px difference).
+  **`HeaderMenu`** (`components/layout/HeaderMenu.tsx`) is the header ⋯: entries are actions
+  (`accent` for the page's primary one, e.g. "Add album…" first on Albums), labelled radio groups
+  (View via `viewModeEntry`, Albums' Sort by via `albumSortEntry`, Playlists' Show) and toggles,
+  with a separator between kinds; `placement="phone"` is the 44px kebab. Reuse it for any header's
+  secondary controls (Downloads, Home, the genre page) rather than adding buttons to the page row.
+  A non-default choice that filters (Playlists' owner, Tracks' search mode) also shows a chip.
 
   The playlist page is the one exception (#1231): its View (List / Grid) and Order by live in the
   kebab menu, not the header, because that header holds the playlist's own actions and Order by
@@ -460,8 +486,10 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
   the modal's shell: ink label strip, `*FilterSections`, fixed `FiltersFooter`). Never
   give the panel its own state. Changes apply as they're made; "Show N" only closes. Albums' sort
   is the exception to "same sections in both": phones get a "Sort by" dropdown section at the top of the
-  modal (`AlbumSortSection`, from the page's one sort state; Reset leaves it alone) and desktop keeps
-  SORT in the search row, so the panel never renders sort.
+  modal (`AlbumSortSection`, from the page's one sort state; Reset leaves it alone) and desktop has it
+  as the ⋯ menu's Sort by radio group, so the panel never renders sort. Tracks' search mode is the
+  first section of both the panel and the phone modal (`SearchModeSection`); a non-Keyword mode is
+  also a chip ("Mode: Semantic").
 - **Filter chips** (`FilterChips`): square, outlined, surface fill, an x, named
   "Remove filter …"; "Clear all" is an underlined text button. "+ Similar genres" is
   its own chip while Include similar is on; once the results say it added nothing,

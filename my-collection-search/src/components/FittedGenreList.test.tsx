@@ -96,7 +96,7 @@ describe("FittedGenreList", () => {
   }));
   const shown = () =>
     [...screen.getByTestId("genres").querySelectorAll("a")].map((a) => a.textContent);
-  const count = () => screen.getByTestId("genres").querySelector("[data-overflow]");
+  const count = () => screen.getByTestId("genres").querySelector("button[data-overflow]");
 
   it("shows them all when they fit", () => {
     renderWithProviders(<FittedGenreList data-testid="genres" items={items} />);
@@ -104,14 +104,17 @@ describe("FittedGenreList", () => {
     expect(count()).toBeNull();
   });
 
-  it("counts exactly the tags it leaves out, named in the count's title", () => {
+  it("counts exactly the tags it leaves out, and lists them, still links, in a popover (#1419)", async () => {
     cellWidth = 230;
-    renderWithProviders(<FittedGenreList data-testid="genres" items={items} />);
+    const { user } = renderWithProviders(<FittedGenreList data-testid="genres" items={items} />);
     // 120 + 6 + 70 = 196, then 6 + 24 for the count: 226 fits.
     expect(shown()).toEqual(["Psychedelic Rock", "Dream Pop"]);
     expect(count()?.textContent).toBe("+2");
-    expect(count()?.getAttribute("title")).toBe("Jazz, Funk");
+    expect(count()?.hasAttribute("title")).toBe(false);
     expect(count()?.getAttribute("aria-label")).toBe("2 more genres");
+    await user.click(count()!);
+    const popover = await screen.findByTestId("overflow-tags-popover");
+    expect([...popover.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Jazz", "Funk"]);
   });
 
   it("re-fits when the cell's width changes, and only then", () => {

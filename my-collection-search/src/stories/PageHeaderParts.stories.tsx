@@ -5,7 +5,6 @@ import { FiCheck, FiX } from "react-icons/fi";
 import {
   LuChevronLeft,
   LuChevronRight,
-  LuListChecks,
   LuListPlus,
   LuPencil,
   LuPlus,
@@ -16,13 +15,8 @@ import {
 } from "react-icons/lu";
 import PageHeader, { type HeaderAction } from "@/components/layout/PageHeader";
 import HeaderCancelButton from "@/components/layout/HeaderCancelButton";
-import {
-  FiltersButton,
-  HeaderButton,
-  ListSearchRow,
-  SearchField,
-  ViewModeSwitch,
-} from "@/components/layout/ListHeader";
+import { FiltersButton, HeaderButton } from "@/components/layout/ListHeader";
+import HeaderMenu, { viewModeEntry } from "@/components/layout/HeaderMenu";
 import { Schemes, schemeControls, type SchemeArgs } from "./support/PaletteSchemes";
 
 // The composable page header (#990, epic #995): each part on its own, then the
@@ -162,19 +156,13 @@ function ToolbarPart() {
         <PageHeader.Title meta="612 albums">Albums</PageHeader.Title>
       </PageHeader>
       <PageHeader.Toolbar>
-        <ListSearchRow
-          mb={0}
-          field={
-            <SearchField label="Search albums" placeholder="Search" value="" onChange={noop} />
-          }
-          controls={<FiltersButton activeCount={2} onClick={noop} />}
-        />
+        <FiltersButton activeCount={2} onClick={noop} alignSelf="flex-start" />
       </PageHeader.Toolbar>
     </>
   );
 }
 
-/** Under the rule: the search row, filters. */
+/** Under the rule, outside the header: a page's own controls. */
 export const Toolbar: Story = { render: render(ToolbarPart) };
 
 // ---- Compositions ---------------------------------------------------------
@@ -204,36 +192,33 @@ export const Index: Story = { render: render(IndexComposition) };
 function ListComposition() {
   const [view, setView] = React.useState<"row" | "card">("row");
   return (
-    <>
-      <PageHeader>
-        <PageHeader.Title meta="4,044 results">Tracks</PageHeader.Title>
-        <PageHeader.Actions
-          actions={[
-            {
-              label: "Filters",
-              icon: <LuSlidersHorizontal />,
-              onClick: noop,
-              desktop: "hidden",
-            },
-            { label: "Select", icon: <LuListChecks />, onClick: noop, phone: "menu" },
-          ]}
-          desktop={<ViewModeSwitch value={view} onChange={setView} />}
-        />
-      </PageHeader>
-      <PageHeader.Toolbar>
-        <ListSearchRow
-          mb={0}
-          field={
-            <SearchField label="Search tracks" placeholder="Search" value="" onChange={noop} />
-          }
-          controls={<FiltersButton activeCount={0} onClick={noop} />}
-        />
-      </PageHeader.Toolbar>
-    </>
+    <PageHeader list>
+      <PageHeader.Title meta="4,044 results">Tracks</PageHeader.Title>
+      <PageHeader.Actions
+        search
+        actions={[
+          {
+            label: "Filters",
+            icon: <LuSlidersHorizontal />,
+            onClick: noop,
+            desktop: "hidden",
+          },
+        ]}
+        desktop={
+          <>
+            <FiltersButton activeCount={0} onClick={noop} />
+            <HeaderMenu
+              label="Tracks actions"
+              entries={[viewModeEntry(view, setView, { list: "row", grid: "card" })]}
+            />
+          </>
+        }
+      />
+    </PageHeader>
   );
 }
 
-/** Tracks: the count joins the title; search sits in the toolbar. */
+/** Tracks (#1419): the count joins the title; search, FILTERS and ⋯ are the actions. */
 export const List: Story = { render: render(ListComposition) };
 
 function EntityComposition() {

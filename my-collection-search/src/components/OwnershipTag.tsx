@@ -13,13 +13,21 @@ import { OWNERSHIP_LABELS, type AlbumOwnership } from "@/lib/albumOwnership";
 export function OwnershipTag({
   ownership,
   size = "sm",
+  "data-testid": testId = "ownership-tag",
 }: {
   ownership: AlbumOwnership | null | undefined;
   size?: TagSize;
+  /** `null` for a measuring copy (a fitted tag line), which must not repeat the id. */
+  "data-testid"?: string | null;
 }) {
   if (ownership === "wanted") {
     return (
-      <MetaTag size={size} whiteSpace="nowrap" data-testid="ownership-tag" title="On your wantlist">
+      <MetaTag
+        size={size}
+        whiteSpace="nowrap"
+        data-testid={testId ?? undefined}
+        title="On your wantlist"
+      >
         {OWNERSHIP_LABELS.wanted}
       </MetaTag>
     );
@@ -30,7 +38,7 @@ export function OwnershipTag({
         tone="neutral"
         size={size}
         whiteSpace="nowrap"
-        data-testid="ownership-tag"
+        data-testid={testId ?? undefined}
         title="Taken off your wantlist"
       >
         {OWNERSHIP_LABELS.passed}

@@ -541,6 +541,23 @@ describe("page scopes (#1141)", () => {
     });
     expect(mocks.setPaletteOpen).toHaveBeenCalledWith(false);
   });
+  it("pre-fills the page's query, with its scoped search highlighted (#1419)", async () => {
+    const onSearch = vi.fn();
+    mocks.scope = { id: "albums", label: "Albums", query: " dub ", onSearch };
+    const { user } = renderWithProviders(<CommandPalette />);
+    const input = screen.getByRole("combobox") as HTMLInputElement;
+    await waitFor(() => expect(input.value).toBe("dub"));
+    await waitFor(() =>
+      expect(screen.getAllByRole("option")[0].getAttribute("aria-selected")).toBe("true"),
+    );
+    await user.keyboard("{Enter}");
+    expect(onSearch).toHaveBeenCalledWith("dub");
+  });
+  it("starts empty for a scope without a query, or one that can't search", async () => {
+    mocks.scope = { id: "home", label: "Home", query: "ignored" };
+    renderWithProviders(<CommandPalette />);
+    expect((screen.getByRole("combobox") as HTMLInputElement).value).toBe("");
+  });
   it("removes the scope only on Backspace in an empty input, then searches globally", async () => {
     const onSearch = vi.fn();
     mocks.scope = { id: "albums", label: "Albums", onSearch };

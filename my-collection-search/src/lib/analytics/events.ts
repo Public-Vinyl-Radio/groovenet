@@ -41,12 +41,6 @@ export type AnalyticsEvents = {
     track_count: number;
     source: "playlist_manager";
   };
-  search_query_executed: {
-    query_length: number;
-    has_filters: boolean;
-    filter_count: number;
-    search_mode?: "lexical" | "semantic" | "hybrid";
-  };
   audio_fetch_queued: {
     track_id: string;
     has_apple_music: boolean;

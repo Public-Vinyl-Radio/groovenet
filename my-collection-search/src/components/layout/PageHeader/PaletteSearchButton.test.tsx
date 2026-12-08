@@ -5,7 +5,10 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 const mocks = vi.hoisted(() => ({
-  palette: null as null | { setPaletteOpen: (v: boolean) => void; scope?: { id: string } },
+  palette: null as null | {
+    setPaletteOpen: (v: boolean) => void;
+    scope?: { id: string; label: string };
+  },
   track: vi.fn(),
 }));
 vi.mock("@/providers/CommandPaletteProvider", () => ({
@@ -24,7 +27,7 @@ describe("PaletteSearchButton (#1145)", () => {
 
   it("opens the palette and reports the page's scope", async () => {
     const setPaletteOpen = vi.fn();
-    mocks.palette = { setPaletteOpen, scope: { id: "albums" } };
+    mocks.palette = { setPaletteOpen, scope: { id: "albums", label: "Albums" } };
     const { user } = renderWithProviders(<PaletteSearchButton />);
     await user.click(screen.getByRole("button", { name: "Search" }));
     expect(setPaletteOpen).toHaveBeenCalledWith(true);
@@ -42,5 +45,26 @@ describe("PaletteSearchButton (#1145)", () => {
       command: "open_from_header",
       scope: "global",
     });
+  });
+
+  it("is a wide 'Search <scope> ⌘K' button on desktop (#1419)", async () => {
+    const setPaletteOpen = vi.fn();
+    mocks.palette = { setPaletteOpen, scope: { id: "playlists", label: "Playlists" } };
+    const { user } = renderWithProviders(<PaletteSearchButton variant="desktop" />);
+    const button = screen.getByTestId("header-search-button");
+    expect(button.textContent).toBe("Search playlists⌘K");
+    expect(button.getAttribute("aria-keyshortcuts")).toBe("Meta+K");
+    await user.click(button);
+    expect(setPaletteOpen).toHaveBeenCalledWith(true);
+    expect(mocks.track).toHaveBeenLastCalledWith("command_palette_used", {
+      command: "open_from_header",
+      scope: "playlists",
+    });
+  });
+
+  it("reads plain 'Search' on desktop without a page scope", () => {
+    mocks.palette = { setPaletteOpen: vi.fn() };
+    renderWithProviders(<PaletteSearchButton variant="desktop" />);
+    expect(screen.getByTestId("header-search-button").textContent).toBe("Search⌘K");
   });
 });

@@ -47,7 +47,8 @@ export default function AlbumTable({ children }: { children: React.ReactNode }) 
               <Table.ColumnHeader {...heading} w="34%" pl={ALBUM_HEADING_INSET}>
                 Album
               </Table.ColumnHeader>
-              <Table.ColumnHeader {...heading} w="120px">
+              {/* Room for the ID and one ownership or market tag before "+N" (#1419). */}
+              <Table.ColumnHeader {...heading} w="180px">
                 Release
               </Table.ColumnHeader>
               <Table.ColumnHeader {...heading} w="80px">

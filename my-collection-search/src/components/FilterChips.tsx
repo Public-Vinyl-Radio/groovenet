@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Box, Flex, Text, chakra, type FlexProps } from "@chakra-ui/react";
-import { filterChipText } from "@/app/houseStyle";
+import { filterChipText, pageHeader } from "@/app/houseStyle";
 import { FilterChip as Chip, chipLabel } from "@/components/ui/FilterChip";
 
 export interface FilterChip {
@@ -21,13 +21,26 @@ interface FilterChipsProps {
   summary?: React.ReactNode;
   /** False where the page shows its count elsewhere on phones. */
   summaryOnPhones?: boolean;
-  /** False where the desktop shows the same thing elsewhere (Albums' active sort, which is in the search row). */
+  /** False where the desktop shows the same thing elsewhere (Albums' active sort, which the header's ⋯ menu checks). */
   summaryOnDesktop?: boolean;
   /** Space above the row, which goes with it when it's hidden. */
   mt?: FlexProps["mt"];
 }
 
 export { chipLabel };
+
+/** The chip for the page's search query (#1419): first on the line, × clears the query. */
+export const QUERY_CHIP_KEY = "query";
+
+/** "Search: monkey god", or nothing without a query. */
+export function queryChips(query: string | null | undefined): FilterChip[] {
+  const q = query?.trim();
+  return q ? [{ key: QUERY_CHIP_KEY, label: `Search: ${q}`, active: true }] : [];
+}
+
+const { ruleToChips, chipsToList, ruleToList } = pageHeader.list;
+// With no chip line, the list still sits `ruleToList` under the header's rule.
+const emptyGap = `calc(${ruleToList} - ${ruleToChips})`;
 
 export default function FilterChips({
   chips,
@@ -44,16 +57,17 @@ export default function FilterChips({
   // Nothing to show on the row means nothing is rendered: the count is in the page title,
   // and a reserved empty row was dead space. The first chip shifts the list down by a row.
   const hasContent = hasChips || (summary !== undefined && summaryOnDesktop);
+  const phoneContent = hasChips || phoneSummary;
 
   return (
     <Box
       mt={mt}
+      data-testid="filter-chip-line"
       data-empty={hasContent ? undefined : "true"}
-      // On phones there are only chips and the count, so with neither it takes no space.
-      display={{
-        base: hasChips || phoneSummary ? "block" : "none",
-        md: hasContent ? "block" : "none",
-      }}
+      // The list-page rhythm (#1419): the line, then `chipsToList`; without a
+      // line, only what keeps the list `ruleToList` under the header's rule.
+      pb={{ base: phoneContent ? chipsToList : 0, md: hasContent ? chipsToList : 0 }}
+      h={{ base: phoneContent ? "auto" : emptyGap, md: hasContent ? "auto" : emptyGap }}
     >
       {/*
         The chip line: active filters, Clear all, and the result count at the
@@ -61,6 +75,8 @@ export default function FilterChips({
       */}
       <Flex
         data-testid="filter-row"
+        // On phones there are only chips and the count, so with neither nothing shows.
+        display={{ base: phoneContent ? "flex" : "none", md: hasContent ? "flex" : "none" }}
         direction={{ base: "column", md: "row" }}
         alignItems={{ base: "stretch", md: "center" }}
         gap={{ base: 2, md: 3 }}

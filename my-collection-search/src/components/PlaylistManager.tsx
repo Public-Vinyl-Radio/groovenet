@@ -3,7 +3,7 @@
 import { usePaletteScope } from "@/providers/CommandPaletteProvider";
 
 import React, { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import ConfirmDialog from "@/components/records/ConfirmDialog";
 import { useDeletePlaylistMutation } from "@/hooks/useDeletePlaylistMutation";
 import PlaylistMonthDivider, { TimelineRow } from "@/components/PlaylistMonthDivider";
@@ -17,11 +17,8 @@ import PlaylistTable from "@/components/PlaylistTable";
 import FriendSelectDialog from "@/components/FriendSelectDialog";
 import PageHeader from "@/components/layout/PageHeader";
 import PlaylistPhoneList from "@/components/PlaylistPhoneList";
-import PlaylistsToolbar, {
-  PlaylistImportButton,
-  PlaylistsPhoneMenu,
-} from "@/components/PlaylistsToolbar";
-import { ViewModeSwitch } from "@/components/layout/ListHeader";
+import HeaderMenu, { viewModeEntry, type HeaderMenuEntry } from "@/components/layout/HeaderMenu";
+import FilterChips, { QUERY_CHIP_KEY, queryChips } from "@/components/FilterChips";
 import { usePlaylistsViewMode } from "@/hooks/usePlaylistsViewMode";
 import {
   Box,
@@ -37,6 +34,7 @@ import {
 
 import { Toaster, toaster } from "@/components/ui/toaster"; // See below
 import { FiHeadphones } from "react-icons/fi";
+import { TbFileImport } from "react-icons/tb";
 import { usePlaylists } from "@/providers/PlaylistsProvider";
 import {
   createSetForPlaylist,
@@ -55,6 +53,8 @@ import {
   ownerFilterOptions,
   type PlaylistOwnerFilter,
 } from "@/lib/playlistOwners";
+
+const OWNER_CHIP_KEY = "owner";
 
 export default function PlaylistManager() {
   const router = useRouter();
@@ -85,9 +85,10 @@ export default function PlaylistManager() {
   const { viewMode, setViewMode } = usePlaylistsViewMode();
   const openImport = () => fileInputRef.current?.click();
 
-  // Simple filter for playlists
-  const [filter, setFilter] = useState("");
-  usePaletteScope({ id: "playlists", label: "Playlists", onSearch: setFilter });
+  // The name filter: the palette is the page's search (#1419); `?q=` deep-links it.
+  const searchParams = useSearchParams();
+  const [filter, setFilter] = useState(() => searchParams?.get("q") ?? "");
+  usePaletteScope({ id: "playlists", label: "Playlists", query: filter, onSearch: setFilter });
 
   // Owner filter (#1284): only offered when the household has several profiles.
   const { data: household } = useHousehold();
@@ -96,6 +97,17 @@ export default function PlaylistManager() {
   const [ownerChoice, setOwnerChoice] = useState<PlaylistOwnerFilter>("all");
   // A stale choice (a profile switch, a renamed household) falls back to All.
   const ownerFilter = ownerOptions.some((o) => o.value === ownerChoice) ? ownerChoice : "all";
+  const ownerLabel = ownerOptions.find((o) => o.value === ownerFilter)?.label;
+  const chips = [
+    ...queryChips(filter),
+    ...(ownerFilter !== "all" && ownerLabel
+      ? [{ key: OWNER_CHIP_KEY, label: `Owner: ${ownerLabel}`, active: true }]
+      : []),
+  ];
+  const removeChip = (key: string) => {
+    if (key === QUERY_CHIP_KEY) setFilter("");
+    if (key === OWNER_CHIP_KEY) setOwnerChoice("all");
+  };
 
   const filtered = React.useMemo(() => {
     const q = filter.toLowerCase();
@@ -158,6 +170,29 @@ export default function PlaylistManager() {
       }
     },
   });
+
+  // One ⋯ menu on both widths (#1419): View, Show (by owner), Import playlist.
+  const menuEntries: HeaderMenuEntry[] = [
+    viewModeEntry(viewMode, setViewMode, { list: "list", grid: "cards" }),
+    ...(ownerOptions.length > 0
+      ? [
+          {
+            type: "radio" as const,
+            label: "Show",
+            value: ownerFilter,
+            options: ownerOptions,
+            onChange: setOwnerChoice,
+          },
+        ]
+      : []),
+    {
+      type: "action",
+      value: "import",
+      label: "Import playlist…",
+      icon: <TbFileImport aria-hidden="true" />,
+      onSelect: openImport,
+    },
+  ];
 
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -262,7 +297,7 @@ export default function PlaylistManager() {
 
   return (
     <Box minW="240px">
-      <PageHeader>
+      <PageHeader list>
         <PageHeader.Title
           meta={
             playlistsLoading || loadingPlaylists
@@ -273,31 +308,23 @@ export default function PlaylistManager() {
           Playlists
         </PageHeader.Title>
         <PageHeader.Actions
-          desktop={
-            <>
-              <ViewModeSwitch
-                value={showList ? "row" : "card"}
-                onChange={(mode) => setViewMode(mode === "row" ? "list" : "cards")}
-              />
-              <PlaylistImportButton onImport={openImport} />
-            </>
-          }
-          phone={
-            <PlaylistsPhoneMenu
-              viewMode={viewMode}
-              onViewModeChange={setViewMode}
-              onImport={openImport}
-            />
-          }
+          search
+          desktop={<HeaderMenu label="Playlists actions" entries={menuEntries} />}
+          phone={<HeaderMenu label="Playlists actions" entries={menuEntries} placement="phone" />}
         />
       </PageHeader>
-      <PageHeader.Toolbar>
-        <PlaylistsToolbar
-          query={filter}
-          onQueryChange={setFilter}
-          owner={{ value: ownerFilter, options: ownerOptions, onChange: setOwnerChoice }}
-        />
-      </PageHeader.Toolbar>
+      <FilterChips
+        chips={chips}
+        onToggle={removeChip}
+        onClearAll={
+          chips.length > 0
+            ? () => {
+                setFilter("");
+                setOwnerChoice("all");
+              }
+            : undefined
+        }
+      />
 
       {playlistsLoading ? (
         <SimpleGrid columns={showList ? 1 : PLAYLIST_GRID_COLUMNS} gap={3}>

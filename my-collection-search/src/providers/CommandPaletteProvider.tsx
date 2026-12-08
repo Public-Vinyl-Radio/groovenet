@@ -13,6 +13,8 @@ export interface PaletteScope {
   id: Exclude<PaletteEvent["scope"], "global" | undefined>;
   label: string;
   onSearch?: (query: string) => void;
+  /** The page's current query: reopening the palette from the page pre-fills it (#1419). */
+  query?: string;
   actions?: PaletteAction[];
 }
 interface CommandPaletteCtx {
