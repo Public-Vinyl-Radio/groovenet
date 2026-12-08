@@ -22,13 +22,13 @@
 		9150FEAC5904272D75CCA21B /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCA77098AEA13DD6789B93F /* MainTabView.swift */; };
 		B04D9416E9D5F6C5B87B113A /* ServerSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC5D11858735399DFA68F158 /* ServerSetupView.swift */; };
 		B316727AEB4780D99B2C77B7 /* AudioPlayerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A1A4DF3DAF28BABB932A73 /* AudioPlayerService.swift */; };
-		C2C2F71C2552318A3060A78E /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F27507D5BC371818D1CAB678 /* APIClient.swift */; };
 		C8C3923B13623525EDE60B57 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DA03131BA9209D1C62B7613 /* SettingsView.swift */; };
 		D31676F227BF976925D40335 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 355C387CBA01EC96470C8F2C /* AppState.swift */; };
 		D5F0297A2683F8B869601D67 /* PlaylistService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B186A818A7D1C8B2A6E12577 /* PlaylistService.swift */; };
 		F0D0E4523D2B6765D1CBEDA1 /* PlaylistsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E699EAF026FE7A95F29114F5 /* PlaylistsView.swift */; };
 		71A0FCF12FAA429D00481B1B /* OfflinePlaylistStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71A0FCF02FAA429D00481B1B /* OfflinePlaylistStore.swift */; };
 		71A0FCF32FAA429D00481B1B /* OfflinePlaylistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71A0FCF22FAA429D00481B1B /* OfflinePlaylistView.swift */; };
+		FE4250000000000000000003 /* GroovenetAPI in Frameworks */ = {isa = PBXBuildFile; productRef = FE4250000000000000000001 /* GroovenetAPI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -51,11 +51,21 @@
 		B186A818A7D1C8B2A6E12577 /* PlaylistService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistService.swift; sourceTree = "<group>"; };
 		B8BAB0897AAFB95C660FF564 /* GenerateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerateView.swift; sourceTree = "<group>"; };
 		E699EAF026FE7A95F29114F5 /* PlaylistsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistsView.swift; sourceTree = "<group>"; };
-		F27507D5BC371818D1CAB678 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		FC5D11858735399DFA68F158 /* ServerSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSetupView.swift; sourceTree = "<group>"; };
 		71A0FCF02FAA429D00481B1B /* OfflinePlaylistStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflinePlaylistStore.swift; sourceTree = "<group>"; };
 		71A0FCF22FAA429D00481B1B /* OfflinePlaylistView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflinePlaylistView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FE4250000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FE4250000000000000000003 /* GroovenetAPI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		51B9C84184C2027CD6F90C46 /* Services */ = {
@@ -97,7 +107,6 @@
 		8964CF13AE79966159398B3B /* Core */ = {
 			isa = PBXGroup;
 			children = (
-				F27507D5BC371818D1CAB678 /* APIClient.swift */,
 				355C387CBA01EC96470C8F2C /* AppState.swift */,
 			);
 			path = Core;
@@ -193,6 +202,7 @@
 			buildPhases = (
 				719416F12FAAD84400158CA8 /* Resources */,
 				28CD42AC21C0076A3BA65401 /* Sources */,
+				FE4250000000000000000004 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -200,6 +210,7 @@
 			);
 			name = DJPlaylistMobile;
 			packageProductDependencies = (
+				FE4250000000000000000001 /* GroovenetAPI */,
 			);
 			productName = DJPlaylistMobile;
 			productReference = 9C40F46CBEF105014E3F42F4 /* DJPlaylistMobile.app */;
@@ -225,6 +236,9 @@
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = CF68714648FA00D893FB3878 /* Products */;
+			packageReferences = (
+				FE4250000000000000000002 /* XCLocalSwiftPackageReference "groovenet-swift" */,
+			);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -250,7 +264,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				719416F82FAB876000158CA8 /* MiniPlayerView.swift in Sources */,
-				C2C2F71C2552318A3060A78E /* APIClient.swift in Sources */,
 				3A533C935FE96771948021EE /* APIModels.swift in Sources */,
 				D31676F227BF976925D40335 /* AppState.swift in Sources */,
 				719416F62FAB7CD100158CA8 /* PlaylistDetailView.swift in Sources */,
@@ -274,6 +287,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		FE4250000000000000000002 /* XCLocalSwiftPackageReference "groovenet-swift" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../../packages/groovenet-swift";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		FE4250000000000000000001 /* GroovenetAPI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GroovenetAPI;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
 		03D9CDD8546387B86C03ADAA /* Release */ = {

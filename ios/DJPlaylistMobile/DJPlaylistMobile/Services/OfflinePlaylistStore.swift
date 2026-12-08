@@ -1,6 +1,7 @@
 import Combine
 import CryptoKit
 import Foundation
+import GroovenetAPI
 
 struct SavedPlaylist: Codable, Identifiable, Hashable {
     let id: Int
@@ -71,15 +72,14 @@ final class OfflinePlaylistStore: ObservableObject {
         downloadProgress = 0
         defer { downloadProgress = nil }
 
-        let client = APIClient(serverURL: playlist.serverURL)
         var firstError: Error?
         for (index, track) in playlist.tracks.enumerated() {
             if let filename = DownloadService.filename(for: track),
                localAudioURL(for: track, in: playlist) == nil,
-               let source = DownloadService.audioURL(filename: filename, serverURL: client.baseURL) {
+               let source = DownloadService.audioURL(filename: filename, serverURL: playlist.serverURL) {
                 do {
                     let destination = audioFileURL(filename: filename, in: playlist)
-                    try await client.downloadFile(from: source, to: destination)
+                    try await DownloadService.downloadFile(from: source, to: destination)
                     var file = destination
                     var values = URLResourceValues()
                     values.isExcludedFromBackup = true

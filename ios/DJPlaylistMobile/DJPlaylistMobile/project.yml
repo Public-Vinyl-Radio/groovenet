@@ -1,6 +1,9 @@
 name: DJPlaylistMobile
 options:
   minimumXcodeGenVersion: 2.38.0
+packages:
+  GroovenetAPI:
+    path: ../../../packages/groovenet-swift
 targets:
   DJPlaylistMobile:
     type: application
@@ -13,6 +16,8 @@ targets:
           - Info.plist
           - README.md
           - project.yml
+    dependencies:
+      - package: GroovenetAPI
     settings:
       base:
         CURRENT_PROJECT_VERSION: 2
