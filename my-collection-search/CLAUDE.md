@@ -106,6 +106,16 @@
   `localStorage`, capped at 8) and page actions. Row play and ⋯ buttons are
   siblings of the cmdk item; long-press or ⋯ opens a `RetroDialog` action sheet.
 
+- **Keyboard shortcuts (#1421):** `src/lib/shortcuts.ts` is the registry (id, label, default
+  combo, `rebindable`) and the one combo matcher (`matchesCombo`; `Mod` is ⌘ on Mac, Ctrl
+  elsewhere). Settings → Keyboard shortcuts lists every entry, rebindable ones with a
+  recorder; overrides are per browser (`localStorage["gn-shortcuts"]`, no API). To add a
+  shortcut: add an entry to `SHORTCUTS`, read it with `useShortcut(id)`, match events with
+  `matchesCombo`, and put its handler in a hook like `useSidebarShortcut` (quiet while the
+  palette or a dialog is open, below `md` when it needs the sidebar, and in `contenteditable`
+  fields; `preventDefault` only when it fires). Add an `AnalyticsEvents` palette `command` if
+  the palette offers it too. The palette and player keys are listed but still handled in
+  `CommandPalette`, and are not rebindable.
 - Display art goes through `artworkOf` (client) / `coverUrlSql` (server): `audio_file_album_art_url` first, then `album_thumbnail`, then the placeholder.
 - **Page headers (#995):** one `PageHeader` per page and one h1, supplied by
   `PageHeader.Title`. Keep raw Chakra `Heading as="h1"` inside
@@ -475,6 +485,15 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
   with a separator between kinds; `placement="phone"` is the 44px kebab. Reuse it for any header's
   secondary controls (Downloads, Home, the genre page) rather than adding buttons to the page row.
   A non-default choice that filters (Playlists' owner, Tracks' search mode) also shows a chip.
+  Downloads and Home use it too (#1421): pass `desktop={<HeaderMenu .../>}` and
+  `phone={<HeaderMenu placement="phone" .../>}` to `PageHeader.Actions` (not
+  `actions` with `desktop: "menu"`). Downloads' ⋯ holds Refresh jobs and Clear all jobs;
+  its state strip (`SegmentedControl framed`, counts and filter in one, writing `?state=`)
+  replaced the select and stat cards. Home's ⋯ holds the owner-only "Sync with Discogs"
+  (`useHomeSync`: primary account only, disabled with the reason when Discogs isn't
+  configured, "Syncing… <progress>" while it runs, a failure toast with Resume import)
+  and "View sync log", which links to Settings → Libraries because `DiscogsSyncDialog`
+  needs Settings' providers.
 
   The playlist page is the one exception (#1231): its View (List / Grid) and Order by live in the
   kebab menu, not the header, because that header holds the playlist's own actions and Order by

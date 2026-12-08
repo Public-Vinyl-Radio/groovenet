@@ -8,15 +8,11 @@ import {
   Spinner,
   Text,
   Box,
-  SimpleGrid,
-  Card,
   Stack,
   Button,
   Progress,
   VStack,
   Flex,
-  NativeSelectRoot,
-  NativeSelectField,
   Tabs,
   Separator,
 } from "@chakra-ui/react";
@@ -30,6 +26,8 @@ import type { Track } from "@/types/track";
 import type { JobInfo } from "@/types/jobs";
 import PageContainer from "@/components/layout/PageContainer";
 import PageHeader from "@/components/layout/PageHeader";
+import HeaderMenu, { type HeaderMenuEntry } from "@/components/layout/HeaderMenu";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import EmbeddingQueueSection from "@/components/jobs/EmbeddingQueueSection";
 import { aacFallbackOf } from "@/lib/jobFallback";
 
@@ -273,154 +271,108 @@ function JobsPageContent() {
     };
   };
 
+  const stateItems = [
+    { value: "all", label: "All", count: summary.total, color: undefined },
+    { value: "waiting", label: "Waiting", count: summary.waiting, color: "accent.fg" },
+    { value: "active", label: "Active", count: summary.active, color: "fg.warning" },
+    {
+      value: "completed",
+      label: "Completed",
+      phoneLabel: "Done",
+      count: summary.completed,
+      color: "fg.success",
+    },
+    { value: "failed", label: "Failed", count: summary.failed, color: "fg.error" },
+  ].map((item) => ({
+    value: item.value,
+    label: (
+      <>
+        <span>
+          {item.phoneLabel ? (
+            <>
+              <Box as="span" display={{ base: "none", md: "inline" }}>
+                {item.label}
+              </Box>
+              <Box as="span" aria-hidden="true" display={{ base: "inline", md: "none" }}>
+                {item.phoneLabel}
+              </Box>
+            </>
+          ) : (
+            item.label
+          )}
+        </span>{" "}
+        {/* The state colour is never the only signal; the selected cell keeps its ink contrast. */}
+        <Text
+          as="span"
+          fontWeight="bold"
+          ms={1}
+          color={stateFilter === item.value ? undefined : item.color}
+        >
+          {item.count}
+        </Text>
+      </>
+    ),
+  }));
+
+  const selectState = (value: string) => {
+    setStateFilter(value as JobStateFilter);
+    setOffset(0);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("state", value);
+    router.push(`/jobs?${params.toString()}`);
+  };
+
+  const menuEntries: HeaderMenuEntry[] = [
+    {
+      type: "action",
+      value: "refresh",
+      label: "Refresh jobs",
+      icon: <LuRefreshCw />,
+      onSelect: () => refetch(),
+      disabled: isLoading,
+    },
+    ...(summary.total > 0
+      ? [
+          {
+            type: "action" as const,
+            value: "clear",
+            label: "Clear all jobs",
+            onSelect: () => clearJobsMutation.mutate(),
+          },
+        ]
+      : []),
+  ];
+
+  const updatedMeta = dataUpdatedAt
+    ? `${summary.total} jobs · updated ${new Date(dataUpdatedAt).toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+      })}`
+    : `${summary.total} jobs`;
+
   return (
     <PageContainer>
-      <PageHeader>
-        <PageHeader.Title>Downloads</PageHeader.Title>
+      <PageHeader list>
+        <PageHeader.Title meta={updatedMeta} metaOnPhone={false}>
+          Downloads
+        </PageHeader.Title>
         <PageHeader.Actions
-          actions={[
-            {
-              label: "Refresh jobs",
-              icon: <LuRefreshCw />,
-              onClick: () => refetch(),
-              disabled: isLoading,
-            },
-            ...(summary.total > 0
-              ? [
-                  {
-                    label: "Clear all jobs",
-                    onClick: () => clearJobsMutation.mutate(),
-                    phone: "menu" as const,
-                    desktop: "menu" as const,
-                  },
-                ]
-              : []),
-          ]}
+          desktop={<HeaderMenu label="Downloads actions" entries={menuEntries} />}
+          phone={<HeaderMenu label="Downloads actions" entries={menuEntries} placement="phone" />}
         />
       </PageHeader>
-      <Stack gap={{ base: 3, md: 6 }}>
-        <Flex direction="column" gap={2}>
-          <Flex justify="flex-end" align="center" gap={2}>
-            <Flex gap={2} align="center">
-              <NativeSelectRoot size="sm" width={{ base: "130px", md: "180px" }}>
-                <NativeSelectField
-                  aria-label="Job state"
-                  value={stateFilter}
-                  onChange={(e) => {
-                    setStateFilter(
-                      e.target.value as "all" | "waiting" | "active" | "completed" | "failed",
-                    );
-                    setOffset(0);
-                    const params = new URLSearchParams(searchParams.toString());
-                    params.set("state", e.target.value);
-                    router.push(`/jobs?${params.toString()}`);
-                  }}
-                >
-                  <option value="all">All Jobs</option>
-                  <option value="waiting">Waiting</option>
-                  <option value="active">Active</option>
-                  <option value="completed">Completed</option>
-                  <option value="failed">Failed</option>
-                </NativeSelectField>
-              </NativeSelectRoot>
-            </Flex>
-          </Flex>
-          <Flex gap={2} fontSize="xs" color="fg.muted" flexWrap="wrap">
-            {dataUpdatedAt && <Text>Updated: {new Date(dataUpdatedAt).toLocaleTimeString()}</Text>}
-            <Text>·</Text>
-            <Text>
-              {jobs.length} of {totalFiltered} jobs ({stateFilter})
-            </Text>
-          </Flex>
-        </Flex>
-
-        {/* Summary — compact strip on mobile, cards on desktop */}
-        <Box display={{ base: "block", md: "none" }}>
-          <Flex gap={0} borderWidth="1px" borderRadius="lg" overflow="hidden">
-            {[
-              { label: "Total", value: summary.total, color: undefined },
-              { label: "Waiting", value: summary.waiting, color: "accent.fg" },
-              { label: "Active", value: summary.active, color: "fg.warning" },
-              { label: "Done", value: summary.completed, color: "fg.success" },
-              { label: "Failed", value: summary.failed, color: "fg.error" },
-            ].map((stat, i) => (
-              <Flex
-                key={stat.label}
-                direction="column"
-                align="center"
-                flex={1}
-                py={2}
-                borderLeftWidth={i > 0 ? "1px" : "0"}
-                gap={0}
-              >
-                <Text fontWeight="bold" fontSize="lg" color={stat.color}>
-                  {stat.value}
-                </Text>
-                <Text
-                  fontSize="9px"
-                  color="fg.muted"
-                  letterSpacing="wide"
-                  fontFamily="label"
-                  textTransform="uppercase"
-                >
-                  {stat.label}
-                </Text>
-              </Flex>
-            ))}
-          </Flex>
+      <Stack gap={4}>
+        {/* Counts and filter in one strip; rule → strip is 16px (12px header margin + 4px). */}
+        <Box mt="4px">
+          <SegmentedControl
+            framed
+            w="100%"
+            aria-label="Job state"
+            items={stateItems}
+            value={stateFilter}
+            onValueChange={selectState}
+          />
         </Box>
-        <SimpleGrid columns={5} gap={4} display={{ base: "none", md: "grid" }}>
-          <Card.Root>
-            <Card.Body textAlign="center" py={6}>
-              <Text fontSize="2xl" fontWeight="bold">
-                {summary.total}
-              </Text>
-              <Text fontSize="sm" color="fg.muted">
-                Total Jobs
-              </Text>
-            </Card.Body>
-          </Card.Root>
-          <Card.Root>
-            <Card.Body textAlign="center" py={6}>
-              <Text fontSize="2xl" fontWeight="bold" color="accent.fg">
-                {summary.waiting}
-              </Text>
-              <Text fontSize="sm" color="fg.muted">
-                Waiting
-              </Text>
-            </Card.Body>
-          </Card.Root>
-          <Card.Root>
-            <Card.Body textAlign="center" py={6}>
-              <Text fontSize="2xl" fontWeight="bold" color="fg.warning">
-                {summary.active}
-              </Text>
-              <Text fontSize="sm" color="fg.muted">
-                Active
-              </Text>
-            </Card.Body>
-          </Card.Root>
-          <Card.Root>
-            <Card.Body textAlign="center" py={6}>
-              <Text fontSize="2xl" fontWeight="bold" color="fg.success">
-                {summary.completed}
-              </Text>
-              <Text fontSize="sm" color="fg.muted">
-                Completed
-              </Text>
-            </Card.Body>
-          </Card.Root>
-          <Card.Root>
-            <Card.Body textAlign="center" py={6}>
-              <Text fontSize="2xl" fontWeight="bold" color="fg.error">
-                {summary.failed}
-              </Text>
-              <Text fontSize="sm" color="fg.muted">
-                Failed
-              </Text>
-            </Card.Body>
-          </Card.Root>
-        </SimpleGrid>
 
         {/* Jobs List */}
         {isLoading ? (
@@ -531,8 +483,8 @@ function JobsPageContent() {
               >
                 Previous
               </Button>
-              <Text fontSize="sm" color="fg.muted">
-                Page {currentPage} / {totalPages}
+              <Text fontSize="sm" color="fg.muted" textAlign="center">
+                {jobs.length} of {totalFiltered} jobs · Page {currentPage} / {totalPages}
               </Text>
               <Button
                 size="sm"

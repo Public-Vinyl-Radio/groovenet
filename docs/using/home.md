@@ -39,3 +39,11 @@ If every count is zero, the section says everything is clear. A count that could
 ## Playlists and sets
 
 Your most recent draft set, highlighted, then your three most recent playlists, each with its track count, length and when it was created. **All playlists** opens the full list. With no playlists yet, it links to Tracks so you can start one. See [Playlists](/docs/using/playlists/).
+
+## Syncing with Discogs
+
+As the owner profile, the **⋯** menu in the header has **Sync with Discogs**, which updates your own Discogs account's collection (the same import as Settings → Libraries). While it runs the item shows its progress and can't be started twice, and Home refreshes when it ends. If it stops, a message offers **Resume import**. Without a Discogs token or username the item is disabled and says what's missing. **View sync log** opens Settings → Libraries.
+
+## Keyboard shortcuts
+
+**⌘B** (Ctrl+B elsewhere) collapses or expands the sidebar on wide screens. Change it, and see every other shortcut, in Settings → Keyboard shortcuts; the choice is saved in this browser.

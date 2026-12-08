@@ -16,8 +16,11 @@ vi.mock("@/hooks/useHomeQuery", () => ({ useHomeQuery: vi.fn(() => state.query) 
 vi.mock("@/providers/UsernameProvider", () => ({
   useUsername: () => ({ friend: state.friend, isHydrated: state.hydrated }),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("./useHomeSync", () => ({ useHomeSync: () => ({ state: "hidden" }) }));
 vi.mock("@/providers/CommandPaletteProvider", () => ({
   useCommandPalette: () => ({ setPaletteOpen: vi.fn() }),
+  usePaletteScope: vi.fn(),
   useOptionalCommandPalette: () => null,
 }));
 vi.mock("@/hooks/useLibraryEmpty", () => ({ useLibraryEmpty: () => state.emptiness }));

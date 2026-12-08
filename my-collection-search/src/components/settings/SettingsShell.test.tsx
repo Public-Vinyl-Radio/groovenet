@@ -64,7 +64,7 @@ describe("SettingsShell on desktop", () => {
           .map((link) => link.textContent),
       ]),
     ).toEqual([
-      ["You", ["Appearance", "Profiles", "API tokens"]],
+      ["You", ["Appearance", "Profiles", "API tokens", "Keyboard shortcuts"]],
       ["Library", ["Libraries", "Ranking"]],
       ["Services", ["Apple Music", "AI metadata", "Integrations", "Open data", "Local model"]],
       ["About", ["About GrooveNet"]],

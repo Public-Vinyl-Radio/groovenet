@@ -32,6 +32,8 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   const register = React.useCallback<RegisterScope>((key, scope) => {
     setScopes((current) => {
       if (!scope && !current.has(key)) return current;
+      // The same object again (a memoised scope re-registered every render) changes nothing.
+      if (scope && current.get(key) === scope) return current;
       const next = new Map(current);
       if (scope) next.set(key, scope);
       else next.delete(key);

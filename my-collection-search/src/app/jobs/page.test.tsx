@@ -17,6 +17,7 @@ const jobs = vi.hoisted(() => ({
   rows: [] as import("@/types/jobs").JobInfo[],
   isLoading: false,
   clear: vi.fn(),
+  updatedAt: 0,
 }));
 vi.mock("@/hooks/useJobsQuery", () => ({
   useJobsQuery: (params: unknown) => {
@@ -24,12 +25,12 @@ vi.mock("@/hooks/useJobsQuery", () => ({
     return {
       data: {
         jobs: jobs.rows,
-        summary: { total: jobs.total, waiting: 0, active: 0, completed: 0, failed: 0 },
-        pagination: { total_filtered: 0, has_more: false },
+        summary: { total: jobs.total, waiting: 0, active: 0, completed: 246, failed: 2 },
+        pagination: { total_filtered: jobs.rows.length, has_more: false },
       },
       isLoading: jobs.isLoading,
       refetch: jobs.refetch,
-      dataUpdatedAt: 0,
+      dataUpdatedAt: jobs.updatedAt,
     };
   },
 }));
@@ -51,42 +52,120 @@ beforeEach(() => {
   jobs.total = 3;
   jobs.rows = [];
   jobs.isLoading = false;
+  jobs.updatedAt = 0;
 });
 
+const openMenu = async (user: ReturnType<typeof renderWithProviders>["user"]) => {
+  await user.click(header().getAllByRole("button", { name: "Downloads actions", hidden: true })[0]);
+};
+
 describe("JobsPage header", () => {
-  it("titles the page and refreshes from the header action", async () => {
-    const { user } = renderWithProviders(<JobsPage />);
+  it("titles the page with the job count and update time on its baseline", () => {
+    jobs.updatedAt = new Date(2026, 11, 7, 19, 52, 1).getTime();
+    renderWithProviders(<JobsPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Downloads" })).toBeTruthy();
-    await user.click(header().getAllByRole("button", { name: "Refresh jobs", hidden: true })[0]);
+    expect(screen.getByTestId("page-header-meta").textContent).toMatch(/^3 jobs · updated 7:52/);
+  });
+
+  it("leaves the update time out before the first load", () => {
+    renderWithProviders(<JobsPage />);
+    expect(screen.getByTestId("page-header-meta").textContent).toBe("3 jobs");
+  });
+
+  it("refreshes from the ⋯ menu, with no separate header button", async () => {
+    const { user } = renderWithProviders(<JobsPage />);
+    expect(header().queryAllByRole("button", { name: "Refresh jobs", hidden: true })).toHaveLength(
+      0,
+    );
+    await openMenu(user);
+    await user.click(await screen.findByRole("menuitem", { name: "Refresh jobs" }));
     expect(jobs.refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("disables the header refresh while loading", () => {
+  it("disables refresh while loading", async () => {
     jobs.isLoading = true;
-    renderWithProviders(<JobsPage />);
-    expect(
-      (
-        header().getAllByRole("button", {
-          name: "Refresh jobs",
-          hidden: true,
-        })[0] as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+    const { user } = renderWithProviders(<JobsPage />);
+    await openMenu(user);
+    const item = await screen.findByRole("menuitem", { name: "Refresh jobs" });
+    expect(item.getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("clears all jobs from the header overflow menu", async () => {
+  it("clears all jobs from the ⋯ menu", async () => {
     const { user } = renderWithProviders(<JobsPage />);
-    await user.click(header().getAllByRole("button", { name: "More actions", hidden: true })[0]);
-    await user.click(await screen.findByText("Clear all jobs"));
+    await openMenu(user);
+    await user.click(await screen.findByRole("menuitem", { name: "Clear all jobs" }));
     await waitFor(() => expect(jobs.clear).toHaveBeenCalledTimes(1));
   });
 
-  it("offers no overflow menu when there is nothing to clear", () => {
+  it("offers only Refresh when there is nothing to clear", async () => {
     jobs.total = 0;
+    const { user } = renderWithProviders(<JobsPage />);
+    await openMenu(user);
+    expect(await screen.findByRole("menuitem", { name: "Refresh jobs" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Clear all jobs" })).toBeNull();
+  });
+});
+
+describe("state strip", () => {
+  const strip = () => screen.getByRole("group", { name: "Job state" });
+
+  it("shows every state with its count, zero included", () => {
     renderWithProviders(<JobsPage />);
-    expect(header().queryAllByRole("button", { name: "More actions", hidden: true })).toHaveLength(
-      0,
+    const labels = within(strip())
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^All\s*3$/),
+        expect.stringMatching(/^Waiting\s*0$/),
+        expect.stringMatching(/^Active\s*0$/),
+        expect.stringMatching(/^Completed\s*Done\s*246$/),
+        expect.stringMatching(/^Failed\s*2$/),
+      ]),
     );
+  });
+
+  it("filters by clicking a segment, even one with zero jobs", async () => {
+    navigation.params = new URLSearchParams("keep=1");
+    const { user } = renderWithProviders(<JobsPage />);
+    await user.click(within(strip()).getByRole("button", { name: /^Waiting/ }));
+    expect(navigation.push).toHaveBeenCalledWith("/jobs?keep=1&state=waiting");
+    await user.click(within(strip()).getByRole("button", { name: /^Failed/ }));
+    expect(navigation.push).toHaveBeenLastCalledWith("/jobs?keep=1&state=failed");
+  });
+
+  it("selects the segment a deep link names", () => {
+    navigation.params = new URLSearchParams("state=failed");
+    renderWithProviders(<JobsPage />);
+    expect(
+      within(strip())
+        .getByRole("button", { name: /^Failed/ })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(within(strip()).getByRole("button", { name: /^All/ }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+  });
+
+  it("has no state select any more", () => {
+    renderWithProviders(<JobsPage />);
+    expect(screen.queryByRole("combobox", { name: "Job state" })).toBeNull();
+  });
+
+  it("says how many of the filtered jobs are loaded at the end of the list", () => {
+    jobs.rows = [
+      {
+        id: "j1",
+        queue: "downloads",
+        name: "download",
+        state: "completed",
+        progress: 100,
+        attemptsMade: 1,
+        data: { track_id: "t1", friend_id: 1 },
+      },
+    ];
+    renderWithProviders(<JobsPage />);
+    expect(screen.getByText(/1 of 1 jobs · Page 1 \/ 1/)).toBeTruthy();
   });
 });
 
@@ -174,7 +253,11 @@ it.each(["all", "waiting", "active", "completed", "failed", "invalid"])(
 it("writes state and follows URL navigation", async () => {
   navigation.params = new URLSearchParams("state=failed&keep=1");
   const { user, rerender } = renderWithProviders(<JobsPage />);
-  await user.selectOptions(screen.getByRole("combobox", { name: "Job state" }), "active");
+  await user.click(
+    within(screen.getByRole("group", { name: "Job state" })).getByRole("button", {
+      name: /^Active/,
+    }),
+  );
   expect(navigation.push).toHaveBeenCalledWith("/jobs?state=active&keep=1");
   navigation.params = new URLSearchParams("state=completed");
   rerender(<JobsPage />);

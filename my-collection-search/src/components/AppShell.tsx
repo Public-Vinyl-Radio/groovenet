@@ -1,6 +1,6 @@
 "use client";
 
-import ProfileMenu from "@/components/ProfileMenu";
+import ProfileSwitchButton from "@/components/ProfileSwitchButton";
 import React, { Suspense, useMemo, useState } from "react";
 import NextLink from "next/link";
 import {
@@ -41,6 +41,8 @@ import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useStandaloneMode } from "@/hooks/useStandaloneMode";
 import CommandPalette from "@/components/CommandPalette";
 import { useRootFlag } from "@/hooks/useRootFlag";
+import { useSidebarShortcut } from "@/hooks/useSidebarShortcut";
+import { ariaKeyShortcuts, comboLabel, useIsMac, useShortcut } from "@/lib/shortcuts";
 import { usePlaybackTargetLabel } from "@/components/player/PlaybackOutput";
 import { useTabBarLabels, useTabBarLabelsFlag } from "@/lib/tabBarLabels";
 import { usePlaybackTargetDialog } from "@/stores/playbackTargetDialogStore";
@@ -202,6 +204,12 @@ export default function AppShell({
     }
   }, []);
 
+  const toggleSidebar = React.useCallback(() => setIsExpanded((v: boolean) => !v), []);
+  useSidebarShortcut(toggleSidebar);
+  const sidebarCombo = useShortcut("sidebar.toggle");
+  const mac = useIsMac();
+  const sidebarLabel = isExpanded ? "Collapse sidebar" : "Expand sidebar";
+
   // Save sidebar state to localStorage when it changes
   React.useEffect(() => {
     localStorage.setItem("sidebar-expanded", JSON.stringify(isExpanded));
@@ -256,17 +264,18 @@ export default function AppShell({
             </HStack>
 
             <Tooltip
-              content={isExpanded ? "Collapse sidebar" : "Expand sidebar"}
+              content={`${sidebarLabel} ${comboLabel(sidebarCombo, mac)}`}
               disabled={false}
               openDelay={250}
             >
               <IconButton
-                aria-label={isExpanded ? "Collapse sidebar" : "Expand sidebar"}
+                aria-label={sidebarLabel}
+                aria-keyshortcuts={ariaKeyShortcuts(sidebarCombo, mac)}
                 size="xs"
                 variant="outline"
                 minW="auto"
                 px={1}
-                onClick={() => setIsExpanded((v: boolean) => !v)}
+                onClick={toggleSidebar}
               >
                 {isExpanded ? <FiChevronLeft /> : <FiChevronRight />}
               </IconButton>
@@ -374,7 +383,7 @@ export default function AppShell({
                 </Tooltip>
               );
             })}
-            <ProfileMenu compact={!isExpanded} />
+            <ProfileSwitchButton compact={!isExpanded} />
           </VStack>
 
           <Box mt="auto" px={isExpanded ? 2 : 1} pb={2}>
@@ -440,7 +449,7 @@ export default function AppShell({
               </Link>
             );
           })}
-          <ProfileMenu />
+          <ProfileSwitchButton />
           {playbackLabel !== null && (
             <Box
               as="button"

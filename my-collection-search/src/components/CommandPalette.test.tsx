@@ -1176,6 +1176,20 @@ describe("player and playlist rows", () => {
     expect(screen.getByText("2 tracks")).toBeTruthy();
   });
 
+  it("offers Toggle sidebar with its shortcut and fires the sidebar event (#1421)", async () => {
+    const toggled = vi.fn();
+    window.addEventListener("gn:sidebar-toggle", toggled);
+    try {
+      const { user } = renderWithProviders(<CommandPalette />);
+      const row = screen.getByText("Toggle Sidebar").closest("[cmdk-item]") as HTMLElement;
+      expect(row.textContent).toMatch(/B/);
+      await user.click(screen.getByText("Toggle Sidebar"));
+      expect(toggled).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("gn:sidebar-toggle", toggled);
+    }
+  });
+
   it("pauses while playing", async () => {
     mocks.playing = true;
     const { user } = renderWithProviders(<CommandPalette />);

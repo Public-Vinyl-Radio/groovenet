@@ -6,6 +6,7 @@ export const settingsSectionIds = [
   "appearance",
   "profiles",
   "api-tokens",
+  "shortcuts",
   "libraries",
   "ranking",
   "apple-music",
@@ -29,6 +30,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { id: "appearance", label: "Appearance" },
       { id: "profiles", label: "Profiles" },
       { id: "api-tokens", label: "API tokens" },
+      { id: "shortcuts", label: "Keyboard shortcuts" },
     ],
   },
   {
