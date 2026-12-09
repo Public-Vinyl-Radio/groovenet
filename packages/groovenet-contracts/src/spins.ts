@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { artistCreditsFieldSchema } from "./artistCredits.js";
 import { trackGenreSchema, trackOtherRatingSchema } from "./tracks.js";
 
 // Vinyl spins (#552). A spin session is one sitting with one album; its
@@ -97,6 +98,11 @@ export const spinAlbumSummarySchema = z.object({
   title: z.string().nullable(),
   artist: z.string().nullable(),
   thumbnail: z.string().nullable(),
+  artists: artistCreditsFieldSchema.meta({
+    description:
+      "Structured credits behind `artist` (#1422), so a client can link each artist to their page; " +
+      "omitted on responses that do not load them (create, edit).",
+  }),
 });
 
 /** A session with what was played; `album` is joined in on list and edit responses. */

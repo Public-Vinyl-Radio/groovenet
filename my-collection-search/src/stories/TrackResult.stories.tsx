@@ -161,14 +161,6 @@ export const WithPlaylistCount: Story = {
   },
 };
 
-export const Selected: Story = {
-  name: "Selected (checkbox checked)",
-  args: {
-    isSelected: true,
-    onToggleSelect: () => {},
-  },
-};
-
 export const HiddenUsername: Story = {
   name: "Username hidden (friend context)",
   args: {
@@ -315,12 +307,10 @@ export const DenseQueueRow: Story = {
 };
 
 export const DenseSelectedCard: Story = {
-  name: "Dense card — selected with genre badges",
+  name: "Dense card — with genre badges",
   args: {
     density: "dense",
     layout: "card",
-    isSelected: true,
-    onToggleSelect: () => {},
     track: {
       ...sampleTrack,
       track_genres: [

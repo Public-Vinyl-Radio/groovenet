@@ -17,6 +17,8 @@ function play(position: string | null, playedAt: string): SpinPlay {
     playedAt,
     medium: "vinyl",
     releaseId: "r1",
+    friendId: 1,
+    inLibrary: true,
     trackId: null,
     position,
     title: `Song ${position}`,
@@ -41,6 +43,8 @@ describe("SpinRecordGroup", () => {
   const group: Group = {
     key: "g",
     releaseId: "r1",
+    friendId: 1,
+    inLibrary: true,
     medium: "vinyl",
     record: null,
     artist: null,

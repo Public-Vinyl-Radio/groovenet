@@ -215,6 +215,26 @@ describe("spin contracts", () => {
         offset: 0,
       }).items[0].album,
     ).toBeUndefined();
+    // Credits ride the list's album (#1422); older responses without them still parse.
+    const credit = {
+      id: 7,
+      name: "Artist",
+      slug: "artist",
+      is_placeholder: false,
+      role: "primary",
+      position: 0,
+      credited_as: "Artist",
+      joiner: null,
+    };
+    const credited = spinListResponseSchema.parse({
+      items: [{ ...detail, album: { ...detail.album, artist: "Artist", artists: [credit] } }],
+      limit: 50,
+      offset: 0,
+    });
+    expect(credited.items[0].album?.artists?.[0].slug).toBe("artist");
+    expect(
+      spinListResponseSchema.parse({ items: [detail], limit: 50, offset: 0 }).items[0].album,
+    ).not.toHaveProperty("artists");
     expect(spinDeleteResponseSchema.parse({ success: true, session }).session.id).toBe(4);
 
     const top = {

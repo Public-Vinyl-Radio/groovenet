@@ -20,6 +20,7 @@ const {
   deleteEventsBySessionIdMock,
   setPlayedAtForSessionMock,
   getTrackStatsMock,
+  withArtistCreditsMock,
 } = vi.hoisted(() => ({
   withDbTransactionMock: vi.fn(),
   getAlbumByReleaseAndFriendMock: vi.fn(),
@@ -39,6 +40,11 @@ const {
   deleteEventsBySessionIdMock: vi.fn(),
   setPlayedAtForSessionMock: vi.fn(),
   getTrackStatsMock: vi.fn(),
+  withArtistCreditsMock: vi.fn(),
+}));
+
+vi.mock("@/server/services/artistCreditService", () => ({
+  withArtistCredits: withArtistCreditsMock,
 }));
 
 vi.mock("@/lib/serverDb", () => ({
@@ -118,6 +124,11 @@ describe("SpinLoggingService", () => {
     withDbTransactionMock.mockImplementation(async (fn: (client: object) => Promise<unknown>) =>
       fn({ query: vi.fn() }),
     );
+    // Credits default to none; the list test below supplies some (#1422).
+    withArtistCreditsMock.mockImplementation(async (albums: object[]) => ({
+      albums: albums.map((a) => ({ ...a, artists: [] })),
+      tracks: [],
+    }));
   });
 
   afterEach(() => {
@@ -442,8 +453,24 @@ describe("SpinLoggingService", () => {
       },
     ]);
 
+    const credit = {
+      id: 7,
+      name: "Artist",
+      slug: "artist",
+      is_placeholder: false,
+      role: "primary",
+      position: 0,
+      credited_as: "Artist",
+      joiner: null,
+    };
+    withArtistCreditsMock.mockResolvedValue({
+      albums: [{ release_id: "rel-1", friend_id: 1, artists: [credit] }],
+      tracks: [],
+    });
+
     const result = await service.listSpinSessions({ friend_id: 1 });
 
+    expect(withArtistCreditsMock).toHaveBeenCalledWith([{ release_id: "rel-1", friend_id: 1 }], []);
     expect(result).toHaveLength(1);
     expect(result[0].selections[0].side_key).toBe("A");
     expect(result[0].track_events[0].track_id).toBe("trk-a1");
@@ -453,6 +480,7 @@ describe("SpinLoggingService", () => {
       title: "Album",
       artist: "Artist",
       thumbnail: "https://img.example/rel-1.jpg",
+      artists: [credit],
     });
     expect(result[0].session).not.toHaveProperty("album_title");
     expect(result[0].session.playlist_played_at).toBe("2026-06-23T20:00:00.000Z");
@@ -553,6 +581,8 @@ describe("SpinLoggingService", () => {
     const [item] = await service.listSpinSessions({ friend_id: 1 });
 
     expect(item.album).toBeNull();
+    // A spin whose album is gone has nothing to look credits up for.
+    expect(withArtistCreditsMock).toHaveBeenCalledWith([], []);
   });
 
   it("deletes a session through the transactional repository path", async () => {

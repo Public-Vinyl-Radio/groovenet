@@ -190,12 +190,19 @@ describe("describeSpinAlbum", () => {
   it("prefers the album row", () => {
     const item = {
       ...spin({ events: [{ ...event(0, "D2", "Tipo Raro"), album_snapshot: "Old name" }] }),
-      album: { title: "Algo-Ritmo", artist: "MIS", thumbnail: "https://img.example/a.jpg" },
+      album: {
+        title: "Algo-Ritmo",
+        artist: "MIS",
+        thumbnail: "https://img.example/a.jpg",
+        artists: [],
+      },
     };
     expect(describeSpinAlbum(item)).toEqual({
       title: "Algo-Ritmo",
       artist: "MIS",
       thumbnail: "https://img.example/a.jpg",
+      credits: [],
+      inLibrary: true,
     });
   });
 
@@ -216,11 +223,19 @@ describe("describeSpinAlbum", () => {
       title: "BACH",
       artist: "Bandalos Chinos",
       thumbnail: null,
+      credits: undefined,
+      inLibrary: false,
     });
   });
 
   it("returns nulls when there is nothing to go on", () => {
-    expect(describeSpinAlbum(spin({}))).toEqual({ title: null, artist: null, thumbnail: null });
+    expect(describeSpinAlbum(spin({}))).toEqual({
+      title: null,
+      artist: null,
+      thumbnail: null,
+      credits: undefined,
+      inLibrary: false,
+    });
   });
 });
 

@@ -7,7 +7,7 @@ import TrackSearchMenu from "@/components/TrackSearchMenu";
 import PlaylistMonthDivider from "@/components/PlaylistMonthDivider";
 import PageHeader from "@/components/layout/PageHeader";
 import HeaderCancelButton from "@/components/layout/HeaderCancelButton";
-import { HeaderButton, ViewModeSwitch } from "@/components/layout/ListHeader";
+import { ViewModeSwitch } from "@/components/layout/ListHeader";
 import HomeHeader from "@/components/home/HomeHeader";
 import AlbumHeader from "@/components/album-detail/AlbumHeader";
 import { SectionHeading } from "@/components/ui/SectionHeading";
@@ -190,18 +190,10 @@ function PageVariants() {
           title="Tracks"
           desktopActions={
             <>
-              <HeaderButton quiet>Select</HeaderButton>
               <ViewModeSwitch value="row" onChange={noop} />
             </>
           }
-          trailing={
-            <TrackSearchMenu
-              activeCount={0}
-              selectMode={false}
-              onOpenOptions={noop}
-              onToggleSelect={noop}
-            />
-          }
+          trailing={<TrackSearchMenu activeCount={0} onOpenOptions={noop} />}
         />
       </Specimen>
       <Specimen label="P3 · Utility actions / overflow" source="app/jobs/page.tsx:276">

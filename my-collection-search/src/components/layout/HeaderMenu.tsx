@@ -28,17 +28,7 @@ export type HeaderMenuRadioGroup = {
   onChange: (value: string) => void;
 };
 
-/** An on/off item ("Select tracks"). */
-export type HeaderMenuToggle = {
-  type: "toggle";
-  value: string;
-  label: string;
-  icon?: React.ReactNode;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-};
-
-export type HeaderMenuEntry = HeaderMenuAction | HeaderMenuRadioGroup | HeaderMenuToggle;
+export type HeaderMenuEntry = HeaderMenuAction | HeaderMenuRadioGroup;
 
 const groupLabel = {
   fontFamily: "label",
@@ -64,20 +54,6 @@ function Entry({ entry, itemH }: { entry: HeaderMenuEntry; itemH: string }) {
           </Menu.RadioItem>
         ))}
       </Menu.RadioItemGroup>
-    );
-  }
-  if (entry.type === "toggle") {
-    return (
-      <Menu.CheckboxItem
-        value={entry.value}
-        checked={entry.checked}
-        onCheckedChange={entry.onChange}
-        minH={itemH}
-      >
-        {entry.icon}
-        {entry.label}
-        <Menu.ItemIndicator />
-      </Menu.CheckboxItem>
     );
   }
   return (

@@ -352,24 +352,11 @@ describe("TrackResult layout", () => {
     expect(screen.getByText("3 playlists")).toBeTruthy();
   });
 
-  it.each(["row", "card"] as const)(
-    "shows a checkbox and reports selection in %s layout",
-    async (layout) => {
-      const onToggleSelect = vi.fn();
-      const { user } = renderWithProviders(
-        <TrackResult
-          track={track}
-          layout={layout}
-          isSelected={false}
-          onToggleSelect={onToggleSelect}
-        />,
-      );
+  it.each(["row", "card"] as const)("has no selection checkbox in %s layout (#1422)", (layout) => {
+    renderWithProviders(<TrackResult track={track} layout={layout} />);
 
-      await user.click(screen.getByRole("checkbox"));
-
-      expect(onToggleSelect).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
 });
 
 describe("TrackResult dense layouts", () => {
@@ -458,9 +445,8 @@ describe("TrackResult dense layouts", () => {
     });
   });
 
-  it("honors dense card field visibility and reports selection", async () => {
-    const onToggleSelect = vi.fn();
-    const { user } = renderWithProviders(
+  it("honors dense card field visibility", () => {
+    renderWithProviders(
       <TrackResult
         track={{ ...track, username: "private", notes: "hidden note", star_rating: 0 }}
         density="dense"
@@ -471,8 +457,6 @@ describe("TrackResult dense layouts", () => {
         showNotes={false}
         showPlaylistCount={false}
         playlistCount={3}
-        isSelected
-        onToggleSelect={onToggleSelect}
       />,
     );
 
@@ -481,23 +465,18 @@ describe("TrackResult dense layouts", () => {
     expect(screen.queryByTestId("track-genres")).toBeNull();
     expect(screen.queryByRole("button", { name: "Has notes" })).toBeNull();
     expect(screen.queryByText("3 playlists")).toBeNull();
-    expect(screen.getByRole("checkbox")).toBeTruthy();
-    await user.click(screen.getByRole("checkbox"));
-    expect(onToggleSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("preserves queue row clicks while links and nested actions remain independent", async () => {
     const onRowClick = vi.fn();
     const onRemove = vi.fn();
-    const onToggleSelect = vi.fn();
     const { user } = renderWithProviders(
       <TrackResult
         track={{ ...track, local_audio_url: "track.m4a" }}
         density="dense"
         layout="row"
         onRowClick={onRowClick}
-        isSelected={false}
-        onToggleSelect={onToggleSelect}
         showRating={false}
         buttons={
           <button aria-label="Remove track" onClick={onRemove}>
@@ -517,9 +496,7 @@ describe("TrackResult dense layouts", () => {
     await user.click(screen.getByRole("button", { name: "Remove track" }));
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onRowClick).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("checkbox"));
-    expect(onToggleSelect).toHaveBeenCalledTimes(1);
-    expect(onRowClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("checkbox")).toBeNull();
     row.focus();
     await user.keyboard("{Enter}");
     expect(onRowClick).toHaveBeenCalledTimes(2);
@@ -637,45 +614,27 @@ describe("TrackResult state styling across layouts", () => {
     ["dense row", { density: "dense" as const, layout: "row" as const }],
   ] as const;
 
-  it.each(layouts)(
-    "renders selected, data-issue and score states in the %s layout",
-    (_name, props) => {
-      const noBpm = { ...track, bpm: undefined, hasVectors: false } as unknown as Track;
-      for (const [score, label] of [
-        [0.95, "95"],
-        [0.8, "80"],
-        [0.5, "50"],
-      ] as const) {
-        const { unmount } = renderWithProviders(
-          <TrackResult
-            track={{ ...noBpm, _semanticScore: score } as Track}
-            isSelected
-            onToggleSelect={vi.fn()}
-            {...props}
-          />,
-        );
-        // The dense row has no room for a score badge.
-        if (_name !== "dense row") {
-          expect(screen.getAllByText(new RegExp(`^${label}(\\.0)?%$`)).length).toBeGreaterThan(0);
-        }
-        unmount();
+  it.each(layouts)("renders data-issue and score states in the %s layout", (_name, props) => {
+    const noBpm = { ...track, bpm: undefined, hasVectors: false } as unknown as Track;
+    for (const [score, label] of [
+      [0.95, "95"],
+      [0.8, "80"],
+      [0.5, "50"],
+    ] as const) {
+      const { unmount } = renderWithProviders(
+        <TrackResult track={{ ...noBpm, _semanticScore: score } as Track} {...props} />,
+      );
+      // The dense row has no room for a score badge.
+      if (_name !== "dense row") {
+        expect(screen.getAllByText(new RegExp(`^${label}(\\.0)?%$`)).length).toBeGreaterThan(0);
       }
+      unmount();
+    }
 
-      const healthy = { ...track, bpm: "120", hasVectors: true } as Track;
-      for (const isSelected of [true, false]) {
-        const { unmount } = renderWithProviders(
-          <TrackResult
-            track={healthy}
-            isSelected={isSelected}
-            onToggleSelect={vi.fn()}
-            {...props}
-          />,
-        );
-        expect(screen.getAllByText(track.title).length).toBeGreaterThan(0);
-        unmount();
-      }
-    },
-  );
+    const healthy = { ...track, bpm: "120", hasVectors: true } as Track;
+    renderWithProviders(<TrackResult track={healthy} {...props} />);
+    expect(screen.getAllByText(track.title).length).toBeGreaterThan(0);
+  });
 });
 
 describe("TrackResult row layout (#685)", () => {

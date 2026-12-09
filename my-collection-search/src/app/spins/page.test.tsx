@@ -307,7 +307,10 @@ describe("SpinsPage log", () => {
     expect(screen.getByText("4 SPINS · 2 RECORDS")).toBeTruthy();
     expect(screen.getByText(/^SESSION · 7:00\sPM–7:25\sPM$/)).toBeTruthy();
     expect(screen.getByText("4 SPINS · 2 RECORDS · MIXED")).toBeTruthy();
-    expect(screen.getByText("A1 · Song A1", { exact: false, selector: "p" })).toBeTruthy();
+    // A single spin's track title is a link, so the line is "A1 · " plus the link.
+    expect(screen.getByRole("link", { name: "Song A1" }).closest("p")?.textContent).toBe(
+      "A1 · Song A1",
+    );
 
     const toggle = screen.getByRole("button", { name: /Record r1/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
