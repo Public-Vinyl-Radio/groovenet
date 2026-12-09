@@ -10,9 +10,11 @@ Internal-first iOS app scaffold for your Tailscale-hosted DJ Playlist API.
 - Track loading per playlist (`/api/playlists/{id}/tracks`)
 - Genetic playlist generation (`/api/playlists/genetic`)
 - Basic track file downloads to local storage (`/api/audio?filename=...`)
-- **Keep Offline** saves a playlist and downloads available audio. Open the
-  saved copy and use **Refresh Offline Copy** to apply the server's latest
-  membership and order. If refresh fails, the previous copy stays playable.
+- **Keep Offline** saves a playlist and queues its audio in the iOS background
+  download session. Open the saved copy to see progress or use **Download
+  Missing Audio** to retry. **Refresh Offline Copy** applies the server's latest
+  membership and order once the new audio is ready. The previous copy remains
+  playable during refresh and after a failed refresh.
 
 ## Project setup (Xcode)
 
@@ -27,6 +29,16 @@ Run the package tests on macOS from the repository root:
 swift test --package-path packages/groovenet-swift
 ```
 
+The outer `ios/DJPlaylistMobile/DJPlaylistMobile.xcodeproj` also includes the
+`DJPlaylistMobileTests` target. Run the `DJPlaylistMobile` scheme's tests on an
+iOS simulator to exercise reconnect, retry, and refresh with a simulated
+transfer queue.
+
+On an iPhone, start **Keep Offline** on a playlist with enough audio to observe
+progress. Lock the phone during transfer, reopen the app, and check that the
+saved copy shows progress or completion. Once complete, enable airplane mode,
+reopen the saved copy, and play its tracks in order.
+
 ## Runtime notes
 
 - First launch goes to Server Setup.
@@ -36,6 +48,5 @@ swift test --package-path packages/groovenet-swift
 ## Next production steps
 
 - Replace `UserDefaults` URL storage with stronger config handling.
-- Add background download tasks.
 - Add `AVPlayer` playback + offline queue.
 - Generate typed client from your OpenAPI document.

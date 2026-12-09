@@ -62,14 +62,19 @@ struct OfflinePlaylistView: View {
         List {
             Section {
                 Label("\(available) of \(playlist.tracks.count) tracks available offline", systemImage: "arrow.down.circle")
-                if let progress = offlinePlaylists.downloadProgress {
+                if let progress = offlinePlaylists.progress(for: playlist) {
                     ProgressView(value: progress) {
                         Text("Preparing offline audio")
                     }
                 } else if zip(playlist.tracks, files).contains(where: { $0.isPlayable && $1 == nil }) {
                     Button("Download Missing Audio", systemImage: "arrow.down.circle") {
-                        Task { await downloadMissingAudio() }
+                        downloadMissingAudio()
                     }
+                    .disabled(offlinePlaylists.isBusy)
+                }
+                if let error = offlinePlaylists.error(for: playlist) {
+                    Text(error.localizedDescription)
+                        .foregroundStyle(.secondary)
                 }
                 Button("Play Downloaded Tracks", systemImage: "play.fill") {
                     play(playlist, files: files)
@@ -104,7 +109,7 @@ struct OfflinePlaylistView: View {
             Button("Refresh Offline Copy", systemImage: "arrow.clockwise") {
                 Task { await refreshOfflineCopy() }
             }
-            .disabled(offlinePlaylists.downloadProgress != nil)
+            .disabled(offlinePlaylists.isBusy)
         }
         .navigationBarTitleDisplayMode(.inline)
         .alert("Offline Playlist", isPresented: Binding(
@@ -141,11 +146,9 @@ struct OfflinePlaylistView: View {
         }
     }
 
-    private func downloadMissingAudio() async {
+    private func downloadMissingAudio() {
         do {
-            try await offlinePlaylists.downloadMissingAudio(for: playlist)
-        } catch is CancellationError {
-            return
+            try offlinePlaylists.downloadMissingAudio(for: playlist)
         } catch {
             errorMessage = error.localizedDescription
         }

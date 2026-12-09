@@ -165,6 +165,24 @@ final class OfflinePlaylistTests: XCTestCase {
     }
 
     @MainActor
+    func testPreparedRefreshCanBeReplayedAfterCommitAndRejectsDifferentScopes() throws {
+        let (_, store) = try makeStore()
+        let url = try XCTUnwrap(URL(string: "https://groovenet.test"))
+        let original = SavedPlaylist(id: 12, name: "Original", serverURL: url, tracks: [])
+        let refreshed = SavedPlaylist(id: 12, name: "Refreshed", serverURL: url, tracks: [])
+        let differentLibrary = SavedPlaylist(id: 12, name: "Other library", serverURL: url, libraryID: 7, tracks: [])
+        let alias = try XCTUnwrap(URL(string: "https://groovenet.test:443"))
+        let differentAudioScope = SavedPlaylist(id: 12, name: "Other cache", serverURL: alias, tracks: [])
+        _ = try store.save(original)
+
+        XCTAssertThrowsError(try store.commitRefresh(differentLibrary, replacing: original))
+        XCTAssertThrowsError(try store.commitRefresh(differentAudioScope, replacing: original))
+        XCTAssertEqual(try store.load(), [original])
+        XCTAssertEqual(try store.commitRefresh(refreshed, replacing: original), [refreshed])
+        XCTAssertEqual(try store.commitRefresh(refreshed, replacing: original), [refreshed])
+    }
+
+    @MainActor
     private func makeStore() throws -> (URL, OfflinePlaylistSnapshots) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
