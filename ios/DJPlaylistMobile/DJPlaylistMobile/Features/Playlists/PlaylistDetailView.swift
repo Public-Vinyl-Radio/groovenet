@@ -205,7 +205,7 @@ struct PlaylistDetailView: View {
         guard let serverURL = appState.normalizedServerURL else { return }
         do {
             try await offlinePlaylists.save(
-                playlist, tracks: tracks, using: APIClient(serverURL: serverURL)
+                playlist, tracks: tracks, serverURL: serverURL
             )
         } catch is CancellationError {
             return

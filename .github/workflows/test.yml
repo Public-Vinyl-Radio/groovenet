@@ -429,6 +429,42 @@ jobs:
           disable_search: true
           fail_ci_if_error: false
 
+  swift-api-coverage:
+    needs: changes
+    if: needs.changes.outputs.swift_api == 'true'
+    runs-on: macos-15
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/groovenet-swift
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test GroovenetAPI with coverage
+        run: swift test --enable-code-coverage
+      - name: Export Swift coverage
+        run: |
+          binary=$(swift build --show-bin-path)
+          for tests in "$binary"/*.xctest/Contents/MacOS/*; do
+            if [ -f "$tests" ] && [ -x "$tests" ]; then
+              xcrun llvm-cov export -format=lcov \
+                -instr-profile="$binary/codecov/default.profdata" \
+                -ignore-filename-regex='Tests/|/\.build/' \
+                "$tests" > coverage.lcov
+              exit 0
+            fi
+          done
+          echo "::error::No executable XCTest binary found in $binary"
+          exit 1
+      - name: Upload Swift coverage to Codecov
+        uses: codecov/codecov-action@v7
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        with:
+          files: packages/groovenet-swift/coverage.lcov
+          flags: groovenet-swift
+          disable_search: true
+          fail_ci_if_error: false
+
   contracts-coverage:
     needs: changes
     if: needs.changes.outputs.contracts == 'true'

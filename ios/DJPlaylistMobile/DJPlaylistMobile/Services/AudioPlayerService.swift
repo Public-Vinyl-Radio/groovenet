@@ -571,7 +571,7 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func streamURL(for track: Track, serverURL: URL) -> URL? {
-        guard let filename = DownloadService.filename(for: track) else { return nil }
+        guard let filename = track.audioFilename else { return nil }
         return DownloadService.audioURL(filename: filename, serverURL: serverURL)
     }
 
@@ -590,7 +590,7 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func downloadedAudioFileURL(for track: Track) -> URL? {
-        guard let filename = DownloadService.filename(for: track) else { return nil }
+        guard let filename = track.audioFilename else { return nil }
         return DownloadService.downloadedFileURL(for: filename)
     }
 

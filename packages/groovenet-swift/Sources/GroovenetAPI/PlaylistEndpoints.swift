@@ -31,17 +31,21 @@ public extension APIClient {
     }
 
     func fetchTracks(for playlistID: Int) async throws -> [Track] {
-        let data = try await rawRequest(path: "/api/playlists/\(playlistID)/tracks")
-        let references: [Track]
+        try await fetchPlaylistDetails(for: playlistID, requireTrackDetails: false).tracks
+    }
 
-        do {
-            references = try JSONDecoder().decode([Track].self, from: data)
-        } catch {
-            let response = try Self.decode(TracksResponse.self, from: data)
-            references = response.tracks
+    internal func fetchPlaylistDetails(for playlistID: Int, requireTrackDetails: Bool) async throws -> TracksResponse {
+        let data = try await rawRequest(path: "/api/playlists/\(playlistID)/tracks")
+        let detail: TracksResponse
+
+        if let tracks = try? JSONDecoder().decode([Track].self, from: data) {
+            detail = TracksResponse(playlistName: nil, tracks: tracks)
+        } else {
+            detail = try Self.decode(TracksResponse.self, from: data)
         }
 
-        return await enrichTrackReferences(references)
+        let tracks = try await enrichTrackReferences(detail.tracks, requireTrackDetails: requireTrackDetails)
+        return TracksResponse(playlistName: detail.playlistName, tracks: tracks)
     }
 
     func generateGeneticPlaylist(from tracks: [Track]) async throws -> [Track] {
@@ -90,56 +94,53 @@ public extension APIClient {
         }
     }
 
-    private func enrichTrackReferences(_ references: [Track]) async -> [Track] {
-        await withTaskGroup(of: (Int, Track).self) { group in
+    private func enrichTrackReferences(_ references: [Track], requireTrackDetails: Bool) async throws -> [Track] {
+        try await withThrowingTaskGroup(of: (Int, Track).self) { group in
             for (index, reference) in references.enumerated() {
                 group.addTask {
-                    let enriched = await enrichTrackReference(reference)
-                    return (index, enriched)
+                    do {
+                        return (index, try await enrichTrackReference(reference))
+                    } catch {
+                        if requireTrackDetails { throw error }
+                        return (index, reference)
+                    }
                 }
             }
 
-            var results = Array(references.enumerated().map { ($0.offset, $0.element) })
-            for await (index, track) in group {
-                results[index] = (index, track)
+            var tracks = references
+            for try await (index, track) in group {
+                tracks[index] = track
             }
-
-            return results
-                .sorted { $0.0 < $1.0 }
-                .map(\.1)
+            return tracks
         }
     }
 
-    private func enrichTrackReference(_ reference: Track) async -> Track {
+    private func enrichTrackReference(_ reference: Track) async throws -> Track {
         guard let friendID = reference.friendID else {
             return reference
         }
 
-        do {
-            let match = try await fetchTrackDetail(trackID: reference.trackID, friendID: friendID)
+        let match = try await fetchTrackDetail(trackID: reference.trackID, friendID: friendID)
 
-            return Track(
-                trackID: match.trackID,
-                friendID: reference.friendID ?? match.friendID,
-                releaseID: reference.releaseID ?? match.releaseID,
-                position: match.position ?? reference.position,
-                title: match.title ?? reference.title,
-                artist: match.artist ?? reference.artist,
-                albumName: match.albumName ?? reference.albumName,
-                physicalIdentifier: match.physicalIdentifier ?? reference.physicalIdentifier,
-                duration: match.duration ?? reference.duration,
-                albumThumbnailURL: match.albumThumbnailURL ?? reference.albumThumbnailURL,
-                audioFileAlbumArtURL: match.audioFileAlbumArtURL ?? reference.audioFileAlbumArtURL,
-                localAudioURL: match.localAudioURL ?? reference.localAudioURL,
-                bpm: match.bpm ?? reference.bpm,
-                embedding: match.embedding ?? reference.embedding,
-                durationSeconds: match.durationSeconds ?? reference.durationSeconds,
-                appleMusicURL: match.appleMusicURL ?? reference.appleMusicURL,
-                discogsURL: match.discogsURL ?? reference.discogsURL,
-                youtubeURL: match.youtubeURL ?? reference.youtubeURL
-            )
-        } catch {
-            return reference
-        }
+        return Track(
+            trackID: match.trackID,
+            friendID: reference.friendID ?? match.friendID,
+            releaseID: reference.releaseID ?? match.releaseID,
+            position: match.position ?? reference.position,
+            title: match.title ?? reference.title,
+            artist: match.artist ?? reference.artist,
+            albumName: match.albumName ?? reference.albumName,
+            physicalIdentifier: match.physicalIdentifier ?? reference.physicalIdentifier,
+            duration: match.duration ?? reference.duration,
+            albumThumbnailURL: match.albumThumbnailURL ?? reference.albumThumbnailURL,
+            audioFileAlbumArtURL: match.audioFileAlbumArtURL ?? reference.audioFileAlbumArtURL,
+            localAudioURL: match.localAudioURL ?? reference.localAudioURL,
+            bpm: match.bpm ?? reference.bpm,
+            embedding: match.embedding ?? reference.embedding,
+            durationSeconds: match.durationSeconds ?? reference.durationSeconds,
+            appleMusicURL: match.appleMusicURL ?? reference.appleMusicURL,
+            discogsURL: match.discogsURL ?? reference.discogsURL,
+            youtubeURL: match.youtubeURL ?? reference.youtubeURL
+        )
     }
 }

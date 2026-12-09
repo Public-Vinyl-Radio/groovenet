@@ -164,15 +164,20 @@ final class PlaylistTests: XCTestCase {
         }
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
+}
 
-    private func makeClient(handler: @escaping (URLRequest) throws -> (Int, String)) -> APIClient {
+extension XCTestCase {
+    func makeClient(
+        serverURL: URL = URL(string: "https://groovenet.test")!,
+        handler: @escaping (URLRequest) throws -> (Int, String)
+    ) -> APIClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         StubURLProtocol.handler = handler
         addTeardownBlock { StubURLProtocol.handler = nil }
 
         return APIClient(
-            serverURL: URL(string: "https://groovenet.test")!,
+            serverURL: serverURL,
             session: URLSession(configuration: configuration)
         )
     }

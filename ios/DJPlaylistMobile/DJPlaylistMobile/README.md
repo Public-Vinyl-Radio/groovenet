@@ -10,13 +10,16 @@ Internal-first iOS app scaffold for your Tailscale-hosted DJ Playlist API.
 - Track loading per playlist (`/api/playlists/{id}/tracks`)
 - Genetic playlist generation (`/api/playlists/genetic`)
 - Basic track file downloads to local storage (`/api/audio?filename=...`)
+- **Keep Offline** saves a playlist and downloads available audio. Open the
+  saved copy and use **Refresh Offline Copy** to apply the server's latest
+  membership and order. If refresh fails, the previous copy stays playable.
 
 ## Project setup (Xcode)
 
 Open the checked-in `DJPlaylistMobile.xcodeproj` next to this README and build
 the `DJPlaylistMobile` scheme. Xcode resolves the local
 [`GroovenetAPI` Swift package](../../../packages/groovenet-swift), which provides
-the HTTP client and playlist and track API types.
+the HTTP client, playlist and track API types, and offline playlist snapshots.
 
 Run the package tests on macOS from the repository root:
 

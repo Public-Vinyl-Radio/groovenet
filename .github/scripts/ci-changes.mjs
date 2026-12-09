@@ -8,6 +8,7 @@ const testKeys = [
   "contracts",
   "client",
   "player",
+  "swift_api",
   "cli",
   "python",
   "download",
@@ -102,6 +103,7 @@ export function classify(files, { full = false, mainPush = false } = {}) {
     if (file.startsWith("packages/groovenet-client/"))
       enable("client", "player", "cli", "web", "migrate", "lint", "webapp");
     if (file.startsWith("packages/groovenet-player/")) enable("player", "cli", "migrate", "lint");
+    if (/^(packages\/groovenet-swift\/|ios\/DJPlaylistMobile\/)/.test(file)) enable("swift_api");
     if (/^(packages\/groovenet-cli\/|mcp-server\/|evaluations\/)/.test(file)) enable("cli", "lint");
     // The #1196 and #1338 evaluations measure with these app modules, so their tests (in the CLI job) rerun.
     if (

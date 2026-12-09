@@ -13,6 +13,8 @@ on:
         value: ${{ jobs.changes.outputs.client }}
       player:
         value: ${{ jobs.changes.outputs.player }}
+      swift_api:
+        value: ${{ jobs.changes.outputs.swift_api }}
       cli:
         value: ${{ jobs.changes.outputs.cli }}
       python:
@@ -57,6 +59,7 @@ jobs:
       contracts: ${{ steps.filter.outputs.contracts }}
       client: ${{ steps.filter.outputs.client }}
       player: ${{ steps.filter.outputs.player }}
+      swift_api: ${{ steps.filter.outputs.swift_api }}
       cli: ${{ steps.filter.outputs.cli }}
       python: ${{ steps.filter.outputs.python }}
       download: ${{ steps.filter.outputs.download }}
