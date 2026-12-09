@@ -1,13 +1,13 @@
 import Foundation
 
-enum APIError: LocalizedError {
+public enum APIError: LocalizedError {
     case invalidServerURL
     case invalidResponse
     case serverError(statusCode: Int, message: String)
     case decodingError(String)
     case networkError(String)
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .invalidServerURL:
             return "Invalid server URL."
@@ -23,14 +23,16 @@ enum APIError: LocalizedError {
     }
 }
 
-struct APIClient {
-    let baseURL: URL
+public struct APIClient: Sendable {
+    public let baseURL: URL
+    private let session: URLSession
 
-    init(serverURL: URL) {
+    public init(serverURL: URL, session: URLSession = .shared) {
         self.baseURL = serverURL
+        self.session = session
     }
 
-    func request<T: Decodable>(
+    public func request<T: Decodable>(
         path: String,
         method: String = "GET",
         body: Data? = nil,
@@ -38,8 +40,16 @@ struct APIClient {
     ) async throws -> T {
         let data = try await rawRequest(path: path, method: method, body: body)
 
+        return try Self.decode(T.self, from: data, using: decoder)
+    }
+
+    static func decode<T: Decodable>(
+        _ type: T.Type,
+        from data: Data,
+        using decoder: JSONDecoder = JSONDecoder()
+    ) throws -> T {
         do {
-            return try decoder.decode(T.self, from: data)
+            return try decoder.decode(type, from: data)
         } catch let error as DecodingError {
             throw APIError.decodingError(Self.message(for: error))
         } catch {
@@ -47,7 +57,7 @@ struct APIClient {
         }
     }
 
-    func rawRequest(path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
+    public func rawRequest(path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
             throw APIError.invalidServerURL
         }
@@ -77,7 +87,7 @@ struct APIClient {
         let response: URLResponse
 
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await session.data(for: request)
         } catch let urlError as URLError {
             if urlError.code == .cancelled {
                 throw CancellationError()
@@ -103,24 +113,6 @@ struct APIClient {
         }
 
         return data
-    }
-
-    func downloadFile(from absoluteURL: URL, to destinationURL: URL) async throws {
-        let (tempFileURL, response) = try await URLSession.shared.download(from: absoluteURL)
-        guard let httpResponse = response as? HTTPURLResponse,
-              (200 ..< 300).contains(httpResponse.statusCode) else {
-            throw APIError.invalidResponse
-        }
-
-        let fm = FileManager.default
-        let parent = destinationURL.deletingLastPathComponent()
-        try fm.createDirectory(at: parent, withIntermediateDirectories: true)
-
-        if fm.fileExists(atPath: destinationURL.path) {
-            try fm.removeItem(at: destinationURL)
-        }
-
-        try fm.moveItem(at: tempFileURL, to: destinationURL)
     }
 
     private static func message(for error: URLError, url: URL) -> String {

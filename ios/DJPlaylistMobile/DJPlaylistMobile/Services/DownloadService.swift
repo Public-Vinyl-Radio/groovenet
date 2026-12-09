@@ -1,3 +1,4 @@
+import GroovenetAPI
 import Combine
 import Foundation
 
@@ -26,8 +27,26 @@ final class DownloadService: ObservableObject {
         }
 
         let destination = Self.downloadedFileURL(for: filename)
-        try await client.downloadFile(from: audioURL, to: destination)
+        try await Self.downloadFile(from: audioURL, to: destination)
         refreshDownloadedFiles()
+    }
+
+    static func downloadFile(from absoluteURL: URL, to destinationURL: URL) async throws {
+        let (tempFileURL, response) = try await URLSession.shared.download(from: absoluteURL)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200 ..< 300).contains(httpResponse.statusCode) else {
+            throw APIError.invalidResponse
+        }
+
+        let fm = FileManager.default
+        let parent = destinationURL.deletingLastPathComponent()
+        try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+
+        if fm.fileExists(atPath: destinationURL.path) {
+            try fm.removeItem(at: destinationURL)
+        }
+
+        try fm.moveItem(at: tempFileURL, to: destinationURL)
     }
 
     static func audioURL(filename: String, serverURL: URL) -> URL? {

@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		FE4250000000000000000003 /* GroovenetAPI in Frameworks */ = {isa = PBXBuildFile; productRef = FE4250000000000000000001 /* GroovenetAPI */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		716B3CD52FAAAE03004DBA15 /* DJPlaylistMobile.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = DJPlaylistMobile.xcodeproj; sourceTree = "<group>"; };
 		716B3D212FAAB06F004DBA15 /* DJPlaylistMobile.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = DJPlaylistMobile.xcodeproj; sourceTree = "<group>"; };
@@ -39,6 +43,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FE4250000000000000000003 /* GroovenetAPI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -102,6 +107,7 @@
 			);
 			name = "DJPlaylistMobile";
 			packageProductDependencies = (
+				FE4250000000000000000001 /* GroovenetAPI */,
 			);
 			productName = "DJPlaylistMobile";
 			productReference = 71A0FCCC2FAA429D00481B1B /* DJPlaylistMobile.app */;
@@ -133,6 +139,9 @@
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 71A0FCCD2FAA429D00481B1B /* Products */;
+			packageReferences = (
+				FE4250000000000000000002 /* XCLocalSwiftPackageReference "groovenet-swift" */,
+			);
 			projectDirPath = "";
 			projectReferences = (
 				{
@@ -174,6 +183,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		FE4250000000000000000002 /* XCLocalSwiftPackageReference "groovenet-swift" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../packages/groovenet-swift";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		FE4250000000000000000001 /* GroovenetAPI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GroovenetAPI;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
 		71A0FCD52FAA429E00481B1B /* Debug */ = {

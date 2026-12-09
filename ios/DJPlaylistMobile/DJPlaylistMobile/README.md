@@ -13,13 +13,16 @@ Internal-first iOS app scaffold for your Tailscale-hosted DJ Playlist API.
 
 ## Project setup (Xcode)
 
-1. Create a new iOS App in Xcode:
-   - Name: `DJPlaylistMobile`
-   - Interface: `SwiftUI`
-   - Language: `Swift`
-2. Add all files from this folder into the project ("Create groups").
-3. Set deployment target to iOS 17+.
-4. Build and run.
+Open the checked-in `DJPlaylistMobile.xcodeproj` next to this README and build
+the `DJPlaylistMobile` scheme. Xcode resolves the local
+[`GroovenetAPI` Swift package](../../../packages/groovenet-swift), which provides
+the HTTP client and playlist and track API types.
+
+Run the package tests on macOS from the repository root:
+
+```sh
+swift test --package-path packages/groovenet-swift
+```
 
 ## Runtime notes
 

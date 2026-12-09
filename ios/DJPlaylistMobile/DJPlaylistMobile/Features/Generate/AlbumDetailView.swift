@@ -1,3 +1,4 @@
+import GroovenetAPI
 import SafariServices
 import SwiftUI
 
@@ -892,7 +893,7 @@ struct AlbumDetailView: View {
         let sourceTracks = playableStructure?.tracks ?? []
         return sourceTracks
             .filter { selectedTrackIDs.contains($0.trackID) }
-            .map { PlaylistTrackRef(track_id: $0.trackID, friend_id: $0.friendID ?? friendID) }
+            .map { PlaylistTrackRef(trackID: $0.trackID, friendID: $0.friendID ?? friendID) }
     }
 
     private func spinSelectionSummary(_ spin: SpinListItem) -> String {

@@ -1,3 +1,4 @@
+import GroovenetAPI
 import SwiftUI
 
 struct OfflinePlaylistsView: View {
