@@ -78,13 +78,16 @@ class FakeObserver {
   observe() {}
   disconnect() {}
 }
-// jsdom renders both header widths: the labelled desktop button, and on phones
-// the Play all key and a kebab holding Shuffle.
-const desktopButton = (name: string) =>
+// jsdom renders both header widths, so the menu has a desktop and a phone trigger.
+const desktopMenu = () =>
   within(screen.getByTestId("page-header-desktop-actions")).getByRole("button", {
-    name,
+    name: "Genre actions",
     hidden: true,
-  }) as HTMLButtonElement;
+  });
+const pick = async (user: ReturnType<typeof renderWithProviders>["user"], name: string) => {
+  await user.click(desktopMenu());
+  await user.click(await screen.findByRole("menuitem", { name }));
+};
 const scrollToEnd = () => observers.callbacks.at(-1)?.([{ isIntersecting: true }]);
 const ref = (id: string, name: string, track_count: number) => ({
   id,
@@ -166,7 +169,7 @@ describe("genre detail", () => {
     const { user } = renderWithProviders(<GenrePage />);
     expect(screen.queryByText(/Also matches/)).toBeNull();
     expect(screen.queryByText(/chicha psicodelica/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Albums [9]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     expect(
       getComputedStyle(screen.getByRole("heading", { name: "Psychedelic Cumbia" })).fontSize,
     ).toBe("20px");
@@ -200,9 +203,9 @@ describe("genre detail", () => {
     mocks.query.data = fullPage;
     renderWithProviders(<GenrePage />);
     expect(mocks.useGenreResults).toHaveBeenLastCalledWith("psychedelic-cumbia", 6, "tracks", 24);
-    expect(screen.getByRole("button", { name: "Tracks [24]" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    expect(
+      screen.getByRole("button", { name: "Tracks", hidden: true }).getAttribute("aria-pressed"),
+    ).toBe("true");
     expect(screen.getByTestId("track-row").textContent).toBe("r1 rowr1");
     expect(screen.getByTestId("track-menu").textContent).toBe("r1");
     expect(screen.queryByRole("region", { name: "Subgenres" })).toBeNull();
@@ -222,7 +225,7 @@ describe("genre detail", () => {
     expect(mocks.results.fetchNextPage).not.toHaveBeenCalled();
     scrollToEnd();
     expect(mocks.results.fetchNextPage).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole("button", { name: "Albums [9]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     scrollToEnd();
     expect(mocks.results.fetchNextPage).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("button", { name: /Load more/ })).toBeNull();
@@ -246,11 +249,11 @@ describe("genre detail", () => {
     mocks.query.data = fullPage;
     const { user } = renderWithProviders(<GenrePage />);
     expect(screen.getByTestId("track-row")).toBeTruthy();
-    await user.click(desktopButton("Play all"));
+    await pick(user, "Play all");
     expect(mocks.play).toHaveBeenCalledWith(false);
-    await user.click(desktopButton("Shuffle"));
+    await pick(user, "Shuffle");
     expect(mocks.play).toHaveBeenCalledWith(true);
-    await user.click(screen.getByRole("button", { name: "Albums [9]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     expect(screen.getByTestId("album-row")).toBeTruthy();
   });
   it("covers a leaf with no results, playable tracks, BPM or relatives", async () => {
@@ -274,18 +277,25 @@ describe("genre detail", () => {
     expect(screen.getByText("No BPM data for this genre yet.")).toBeTruthy();
     expect(screen.getByText("No related genres in the collection yet.")).toBeTruthy();
     expect(screen.queryByText("Custom")).toBeNull();
-    expect(desktopButton("Play all").disabled).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Albums [9]" }));
+    await user.click(desktopMenu());
+    const playAll = await screen.findByRole("menuitem", { name: "Play all" });
+    expect(playAll.getAttribute("aria-disabled")).toBe("true");
+    expect(playAll.getAttribute("title")).toBe("No playable tracks in this genre yet.");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     expect(screen.getByText("No albums in this genre yet.")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Subgenres" })).toBeNull();
   });
-  it("covers loading, busy playback and playback failures", () => {
+  it("covers loading, busy playback and playback failures", async () => {
     mocks.query.data = fullPage;
     mocks.results.isPending = true;
     mocks.playback = { busy: true, problem: "Playback failed" };
-    renderWithProviders(<GenrePage />);
+    const { user } = renderWithProviders(<GenrePage />);
     expect(screen.getByTestId("genre-results-loading")).toBeTruthy();
-    expect(desktopButton("Shuffle").disabled).toBe(true);
+    await user.click(desktopMenu());
+    expect(
+      (await screen.findByRole("menuitem", { name: "Shuffle" })).getAttribute("aria-disabled"),
+    ).toBe("true");
     expect(screen.getByRole("alert").textContent).toBe("Playback failed");
   });
   it("retries a failed initial results query and a failed next page", async () => {
@@ -304,7 +314,7 @@ describe("genre detail", () => {
   it("resets the view on collection changes", async () => {
     mocks.query.data = fullPage;
     const { user, rerender } = renderWithProviders(<GenrePage />);
-    await user.click(screen.getByRole("button", { name: "Albums [9]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     expect(mocks.useGenreResults).toHaveBeenLastCalledWith("psychedelic-cumbia", 6, "albums", 24);
     mocks.friend = { id: 7 };
     rerender(<GenrePage />);
@@ -324,7 +334,7 @@ describe("genre detail", () => {
       const { user } = renderWithProviders(<GenrePage />);
       // The thin-genre handling only shows on Albums.
       expect(screen.queryByRole("heading", { name: "Build this crate" })).toBeNull();
-      await user.click(screen.getByRole("button", { name: /^Albums \[/ }));
+      await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
       expect(screen.queryByRole("heading", { name: "Build this crate" }) !== null).toBe(total < 4);
       expect(screen.queryByRole("region", { name: "Weekly wantlist picks" }) !== null).toBe(
         total < 4,
@@ -344,7 +354,7 @@ describe("genre detail", () => {
   it("does not infer thinness from direct counts, loaded pages or previews", async () => {
     mocks.query.data = { ...fullPage, counts: { ...fullPage.counts, albums: 1, albums_total: 4 } };
     const { user } = renderWithProviders(<GenrePage />);
-    await user.click(screen.getByRole("button", { name: "Albums [4]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     expect(screen.queryByText("Build this crate")).toBeNull();
     expect(screen.queryByText("Weekly wantlist picks")).toBeNull();
     expect(screen.queryAllByTestId("crate-empty-slot")).toHaveLength(0);
@@ -357,10 +367,10 @@ describe("genre detail", () => {
     expect(screen.getByTestId("track-row")).toBeTruthy();
     expect(screen.queryByText("Build this crate")).toBeNull();
     expect(screen.getByRole("region", { name: "Neighbouring crates" })).toBeTruthy();
-    await user.click(desktopButton("Play all"));
-    await user.click(desktopButton("Shuffle"));
+    await pick(user, "Play all");
+    await pick(user, "Shuffle");
     expect(mocks.play.mock.calls).toEqual([[false], [true]]);
-    await user.click(screen.getByRole("button", { name: "Albums [1]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     expect(screen.getByRole("heading", { name: "Build this crate" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Subgenres" })).toBeTruthy();
     expect(screen.getByText(/Picks arrive with the recommender/)).toBeTruthy();
@@ -368,14 +378,14 @@ describe("genre detail", () => {
       "/genres/chicha",
     );
     expect(screen.getByTestId("album-row")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Tracks [24]" }));
+    await user.click(screen.getByRole("button", { name: "Tracks", hidden: true }));
     expect(screen.queryAllByTestId("crate-empty-slot")).toHaveLength(0);
     expect(screen.queryByText("Build this crate")).toBeNull();
   });
   it("withholds empty slots during loading, errors and unfinished pagination", async () => {
     mocks.query.data = { ...fullPage, counts: { ...fullPage.counts, albums_total: 1 } };
     const { user, rerender } = renderWithProviders(<GenrePage />);
-    await user.click(screen.getByRole("button", { name: "Albums [1]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     expect(screen.queryAllByTestId("crate-empty-slot")).toHaveLength(0);
     mocks.results.hasNextPage = false;
     mocks.results.isPending = true;
@@ -394,7 +404,7 @@ describe("genre detail", () => {
   it("recalculates thin state and resets the view for friend and genre changes", async () => {
     mocks.query.data = fullPage;
     const { user, rerender } = renderWithProviders(<GenrePage />);
-    await user.click(screen.getByRole("button", { name: "Albums [9]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     mocks.friend = { id: 7 };
     mocks.query.data = {
       ...fullPage,
@@ -407,7 +417,7 @@ describe("genre detail", () => {
     rerender(<GenrePage />);
     expect(mocks.useGenreResults).toHaveBeenLastCalledWith("psychedelic-cumbia", 7, "tracks", 24);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Very long genre");
-    await user.click(screen.getByRole("button", { name: "Albums [0]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     expect(screen.getByText("Build this crate")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Subgenres" })).toBeNull();
     mocks.slug = "salsa";
@@ -421,7 +431,7 @@ describe("genre detail", () => {
   it("caps subgenres at 10, expands in place, and collapses back to the heading", async () => {
     mocks.query.data = { ...fullPage, children: many("Sub", 12) };
     const { user } = renderWithProviders(<GenrePage />);
-    await user.click(screen.getByRole("button", { name: "Albums [9]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     const section = () => screen.getByRole("region", { name: "Subgenres" });
     expect(within(section()).getAllByRole("link")).toHaveLength(10);
     expect(within(section()).queryByRole("link", { name: /Sub 11/ })).toBeNull();
@@ -440,7 +450,7 @@ describe("genre detail", () => {
   it("shows no subgenre toggle at 10 or fewer", async () => {
     mocks.query.data = { ...fullPage, children: many("Sub", 10) };
     const { user } = renderWithProviders(<GenrePage />);
-    await user.click(screen.getByRole("button", { name: "Albums [9]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     const section = screen.getByRole("region", { name: "Subgenres" });
     expect(within(section).getAllByRole("link")).toHaveLength(10);
     expect(within(section).queryByRole("button")).toBeNull();
@@ -456,7 +466,7 @@ describe("genre detail", () => {
   it("pages albums by 24 on desktop and 10 on a phone", async () => {
     mocks.query.data = fullPage;
     const first = renderWithProviders(<GenrePage />);
-    await first.user.click(screen.getByRole("button", { name: "Albums [9]" }));
+    await first.user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     expect(mocks.useGenreResults).toHaveBeenLastCalledWith("psychedelic-cumbia", 6, "albums", 24);
     mocks.useGenreResults.mockClear();
     setViewportWidth(390);
@@ -464,32 +474,53 @@ describe("genre detail", () => {
     expect(mocks.useGenreResults).toHaveBeenCalledTimes(1);
     expect(mocks.useGenreResults).toHaveBeenLastCalledWith("psychedelic-cumbia", 6, "tracks", 10);
   });
-  it("puts Play all and Shuffle in the phone header and drops the in-page row", async () => {
+  it("puts Play all and Shuffle in the phone kebab, with the toggle and counts under the header", async () => {
     mocks.query.data = fullPage;
     setViewportWidth(390);
     const { user } = renderWithProviders(<GenrePage />);
     const bar = within(screen.getByTestId("page-header-phone-actions"));
-    await user.click(bar.getByRole("button", { name: "Play all" }));
+    await user.click(bar.getByRole("button", { name: "Genre actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Play all" }));
     expect(mocks.play).toHaveBeenLastCalledWith(false);
-    await user.click(bar.getByRole("button", { name: "More actions" }));
+    await user.click(bar.getByRole("button", { name: "Genre actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Shuffle" }));
     expect(mocks.play).toHaveBeenLastCalledWith(true);
-    // Only the header has them: no third pair in the body.
-    expect(screen.getAllByRole("button", { name: "Play all", hidden: true })).toHaveLength(2);
+    // Phones are always cards, so there is no View group.
+    await user.click(bar.getByRole("button", { name: "Genre actions" }));
+    expect(screen.queryByRole("radiogroup", { name: "View", hidden: true })).toBeNull();
+    // The toggle is in the body, once, with the counts in a line (not the labels).
+    expect(screen.getAllByRole("button", { name: "Albums", hidden: true })).toHaveLength(1);
+    expect(screen.getByText(/^24 tracks · 9 albums$/)).toBeTruthy();
   });
-  it("disables the phone Play all key and Shuffle item with nothing playable", async () => {
+  it("disables the phone Play all and Shuffle items with nothing playable", async () => {
     mocks.query.data = { ...fullPage, stats: { ...fullPage.stats, playable_tracks: 0 } };
     setViewportWidth(390);
     const { user } = renderWithProviders(<GenrePage />);
     const bar = within(screen.getByTestId("page-header-phone-actions"));
-    expect((bar.getByRole("button", { name: "Play all" }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
     expect(screen.getByText("No playable tracks in this genre yet.")).toBeTruthy();
-    await user.click(bar.getByRole("button", { name: "More actions" }));
+    await user.click(bar.getByRole("button", { name: "Genre actions" }));
+    for (const name of ["Play all", "Shuffle"]) {
+      expect((await screen.findByRole("menuitem", { name })).getAttribute("aria-disabled")).toBe(
+        "true",
+      );
+    }
+  });
+  it("puts the toggle in the header before the ⋯ menu, with no counts in its labels", async () => {
+    mocks.query.data = fullPage;
+    const { user } = renderWithProviders(<GenrePage />);
+    const header = within(screen.getByTestId("page-header-desktop-actions"));
+    const toggle = header.getByRole("button", { name: "Albums", hidden: true });
     expect(
-      (await screen.findByRole("menuitem", { name: "Shuffle" })).getAttribute("aria-disabled"),
+      header.getByRole("button", { name: "Tracks", hidden: true }).getAttribute("aria-pressed"),
     ).toBe("true");
+    expect(
+      toggle.compareDocumentPosition(desktopMenu()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByText(/Albums \[/)).toBeNull();
+    // The counts show once, in the header meta.
+    expect(screen.getAllByText(/24 tracks · 9 albums \(including wanted\)/)).toHaveLength(1);
+    await user.click(toggle);
+    expect(screen.getByTestId("album-row")).toBeTruthy();
   });
   it("shows track cards on a phone, with no list header", () => {
     mocks.query.data = fullPage;
@@ -503,15 +534,17 @@ describe("genre detail", () => {
     const { user } = renderWithProviders(<GenrePage />);
     expect(screen.getByTestId("track-row").textContent).toBe("r1 rowr1");
     const rowsHeader = () => screen.queryByText("Release");
-    const view = () => screen.getByRole("radiogroup", { name: "View", hidden: true });
+    const view = () => screen.getByRole("group", { name: "View", hidden: true });
+    await user.click(desktopMenu());
     expect(view()).toBeTruthy();
     expect(rowsHeader()).not.toBeNull();
     await user.click(within(view()).getByText("Grid"));
     expect(screen.getByTestId("track-row").textContent).toBe("r1 cardr1");
     expect(localStorage.getItem("searchViewMode")).toBe("card");
     expect(rowsHeader()).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Albums [9]" }));
-    expect(screen.queryByRole("radiogroup", { name: "View", hidden: true })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
+    await user.click(desktopMenu());
+    expect(screen.queryByRole("group", { name: "View", hidden: true })).toBeNull();
   });
   it("below xl: related chips above the tabs, no sentinel, Show more fetches", async () => {
     mocks.query.data = fullPage;
@@ -529,7 +562,7 @@ describe("genre detail", () => {
     expect(screen.getByText("Showing 1 of 24")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Show more" }));
     expect(mocks.results.fetchNextPage).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole("button", { name: "Albums [9]" }));
+    await user.click(screen.getByRole("button", { name: "Albums", hidden: true }));
     expect(screen.getByText("Showing 1 of 9")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Show more" }));
     expect(mocks.results.fetchNextPage).toHaveBeenCalledTimes(2);

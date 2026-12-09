@@ -97,6 +97,55 @@ describe("resolveRelated", () => {
   });
 });
 
+describe("resolveRelated with requireTracks (#1420)", () => {
+  const many = Array.from({ length: 8 }, (_, i) => row(10 + i, `G${i}`, null));
+  const all = [...flat, ...many];
+  const stored = (ids: string[]) =>
+    ids.map((id, index) => ({ related_genre_id: id, score: 2 - index * 0.1, signals: {} }));
+
+  it("drops zero-count genres, keeps score order, and over-fetches to still fill the limit", async () => {
+    const totals = new Map([
+      [uuid(11), 3],
+      [uuid(13), 2],
+      [uuid(15), 1],
+      [uuid(16), 4],
+    ]);
+    genreSimilarityRepository.topForGenre.mockResolvedValue(
+      stored([uuid(10), uuid(11), uuid(12), uuid(13), uuid(14), uuid(15), uuid(16)]),
+    );
+
+    const related = await resolveRelated(all, flat[1], totals, 3, { requireTracks: true });
+
+    expect(genreSimilarityRepository.topForGenre).toHaveBeenCalledWith(flat[1].id, 9);
+    expect(related.map((r) => r.id)).toEqual([uuid(11), uuid(13), uuid(15)]);
+    expect(related.every((r) => r.track_count > 0)).toBe(true);
+  });
+
+  it("keeps zero-count genres and fetches only the limit without the option", async () => {
+    genreSimilarityRepository.topForGenre.mockResolvedValue(stored([uuid(10), uuid(11)]));
+
+    const related = await resolveRelated(all, flat[1], new Map([[uuid(11), 3]]), 3);
+
+    expect(genreSimilarityRepository.topForGenre).toHaveBeenCalledWith(flat[1].id, 3);
+    expect(related.map((r) => r.id)).toEqual([uuid(10), uuid(11)]);
+  });
+
+  it("falls back to siblings when every stored neighbour has no tracks here", async () => {
+    genreSimilarityRepository.topForGenre.mockResolvedValue(stored([uuid(10), uuid(12)]));
+    const totals = new Map([[uuid(3), 12]]);
+
+    const related = await resolveRelated(all, flat[1], totals, 12, { requireTracks: true });
+
+    expect(related).toEqual([{ id: uuid(3), name: "Salsa", slug: "salsa", track_count: 12 }]);
+  });
+
+  it("is empty when the neighbours and the siblings are all absent", async () => {
+    genreSimilarityRepository.topForGenre.mockResolvedValue(stored([uuid(10)]));
+
+    expect(await resolveRelated(all, flat[1], new Map(), 12, { requireTracks: true })).toEqual([]);
+  });
+});
+
 describe("getGenreSimilarPage", () => {
   beforeEach(() => {
     genreRepository.listFlat.mockResolvedValue(flat);

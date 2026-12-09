@@ -44,17 +44,28 @@ function siblingFallback(
     .slice(0, limit);
 }
 
+const OVERFETCH_FACTOR = 3;
+
 /**
  * A genre's related genres (#377): the stored, explainable ranking when the
  * table has rows for it, else the taxonomy-sibling stand-in it replaces.
+ * `requireTracks` (#1420) drops genres with no tracks in `totals`, keeps score
+ * order, and falls back to siblings when nothing is left.
  */
 export async function resolveRelated(
   flat: GenreRow[],
   genre: GenreRow,
   totals: Map<string, number>,
   limit: number = RELATED_LIMIT,
+  options: { requireTracks?: boolean } = {},
 ): Promise<GenreRelatedRef[]> {
-  const stored = await genreSimilarityRepository.topForGenre(genre.id, limit);
+  const { requireTracks = false } = options;
+  // The table spans every collection, so when the caller only wants genres it
+  // can open, over-fetch: dropped rows must not leave the list short.
+  const stored = await genreSimilarityRepository.topForGenre(
+    genre.id,
+    requireTracks ? limit * OVERFETCH_FACTOR : limit,
+  );
   if (stored.length === 0) return siblingFallback(flat, genre, totals, limit);
 
   const byId = new Map(flat.map((row) => [row.id, row]));
@@ -62,6 +73,8 @@ export async function resolveRelated(
   for (const row of stored) {
     const match = byId.get(row.related_genre_id);
     if (!match) continue; // Deleted since the table was last recomputed.
+    if (requireTracks && (totals.get(match.id) ?? 0) === 0) continue;
+    if (related.length === limit) break;
     related.push({
       id: match.id,
       name: match.name,
@@ -71,6 +84,7 @@ export async function resolveRelated(
       signals: row.signals,
     });
   }
+  if (requireTracks && related.length === 0) return siblingFallback(flat, genre, totals, limit);
   return related;
 }
 

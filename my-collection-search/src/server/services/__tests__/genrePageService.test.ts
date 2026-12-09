@@ -181,6 +181,10 @@ describe("getGenrePage", () => {
   });
 
   it("reads related genres from the similarity table when it has rows for the genre", async () => {
+    genreRepository.trackFacets.mockResolvedValue([
+      { id: uuid(2), track_count: 30 },
+      { id: uuid(8), track_count: 4 },
+    ]);
     genreSimilarityRepository.topForGenre.mockResolvedValue([
       { related_genre_id: uuid(8), score: 1.4, signals: { npmi: 0.4, shared_albums: 5 } },
       { related_genre_id: uuid(999), score: 1.1, signals: {} }, // Deleted since the table was last recomputed.
@@ -188,17 +192,27 @@ describe("getGenrePage", () => {
 
     const page = await getGenrePage("cumbia");
 
-    expect(genreSimilarityRepository.topForGenre).toHaveBeenCalledWith(uuid(2), 12);
+    expect(genreSimilarityRepository.topForGenre).toHaveBeenCalledWith(uuid(2), 36);
     expect(page?.related).toEqual([
       {
         id: uuid(8),
         name: "Rock",
         slug: "rock",
-        track_count: 0,
+        track_count: 4,
         score: 1.4,
         signals: { npmi: 0.4, shared_albums: 5 },
       },
     ]);
+  });
+
+  it("drops stored neighbours with no tracks in this library, falling back to siblings", async () => {
+    genreSimilarityRepository.topForGenre.mockResolvedValue([
+      { related_genre_id: uuid(8), score: 1.4, signals: {} },
+    ]);
+
+    const page = await getGenrePage("cumbia");
+
+    expect(page?.related.map((r) => r.name)).toEqual(["Bolero", "Salsa"]);
   });
 
   it("counts a genre the collection doesn't use as zero", async () => {

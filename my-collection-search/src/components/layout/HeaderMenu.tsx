@@ -14,6 +14,8 @@ export type HeaderMenuAction = {
   onSelect: () => void;
   accent?: boolean;
   disabled?: boolean;
+  /** Why a disabled action is disabled; shown as its tooltip. */
+  reason?: string;
 };
 
 /** A labelled choice of one (View: List / Grid, Sort by, Show: All / Mine). */
@@ -83,6 +85,7 @@ function Entry({ entry, itemH }: { entry: HeaderMenuEntry; itemH: string }) {
       value={entry.value}
       onClick={entry.onSelect}
       disabled={entry.disabled}
+      title={entry.disabled ? entry.reason : undefined}
       minH={itemH}
       data-accent={entry.accent ? "" : undefined}
       color={entry.accent ? "accent.fg" : undefined}
