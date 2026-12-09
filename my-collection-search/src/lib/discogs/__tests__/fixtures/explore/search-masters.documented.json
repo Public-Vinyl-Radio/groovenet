@@ -1,0 +1,52 @@
+{
+  "pagination": { "per_page": 3, "pages": 66, "page": 1, "urls": { "last": "https://api.discogs.com/database/search?style=Afrobeat&type=master&per_page=3&page=66", "next": "https://api.discogs.com/database/search?style=Afrobeat&type=master&per_page=3&page=2" }, "items": 198 },
+  "results": [
+    {
+      "style": ["Afrobeat"],
+      "thumb": "https://i.discogs.com/example/zombie-150.jpeg",
+      "title": "Fela And Afrika 70 - Zombie",
+      "country": "Nigeria",
+      "format": ["Vinyl", "LP", "Album"],
+      "uri": "/master/62413-Fela-And-Afrika-70-Zombie",
+      "community": { "want": 9876, "have": 5432 },
+      "label": ["Coconut", "Phonogram"],
+      "catno": "PMLP 1000",
+      "year": "1976",
+      "genre": ["Jazz", "Funk / Soul"],
+      "resource_url": "https://api.discogs.com/masters/62413",
+      "type": "master",
+      "id": 62413,
+      "master_id": 62413,
+      "master_url": "https://api.discogs.com/masters/62413",
+      "cover_image": "https://i.discogs.com/example/zombie-600.jpeg"
+    },
+    {
+      "style": ["Afrobeat", "Highlife"],
+      "thumb": "",
+      "title": "Various - Nigeria 70",
+      "country": "UK",
+      "format": ["Vinyl", "LP", "Compilation"],
+      "community": { "want": 3000, "have": 2000 },
+      "label": ["Strut"],
+      "year": "2001",
+      "genre": ["Funk / Soul"],
+      "type": "master",
+      "id": 51234,
+      "master_id": 51234
+    },
+    {
+      "style": ["Afrobeat"],
+      "thumb": "",
+      "title": "Tony Allen (2) - Jealousy",
+      "country": "Nigeria",
+      "format": ["Vinyl", "LP"],
+      "label": ["Soundwork Shop Records"],
+      "year": "",
+      "genre": ["Jazz"],
+      "type": "master",
+      "id": 77001,
+      "master_id": 77001,
+      "cover_image": "https://i.discogs.com/example/jealousy-600.jpeg"
+    }
+  ]
+}

@@ -137,3 +137,19 @@ describe("GenreRepository.trackFacets (#375)", () => {
     expect(params).toEqual([6]);
   });
 });
+
+describe("GenreRepository.listTaxonomyNodes (#1418)", () => {
+  it("reads every genre with its aliases", async () => {
+    const node = {
+      id: "g1",
+      name: "Afrobeat",
+      slug: "afrobeat",
+      parent_id: null,
+      source: "discogs",
+      aliases: [],
+    };
+    dbQuery.mockResolvedValue({ rows: [node] });
+    expect(await new GenreRepository().listTaxonomyNodes()).toEqual([node]);
+    expect(dbQuery.mock.calls.at(-1)![0]).toContain("genre_aliases");
+  });
+});

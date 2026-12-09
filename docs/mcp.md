@@ -25,6 +25,18 @@ description: Connect an MCP client to your GrooveNet collection.
 | `add_to_wantlist`      | Add a release to the owner's real Discogs wantlist; it is wanted in Groovenet at once (owner profile only) |
 | `remove_from_wantlist` | Take a release off the Discogs wantlist; its album becomes passed (owner profile only)                     |
 
+### Discogs exploration
+
+Real Discogs data for digging outside the library, each result marked owned / wanted / passed against
+the owner's library. Cached on the server; needs its Discogs token and the owner profile.
+
+| Tool                         | Description                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `discogs_artist_discography` | An artist's albums (Discogs ID or library slug), oldest first, with have/want counts and library status |
+| `discogs_label_releases`     | A label's catalogue (Discogs ID, or a label name or slug from the library), grouped to masters          |
+| `discogs_search`             | Masters by Discogs style and/or genre, year range and country, sorted by want, have, year or title      |
+| `discogs_master`             | A master's styles, tracklist, year and counts; `include_versions` lists its vinyl pressings             |
+
 ### Playlists
 
 | Tool                   | Description                                                                                                                                                                                                                                                                                                         |
