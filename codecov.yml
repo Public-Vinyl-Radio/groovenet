@@ -17,6 +17,9 @@ flags:
   groovenet-macos:
     paths:
       - packages/groovenet-player/macos/
+  groovenet-swift:
+    paths:
+      - packages/groovenet-swift/Sources/
   webapp:
     paths:
       - my-collection-search/

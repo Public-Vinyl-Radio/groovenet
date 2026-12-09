@@ -67,6 +67,16 @@ test("server, migration and API edits retain contract and integration checks", (
   }
 });
 
+test("Swift package and iOS playlist changes select the macOS package tests", () => {
+  for (const path of [
+    "packages/groovenet-swift/Package.swift",
+    "packages/groovenet-swift/Tests/GroovenetAPITests/OfflinePlaylistTests.swift",
+    "ios/DJPlaylistMobile/DJPlaylistMobile/Services/OfflinePlaylistStore.swift",
+  ]) {
+    assert.deepEqual(enabled([path]), ["swift_api"], path);
+  }
+});
+
 test("workflow and toolchain edits rerun tests; main always has every release image", () => {
   for (const path of [
     ".github/workflows/test.yml",
@@ -75,7 +85,16 @@ test("workflow and toolchain edits rerun tests; main always has every release im
     ".mise.toml",
   ]) {
     const result = classify([path]);
-    for (const key of ["web", "fingerprint", "download", "ga", "client", "cli", "python"])
+    for (const key of [
+      "web",
+      "fingerprint",
+      "download",
+      "ga",
+      "client",
+      "cli",
+      "python",
+      "swift_api",
+    ])
       assert.equal(result[key], true, `${path}: ${key}`);
   }
   assert.equal(classify(["README.md"], { mainPush: true }).force_all, true);
