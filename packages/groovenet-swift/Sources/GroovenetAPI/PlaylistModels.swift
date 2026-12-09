@@ -343,5 +343,11 @@ struct PlaylistsResponse: Decodable {
 }
 
 struct TracksResponse: Decodable {
+    let playlistName: String?
     let tracks: [Track]
+
+    enum CodingKeys: String, CodingKey {
+        case playlistName = "playlist_name"
+        case tracks
+    }
 }
