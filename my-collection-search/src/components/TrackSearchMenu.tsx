@@ -4,26 +4,19 @@ import React from "react";
 import { IconButton, Menu } from "@chakra-ui/react";
 import { CountTag } from "@/components/ui/RoleTags";
 import { FiMoreVertical } from "react-icons/fi";
-import { LuListChecks, LuSlidersHorizontal } from "react-icons/lu";
+import { LuSlidersHorizontal } from "react-icons/lu";
 
 type Props = {
   /** Filters on; rides the kebab's corner and the *Search options* entry. */
   activeCount: number;
-  selectMode: boolean;
   onOpenOptions: () => void;
-  onToggleSelect: () => void;
 };
 
 /**
- * The Tracks page's header kebab on phones (#751): the two things the
+ * The Tracks page's header kebab on phones (#751): the thing the
  * toolbar no longer carries. Borderless like the playlist page's.
  */
-export default function TrackSearchMenu({
-  activeCount,
-  selectMode,
-  onOpenOptions,
-  onToggleSelect,
-}: Props) {
+export default function TrackSearchMenu({ activeCount, onOpenOptions }: Props) {
   return (
     <Menu.Root positioning={{ placement: "bottom-end" }}>
       <Menu.Trigger asChild>
@@ -49,10 +42,6 @@ export default function TrackSearchMenu({
           <Menu.Item value="options" minH="44px" onClick={onOpenOptions}>
             <LuSlidersHorizontal />
             {activeCount > 0 ? `Search options (${activeCount})` : "Search options"}
-          </Menu.Item>
-          <Menu.Item value="select" minH="44px" onClick={onToggleSelect}>
-            <LuListChecks />
-            {selectMode ? "Stop selecting" : "Select tracks"}
           </Menu.Item>
         </Menu.Content>
       </Menu.Positioner>

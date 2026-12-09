@@ -5,13 +5,7 @@ import { usePaletteScope } from "@/providers/CommandPaletteProvider";
 import React from "react";
 import { Box, Flex, Grid, Spinner } from "@chakra-ui/react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { LuListChecks } from "react-icons/lu";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import TrackSelectionBar from "@/components/TrackSelectionBar";
-import { useEnrichmentStore } from "@/stores/enrichmentStore";
-import { useTrackStore } from "@/stores/trackStore";
-import { analyzeTrackAsync } from "@/services/internalApi/tracks";
-import { toaster } from "@/components/ui/toaster";
 
 import { useTrackViewMode } from "@/hooks/useTrackViewMode";
 import TrackResultStore from "@/components/TrackResultStore";
@@ -73,9 +67,7 @@ const TrackResultItem: React.FC<{
   playlistCount?: number;
   layout?: "row" | "card";
   showUsername?: boolean;
-  isSelected?: boolean;
-  onToggleSelect?: () => void;
-}> = ({ trackId, friendId, playlistCount, layout, showUsername, isSelected, onToggleSelect }) => {
+}> = ({ trackId, friendId, playlistCount, layout, showUsername }) => {
   const track = useTrack(trackId, friendId);
 
   if (!track) {
@@ -91,8 +83,6 @@ const TrackResultItem: React.FC<{
       buttons={[<TrackActionsMenu key="menu" track={track} />]}
       layout={layout}
       showUsername={showUsername}
-      isSelected={isSelected}
-      onToggleSelect={onToggleSelect}
     />
   );
 };
@@ -197,92 +187,8 @@ const SearchResults: React.FC = () => {
     setGenres((prev) => prev.filter((s) => s !== slug));
   }, []);
 
-  // Selection state
-  const [selectedTracks, setSelectedTracks] = React.useState<Set<string>>(new Set());
-  const setQueue = useEnrichmentStore((s) => s.setQueue);
-
-  const toggleTrack = React.useCallback((trackId: string, friendId: number) => {
-    const key = `${trackId}:${friendId}`;
-    setSelectedTracks((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
-
-  const selectAll = React.useCallback(() => {
-    setSelectedTracks(new Set(trackInfo.map((t) => `${t.trackId}:${t.friendId}`)));
-  }, [trackInfo]);
-
-  const clearSelection = React.useCallback(() => setSelectedTracks(new Set()), []);
-
-  const handleEnrich = React.useCallback(() => {
-    const queue = trackInfo
-      .filter((t) => selectedTracks.has(`${t.trackId}:${t.friendId}`))
-      .map((t) => ({
-        trackId: t.trackId,
-        friendId: t.friendId,
-        // A selection that is all one album opens album mode (#1390).
-        releaseId: useTrackStore.getState().getTrack(t.trackId, t.friendId)?.release_id ?? null,
-      }));
-    setQueue(queue);
-    router.push("/enrich");
-  }, [trackInfo, selectedTracks, setQueue, router]);
-
-  const trackStoreMap = useTrackStore((s) => s.tracks);
-
-  // A track deleted (or otherwise evicted from the store) can't stay selected.
-  React.useEffect(() => {
-    setSelectedTracks((prev) => {
-      const kept = Array.from(prev).filter((key) => trackStoreMap.has(key));
-      return kept.length === prev.size ? prev : new Set(kept);
-    });
-  }, [trackStoreMap]);
-
-  const downloadableTracks = React.useMemo(() => {
-    return Array.from(selectedTracks)
-      .map((key) => trackStoreMap.get(key))
-      .filter(
-        (t): t is NonNullable<typeof t> =>
-          !!t && !t.local_audio_url && !!(t.apple_music_url || t.youtube_url || t.soundcloud_url),
-      );
-  }, [selectedTracks, trackStoreMap]);
-
-  const handleDownloadAudio = React.useCallback(async () => {
-    if (downloadableTracks.length === 0) return;
-    let queued = 0;
-    for (const track of downloadableTracks) {
-      try {
-        await analyzeTrackAsync({
-          track_id: track.track_id,
-          friend_id: track.friend_id,
-          apple_music_url: track.apple_music_url ?? null,
-          youtube_url: track.youtube_url ?? null,
-          soundcloud_url: track.soundcloud_url ?? null,
-        });
-        queued++;
-      } catch {
-        // continue on individual failures
-      }
-    }
-    toaster.create({
-      title: `${queued} track${queued !== 1 ? "s" : ""} queued for download`,
-      type: "success",
-    });
-    clearSelection();
-  }, [downloadableTracks, clearSelection]);
-
-  const [selectMode, setSelectMode] = React.useState(false);
   const [optionsOpen, setOptionsOpen] = React.useState(false);
   const [panelOpen, setPanelOpen] = React.useState(false);
-
-  const toggleSelectMode = React.useCallback(() => {
-    setSelectMode((prev) => {
-      if (prev) clearSelection();
-      return !prev;
-    });
-  }, [clearSelection]);
 
   // Rows/Cards view mode, persisted to localStorage; phones always get cards.
   const {
@@ -517,14 +423,6 @@ const SearchResults: React.FC = () => {
                 label="Tracks actions"
                 entries={[
                   viewModeEntry(viewMode, handleViewModeChange, { list: "row", grid: "card" }),
-                  {
-                    type: "toggle",
-                    value: "select",
-                    label: "Select tracks",
-                    icon: <LuListChecks aria-hidden="true" />,
-                    checked: selectMode,
-                    onChange: () => toggleSelectMode(),
-                  },
                 ]}
               />
             </>
@@ -532,9 +430,7 @@ const SearchResults: React.FC = () => {
           phone={
             <TrackSearchMenu
               activeCount={activeFilterCount}
-              selectMode={selectMode}
               onOpenOptions={() => setOptionsOpen(true)}
-              onToggleSelect={toggleSelectMode}
             />
           }
         />
@@ -627,12 +523,6 @@ const SearchResults: React.FC = () => {
                             playlistCount={playlistCounts[key]}
                             layout="row"
                             showUsername={false}
-                            isSelected={selectMode ? selectedTracks.has(key) : undefined}
-                            onToggleSelect={
-                              selectMode
-                                ? () => toggleTrack(info.trackId, info.friendId)
-                                : undefined
-                            }
                           />
                         </Box>
                       );
@@ -661,10 +551,6 @@ const SearchResults: React.FC = () => {
                         playlistCount={playlistCounts[key]}
                         layout="card"
                         showUsername={false}
-                        isSelected={selectMode ? selectedTracks.has(key) : undefined}
-                        onToggleSelect={
-                          selectMode ? () => toggleTrack(info.trackId, info.friendId) : undefined
-                        }
                       />
                     );
                   })}
@@ -679,19 +565,6 @@ const SearchResults: React.FC = () => {
             </>
           )}
           {/* End of results/infinite scroll */}
-
-          <TrackSelectionBar
-            selectedCount={selectedTracks.size}
-            loadedCount={trackInfo.length}
-            downloadableCount={downloadableTracks.length}
-            onSelectAll={selectAll}
-            onClear={() => {
-              clearSelection();
-              setSelectMode(false);
-            }}
-            onEnrich={handleEnrich}
-            onDownloadAudio={handleDownloadAudio}
-          />
         </>
       )}
     </Box>

@@ -3,7 +3,7 @@ import React from "react";
 import { CommandPaletteProvider } from "@/providers/CommandPaletteProvider";
 import { PaletteScopeControls } from "@/test/PaletteScopeControls";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders, setViewportWidth } from "@/test/renderWithProviders";
 import type { Track } from "@/types/track";
 
@@ -19,8 +19,6 @@ const mocks = vi.hoisted(() => ({
   useTrackGenreFacets: vi.fn(),
   fetchGenreTree: vi.fn(),
   useTrack: vi.fn(),
-  analyzeTrackAsync: vi.fn(),
-  toastCreate: vi.fn(),
   loadMore: vi.fn(),
   listArtists: vi.fn(),
   emptiness: "ready" as "loading" | "empty" | "ready",
@@ -45,56 +43,15 @@ vi.mock("@/hooks/useTrackGenreFacets", () => ({ useTrackGenreFacets: mocks.useTr
 vi.mock("@/services/internalApi/genres", () => ({ fetchGenreTree: mocks.fetchGenreTree }));
 vi.mock("@/services/internalApi/artists", () => ({ listArtists: mocks.listArtists }));
 vi.mock("@/hooks/useTrack", () => ({ useTrack: mocks.useTrack }));
-vi.mock("@/services/internalApi/tracks", () => ({ analyzeTrackAsync: mocks.analyzeTrackAsync }));
-vi.mock("@/components/ui/toaster", () => ({ toaster: { create: mocks.toastCreate } }));
 vi.mock("@/components/TrackActionsMenu", () => ({ default: () => null }));
-// Each row/card renders enough to assert on layout + selection; the actual
-// track-card markup has its own tests in TrackResult.test.tsx.
+// Each row/card renders enough to assert on layout; the actual track-card
+// markup has its own tests in TrackResult.test.tsx.
 vi.mock("@/components/TrackResultStore", () => ({
-  default: ({
-    trackId,
-    layout,
-    isSelected,
-    onToggleSelect,
-  }: {
-    trackId: string;
-    layout?: string;
-    isSelected?: boolean;
-    onToggleSelect?: () => void;
-  }) => (
-    <div data-testid={`track-${trackId}`} data-layout={layout} data-selected={String(!!isSelected)}>
+  default: ({ trackId, layout }: { trackId: string; layout?: string }) => (
+    <div data-testid={`track-${trackId}`} data-layout={layout}>
       {trackId}
-      {onToggleSelect && (
-        <button aria-label={`Select ${trackId}`} onClick={onToggleSelect}>
-          select
-        </button>
-      )}
     </div>
   ),
-}));
-vi.mock("@/components/TrackSelectionBar", () => ({
-  default: ({
-    selectedCount,
-    onSelectAll,
-    onClear,
-    onEnrich,
-    onDownloadAudio,
-  }: {
-    selectedCount: number;
-    onSelectAll: () => void;
-    onClear: () => void;
-    onEnrich: () => void;
-    onDownloadAudio: () => void;
-  }) =>
-    selectedCount === 0 ? null : (
-      <div>
-        <span>{selectedCount} selected</span>
-        <button onClick={onSelectAll}>Select all</button>
-        <button onClick={onClear}>Clear selection</button>
-        <button onClick={onEnrich}>Enrich</button>
-        <button onClick={onDownloadAudio}>Download audio</button>
-      </div>
-    ),
 }));
 
 import SearchResults from "./SearchResults";
@@ -117,7 +74,7 @@ const trackFixture = (trackId: string, overrides: Partial<Track> = {}): Track =>
 });
 
 /** Populates both lookup paths a result relies on: the row/card mock's `useTrack`
- * and the real zustand store `handleDownloadAudio` reads from. */
+ * and the real zustand store. */
 function seedTracks(tracks: Track[]) {
   mocks.useTrack.mockImplementation((trackId: string, friendId: number) =>
     tracks.find((t) => t.track_id === trackId && t.friend_id === friendId),
@@ -142,12 +99,6 @@ type User = ReturnType<typeof renderWithProviders>["user"];
 const openDesktopMenu = async (user: User) => {
   const actions = screen.getByTestId("page-header-desktop-actions");
   await user.click(within(actions).getByRole("button", { name: "Tracks actions", hidden: true }));
-};
-
-/** "Select tracks", a toggle in the desktop ⋯ until #1422 takes multi-select out. */
-const toggleSelecting = async (user: User) => {
-  await openDesktopMenu(user);
-  await user.click(await screen.findByRole("menuitemcheckbox", { name: "Select tracks" }));
 };
 
 /** Switches to the grid from the desktop ⋯ menu's View group. */
@@ -342,7 +293,7 @@ describe("SearchResults simplified toolbar and header menu (#751)", () => {
     expect(screen.getByRole("button", { name: "Tracks actions" })).toBeTruthy();
   });
 
-  it("turns select mode on and off from the kebab", async () => {
+  it("offers only Search options in the phone kebab and no checkbox on rows (#1422)", async () => {
     seedTracks([trackFixture("t1")]);
     mocks.useSearchResults.mockImplementation(() => ({
       query: "",
@@ -358,15 +309,13 @@ describe("SearchResults simplified toolbar and header menu (#751)", () => {
       addedGenres: [],
     }));
     const { user } = renderWithProviders(<SearchResults />);
-    expect(screen.queryByRole("button", { name: "Select t1" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Tracks actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Select tracks" }));
-    expect(await screen.findByRole("button", { name: "Select t1" })).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: "Tracks actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Stop selecting" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Select t1" })).toBeNull());
+    expect(await screen.findByRole("menuitem", { name: "Search options" })).toBeTruthy();
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+    expect(screen.queryByRole("menuitem", { name: "Select tracks" })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(/selected/)).toBeNull();
   });
 
   it("opens Search options with the active count, switches mode and shows the hint", async () => {
@@ -794,140 +743,6 @@ describe("SearchResults rows/cards view", () => {
   });
 });
 
-describe("SearchResults selection and bulk actions", () => {
-  function withSelectableResults() {
-    seedTracks([
-      trackFixture("t1", { apple_music_url: "https://music.apple.com/x" }),
-      trackFixture("t2", { local_audio_url: "t2.m4a" }),
-    ]);
-    mocks.useSearchResults.mockImplementation(() => ({
-      query: "",
-      onQueryChange: mocks.onQueryChange,
-      setQuery: mocks.setQuery,
-      estimatedResults: 2,
-      trackInfo: [
-        { trackId: "t1", friendId: 1 },
-        { trackId: "t2", friendId: 1 },
-      ],
-      playlistCounts: {},
-      hasMore: false,
-      loadMore: mocks.loadMore,
-      initialLoading: false,
-      loadingMore: false,
-      addedGenres: [],
-    }));
-  }
-
-  it("selects a track, then selects all and clears", async () => {
-    withSelectableResults();
-    const { user } = renderWithProviders(<SearchResults />);
-
-    await toggleSelecting(user);
-    await user.click(screen.getByRole("button", { name: "Select t1" }));
-    expect(screen.getByText("1 selected")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: "Select all" }));
-    expect(screen.getByText("2 selected")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: "Clear selection" }));
-    expect(screen.queryByText(/selected/)).toBeNull();
-  });
-
-  it("drops a selected track from the selection when it is removed from the store", async () => {
-    withSelectableResults();
-    const { user } = renderWithProviders(<SearchResults />);
-
-    await toggleSelecting(user);
-    await user.click(screen.getByRole("button", { name: "Select t1" }));
-    await user.click(screen.getByRole("button", { name: "Select t2" }));
-    expect(screen.getByText("2 selected")).toBeTruthy();
-
-    act(() => useTrackStore.getState().removeTrack("t1", 1));
-    await waitFor(() => expect(screen.getByText("1 selected")).toBeTruthy());
-
-    act(() => useTrackStore.getState().removeTrack("t2", 1));
-    await waitFor(() => expect(screen.queryByText(/selected/)).toBeNull());
-  });
-
-  it("selects a track from its checkbox in cards view too", async () => {
-    withSelectableResults();
-    const { user } = renderWithProviders(<SearchResults />);
-
-    await chooseView(user, "Grid");
-    await toggleSelecting(user);
-    await user.click(screen.getByRole("button", { name: "Select t1" }));
-
-    expect(screen.getByTestId("track-t1").dataset.selected).toBe("true");
-  });
-
-  it("queues selected tracks for enrichment and navigates to /enrich", async () => {
-    withSelectableResults();
-    const { user } = renderWithProviders(<SearchResults />);
-
-    await toggleSelecting(user);
-    await user.click(screen.getByRole("button", { name: "Select t1" }));
-    await user.click(screen.getByRole("button", { name: "Enrich" }));
-
-    expect(mocks.push).toHaveBeenCalledWith("/enrich");
-  });
-
-  it("downloads audio only for selected tracks that have a streaming link but no local audio", async () => {
-    mocks.analyzeTrackAsync.mockResolvedValue({ jobId: "job1" });
-    withSelectableResults();
-    const { user } = renderWithProviders(<SearchResults />);
-
-    await toggleSelecting(user);
-    await user.click(screen.getByRole("button", { name: "Select t1" }));
-    await user.click(screen.getByRole("button", { name: "Select t2" }));
-    await user.click(screen.getByRole("button", { name: "Download audio" }));
-
-    await waitFor(() => expect(mocks.analyzeTrackAsync).toHaveBeenCalledTimes(1));
-    expect(mocks.analyzeTrackAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ track_id: "t1" }),
-    );
-    expect(mocks.toastCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "1 track queued for download" }),
-    );
-    await waitFor(() => expect(screen.queryByText(/selected/)).toBeNull());
-  });
-
-  it("reports a failed download but still queues the rest", async () => {
-    mocks.analyzeTrackAsync.mockRejectedValueOnce(new Error("nope"));
-    seedTracks([
-      trackFixture("t1", { apple_music_url: "https://music.apple.com/x" }),
-      trackFixture("t3", { apple_music_url: "https://music.apple.com/y" }),
-    ]);
-    mocks.useSearchResults.mockImplementation(() => ({
-      query: "",
-      onQueryChange: mocks.onQueryChange,
-      setQuery: mocks.setQuery,
-      estimatedResults: 2,
-      trackInfo: [
-        { trackId: "t1", friendId: 1 },
-        { trackId: "t3", friendId: 1 },
-      ],
-      playlistCounts: {},
-      hasMore: false,
-      loadMore: mocks.loadMore,
-      initialLoading: false,
-      loadingMore: false,
-      addedGenres: [],
-    }));
-    const { user } = renderWithProviders(<SearchResults />);
-
-    await toggleSelecting(user);
-    await user.click(screen.getByRole("button", { name: "Select t1" }));
-    await user.click(screen.getByRole("button", { name: "Select t3" }));
-    await user.click(screen.getByRole("button", { name: "Download audio" }));
-
-    await waitFor(() =>
-      expect(mocks.toastCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "1 track queued for download" }),
-      ),
-    );
-  });
-});
-
 describe("SearchResults desktop header (#794)", () => {
   const openPanel = async (user: ReturnType<typeof renderWithProviders>["user"]) => {
     await user.click(screen.getByRole("button", { name: /^Filters/, hidden: true }));
@@ -990,14 +805,16 @@ describe("SearchResults desktop header (#794)", () => {
     expect(lastGenres()).toEqual(["cumbia"]);
   });
 
-  it("checks Select tracks in the ⋯ menu while selecting", async () => {
+  it("holds only the View choice in the ⋯ menu (#1422)", async () => {
     const { user } = renderWithProviders(<SearchResults />);
-    const selectItem = async () => screen.findByRole("menuitemcheckbox", { name: "Select tracks" });
     await openDesktopMenu(user);
-    expect((await selectItem()).getAttribute("aria-checked")).toBe("false");
-    await user.click(await selectItem());
-    await openDesktopMenu(user);
-    expect((await selectItem()).getAttribute("aria-checked")).toBe("true");
+    await screen.findByTestId("header-menu");
+    expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual([
+      "List",
+      "Grid",
+    ]);
+    expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Select tracks" })).toBeNull();
   });
 
   it("has the search button, FILTERS and ⋯, in that order, and nothing else", () => {

@@ -9,8 +9,6 @@ function entries(overrides: {
   onAdd?: () => void;
   onView?: (v: string) => void;
   onSort?: (v: string) => void;
-  onSelect?: (checked: boolean) => void;
-  selecting?: boolean;
 }): HeaderMenuEntry[] {
   return [
     {
@@ -30,13 +28,6 @@ function entries(overrides: {
         { value: "title", label: "Title A–Z" },
       ],
       onChange: overrides.onSort ?? vi.fn(),
-    },
-    {
-      type: "toggle",
-      value: "select",
-      label: "Select tracks",
-      checked: overrides.selecting ?? false,
-      onChange: overrides.onSelect ?? vi.fn(),
     },
     { type: "action", value: "off", label: "Not now", disabled: true, onSelect: vi.fn() },
   ];
@@ -63,7 +54,7 @@ describe("HeaderMenu (#1419)", () => {
     expect(screen.getByTestId("badge")).toBeTruthy();
   });
 
-  it("lists actions, labelled radio groups and toggles, separated by kind", async () => {
+  it("lists actions, labelled radio groups, separated by kind", async () => {
     const { user } = renderWithProviders(
       <HeaderMenu label="Albums actions" entries={entries({})} />,
     );
@@ -73,7 +64,7 @@ describe("HeaderMenu (#1419)", () => {
       "View",
       "Sort by",
     ]);
-    expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(4);
+    expect(menu.querySelectorAll('[role="separator"]')).toHaveLength(3);
     expect(screen.getByRole("menuitem", { name: "Add album…" }).getAttribute("data-accent")).toBe(
       "",
     );
@@ -131,17 +122,5 @@ describe("HeaderMenu (#1419)", () => {
     await user.click(screen.getByRole("button", { name: "Albums actions" }));
     await user.click(await screen.findByRole("menuitemradio", { name: "Grid" }));
     expect(onView).toHaveBeenCalledWith("card");
-  });
-
-  it("flips a toggle", async () => {
-    const onSelect = vi.fn();
-    const { user } = renderWithProviders(
-      <HeaderMenu label="Tracks actions" entries={entries({ onSelect, selecting: true })} />,
-    );
-    await user.click(screen.getByRole("button", { name: "Tracks actions" }));
-    const toggle = await screen.findByRole("menuitemcheckbox", { name: "Select tracks" });
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-    await user.click(toggle);
-    expect(onSelect).toHaveBeenCalledWith(false);
   });
 });

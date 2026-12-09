@@ -15,7 +15,6 @@ import {
   Text,
   Icon,
   RatingGroup,
-  Checkbox,
   Popover,
   Portal,
 } from "@chakra-ui/react";
@@ -121,8 +120,6 @@ export type TrackResultProps = {
   showGenres?: boolean;
   showNotes?: boolean;
   showPlaylistCount?: boolean;
-  isSelected?: boolean;
-  onToggleSelect?: () => void;
   /**
    * "card" (default): the artwork-forward card used everywhere a track is shown.
    * "row": the dense, grid-aligned desktop row used by the main search results
@@ -496,8 +493,6 @@ export default function TrackResult({
   showGenres = true,
   showNotes = true,
   showPlaylistCount = true,
-  isSelected,
-  onToggleSelect,
   layout = "card",
   density = "standard",
   onRowClick,
@@ -629,16 +624,7 @@ export default function TrackResult({
           alignItems="center"
           justifyContent="center"
         >
-          {onToggleSelect ? (
-            <Box onMouseDown={stopRowEvent}>
-              <Checkbox.Root checked={isSelected} onChange={onToggleSelect}>
-                <Checkbox.HiddenInput />
-                <Checkbox.Control />
-              </Checkbox.Root>
-            </Box>
-          ) : (
-            <ArtworkPlay track={track} size="48px" iconSize={5} />
-          )}
+          <ArtworkPlay track={track} size="48px" iconSize={5} />
         </Box>
         <Flex direction="column" flex="1" minW={0}>
           <Flex align="center" gap={1.5} minW={0}>
@@ -757,18 +743,9 @@ export default function TrackResult({
         gap={3}
         width="100%"
         minW={0}
-        borderColor={isSelected ? "accent.border" : undefined}
         _hover={{ bg: "bg.muted", ...containerHoverReveal }}
         _focusWithin={containerHoverReveal}
       >
-        {onToggleSelect && (
-          <Box flexShrink={0} alignSelf="center">
-            <Checkbox.Root checked={isSelected} onChange={onToggleSelect}>
-              <Checkbox.HiddenInput />
-              <Checkbox.Control />
-            </Checkbox.Root>
-          </Box>
-        )}
         <ArtworkPlay track={track} size={TRACK_DENSE_CARD_COVER_SIZE} iconSize={6} />
         <Flex direction="column" flex={1} minW={0} gap={1}>
           <Flex alignItems="center" gap={1.5} minW={0}>
@@ -893,21 +870,12 @@ export default function TrackResult({
         borderBottomColor="border"
         borderLeftWidth={hasDataIssue ? "3px" : undefined}
         borderLeftColor={hasDataIssue ? "border.error" : undefined}
-        bg={hasDataIssue ? "bg.error" : isSelected ? "accent.subtle" : undefined}
+        bg={hasDataIssue ? "bg.error" : undefined}
         _hover={{ bg: hasDataIssue ? undefined : "bg.muted", ...containerHoverReveal }}
         _focusWithin={containerHoverReveal}
       >
         <Box flexShrink={0} w={TRACK_ROW_EDGE_WIDTH}>
-          {onToggleSelect ? (
-            <Box onClick={(e) => e.stopPropagation()}>
-              <Checkbox.Root checked={isSelected} onChange={onToggleSelect}>
-                <Checkbox.HiddenInput />
-                <Checkbox.Control />
-              </Checkbox.Root>
-            </Box>
-          ) : (
-            <ArtworkPlay track={track} size={LIST_ROW_COVER_SIZE} iconSize={5} />
-          )}
+          <ArtworkPlay track={track} size={LIST_ROW_COVER_SIZE} iconSize={5} />
         </Box>
 
         {/*
@@ -1088,7 +1056,7 @@ export default function TrackResult({
       position="relative"
       borderWidth="outline"
       borderRadius="md"
-      borderColor={isSelected ? "accent.border" : "border.ink"}
+      borderColor="border.ink"
       boxShadow="md"
       p={3}
       gap={3}
@@ -1105,15 +1073,6 @@ export default function TrackResult({
       _hover={{ bg: hasDataIssue ? undefined : "bg.muted", ...containerHoverReveal }}
       _focusWithin={containerHoverReveal}
     >
-      {onToggleSelect && (
-        <Box flexShrink={0} alignSelf="center" onClick={(e) => e.stopPropagation()}>
-          <Checkbox.Root checked={isSelected} onChange={onToggleSelect}>
-            <Checkbox.HiddenInput />
-            <Checkbox.Control />
-          </Checkbox.Root>
-        </Box>
-      )}
-
       <ArtworkPlay track={track} size={TRACK_CARD_COVER_SIZE} iconSize={7} />
 
       <Flex direction="column" flex={1} minW={0}>

@@ -7,32 +7,24 @@ import TrackSearchMenu from "./TrackSearchMenu";
 
 function setup(props: Partial<React.ComponentProps<typeof TrackSearchMenu>> = {}) {
   const onOpenOptions = vi.fn();
-  const onToggleSelect = vi.fn();
   const view = renderWithProviders(
-    <TrackSearchMenu
-      activeCount={0}
-      selectMode={false}
-      onOpenOptions={onOpenOptions}
-      onToggleSelect={onToggleSelect}
-      {...props}
-    />,
+    <TrackSearchMenu activeCount={0} onOpenOptions={onOpenOptions} {...props} />,
   );
-  return { ...view, onOpenOptions, onToggleSelect };
+  return { ...view, onOpenOptions };
 }
 
 describe("TrackSearchMenu (#751)", () => {
-  it("has no badge without filters, and offers both entries", async () => {
-    const { user, onOpenOptions, onToggleSelect } = setup();
+  it("has no badge without filters, and offers only Search options", async () => {
+    const { user, onOpenOptions } = setup();
     const kebab = screen.getByRole("button", { name: "Tracks actions" });
     expect(kebab.textContent).toBe("");
 
     await user.click(kebab);
     await user.click(await screen.findByRole("menuitem", { name: "Search options" }));
     expect(onOpenOptions).toHaveBeenCalledTimes(1);
-
+    // Search options is the only entry: multi-select is gone (#1422).
     await user.click(kebab);
-    await user.click(await screen.findByRole("menuitem", { name: "Select tracks" }));
-    expect(onToggleSelect).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
   });
 
   it("shows the active count on the kebab and the entry", async () => {
@@ -41,11 +33,5 @@ describe("TrackSearchMenu (#751)", () => {
     expect(kebab.textContent).toBe("3");
     await user.click(kebab);
     expect(await screen.findByRole("menuitem", { name: "Search options (3)" })).toBeTruthy();
-  });
-
-  it("offers to stop selecting while select mode is on", async () => {
-    const { user } = setup({ selectMode: true });
-    await user.click(screen.getByRole("button", { name: "Tracks actions" }));
-    expect(await screen.findByRole("menuitem", { name: "Stop selecting" })).toBeTruthy();
   });
 });

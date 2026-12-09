@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { Box } from "@chakra-ui/react";
-import { LuImage, LuListChecks, LuPlus } from "react-icons/lu";
+import { LuImage, LuPlus } from "react-icons/lu";
 import PageHeader from "@/components/layout/PageHeader";
 import FilterChips, { queryChips, type FilterChip } from "@/components/FilterChips";
 import HeaderMenu, { viewModeEntry } from "@/components/layout/HeaderMenu";
@@ -55,7 +55,6 @@ function Header({ title, albums }: { title: string; albums?: boolean }) {
   const [missing, setMissing] = useState<TracksFilter>(createEmptyFilters());
   const [sort, setSort] = useState<string>(DEFAULT_ALBUM_SORT);
   const [albumMissing, setAlbumMissing] = useState<Record<string, boolean>>({});
-  const [selecting, setSelecting] = useState(false);
   usePaletteScope({ id: albums ? "albums" : "tracks", label: title, query, onSearch: setQuery });
 
   const filters = albums ? (
@@ -133,17 +132,7 @@ function Header({ title, albums }: { title: string; albums?: boolean }) {
   ) : (
     <HeaderMenu
       label="Tracks actions"
-      entries={[
-        viewModeEntry(view, setView, { list: "row", grid: "card" }),
-        {
-          type: "toggle",
-          value: "select",
-          label: "Select tracks",
-          icon: <LuListChecks aria-hidden="true" />,
-          checked: selecting,
-          onChange: setSelecting,
-        },
-      ]}
+      entries={[viewModeEntry(view, setView, { list: "row", grid: "card" })]}
     />
   );
 

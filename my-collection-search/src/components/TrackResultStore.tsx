@@ -10,8 +10,6 @@ interface TrackResultStoreProps extends Omit<TrackResultProps, "track"> {
   friendId: number;
   fallbackTrack?: Track;
   fetchIfMissing?: boolean;
-  isSelected?: boolean;
-  onToggleSelect?: () => void;
   sortPositionChange?: SortPositionChange;
 }
 
@@ -25,8 +23,6 @@ export default function TrackResultStore({
   friendId,
   fallbackTrack,
   fetchIfMissing = false,
-  isSelected,
-  onToggleSelect,
   ...props
 }: TrackResultStoreProps) {
   const trackFromStore = useTrack(trackId, friendId);
@@ -67,7 +63,5 @@ export default function TrackResultStore({
     return null; // Could render a skeleton or placeholder here
   }
 
-  return (
-    <TrackResult track={track} isSelected={isSelected} onToggleSelect={onToggleSelect} {...props} />
-  );
+  return <TrackResult track={track} {...props} />;
 }
