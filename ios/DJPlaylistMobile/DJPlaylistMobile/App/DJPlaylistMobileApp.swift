@@ -6,6 +6,7 @@ struct DJPlaylistMobileApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var appState = AppState()
     @StateObject private var audioPlayer = AudioPlayerService()
+    @State private var needsForegroundRefresh = true
 
     @UIApplicationDelegateAdaptor(OfflineDownloadAppDelegate.self) private var appDelegate
     @StateObject private var offlinePlaylists = OfflinePlaylistStore.shared
@@ -18,7 +19,13 @@ struct DJPlaylistMobileApp: App {
                 .environmentObject(audioPlayer)
                 .environmentObject(audioPlayer.progress)
                 .onChange(of: scenePhase, initial: true) { _, phase in
-                    if phase == .active { OfflineAudioSession.shared.reconnect() }
+                    // An inactive scene can become active again without leaving the foreground.
+                    if phase == .background { needsForegroundRefresh = true }
+                    if phase == .active, needsForegroundRefresh {
+                        needsForegroundRefresh = false
+                        OfflineAudioSession.shared.reconnect()
+                        Task { await offlinePlaylists.refreshPinnedPlaylists(serverURL: appState.normalizedServerURL) }
+                    }
                 }
         }
     }

@@ -39,6 +39,8 @@ final class OfflinePlaylistStore: ObservableObject {
     private var audioCount = 0
     private var active: [String: OfflineAudioTask] = [:]
     private var completedWhileReconnecting: Set<Int> = []
+    private var refreshingPinnedPlaylists = false
+    private var idleWaiter: CheckedContinuation<Void, Never>?
 
     init(directory: URL, enqueue: @escaping (URL, String) -> Int) {
         snapshots = OfflinePlaylistSnapshots(directory: directory)
@@ -92,12 +94,57 @@ final class OfflinePlaylistStore: ObservableObject {
     func refresh(_ playlist: SavedPlaylist, using client: APIClient? = nil) async throws {
         guard !isBusy else { return }
         preparingPlaylist = playlist
-        defer { preparingPlaylist = nil }
+        defer {
+            preparingPlaylist = nil
+            resumeRefreshWhenIdle()
+        }
         let candidate = try await snapshots.prepareRefresh(
             playlist, using: client ?? APIClient(serverURL: playlist.serverURL)
         )
         try Task.checkCancellation()
+        if candidate == playlist, transfer == nil, candidate.tracks.allSatisfy({
+            snapshots.missingAudio(for: $0, in: candidate) == nil
+        }) { return }
         try start(Transfer(id: UUID(), candidate: candidate, previous: playlist))
+    }
+
+    func refreshPinnedPlaylists(serverURL: URL?, using client: APIClient? = nil) async {
+        guard !refreshingPinnedPlaylists, let serverURL else { return }
+        let pinned = savedPlaylists(serverURL: serverURL)
+        guard !pinned.isEmpty else { return }
+
+        refreshingPinnedPlaylists = true
+        defer { refreshingPinnedPlaylists = false }
+        let client = client ?? APIClient(serverURL: serverURL)
+
+        for playlist in pinned {
+            await waitUntilIdle()
+            guard let current = latestCopy(of: playlist) else { continue }
+            do {
+                try await refresh(current, using: client)
+            } catch APIError.networkError {
+                // All remaining playlists use this server. Try again on the next foreground visit.
+                return
+            } catch {
+                // A playlist-specific failure should leave its saved copy playable.
+                continue
+            }
+        }
+        // Keep coalescing foreground events until the final transfer finishes.
+        await waitUntilIdle()
+    }
+
+    private func waitUntilIdle() async {
+        while isBusy {
+            await withCheckedContinuation { idleWaiter = $0 }
+        }
+    }
+
+    private func resumeRefreshWhenIdle() {
+        guard !isBusy else { return }
+        let waiter = idleWaiter
+        idleWaiter = nil
+        waiter?.resume()
     }
 
     func downloadMissingAudio(for playlist: SavedPlaylist) throws {
@@ -209,6 +256,7 @@ final class OfflinePlaylistStore: ObservableObject {
     }
 
     private func updateTransfer() {
+        defer { resumeRefreshWhenIdle() }
         guard let transfer else { return }
         if !active.isEmpty {
             downloadProgress = fractionComplete
