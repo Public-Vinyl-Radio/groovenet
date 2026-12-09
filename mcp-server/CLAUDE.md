@@ -47,6 +47,10 @@ Tools, grouped:
 - **ranking profiles** (#1192) — `list_ranking_profiles`, `set_ranking_profile`
   (changes the app's active profile; `get_recommendations` with `profile` tries
   one without changing anything)
+- **discogs** (#1418, `src/discogs.ts`) — `discogs_artist_discography`,
+  `discogs_label_releases`, `discogs_search`, `discogs_master`: real Discogs data,
+  read-only and cached on the server, marked owned/wanted/passed. Their
+  descriptions tell the model to prefer them over its memory; keep that wording.
 - **external** — `search_apple_music`, `search_youtube`
 - **records** — `log_record_action`, `list_record_care`,
   `get_record_care_summary`, `get_record_copies` (with history),

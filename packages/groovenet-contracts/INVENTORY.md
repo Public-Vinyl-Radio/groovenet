@@ -54,6 +54,10 @@ is closed; #606 owns them (its album half is migrated).
 | PATCH | `/api/albums/{releaseId}/bandcamp` | albumMarket | contracts | Owner only; confirm or reject the Bandcamp match (#1397). |
 | POST | `/api/wantlist` | wantlist | contracts | Owner only; PUT on Discogs, then ingest (#1416). |
 | DELETE | `/api/wantlist/{releaseId}` | wantlist | contracts | Owner only; DELETE on Discogs, then passed (#1416). |
+| GET | `/api/discogs/artists/{id}/discography` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
+| GET | `/api/discogs/labels/{id}/releases` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
+| GET | `/api/discogs/search` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
+| GET | `/api/discogs/masters/{id}` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
 | GET | `/api/albums/{releaseId}/your-copy` | albumYourCopy | contracts |  |
 | GET | `/api/albums/promotions` | albumPromotions | contracts |  |
 | GET | `/api/albums/promotions/{id}` | albumPromotions | contracts |  |

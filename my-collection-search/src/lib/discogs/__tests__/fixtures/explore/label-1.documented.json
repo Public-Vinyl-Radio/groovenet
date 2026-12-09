@@ -1,0 +1,19 @@
+{
+  "profile": "Classic Techno label from Detroit, USA.\r\n[b]Label owner:[/b] [a=Carl Craig].\r\n",
+  "releases_url": "https://api.discogs.com/labels/1/releases",
+  "name": "Planet E",
+  "contact_info": "Planet E Communications\r\nP.O. Box 27218\r\nDetroit, 48227, USA",
+  "uri": "https://www.discogs.com/label/1-Planet-E",
+  "sublabels": [
+    { "resource_url": "https://api.discogs.com/labels/86537", "id": 86537, "name": "Antidote (4)" }
+  ],
+  "urls": [
+    "http://www.planet-e.net",
+    "http://planetecommunications.bandcamp.com",
+    "http://myspace.com/planetecom",
+    "http://www.planet-e.net"
+  ],
+  "resource_url": "https://api.discogs.com/labels/1",
+  "id": 1,
+  "data_quality": "Needs Vote"
+}

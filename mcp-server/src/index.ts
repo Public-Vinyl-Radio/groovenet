@@ -21,6 +21,7 @@ import {
 import dotenv from "dotenv";
 import { captureException, initSentry } from "./observability.js";
 import { PLAYER_TOOL_NAMES, handlePlayerTool, playerTools } from "./player.js";
+import { DISCOGS_TOOL_NAMES, discogsTools, handleDiscogsTool } from "./discogs.js";
 
 // Stdio is the MCP protocol channel; dotenv's startup banner must stay off it.
 dotenv.config({ quiet: true });
@@ -853,6 +854,7 @@ const tools = [
       required: ["session_id"],
     },
   },
+  ...discogsTools,
   ...playerTools,
 ];
 
@@ -1082,6 +1084,9 @@ async function handleToolCall(name: string, args: ToolArgs) {
     return handlePlayerTool(name, args as Record<string, unknown>, {
       resolveTracks: hydrateTrackRefs,
     });
+  }
+  if (DISCOGS_TOOL_NAMES.includes(name)) {
+    return handleDiscogsTool(name, args as Record<string, unknown>, client);
   }
   switch (name) {
     case "search_artists": {

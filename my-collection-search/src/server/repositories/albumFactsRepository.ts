@@ -154,6 +154,8 @@ export class AlbumFactsRepository {
   /**
    * Masters the albums in scope point at with no stored year (found or not),
    * oldest album first, so a run cut short by `limit` resumes where it stopped.
+   * A `listed` master (#1418) was only seen in a Discogs listing, which never
+   * carries the year this needs, so it still counts as missing.
    */
   async listMissingMasters({
     friendId,
@@ -165,7 +167,7 @@ export class AlbumFactsRepository {
          FROM album_release_facts f
          JOIN albums a ON a.id = f.album_id
          LEFT JOIN discogs_masters m ON m.master_id = f.master_id
-        WHERE f.master_id IS NOT NULL AND m.master_id IS NULL
+        WHERE f.master_id IS NOT NULL AND (m.master_id IS NULL OR m.status = 'listed')
           AND ($1::int IS NULL OR a.friend_id = $1)
           AND ($2::bigint[] IS NULL OR f.master_id = ANY($2))
         GROUP BY f.master_id

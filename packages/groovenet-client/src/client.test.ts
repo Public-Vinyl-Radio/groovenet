@@ -3171,3 +3171,77 @@ describe("GroovenetClient wantlist writes (#1416)", () => {
     });
   });
 });
+
+describe("GroovenetClient Discogs exploration (#1418)", () => {
+  it("reads a discography by Discogs id or slug, with only the flags given", async () => {
+    const client = clientReturning({ items: [] });
+    await client.getDiscogsDiscography(30724);
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/discogs/artists/30724/discography",
+      data: undefined,
+      params: {},
+    });
+    await client.getDiscogsDiscography("fela/kuti", {
+      includeOwned: false,
+      formats: "all",
+      refresh: true,
+      maxPages: 2,
+    });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/discogs/artists/fela%2Fkuti/discography",
+      data: undefined,
+      params: { include_owned: false, formats: "all", refresh: true, max_pages: 2 },
+    });
+  });
+
+  it("reads a label's releases", async () => {
+    const client = clientReturning({ items: [] });
+    await client.getDiscogsLabelReleases("planet e", { formats: "albums" });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/discogs/labels/planet%20e/releases",
+      data: undefined,
+      params: { formats: "albums" },
+    });
+  });
+
+  it("searches by style with a year range and sort", async () => {
+    const client = clientReturning({ items: [] });
+    await client.searchDiscogs(
+      { style: "Afrobeat", year_from: 1970, year_to: 1979, sort: "want" },
+      { includeOwned: false },
+    );
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/discogs/search",
+      data: undefined,
+      params: {
+        style: "Afrobeat",
+        year_from: 1970,
+        year_to: 1979,
+        sort: "want",
+        include_owned: false,
+      },
+    });
+  });
+
+  it("reads a master, with versions on request", async () => {
+    const client = clientReturning({ master_id: 1000 });
+    expect((await client.getDiscogsMaster(1000)).master_id).toBe(1000);
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/discogs/masters/1000",
+      data: undefined,
+      params: {},
+    });
+    await client.getDiscogsMaster("1000", { includeVersions: true, refresh: false });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/discogs/masters/1000",
+      data: undefined,
+      params: { include_versions: true, refresh: false },
+    });
+  });
+});

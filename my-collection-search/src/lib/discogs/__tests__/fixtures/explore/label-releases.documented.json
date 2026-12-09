@@ -1,0 +1,61 @@
+{
+  "pagination": { "per_page": 50, "items": 5, "page": 1, "urls": {}, "pages": 1 },
+  "releases": [
+    {
+      "artist": "Andrea Parker",
+      "catno": "!K7071CD",
+      "format": "CD, Mixed",
+      "id": 2801,
+      "resource_url": "http://api.discogs.com/releases/2801",
+      "status": "Accepted",
+      "thumb": "https://api-img.discogs.com/vSAqEwsgCYx2NCdsKbwaTRfJxbs=/fit-in/90x90/filters:strip_icc():format(jpeg):mode_rgb()/discogs-images/R-2801-1250362380.jpeg.jpg",
+      "title": "DJ-Kicks",
+      "year": 1998
+    },
+    {
+      "artist": "Innerzone Orchestra",
+      "catno": "PE65234",
+      "format": "2xLP, Album",
+      "id": 2913,
+      "resource_url": "http://api.discogs.com/releases/2913",
+      "status": "Accepted",
+      "thumb": "",
+      "title": "Programmed",
+      "year": 1999
+    },
+    {
+      "artist": "Various",
+      "catno": "PE65245",
+      "format": "2xCD, Comp",
+      "id": 3002,
+      "resource_url": "http://api.discogs.com/releases/3002",
+      "status": "Accepted",
+      "thumb": "",
+      "title": "Fine Tuning",
+      "year": 2001
+    },
+    {
+      "artist": "Carl Craig",
+      "catno": "PE65271",
+      "format": "12\"",
+      "id": 4400,
+      "resource_url": "http://api.discogs.com/releases/4400",
+      "status": "Accepted",
+      "thumb": "",
+      "title": "Demented (Or Just Crazy)",
+      "year": 2004
+    },
+    {
+      "artist": "Innerzone Orchestra",
+      "catno": "PE65234CD",
+      "format": "CD, Album",
+      "id": 2914,
+      "master_id": 7044,
+      "resource_url": "http://api.discogs.com/releases/2914",
+      "status": "Accepted",
+      "thumb": "",
+      "title": "Programmed",
+      "year": 1999
+    }
+  ]
+}

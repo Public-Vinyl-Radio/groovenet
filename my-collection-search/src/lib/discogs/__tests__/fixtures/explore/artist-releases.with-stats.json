@@ -1,0 +1,49 @@
+{
+  "pagination": { "page": 1, "pages": 7, "per_page": 3, "items": 19, "urls": { "next": "https://api.discogs.com/artists/30724/releases?sort=year&per_page=3&page=2" } },
+  "releases": [
+    {
+      "id": 23541,
+      "title": "Santana",
+      "type": "master",
+      "main_release": 1180316,
+      "artist": "Santana",
+      "role": "Main",
+      "resource_url": "https://api.discogs.com/masters/23541",
+      "year": 1969,
+      "thumb": "https://i.discogs.com/example/santana-1969.jpeg",
+      "stats": {
+        "community": { "in_wantlist": 4210, "in_collection": 31877 },
+        "user": { "in_wantlist": 0, "in_collection": 0 }
+      }
+    },
+    {
+      "id": 31599,
+      "title": "Abraxas",
+      "type": "master",
+      "main_release": 371406,
+      "artist": "Santana",
+      "role": "Main",
+      "resource_url": "https://api.discogs.com/masters/31599",
+      "year": 1970,
+      "thumb": "https://i.discogs.com/example/abraxas.jpeg",
+      "stats": {
+        "community": { "in_wantlist": 6631, "in_collection": 52418 },
+        "user": { "in_wantlist": 0, "in_collection": 1 }
+      }
+    },
+    {
+      "id": 9123456,
+      "status": "Accepted",
+      "type": "release",
+      "format": "LP, Album, Promo",
+      "label": "Columbia",
+      "title": "Lotus (Radio Edits)",
+      "resource_url": "https://api.discogs.com/releases/9123456",
+      "role": "Main",
+      "artist": "Santana",
+      "year": 1974,
+      "thumb": "",
+      "stats": { "community": { "in_wantlist": 12, "in_collection": 40 } }
+    }
+  ]
+}

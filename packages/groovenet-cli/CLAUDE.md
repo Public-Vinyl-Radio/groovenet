@@ -49,6 +49,7 @@ player              start | stop | play | pause | next | prev | seek | volume
 status              (no subcommands — one-line segment for tmux / status bars)
 now-playing         enable | disable | status (macOS login item for the Now Playing helper)
 local-model         [on | off] (local-model fact extraction setting, #1334)
+discogs             discography | label | search | master   (Discogs exploration, #1418)
 ```
 
 **Every command takes `--json`.** Use it for anything programmatic — the default
@@ -605,6 +606,13 @@ Import prints the stored profile as JSON; `--friend-id` defaults to the configur
 library. Use `groovenet profiles use <new-id>` to activate it. The web catalogue at
 `/ranking-profiles` also copies profiles from registered friends; these are independent
 copies and later source edits never propagate.
+
+## discogs (#1418)
+
+`src/commands/discogs.ts`: `runDiscography`, `runLabel`, `runSearch` and `runMaster` take the
+client and an `io`; `format*` render the rows, `exploreOptions` maps `--all-formats`,
+`--hide-owned`, `--refresh`, `--max-pages`. `--year N` is a one-year range. All work, caching and
+Discogs pacing is the server's; the CLI only reads `/api/discogs/*`.
 
 ## Household API tokens (#1282)
 

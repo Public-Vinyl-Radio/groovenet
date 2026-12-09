@@ -703,6 +703,22 @@ the command says so, exits 1, and the next Discogs import picks it up. `unwant` 
 marks the album passed (notes, ratings and audio stay). Doing either twice is safe. Friends'
 libraries are read-only. The MCP server has `add_to_wantlist` and `remove_from_wantlist`.
 
+### Explore Discogs (#1418)
+
+```bash
+groovenet discogs discography fela-kuti                  # a library slug or a Discogs artist ID
+groovenet discogs label 1 --all-formats                  # a label ID, or a label name/slug from your library
+groovenet discogs search --style Afrobeat --year-from 1970 --year-to 1979 --sort want
+groovenet discogs master 62413 --versions
+```
+
+Real Discogs data, each row marked `[owned]`, `[wanted]` or `[passed]` against your library. Albums
+only by default (`--all-formats` adds compilations, singles, EPs and promos); `--hide-owned` drops
+what you own. Answers are cached on the server (30 days, searches 7); `--refresh` asks Discogs again.
+At most `--max-pages` pages of 100 are fetched (default 5) and the output says when more exist. Needs
+the server's Discogs token and the owner profile; read-only. The MCP server has the same four as
+`discogs_*` tools.
+
 ### Album context from open sources (#1371)
 
 Uses the same **Settings → Open data** switch. Albums are matched through their

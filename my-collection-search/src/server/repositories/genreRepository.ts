@@ -2,6 +2,7 @@ import { visibleTrackSql } from "@/lib/albumOwnershipSql";
 import { effectiveAlbumTaxonomySql } from "@/lib/genres/albumTaxonomySql";
 import { dbQuery, withDbTransaction } from "@/lib/serverDb";
 import type { GenreFilter, GenreFilterRef } from "@/lib/trackFilterSpec";
+import type { TaxonomyNode } from "@/lib/genres/discogsStyles";
 
 import type { GenreTreeNode as SharedGenreTreeNode } from "@groovenet/contracts";
 export type { GenreSource } from "@groovenet/contracts";
@@ -71,6 +72,19 @@ export class GenreRepository {
         GROUP BY genre_id
       ) a ON a.genre_id = g.id
       ORDER BY g.name ASC
+    `);
+    return rows;
+  }
+
+  /** The whole taxonomy with aliases, no counts: what `discogsStylesForGenre` (#1418) maps over. */
+  async listTaxonomyNodes(): Promise<TaxonomyNode[]> {
+    const { rows } = await dbQuery<TaxonomyNode>(`
+      SELECT g.id::text AS id, g.name, g.slug, g.parent_id::text AS parent_id, g.source,
+             COALESCE(array_agg(a.alias_normalized ORDER BY a.alias_normalized)
+                      FILTER (WHERE a.alias_normalized IS NOT NULL), '{}') AS aliases
+        FROM genres g
+        LEFT JOIN genre_aliases a ON a.genre_id = g.id
+       GROUP BY g.id
     `);
     return rows;
   }

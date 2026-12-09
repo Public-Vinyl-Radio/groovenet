@@ -351,3 +351,112 @@ export async function getArtistDetails(id: string): Promise<DiscogsArtistPayload
     throw error;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Exploration reads (#1418). Raw payloads: `src/lib/discogs/explore.ts` parses
+// them. All of them go through one process-wide pace, so an artist's five
+// pages, a label and a search started at once still reach Discogs one at a
+// time (60 a minute with a token).
+
+/** The gap between two exploration requests. */
+export const EXPLORE_PACE_MS = 1_100;
+
+export type DiscogsReadDeps = {
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+};
+
+let lastExploreRequestAt = 0;
+let explorePace: Promise<void> = Promise.resolve();
+
+/** Wait out the pace gap (queued behind any request already waiting), then run `fn`. */
+async function pacedRequest<T>(deps: DiscogsReadDeps, fn: () => Promise<T>): Promise<T> {
+  const sleep = deps.sleep ?? wait;
+  const now = deps.now ?? Date.now;
+  const turn = explorePace.then(async () => {
+    const gap = lastExploreRequestAt + EXPLORE_PACE_MS - now();
+    if (gap > 0) await sleep(gap);
+    lastExploreRequestAt = now();
+  });
+  explorePace = turn.catch(() => {});
+  await turn;
+  return fn();
+}
+
+/** Forget the exploration pace; for tests. */
+export function resetExplorePacing(): void {
+  lastExploreRequestAt = 0;
+  explorePace = Promise.resolve();
+}
+
+const exploreGet = <T>(url: string, deps: DiscogsReadDeps): Promise<T> =>
+  pacedRequest(deps, () => getWithRetry<T>(url, deps.sleep ?? wait));
+
+/** A 404 as null; every other failure throws with its `status`. */
+async function exploreGetOrNull<T>(url: string, deps: DiscogsReadDeps): Promise<T | null> {
+  try {
+    return await exploreGet<T>(url, deps);
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return null;
+    throw error;
+  }
+}
+
+const idPath = (id: number) => {
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error(`Invalid Discogs id: ${id}`);
+  return String(id);
+};
+
+/** One page of an artist's releases and masters, oldest first. Null for an unknown artist. */
+export function getArtistReleasesPage(
+  artistId: number,
+  page: number,
+  perPage: number,
+  deps: DiscogsReadDeps = {},
+): Promise<unknown | null> {
+  return exploreGetOrNull(
+    `https://api.discogs.com/artists/${idPath(artistId)}/releases?sort=year&sort_order=asc&per_page=${perPage}&page=${page}`,
+    deps,
+  );
+}
+
+/** One page of a label's catalogue. Null for an unknown label. */
+export function getLabelReleasesPage(
+  labelId: number,
+  page: number,
+  perPage: number,
+  deps: DiscogsReadDeps = {},
+): Promise<unknown | null> {
+  return exploreGetOrNull(
+    `https://api.discogs.com/labels/${idPath(labelId)}/releases?per_page=${perPage}&page=${page}`,
+    deps,
+  );
+}
+
+/** `GET /labels/{id}`: its name and URLs. Null for an unknown label. */
+export function getLabelProfile(labelId: number, deps: DiscogsReadDeps = {}) {
+  return exploreGetOrNull<unknown>(`https://api.discogs.com/labels/${idPath(labelId)}`, deps);
+}
+
+/** `GET /artists/{id}`, paced with the other exploration reads. Null for an unknown artist. */
+export function getArtistProfilePayload(artistId: number, deps: DiscogsReadDeps = {}) {
+  return exploreGetOrNull<unknown>(`https://api.discogs.com/artists/${idPath(artistId)}`, deps);
+}
+
+/** `GET /masters/{id}`, the whole payload. Null for a deleted master. */
+export function getMasterPayload(masterId: number, deps: DiscogsReadDeps = {}) {
+  return exploreGetOrNull<unknown>(`https://api.discogs.com/masters/${idPath(masterId)}`, deps);
+}
+
+/** One page of `GET /database/search` (token required: a 401 throws). */
+export function searchDatabasePage(
+  params: URLSearchParams,
+  deps: DiscogsReadDeps = {},
+): Promise<unknown> {
+  return exploreGet(`https://api.discogs.com/database/search?${params.toString()}`, deps);
+}
+
+/** A master's vinyl pressings (`getMasterVersions`), paced with the exploration reads. */
+export function getMasterVersionsPaced(masterId: number, deps: DiscogsReadDeps = {}) {
+  return pacedRequest(deps, () => getMasterVersions(masterId, { sleep: deps.sleep ?? wait }));
+}

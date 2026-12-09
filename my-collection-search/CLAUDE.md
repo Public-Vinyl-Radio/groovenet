@@ -1045,6 +1045,31 @@ tests mock `http` or inject the service's `deps`.
   "Want this pressing" row in `WhereToBuy` (unchecked "Also remove the current want"); both gated
   by `wantlistActionFor` (owner profile + the library's `is_account`).
 
+## Discogs exploration (#1418, epic #584)
+
+Discographies, label catalogues, style searches and masters from Discogs, each item marked
+owned / wanted / passed against the owner's library. `GET /api/discogs/artists/{id}/discography`,
+`/labels/{id}/releases`, `/search`, `/masters/{id}`; owner profile, 409 `no_token` without
+`DISCOGS_USER_TOKEN`. Read-only GETs; never a wantlist or collection write.
+
+- **Service:** `src/server/services/discogsExploreService.ts` exports typed functions
+  (`getArtistDiscography`, `getLabelReleases`, `searchDiscogsMasters`, `getMasterDetail`,
+  `getArtistProfile`, `libraryStatusFor`, `artistLibraryCounts`, `discogsStylesForGenre`); routes
+  are thin wrappers (`exploreRouteUtils.ts`). Pure parsing, the format filter and cache rules are
+  in `src/lib/discogs/explore.ts`, tested on `__tests__/fixtures/explore/` (docs-derived; see its
+  README). The genre → Discogs name mapping is `src/lib/genres/discogsStyles.ts`.
+- **Requests:** through `discogsApiClient` only, one process-wide pacer (`EXPLORE_PACE_MS`, 1.1 s)
+  plus the 429 retry. At most `max_pages` pages of 100 (default 5, max 20); `source.truncated`
+  says when more exist. Never on a page view.
+- **Cache:** `discogs_artist_discography`, `discogs_label_releases` (`DISCOGS_EXPLORE_CACHE_DAYS`, 30) and `discogs_search_cache` (`DISCOGS_EXPLORE_SEARCH_CACHE_DAYS`, 7; rows over 90 days are
+  pruned). `refresh` bypasses. Masters extend `discogs_masters`: listings upsert
+  `status = 'listed'` rows (counts, no year), which `listMissingMasters` still treats as missing;
+  a master fetch writes the year as `found` and reruns `refreshOriginalYears`.
+- **Library status:** owner library (`DISCOGS_USERNAME`), master id first via
+  `album_release_facts.master_id`, then release id; several matches rank owned > wanted > passed.
+- **Dismissals** are #1437's: `setDismissedLookup` is the hook, a no-op until then.
+- `just discogs-explore-test` runs the tables against real Postgres.
+
 ## Background work
 
 `src/instrumentation.ts` is where anything periodic starts, once per server

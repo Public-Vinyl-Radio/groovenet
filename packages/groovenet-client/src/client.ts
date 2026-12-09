@@ -8,6 +8,12 @@ import type {
   WantlistAddRequest,
   WantlistAddResponse,
   WantlistRemoveResponse,
+  DiscogsDiscographyResponse,
+  DiscogsExploreFormats,
+  DiscogsLabelResponse,
+  DiscogsMasterResponse,
+  DiscogsSearchResponse,
+  DiscogsSearchSort,
   AlbumPromotionDetail,
   AlbumPromotionKeepResponse,
   AlbumPromotionListQuery,
@@ -584,6 +590,71 @@ export class GroovenetClient {
     return this.request<WantlistRemoveResponse>(
       "DELETE",
       `/wantlist/${encodeURIComponent(releaseId)}`,
+    );
+  }
+
+  /**
+   * An artist's Discogs discography (#1418), each master or release marked
+   * owned / wanted / passed. `artist` is a Discogs artist id or a library slug.
+   * Cached on the server; `refresh` asks Discogs again. Owner profile only.
+   */
+  async getDiscogsDiscography(
+    artist: string | number,
+    options: DiscogsExploreOptions = {},
+  ): Promise<DiscogsDiscographyResponse> {
+    return this.request<DiscogsDiscographyResponse>(
+      "GET",
+      `/discogs/artists/${encodeURIComponent(String(artist))}/discography`,
+      undefined,
+      exploreParams(options),
+    );
+  }
+
+  /**
+   * A label's Discogs catalogue (#1418), grouped to masters where known and
+   * marked against the library. `label` is a Discogs label id, or a label
+   * name or slug from the owner's library.
+   */
+  async getDiscogsLabelReleases(
+    label: string | number,
+    options: DiscogsExploreOptions = {},
+  ): Promise<DiscogsLabelResponse> {
+    return this.request<DiscogsLabelResponse>(
+      "GET",
+      `/discogs/labels/${encodeURIComponent(String(label))}/releases`,
+      undefined,
+      exploreParams(options),
+    );
+  }
+
+  /** Discogs masters by style and/or genre (#1418), marked against the library. */
+  async searchDiscogs(
+    query: DiscogsSearchParams,
+    options: DiscogsExploreOptions = {},
+  ): Promise<DiscogsSearchResponse> {
+    return this.request<DiscogsSearchResponse>("GET", "/discogs/search", undefined, {
+      ...definedParams({
+        style: query.style,
+        genre: query.genre,
+        year_from: query.year_from,
+        year_to: query.year_to,
+        country: query.country,
+        sort: query.sort,
+      }),
+      ...exploreParams(options),
+    });
+  }
+
+  /** A Discogs master (#1418), optionally with its vinyl pressings, marked against the library. */
+  async getDiscogsMaster(
+    masterId: string | number,
+    options: { includeVersions?: boolean; refresh?: boolean } = {},
+  ): Promise<DiscogsMasterResponse> {
+    return this.request<DiscogsMasterResponse>(
+      "GET",
+      `/discogs/masters/${encodeURIComponent(String(masterId))}`,
+      undefined,
+      definedParams({ include_versions: options.includeVersions, refresh: options.refresh }),
     );
   }
 
@@ -1992,4 +2063,44 @@ export class GroovenetClient {
       )
     ).devices;
   }
+}
+
+/** Options shared by the Discogs exploration reads (#1418). */
+export interface DiscogsExploreOptions {
+  /** False hides what the library already owns. Server default true. */
+  includeOwned?: boolean;
+  /** `albums` (server default) or `all`, which keeps compilations, singles and EPs. */
+  formats?: DiscogsExploreFormats;
+  /** Ask Discogs even when the server's cache is fresh. */
+  refresh?: boolean;
+  /** Pages of 100 to fetch at most (server default 5). */
+  maxPages?: number;
+}
+
+/** What a Discogs master search asks for: a style or a genre is required. */
+export interface DiscogsSearchParams {
+  style?: string;
+  genre?: string;
+  year_from?: number;
+  year_to?: number;
+  country?: string;
+  sort?: DiscogsSearchSort;
+}
+
+function definedParams(
+  params: Record<string, string | number | boolean | undefined>,
+): Record<string, string | number | boolean> {
+  return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined)) as Record<
+    string,
+    string | number | boolean
+  >;
+}
+
+function exploreParams(options: DiscogsExploreOptions): Record<string, string | number | boolean> {
+  return definedParams({
+    include_owned: options.includeOwned,
+    formats: options.formats,
+    refresh: options.refresh,
+    max_pages: options.maxPages,
+  });
 }

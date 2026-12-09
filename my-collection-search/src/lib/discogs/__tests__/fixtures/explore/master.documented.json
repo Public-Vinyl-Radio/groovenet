@@ -1,0 +1,58 @@
+{
+  "styles": ["Goa Trance"],
+  "genres": ["Electronic"],
+  "videos": [
+    {
+      "duration": 421,
+      "description": "Electric Universe - Alien Groove",
+      "embed": true,
+      "uri": "https://www.youtube.com/watch?v=Dt8Ch9uHGW4",
+      "title": "Electric Universe - Alien Groove"
+    }
+  ],
+  "title": "Stardiver",
+  "main_release": 66785,
+  "main_release_url": "https://api.discogs.com/releases/66785",
+  "uri": "https://www.discogs.com/Electric-Universe-Stardiver/master/1000",
+  "artists": [
+    {
+      "join": "",
+      "name": "Electric Universe",
+      "anv": "",
+      "tracks": "",
+      "role": "",
+      "resource_url": "https://api.discogs.com/artists/21849",
+      "id": 21849
+    }
+  ],
+  "versions_url": "https://api.discogs.com/masters/1000/versions",
+  "year": 1997,
+  "images": [
+    {
+      "height": 569,
+      "resource_url": "https://api-img.discogs.com/_0K5t_iLs6CzLPKTB4mwHVI3Vy0=/fit-in/600x569/filters:strip_icc():format(jpeg):mode_rgb():quality(96)/discogs-images/R-66785-1213949871.jpeg.jpg",
+      "type": "primary",
+      "uri": "https://api-img.discogs.com/_0K5t_iLs6CzLPKTB4mwHVI3Vy0=/fit-in/600x569/filters:strip_icc():format(jpeg):mode_rgb():quality(96)/discogs-images/R-66785-1213949871.jpeg.jpg",
+      "uri150": "https://api-img.discogs.com/sSWjXKczZseDjX2QohG1Lc77F-w=/fit-in/150x150/filters:strip_icc():format(jpeg):mode_rgb()/discogs-images/R-66785-1213949871.jpeg.jpg",
+      "width": 600
+    }
+  ],
+  "resource_url": "https://api.discogs.com/masters/1000",
+  "tracklist": [
+    {
+      "duration": "7:00",
+      "position": "1",
+      "type_": "track",
+      "extraartists": [
+        { "join": "", "name": "Dominik Kraus", "anv": "", "tracks": "", "role": "Written-By", "resource_url": "https://api.discogs.com/artists/1042", "id": 1042 }
+      ],
+      "title": "Alien Groove"
+    },
+    { "duration": "", "position": "", "type_": "heading", "title": "Side B" },
+    { "duration": "8:13", "position": "2", "type_": "track", "title": "Stardiver" }
+  ],
+  "id": 1000,
+  "num_for_sale": 9,
+  "lowest_price": 9.36,
+  "data_quality": "Correct"
+}
