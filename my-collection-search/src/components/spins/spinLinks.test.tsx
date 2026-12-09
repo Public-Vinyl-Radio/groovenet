@@ -128,6 +128,11 @@ describe("SpinTrackRow links", () => {
     expect(screen.queryByRole("link", { name: "The Shaolin Afronauts" })).toBeNull();
   });
 
+  it("shows just the title when the spin has no position", () => {
+    renderWithProviders(<SpinTrackRow play={play({ position: null })} />);
+    expect(screen.getByRole("link", { name: "Song A1" }).closest("p")?.textContent).toBe("Song A1");
+  });
+
   it("keeps compact rows (inside a group) as the row button alone", async () => {
     const onSelect = vi.fn();
     const { user } = renderWithProviders(
