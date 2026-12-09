@@ -444,10 +444,17 @@ jobs:
       - name: Export Swift coverage
         run: |
           binary=$(swift build --show-bin-path)
-          xcrun llvm-cov export -format=lcov \
-            -instr-profile="$binary/codecov/default.profdata" \
-            -ignore-filename-regex='Tests/|/\.build/' \
-            "$binary/GroovenetAPITests.xctest/Contents/MacOS/GroovenetAPITests" > coverage.lcov
+          for tests in "$binary"/*.xctest/Contents/MacOS/*; do
+            if [ -f "$tests" ] && [ -x "$tests" ]; then
+              xcrun llvm-cov export -format=lcov \
+                -instr-profile="$binary/codecov/default.profdata" \
+                -ignore-filename-regex='Tests/|/\.build/' \
+                "$tests" > coverage.lcov
+              exit 0
+            fi
+          done
+          echo "::error::No executable XCTest binary found in $binary"
+          exit 1
       - name: Upload Swift coverage to Codecov
         uses: codecov/codecov-action@v7
         env:
