@@ -60,24 +60,39 @@ public struct OfflinePlaylistSnapshots {
         using client: APIClient,
         prepareAudio: (SavedPlaylist) async throws -> Void
     ) async throws -> [SavedPlaylist] {
+        let refreshed = try await prepareRefresh(playlist, using: client)
+        try Task.checkCancellation()
+        try await prepareAudio(refreshed)
+        try Task.checkCancellation()
+        return try commitRefresh(refreshed, replacing: playlist)
+    }
+
+    /// Fetch a candidate that can be persisted while its audio is prepared.
+    public func prepareRefresh(_ playlist: SavedPlaylist, using client: APIClient) async throws -> SavedPlaylist {
         guard let origin = playlist.serverURL.playlistOrigin, client.baseURL.playlistOrigin == origin else {
             throw APIError.invalidServerURL
         }
         try checkCurrent(playlist, in: load())
 
         let detail = try await client.fetchPlaylistDetails(for: playlist.id, requireTrackDetails: true)
-        let refreshed = SavedPlaylist(
+        return SavedPlaylist(
             id: playlist.id, name: detail.playlistName ?? playlist.name, serverURL: playlist.serverURL,
             libraryID: playlist.libraryID, tracks: detail.tracks
         )
-        try Task.checkCancellation()
-        try await prepareAudio(refreshed)
-        try Task.checkCancellation()
+    }
+
+    /// Publish the prepared candidate after all its downloadable audio is on disk.
+    public func commitRefresh(_ refreshed: SavedPlaylist, replacing playlist: SavedPlaylist) throws -> [SavedPlaylist] {
+        guard refreshed.matchesScope(of: playlist), refreshed.serverURL == playlist.serverURL else {
+            throw SnapshotError.changed
+        }
         guard refreshed.tracks.allSatisfy({ missingAudio(for: $0, in: refreshed) == nil }) else {
             throw SnapshotError.missingAudio
         }
 
         let current = try load()
+        // A process can exit after committing but before clearing its pending refresh.
+        if current.last(where: { $0.matchesScope(of: playlist) }) == refreshed { return current }
         try checkCurrent(playlist, in: current)
         return try write(refreshed, replacingIn: current)
     }

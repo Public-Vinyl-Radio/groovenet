@@ -15,6 +15,7 @@
 		716B3D212FAAB06F004DBA15 /* DJPlaylistMobile.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = DJPlaylistMobile.xcodeproj; sourceTree = "<group>"; };
 		71A0FCCC2FAA429D00481B1B /* DJPlaylistMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "DJPlaylistMobile.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		71CF7B772FAAACFF00B6DE69 /* DJPlaylistMobile.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = DJPlaylistMobile.xcodeproj; sourceTree = "<group>"; };
+		FE4280000000000000000001 /* DJPlaylistMobileTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DJPlaylistMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -34,6 +35,11 @@
 				71A0FCE02FAA429D00481B1B /* Exceptions for DJPlaylistMobile */,
 			);
 			path = "DJPlaylistMobile";
+			sourceTree = "<group>";
+		};
+		FE4280000000000000000002 /* DJPlaylistMobileTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DJPlaylistMobileTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -68,6 +74,7 @@
 			isa = PBXGroup;
 			children = (
 				71A0FCCE2FAA429D00481B1B /* DJPlaylistMobile */,
+				FE4280000000000000000002 /* DJPlaylistMobileTests */,
 				71A0FCCD2FAA429D00481B1B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -76,6 +83,7 @@
 			isa = PBXGroup;
 			children = (
 				71A0FCCC2FAA429D00481B1B /* DJPlaylistMobile.app */,
+				FE4280000000000000000001 /* DJPlaylistMobileTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -112,6 +120,25 @@
 			productName = "DJPlaylistMobile";
 			productReference = 71A0FCCC2FAA429D00481B1B /* DJPlaylistMobile.app */;
 			productType = "com.apple.product-type.application";
+		};
+		FE4280000000000000000003 /* DJPlaylistMobileTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FE4280000000000000000008 /* Build configuration list for PBXNativeTarget "DJPlaylistMobileTests" */;
+			buildPhases = (
+				FE4280000000000000000004 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FE4280000000000000000005 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				FE4280000000000000000002 /* DJPlaylistMobileTests */,
+			);
+			name = DJPlaylistMobileTests;
+			productName = DJPlaylistMobileTests;
+			productReference = FE4280000000000000000001 /* DJPlaylistMobileTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -160,6 +187,7 @@
 			projectRoot = "";
 			targets = (
 				71A0FCCB2FAA429D00481B1B /* DJPlaylistMobile */,
+				FE4280000000000000000003 /* DJPlaylistMobileTests */,
 			);
 		};
 /* End PBXProject section */
@@ -182,7 +210,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FE4280000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		FE4280000000000000000005 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 71A0FCCB2FAA429D00481B1B /* DJPlaylistMobile */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCLocalSwiftPackageReference section */
 		FE4250000000000000000002 /* XCLocalSwiftPackageReference "groovenet-swift" */ = {
@@ -388,6 +430,34 @@
 			};
 			name = Release;
 		};
+		FE4280000000000000000006 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DJPlaylistMobile.app/DJPlaylistMobile";
+			};
+			name = Debug;
+		};
+		FE4280000000000000000007 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DJPlaylistMobile.app/DJPlaylistMobile";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -405,6 +475,15 @@
 			buildConfigurations = (
 				71A0FCD82FAA429E00481B1B /* Debug */,
 				71A0FCD92FAA429E00481B1B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FE4280000000000000000008 /* Build configuration list for PBXNativeTarget "DJPlaylistMobileTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FE4280000000000000000006 /* Debug */,
+				FE4280000000000000000007 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

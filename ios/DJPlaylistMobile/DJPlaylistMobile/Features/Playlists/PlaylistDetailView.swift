@@ -110,9 +110,9 @@ struct PlaylistDetailView: View {
                         }
                     } else {
                         Button("Keep Offline", systemImage: "arrow.down.circle") {
-                            Task { await keepOffline() }
+                            keepOffline()
                         }
-                        .disabled(tracks.isEmpty || hasUnsavedOrderChanges || offlinePlaylists.downloadProgress != nil)
+                        .disabled(tracks.isEmpty || hasUnsavedOrderChanges || offlinePlaylists.isBusy)
                     }
 
                     Button("Get Recommendations", systemImage: "wand.and.sparkles") {
@@ -201,14 +201,12 @@ struct PlaylistDetailView: View {
         }
     }
 
-    private func keepOffline() async {
+    private func keepOffline() {
         guard let serverURL = appState.normalizedServerURL else { return }
         do {
-            try await offlinePlaylists.save(
+            try offlinePlaylists.save(
                 playlist, tracks: tracks, serverURL: serverURL
             )
-        } catch is CancellationError {
-            return
         } catch {
             errorMessage = error.localizedDescription
         }

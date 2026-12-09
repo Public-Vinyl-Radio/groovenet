@@ -26,6 +26,7 @@
 		D31676F227BF976925D40335 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 355C387CBA01EC96470C8F2C /* AppState.swift */; };
 		D5F0297A2683F8B869601D67 /* PlaylistService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B186A818A7D1C8B2A6E12577 /* PlaylistService.swift */; };
 		F0D0E4523D2B6765D1CBEDA1 /* PlaylistsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E699EAF026FE7A95F29114F5 /* PlaylistsView.swift */; };
+		FE4260000000000000000001 /* OfflineAudioSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE4260000000000000000002 /* OfflineAudioSession.swift */; };
 		71A0FCF12FAA429D00481B1B /* OfflinePlaylistStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71A0FCF02FAA429D00481B1B /* OfflinePlaylistStore.swift */; };
 		71A0FCF32FAA429D00481B1B /* OfflinePlaylistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71A0FCF22FAA429D00481B1B /* OfflinePlaylistView.swift */; };
 		FE4250000000000000000003 /* GroovenetAPI in Frameworks */ = {isa = PBXBuildFile; productRef = FE4250000000000000000001 /* GroovenetAPI */; };
@@ -52,6 +53,7 @@
 		B8BAB0897AAFB95C660FF564 /* GenerateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerateView.swift; sourceTree = "<group>"; };
 		E699EAF026FE7A95F29114F5 /* PlaylistsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistsView.swift; sourceTree = "<group>"; };
 		FC5D11858735399DFA68F158 /* ServerSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSetupView.swift; sourceTree = "<group>"; };
+		FE4260000000000000000002 /* OfflineAudioSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineAudioSession.swift; sourceTree = "<group>"; };
 		71A0FCF02FAA429D00481B1B /* OfflinePlaylistStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflinePlaylistStore.swift; sourceTree = "<group>"; };
 		71A0FCF22FAA429D00481B1B /* OfflinePlaylistView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflinePlaylistView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -73,6 +75,7 @@
 			children = (
 				60A1A4DF3DAF28BABB932A73 /* AudioPlayerService.swift */,
 				6A776A87F5B2D03817056067 /* DownloadService.swift */,
+				FE4260000000000000000002 /* OfflineAudioSession.swift */,
 				71A0FCF02FAA429D00481B1B /* OfflinePlaylistStore.swift */,
 				B186A818A7D1C8B2A6E12577 /* PlaylistService.swift */,
 			);
@@ -273,6 +276,7 @@
 				8F76002BC0239224CEB33A81 /* DownloadService.swift in Sources */,
 				22884774C72C2E3EF7739584 /* DownloadsView.swift in Sources */,
 				71A0FCF32FAA429D00481B1B /* OfflinePlaylistView.swift in Sources */,
+				FE4260000000000000000001 /* OfflineAudioSession.swift in Sources */,
 				71A0FCF12FAA429D00481B1B /* OfflinePlaylistStore.swift in Sources */,
 				58ED273912775F350246F9DB /* GenerateView.swift in Sources */,
 				9150FEAC5904272D75CCA21B /* MainTabView.swift in Sources */,
