@@ -12,9 +12,11 @@ Internal-first iOS app scaffold for your Tailscale-hosted DJ Playlist API.
 - Basic track file downloads to local storage (`/api/audio?filename=...`)
 - **Keep Offline** saves a playlist and queues its audio in the iOS background
   download session. Open the saved copy to see progress or use **Download
-  Missing Audio** to retry. **Refresh Offline Copy** applies the server's latest
-  membership and order once the new audio is ready. The previous copy remains
-  playable during refresh and after a failed refresh.
+  Missing Audio** to retry. Saved playlists for the configured server refresh
+  when the app opens or returns to the foreground. **Refresh Offline Copy**
+  also lets you refresh on demand. The server's latest membership and order
+  appear once the new audio is ready. The previous copy remains playable
+  during refresh and after a failed refresh.
 
 ## Project setup (Xcode)
 
