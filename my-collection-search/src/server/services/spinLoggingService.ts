@@ -2,6 +2,7 @@ import type { SpinDerived, SpinMedium, SpinProvenance, SpinTrackRef } from "@gro
 import { compareTrackPositions, normalizeAlbumTrackSides } from "@/lib/albumTrackPosition";
 import { encodeSpinCursor, type SpinCursor } from "@/lib/spinCursor";
 import { withDbTransaction } from "@/lib/serverDb";
+import { withArtistCredits } from "@/server/services/artistCreditService";
 import { DIGITAL_PLAY_ALREADY_LOGGED } from "@/server/services/spinErrors";
 import { albumRepository } from "@/server/repositories/albumRepository";
 import { trackRepository } from "@/server/repositories/trackRepository";
@@ -18,11 +19,17 @@ import {
   type TrackSpinEventRow,
   type TopTrackSpinEventRow,
 } from "@/server/repositories/trackSpinEventRepository";
+import type { ArtistCreditRef } from "@/api-contract/schemas";
 import type { Album, Track } from "@/types/track";
 
 type SpinListItem = SpinSessionDetail & {
   derived: SpinSessionDetail["derived"];
-  album: { title: string | null; artist: string | null; thumbnail: string | null } | null;
+  album: {
+    title: string | null;
+    artist: string | null;
+    thumbnail: string | null;
+    artists: ArtistCreditRef[];
+  } | null;
 };
 
 const UNIQUE_VIOLATION = "23505";
@@ -355,6 +362,17 @@ export class SpinLoggingService {
       trackEventsBySessionId.set(event.session_id, group);
     }
 
+    // One batched credits read for every listed album (#1422), not one per spin.
+    const { albums: creditedAlbums } = await withArtistCredits(
+      sessions
+        .filter((session) => session.album_title != null)
+        .map((session) => ({ release_id: session.release_id, friend_id: session.friend_id })),
+      [],
+    );
+    const creditsByAlbum = new Map(
+      creditedAlbums.map((a) => [`${a.friend_id}:${a.release_id}`, a.artists]),
+    );
+
     return sessions.map(
       ({ album_title, album_artist, album_thumbnail, played_at_cursor: _cursor, ...session }) => {
         const sessionSelections = selectionsBySessionId.get(session.id) ?? [];
@@ -381,7 +399,12 @@ export class SpinLoggingService {
           album:
             album_title == null
               ? null
-              : { title: album_title, artist: album_artist, thumbnail: album_thumbnail },
+              : {
+                  title: album_title,
+                  artist: album_artist,
+                  thumbnail: album_thumbnail,
+                  artists: creditsByAlbum.get(`${session.friend_id}:${session.release_id}`) ?? [],
+                },
         };
       },
     );

@@ -1,4 +1,5 @@
 import { getTrackSideLabel } from "@/lib/albumTrackPosition";
+import type { ArtistCreditRef } from "@/api-contract/schemas";
 import type { SpinListResponse } from "@/services/internalApi/spins";
 
 export type SpinListItem = SpinListResponse["items"][number];
@@ -102,6 +103,10 @@ export type SpinAlbum = {
   title: string | null;
   artist: string | null;
   thumbnail: string | null;
+  /** Structured credits for the artist links; undefined when the album row is gone. */
+  credits: ArtistCreditRef[] | undefined;
+  /** False once the spin outlived its album: the names are snapshots, not links. */
+  inLibrary: boolean;
 };
 
 /** The album a spin belongs to, from the album row, else the event snapshots. */
@@ -111,6 +116,8 @@ export function describeSpinAlbum(item: SpinListItem): SpinAlbum {
     title: item.album?.title ?? firstEvent?.album_snapshot ?? null,
     artist: item.album?.artist ?? firstEvent?.artist_snapshot ?? null,
     thumbnail: item.album?.thumbnail ?? null,
+    credits: item.album?.artists,
+    inLibrary: item.album != null,
   };
 }
 
@@ -203,6 +210,12 @@ export type SpinPlay = {
   playedAt: string;
   medium: SpinMediumValue;
   releaseId: string;
+  /** The library the spin was logged in; links carry it so the album opens there. */
+  friendId: number;
+  /** False when the album row is gone (snapshots only): nothing links. */
+  inLibrary: boolean;
+  /** The album's structured artist credits, so the artist links to their page. */
+  credits?: ArtistCreditRef[];
   /** Null for a session with no track events, which plays as one summary row. */
   trackId: string | null;
   position: string | null;
@@ -215,6 +228,9 @@ export type SpinPlay = {
 export type SpinRecordGroup = {
   key: string;
   releaseId: string;
+  friendId: number;
+  inLibrary: boolean;
+  credits?: ArtistCreditRef[];
   medium: SpinMediumValue;
   record: string | null;
   artist: string | null;
@@ -256,6 +272,9 @@ export function spinPlays(item: SpinListItem): SpinPlay[] {
     item,
     medium: item.session.medium,
     releaseId: item.session.release_id,
+    friendId: item.session.friend_id,
+    inLibrary: album.inLibrary,
+    credits: album.credits,
     thumbnail: album.thumbnail,
   };
   if (item.track_events.length === 0) {
@@ -297,6 +316,9 @@ export function groupPlaysByRecord(plays: SpinPlay[]): SpinRecordGroup[] {
       groups.push({
         key: play.key,
         releaseId: play.releaseId,
+        friendId: play.friendId,
+        inLibrary: play.inLibrary,
+        credits: play.credits,
         medium: play.medium,
         record: play.record,
         artist: play.artist,

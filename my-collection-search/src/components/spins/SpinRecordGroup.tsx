@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Box, Flex, HStack, Stack, Text, chakra } from "@chakra-ui/react";
+import { Box, Flex, HStack, Stack, Text } from "@chakra-ui/react";
 import { FiChevronDown } from "react-icons/fi";
 import { useDisplayTimeZone } from "@/providers/DisplayTimeZoneProvider";
 import SpinTrackRow, { type SpinRowSelection } from "./SpinTrackRow";
@@ -10,7 +10,16 @@ import {
   formatTimeRange,
   type SpinRecordGroup as SpinRecordGroupData,
 } from "./spinSummary";
-import { countLabel, SpinArt, SpinMediumChip } from "./listeningLogParts";
+import {
+  countLabel,
+  RowContent,
+  RowOverlayButton,
+  SpinAlbumLink,
+  SpinArt,
+  SpinArtistLink,
+  SpinCoverLink,
+  SpinMediumChip,
+} from "./listeningLogParts";
 
 type Props = SpinRowSelection & {
   group: SpinRecordGroupData;
@@ -55,67 +64,77 @@ export default function SpinRecordGroup({
 
   const title = group.record ?? "Unknown record";
   const meta = recordGroupMeta(group, timeZone);
+  const target = {
+    releaseId: group.releaseId,
+    friendId: group.friendId,
+    inLibrary: group.inLibrary,
+  };
 
   return (
     <Box>
-      <chakra.button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={listId}
-        onClick={() => setExpanded((current) => !current)}
-        w="full"
-        minH={{ base: "72px", md: "auto" }}
-        display="flex"
-        alignItems="center"
-        gap={{ base: 3, md: 3.5 }}
-        py={{ base: 2, md: 2.5 }}
-        pl={3}
-        pr={{ base: 1, md: 3 }}
-        textAlign="left"
-        cursor="pointer"
-        _hover={{ bg: "bg.muted" }}
-      >
-        <SpinArt src={group.thumbnail} stacked />
-        <Stack gap={{ base: "3px", md: "2px" }} flex="1" minW={0}>
-          <Text fontSize="15px" lineHeight="20px" fontWeight="semibold" truncate title={title}>
-            {title}
-          </Text>
-          <Text fontSize="13px" lineHeight="18px" color="fg.muted" truncate>
-            {group.artist}
-            <Box as="span" display={{ base: "none", md: "inline" }}>
-              {group.artist ? " · " : ""}
-              <Box as="span" fontFamily="mono" fontSize="11px" letterSpacing="0.04em">
-                {meta}
-              </Box>
-            </Box>
-          </Text>
-          <HStack gap={2} display={{ base: "flex", md: "none" }} minW={0}>
-            <SpinMediumChip medium={group.medium} />
-            <Text fontFamily="mono" fontSize="11px" color="fg.muted" truncate>
-              {meta}
-            </Text>
-          </HStack>
-        </Stack>
-        <Box display={{ base: "none", md: "block" }}>
-          <SpinMediumChip medium={group.medium} />
-        </Box>
-        <Flex
-          w={{ base: "44px", md: "64px" }}
-          h="44px"
-          flexShrink={0}
-          align="center"
-          justify={{ base: "center", md: "flex-end" }}
+      <Box position="relative" minH={{ base: "72px", md: "auto" }} _hover={{ bg: "bg.muted" }}>
+        <RowOverlayButton
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          aria-label={[title, group.artist, meta].filter(Boolean).join(", ")}
+          onClick={() => setExpanded((current) => !current)}
+        />
+        <RowContent
+          display="flex"
+          alignItems="center"
+          minH={{ base: "72px", md: "auto" }}
+          gap={{ base: 3, md: 3.5 }}
+          py={{ base: 2, md: 2.5 }}
+          pl={3}
+          pr={{ base: 1, md: 3 }}
         >
-          <Box
-            as="span"
-            display="inline-flex"
-            transform={expanded ? "rotate(180deg)" : undefined}
-            aria-hidden="true"
-          >
-            <FiChevronDown size={18} />
+          <SpinCoverLink target={target}>
+            <SpinArt src={group.thumbnail} stacked />
+          </SpinCoverLink>
+          <Stack gap={{ base: "3px", md: "2px" }} flex="1" minW={0}>
+            <Text fontSize="15px" lineHeight="20px" fontWeight="semibold" truncate title={title}>
+              <SpinAlbumLink target={target}>{title}</SpinAlbumLink>
+            </Text>
+            <Text fontSize="13px" lineHeight="18px" color="fg.muted" truncate>
+              {group.artist && (
+                <SpinArtistLink target={target} artist={group.artist} credits={group.credits} />
+              )}
+              <Box as="span" display={{ base: "none", md: "inline" }}>
+                {group.artist ? " · " : ""}
+                <Box as="span" fontFamily="mono" fontSize="11px" letterSpacing="0.04em">
+                  {meta}
+                </Box>
+              </Box>
+            </Text>
+            <HStack gap={2} display={{ base: "flex", md: "none" }} minW={0}>
+              <SpinMediumChip medium={group.medium} />
+              <Text fontFamily="mono" fontSize="11px" color="fg.muted" truncate>
+                {meta}
+              </Text>
+            </HStack>
+          </Stack>
+          <Box display={{ base: "none", md: "block" }}>
+            <SpinMediumChip medium={group.medium} />
           </Box>
-        </Flex>
-      </chakra.button>
+          <Flex
+            w={{ base: "44px", md: "64px" }}
+            h="44px"
+            flexShrink={0}
+            align="center"
+            justify={{ base: "center", md: "flex-end" }}
+          >
+            <Box
+              as="span"
+              display="inline-flex"
+              transform={expanded ? "rotate(180deg)" : undefined}
+              aria-hidden="true"
+            >
+              <FiChevronDown size={18} />
+            </Box>
+          </Flex>
+        </RowContent>
+      </Box>
       {expanded && (
         <Box
           as="ul"
