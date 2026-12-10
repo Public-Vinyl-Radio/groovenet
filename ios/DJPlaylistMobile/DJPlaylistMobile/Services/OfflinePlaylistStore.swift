@@ -6,7 +6,8 @@ import GroovenetAPI
 final class OfflinePlaylistStore: ObservableObject {
     static let shared = OfflinePlaylistStore(
         directory: URL.applicationSupportDirectory.appendingPathComponent("OfflinePlaylists"),
-        enqueue: { OfflineAudioSession.shared.download(from: $0, key: $1) }
+        enqueue: { OfflineAudioSession.shared.download(from: $0, key: $1) },
+        cancel: { OfflineAudioSession.shared.cancel(transferID: $0) }
     )
 
     @Published private var playlists: [SavedPlaylist] = []
@@ -14,15 +15,19 @@ final class OfflinePlaylistStore: ObservableObject {
     @Published private(set) var loadError: Error?
     @Published private var transferError: Error?
     @Published private var reconnecting = true
-    @Published private var preparingPlaylist: SavedPlaylist?
+    @Published private var preparation: Preparation?
 
-    var isBusy: Bool { reconnecting || preparingPlaylist != nil || downloadProgress != nil }
+    var isBusy: Bool { reconnecting || preparation != nil || downloadProgress != nil }
+
+    private struct Preparation {
+        let id: UUID
+        let playlist: SavedPlaylist
+    }
 
     private struct Transfer: Codable {
         let id: UUID
         let candidate: SavedPlaylist
         let previous: SavedPlaylist?
-
     }
 
     private struct Audio {
@@ -34,6 +39,8 @@ final class OfflinePlaylistStore: ObservableObject {
     private let snapshots: OfflinePlaylistSnapshots
     private let journal: URL
     private let enqueue: (URL, String) -> Int
+    private let cancel: (UUID) -> Void
+    private var playbackFiles: Set<URL> = []
     private var transfer: Transfer?
     private var remaining: [String: Audio] = [:]
     private var audioCount = 0
@@ -42,13 +49,16 @@ final class OfflinePlaylistStore: ObservableObject {
     private var refreshingPinnedPlaylists = false
     private var idleWaiter: CheckedContinuation<Void, Never>?
 
-    init(directory: URL, enqueue: @escaping (URL, String) -> Int) {
+    init(directory: URL, enqueue: @escaping (URL, String) -> Int, cancel: @escaping (UUID) -> Void) {
         snapshots = OfflinePlaylistSnapshots(directory: directory)
         journal = directory.appendingPathComponent("pending-audio.json")
         self.enqueue = enqueue
+        self.cancel = cancel
         loadPlaylists()
-        if let data = try? Data(contentsOf: journal),
-           let pending = try? JSONDecoder().decode(Transfer.self, from: data) {
+        if loadError == nil, let data = try? Data(contentsOf: journal),
+           let pending = try? JSONDecoder().decode(Transfer.self, from: data),
+           let current = latestCopy(of: pending.candidate),
+           current == pending.candidate || current == pending.previous {
             restore(pending)
         }
     }
@@ -71,7 +81,7 @@ final class OfflinePlaylistStore: ObservableObject {
     }
 
     func progress(for playlist: SavedPlaylist) -> Double? {
-        if preparingPlaylist?.matchesScope(of: playlist) == true { return 0 }
+        if preparation?.playlist.matchesScope(of: playlist) == true { return 0 }
         return transfer?.candidate.matchesScope(of: playlist) == true ? downloadProgress : nil
     }
 
@@ -86,29 +96,43 @@ final class OfflinePlaylistStore: ObservableObject {
             try downloadMissingAudio(for: existing)
             return
         }
+        // Before re-pinning, clear any ignored journal left by an interrupted removal.
+        if transfer == nil { try clearJournal() }
         playlists = try snapshots.save(saved)
         loadError = nil
         try start(Transfer(id: UUID(), candidate: saved, previous: nil))
     }
 
     func refresh(_ playlist: SavedPlaylist, using client: APIClient? = nil) async throws {
-        guard !isBusy else { return }
-        preparingPlaylist = playlist
+        guard !isBusy, latestCopy(of: playlist) == playlist else { return }
+        let id = UUID()
+        preparation = Preparation(id: id, playlist: playlist)
         defer {
-            preparingPlaylist = nil
-            resumeRefreshWhenIdle()
+            if preparation?.id == id {
+                preparation = nil
+                reclaimAudio()
+                resumeRefreshWhenIdle()
+            }
         }
-        let candidate = try await snapshots.prepareRefresh(
-            playlist, using: client ?? APIClient(serverURL: playlist.serverURL)
-        )
+        let candidate: SavedPlaylist
+        do {
+            candidate = try await snapshots.prepareRefresh(
+                playlist, using: client ?? APIClient(serverURL: playlist.serverURL)
+            )
+        } catch {
+            guard preparation?.id == id else { return }
+            throw error
+        }
+        guard preparation?.id == id else { return }
         try Task.checkCancellation()
         if candidate == playlist, transfer == nil, candidate.tracks.allSatisfy({
             snapshots.missingAudio(for: $0, in: candidate) == nil
         }) { return }
-        try start(Transfer(id: UUID(), candidate: candidate, previous: playlist))
+        try start(Transfer(id: id, candidate: candidate, previous: playlist))
     }
 
     func refreshPinnedPlaylists(serverURL: URL?, using client: APIClient? = nil) async {
+        reclaimAudio()
         guard !refreshingPinnedPlaylists, let serverURL else { return }
         let pinned = savedPlaylists(serverURL: serverURL)
         guard !pinned.isEmpty else { return }
@@ -150,6 +174,36 @@ final class OfflinePlaylistStore: ObservableObject {
     func downloadMissingAudio(for playlist: SavedPlaylist) throws {
         guard !isBusy, let current = latestCopy(of: playlist) else { return }
         try start(Transfer(id: UUID(), candidate: current, previous: nil))
+    }
+
+    func remove(_ playlist: SavedPlaylist) throws {
+        // Publish the durable index first. Relaunch can only restore a transfer for a saved copy.
+        playlists = try snapshots.remove(playlist)
+        loadError = nil
+        if preparation?.playlist.matchesScope(of: playlist) == true { preparation = nil }
+        if let transfer, transfer.candidate.matchesScope(of: playlist) {
+            self.transfer = nil
+            remaining = [:]
+            active = [:]
+            downloadProgress = nil
+            transferError = nil
+            try? clearJournal()
+            cancel(transfer.id)
+        }
+        reclaimAudio()
+        resumeRefreshWhenIdle()
+    }
+
+    func playbackQueueChanged(_ files: Set<URL>) {
+        guard playbackFiles != files else { return }
+        playbackFiles = files
+        reclaimAudio()
+    }
+
+    private func reclaimAudio() {
+        // Until the server responds, a refresh can still reuse any cached file in its scope.
+        guard preparation == nil else { return }
+        try? snapshots.reclaimUnusedAudio(retaining: playbackFiles, pending: transfer?.candidate)
     }
 
     func localAudioURL(for track: Track, in playlist: SavedPlaylist) -> URL? {
@@ -231,6 +285,14 @@ final class OfflinePlaylistStore: ObservableObject {
         updateTransfer()
     }
 
+    private func clearJournal() throws {
+        do {
+            try FileManager.default.removeItem(at: journal)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile {
+            // There is no pending transfer.
+        }
+    }
+
     private func restore(_ pending: Transfer) {
         transfer = pending
         remaining = [:]
@@ -257,7 +319,10 @@ final class OfflinePlaylistStore: ObservableObject {
 
     private func updateTransfer() {
         defer { resumeRefreshWhenIdle() }
-        guard let transfer else { return }
+        guard let transfer else {
+            reclaimAudio()
+            return
+        }
         if !active.isEmpty {
             downloadProgress = fractionComplete
             return
@@ -273,13 +338,14 @@ final class OfflinePlaylistStore: ObservableObject {
                 playlists = try snapshots.commitRefresh(transfer.candidate, replacing: previous)
                 loadError = nil
             }
-            try FileManager.default.removeItem(at: journal)
+            try clearJournal()
             self.transfer = nil
             transferError = nil
         } catch {
             // Keep the journal so even a late completion can finish after reconciliation.
             transferError = error
         }
+        reclaimAudio()
     }
 
     private enum TransferError: LocalizedError {

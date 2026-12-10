@@ -55,6 +55,42 @@ public struct OfflinePlaylistSnapshots {
         try write(playlist, replacingIn: load())
     }
 
+    public func remove(_ playlist: SavedPlaylist) throws -> [SavedPlaylist] {
+        let current = try load()
+        let updated = current.filter { !$0.matchesScope(of: playlist) }
+        if updated != current { try write(updated) }
+        return updated
+    }
+
+    /// Sweep files written in the offline cache's scoped layout, including orphans left by an interrupted removal.
+    public func reclaimUnusedAudio(retaining files: Set<URL>, pending: SavedPlaylist? = nil) throws {
+        let playlists = try load() + [pending].compactMap { $0 }
+        var retainedPaths = Set(files.map { $0.standardizedFileURL.path })
+        for playlist in playlists {
+            for filename in Set(playlist.tracks.compactMap(\.audioFilename)) {
+                retainedPaths.insert(audioFileURL(filename: filename, in: playlist).standardizedFileURL.path)
+            }
+        }
+
+        let manager = FileManager.default
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
+        let audio = directory.appendingPathComponent("Audio", isDirectory: true)
+        guard let root = try? audio.resourceValues(forKeys: keys),
+              root.isDirectory == true, root.isSymbolicLink != true else { return }
+        for scope in try manager.contentsOfDirectory(at: audio, includingPropertiesForKeys: Array(keys)) {
+            guard scope.lastPathComponent.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil,
+                  let values = try? scope.resourceValues(forKeys: keys),
+                  values.isDirectory == true, values.isSymbolicLink != true else { continue }
+            for file in try manager.contentsOfDirectory(at: scope, includingPropertiesForKeys: Array(keys)) {
+                guard !retainedPaths.contains(file.standardizedFileURL.path),
+                      file.lastPathComponent.range(of: #"^[a-f0-9]{64}\.[a-z0-9]{1,10}$"#, options: .regularExpression) != nil,
+                      let values = try? file.resourceValues(forKeys: keys),
+                      values.isRegularFile == true, values.isSymbolicLink != true else { continue }
+                try manager.removeItem(at: file)
+            }
+        }
+    }
+
     public func refresh(
         _ playlist: SavedPlaylist,
         using client: APIClient,
@@ -118,9 +154,13 @@ public struct OfflinePlaylistSnapshots {
     private func write(_ playlist: SavedPlaylist, replacingIn snapshots: [SavedPlaylist]) throws -> [SavedPlaylist] {
         var updated = snapshots.filter { !$0.matchesScope(of: playlist) }
         updated.append(playlist)
+        try write(updated)
+        return updated
+    }
+
+    private func write(_ updated: [SavedPlaylist]) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try JSONEncoder().encode(updated).write(to: indexURL, options: .atomic)
-        return updated
     }
 
     private func hasAudio(at url: URL) -> Bool {

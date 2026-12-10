@@ -40,6 +40,7 @@ struct OfflinePlaylistsView: View {
 }
 
 struct OfflinePlaylistView: View {
+    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var offlinePlaylists: OfflinePlaylistStore
     @EnvironmentObject private var audioPlayer: AudioPlayerService
     @State private var errorMessage: String?
@@ -50,66 +51,13 @@ struct OfflinePlaylistView: View {
         initialPlaylist = playlist
     }
 
-    private var playlist: SavedPlaylist {
-        offlinePlaylists.latestCopy(of: initialPlaylist) ?? initialPlaylist
-    }
-
     var body: some View {
-        let playlist = playlist
-        let files = playlist.tracks.map { offlinePlaylists.localAudioURL(for: $0, in: playlist) }
-        let available = files.compactMap { $0 }.count
-
-        List {
-            Section {
-                Label("\(available) of \(playlist.tracks.count) tracks available offline", systemImage: "arrow.down.circle")
-                if let progress = offlinePlaylists.progress(for: playlist) {
-                    ProgressView(value: progress) {
-                        Text("Preparing offline audio")
-                    }
-                } else if zip(playlist.tracks, files).contains(where: { $0.isPlayable && $1 == nil }) {
-                    Button("Download Missing Audio", systemImage: "arrow.down.circle") {
-                        downloadMissingAudio()
-                    }
-                    .disabled(offlinePlaylists.isBusy)
-                }
-                if let error = offlinePlaylists.error(for: playlist) {
-                    Text(error.localizedDescription)
-                        .foregroundStyle(.secondary)
-                }
-                Button("Play Downloaded Tracks", systemImage: "play.fill") {
-                    play(playlist, files: files)
-                }
-                .disabled(available == 0)
+        Group {
+            if let playlist = offlinePlaylists.latestCopy(of: initialPlaylist) {
+                contents(of: playlist)
+            } else {
+                ContentUnavailableView("Offline Copy Removed", systemImage: "arrow.down.circle")
             }
-
-            Section("Tracks") {
-                ForEach(playlist.tracks.indices, id: \.self) { index in
-                    let track = playlist.tracks[index]
-                    Button {
-                        play(playlist, files: files, startingAt: index)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(track.displayTitle)
-                                .foregroundStyle(.primary)
-                            Text(track.displayArtist)
-                                .foregroundStyle(.secondary)
-                            if files[index] == nil {
-                                Text(track.isPlayable ? "Download needed" : "No audio on server")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .disabled(files[index] == nil)
-                }
-            }
-        }
-        .navigationTitle(playlist.name)
-        .toolbar {
-            Button("Refresh Offline Copy", systemImage: "arrow.clockwise") {
-                Task { await refreshOfflineCopy() }
-            }
-            .disabled(offlinePlaylists.isBusy)
         }
         .navigationBarTitleDisplayMode(.inline)
         .alert("Offline Playlist", isPresented: Binding(
@@ -126,9 +74,81 @@ struct OfflinePlaylistView: View {
         .miniPlayerSpacer()
     }
 
-    private func play(_ playlist: SavedPlaylist, files: [URL?], startingAt index: Int = 0) {
-        let entries = zip(playlist.tracks.dropFirst(index), files.dropFirst(index))
-            .compactMap { track, file in file.map { (track, $0) } }
+    private func contents(of playlist: SavedPlaylist) -> some View {
+        let files = playlist.tracks.map { offlinePlaylists.localAudioURL(for: $0, in: playlist) }
+        let available = files.compactMap { $0 }.count
+
+        return List {
+            Section {
+                Label("\(available) of \(playlist.tracks.count) tracks available offline", systemImage: "arrow.down.circle")
+                if let progress = offlinePlaylists.progress(for: playlist) {
+                    ProgressView(value: progress) {
+                        Text("Preparing offline audio")
+                    }
+                } else if zip(playlist.tracks, files).contains(where: { $0.isPlayable && $1 == nil }) {
+                    Button("Download Missing Audio", systemImage: "arrow.down.circle") {
+                        downloadMissingAudio(for: playlist)
+                    }
+                    .disabled(offlinePlaylists.isBusy)
+                }
+                if let error = offlinePlaylists.error(for: playlist) {
+                    Text(error.localizedDescription)
+                        .foregroundStyle(.secondary)
+                }
+                Button("Play Downloaded Tracks", systemImage: "play.fill") {
+                    play(playlist)
+                }
+                .disabled(available == 0)
+            }
+
+            Section {
+                Button("Remove Offline Copy", systemImage: "trash", role: .destructive) {
+                    do {
+                        try offlinePlaylists.remove(playlist)
+                        dismiss()
+                    } catch {
+                        errorMessage = error.localizedDescription
+                    }
+                }
+            }
+
+            Section("Tracks") {
+                ForEach(playlist.tracks.indices, id: \.self) { index in
+                    let track = playlist.tracks[index]
+                    Button {
+                        play(playlist, startingAt: index)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(track.displayTitle)
+                                .foregroundStyle(.primary)
+                            Text(track.displayArtist)
+                                .foregroundStyle(.secondary)
+                            if files[index] == nil {
+                                Text(track.isPlayable ? "Download needed" : "No audio on server")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .disabled(files[index] == nil)
+                }
+            }
+
+        }
+        .navigationTitle(playlist.name)
+        .toolbar {
+            Button("Refresh Offline Copy", systemImage: "arrow.clockwise") {
+                Task { await refreshOfflineCopy(playlist) }
+            }
+            .disabled(offlinePlaylists.isBusy)
+        }
+    }
+
+    private func play(_ playlist: SavedPlaylist, startingAt index: Int = 0) {
+        guard offlinePlaylists.latestCopy(of: playlist) == playlist else { return }
+        let entries = playlist.tracks.dropFirst(index).compactMap { track in
+            offlinePlaylists.localAudioURL(for: track, in: playlist).map { (track, $0) }
+        }
         do {
             try audioPlayer.playDownloadedTracks(entries)
         } catch {
@@ -136,7 +156,7 @@ struct OfflinePlaylistView: View {
         }
     }
 
-    private func refreshOfflineCopy() async {
+    private func refreshOfflineCopy(_ playlist: SavedPlaylist) async {
         do {
             try await offlinePlaylists.refresh(playlist)
         } catch is CancellationError {
@@ -146,7 +166,7 @@ struct OfflinePlaylistView: View {
         }
     }
 
-    private func downloadMissingAudio() {
+    private func downloadMissingAudio(for playlist: SavedPlaylist) {
         do {
             try offlinePlaylists.downloadMissingAudio(for: playlist)
         } catch {

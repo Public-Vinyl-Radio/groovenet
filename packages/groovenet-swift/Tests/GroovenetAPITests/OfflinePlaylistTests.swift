@@ -4,6 +4,62 @@ import XCTest
 
 final class OfflinePlaylistTests: XCTestCase {
     @MainActor
+    func testRemovalPersistsByScopeAndRejectsAStaleRefreshCommit() throws {
+        let (directory, store) = try makeStore()
+        try writeLegacyIndex(in: directory)
+        let copies = try store.load()
+        let alias = try XCTUnwrap(URL(string: "https://groovenet.test"))
+        let legacy = SavedPlaylist(id: 12, name: "Legacy", serverURL: alias, libraryID: 7, tracks: [])
+        XCTAssertEqual(try store.remove(legacy), [copies[0], copies[2]])
+        let reopened = OfflinePlaylistSnapshots(directory: directory)
+        XCTAssertEqual(try reopened.load(), [copies[0], copies[2]])
+        XCTAssertEqual(try reopened.remove(legacy), [copies[0], copies[2]])
+
+        let removed = copies[1]
+        let candidate = SavedPlaylist(id: removed.id, name: "Updated", serverURL: removed.serverURL,
+                                      libraryID: removed.libraryID, tracks: [])
+        XCTAssertThrowsError(try reopened.commitRefresh(candidate, replacing: removed))
+        XCTAssertEqual(try reopened.load(), [copies[0], copies[2]])
+    }
+
+    @MainActor
+    func testReclaimsOnlyUnusedFilesInTheOfflineCacheLayout() throws {
+        let (directory, store) = try makeStore()
+        try writeLegacyIndex(in: directory)
+        let file = try writeLegacyAudio(in: directory)
+        let copies = try store.load()
+        let manager = FileManager.default
+        let track = try XCTUnwrap(copies[1].tracks.first)
+        let otherLibraryFile = try XCTUnwrap(store.missingAudio(for: track, in: copies[0])?.destination)
+        try manager.createDirectory(at: otherLibraryFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("other library audio".utf8).write(to: otherLibraryFile)
+        let unrelated = file.deletingLastPathComponent().appendingPathComponent("manual-download.flac")
+        try Data("other download".utf8).write(to: unrelated)
+        let link = file.deletingLastPathComponent()
+            .appendingPathComponent(String(repeating: "a", count: 64) + ".flac")
+        try manager.createSymbolicLink(at: link, withDestinationURL: unrelated)
+        let otherFolder = directory.appendingPathComponent("Audio/Other")
+        try manager.createDirectory(at: otherFolder, withIntermediateDirectories: true)
+        let outOfScope = otherFolder.appendingPathComponent(file.lastPathComponent)
+        try Data("other audio".utf8).write(to: outOfScope)
+        let linkedScope = otherFolder.deletingLastPathComponent().appendingPathComponent(String(repeating: "b", count: 64))
+        try manager.createSymbolicLink(at: linkedScope, withDestinationURL: otherFolder)
+
+        try store.reclaimUnusedAudio(retaining: [])
+        XCTAssertTrue(manager.fileExists(atPath: file.path))
+        _ = try store.remove(copies[1])
+        try store.reclaimUnusedAudio(retaining: [], pending: copies[1])
+        XCTAssertTrue(manager.fileExists(atPath: file.path))
+        try store.reclaimUnusedAudio(retaining: [file])
+        XCTAssertTrue(manager.fileExists(atPath: file.path))
+        try store.reclaimUnusedAudio(retaining: [])
+        XCTAssertFalse(manager.fileExists(atPath: file.path))
+        for retained in [otherLibraryFile, unrelated, link, outOfScope] {
+            XCTAssertTrue(manager.fileExists(atPath: retained.path), retained.path)
+        }
+    }
+
+    @MainActor
     func testLoadsLegacyIndexAndAudioWithServerAndLibraryScoping() throws {
         let (directory, store) = try makeStore()
         try writeLegacyIndex(in: directory)

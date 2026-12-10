@@ -52,6 +52,15 @@ final class OfflineAudioSession: NSObject, URLSessionDownloadDelegate {
         return task.taskIdentifier
     }
 
+    func cancel(transferID: UUID) {
+        let prefix = "\(transferID.uuidString)/"
+        session.getAllTasks { tasks in
+            for task in tasks where task.taskDescription?.hasPrefix(prefix) == true {
+                task.cancel()
+            }
+        }
+    }
+
     private func describe(_ task: URLSessionTask) -> OfflineAudioTask {
         let expected = task.countOfBytesExpectedToReceive
         let fraction = expected > 0 ? min(1, Double(max(0, task.countOfBytesReceived)) / Double(expected)) : 0
