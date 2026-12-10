@@ -53,6 +53,7 @@ final class AudioPlayerService: ObservableObject {
 
     private let fileManager = FileManager.default
     private let player = AVQueuePlayer()
+    private let onPlaybackFilesChanged: (Set<URL>) -> Void
     private var queueEntries: [QueueEntry] = []
     private var currentIndex = 0
     private var playbackEndedObserver: NSObjectProtocol?
@@ -72,7 +73,8 @@ final class AudioPlayerService: ObservableObject {
     private var interruptionObserver: NSObjectProtocol?
     private var wasPlayingBeforeInterruption = false
 
-    init() {
+    init(onPlaybackFilesChanged: @escaping (Set<URL>) -> Void = { _ in }) {
+        self.onPlaybackFilesChanged = onPlaybackFilesChanged
         configurePlayerObservers()
         configureRemoteCommands()
         configureInterruptionHandling()
@@ -132,6 +134,11 @@ final class AudioPlayerService: ObservableObject {
     }
 
     func stop() {
+        clearQueue()
+        reportPlaybackFiles()
+    }
+
+    private func clearQueue() {
         preparationTask?.cancel()
         preparationTask = nil
         isPlayingOffline = false
@@ -161,7 +168,7 @@ final class AudioPlayerService: ObservableObject {
     func playDownloadedTracks(_ tracks: [(Track, URL)]) throws {
         guard !tracks.isEmpty else { return }
         try configureAudioSession()
-        stop()
+        clearQueue()
         isPlayingOffline = true
         replaceQueue(with: tracks.map { QueueEntry(track: $0.0, playbackURL: $0.1) }, startAt: 0)
         player.play()
@@ -181,6 +188,12 @@ final class AudioPlayerService: ObservableObject {
 
         currentTrackID = entries[startIndex].track.id
         currentTrack = entries[startIndex].track
+        reportPlaybackFiles()
+    }
+
+    private func reportPlaybackFiles() {
+        // Previous tracks can still be replayed while the queue is active.
+        onPlaybackFilesChanged(Set(queueEntries.map(\.playbackURL).filter(\.isFileURL)))
     }
 
     private func prepareQueueEntries(for tracks: [Track], serverURL: URL) async throws -> [QueueEntry] {
@@ -641,6 +654,7 @@ final class AudioPlayerService: ObservableObject {
             }
             queueEntries.remove(at: index)
             queuedTrackIDs = queueEntries.map(\.track.id)
+            reportPlaybackFiles()
         } else {
             let pendingIndex = index - queueEntries.count
             guard pendingTracks.indices.contains(pendingIndex) else { return }

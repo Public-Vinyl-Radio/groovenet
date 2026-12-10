@@ -5,7 +5,9 @@ import UIKit
 struct DJPlaylistMobileApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var appState = AppState()
-    @StateObject private var audioPlayer = AudioPlayerService()
+    @StateObject private var audioPlayer = AudioPlayerService {
+        OfflinePlaylistStore.shared.playbackQueueChanged($0)
+    }
     @State private var needsForegroundRefresh = true
 
     @UIApplicationDelegateAdaptor(OfflineDownloadAppDelegate.self) private var appDelegate

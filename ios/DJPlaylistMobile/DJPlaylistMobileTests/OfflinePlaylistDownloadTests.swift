@@ -1,3 +1,5 @@
+import AVFoundation
+import Combine
 import Foundation
 import GroovenetAPI
 import XCTest
@@ -5,6 +7,188 @@ import XCTest
 
 @MainActor
 final class OfflinePlaylistDownloadTests: XCTestCase {
+    func testRemovingASavedCopyPreservesTheActiveQueueAndSharedAudioAcrossRelaunch() async throws {
+        let fixture = try Fixture(filenames: ["shared.wav", "unique.wav"], saveSnapshot: false)
+        let first = try JSONDecoder().decode(Playlist.self, from: Data(#"{"id":12,"name":"Original"}"#.utf8))
+        let second = try JSONDecoder().decode(Playlist.self, from: Data(#"{"id":13,"name":"Second"}"#.utf8))
+        let serverURL = fixture.playlist.serverURL
+        let store = fixture.makeStore()
+        _ = store.reconcile([])
+        try store.save(first, tracks: fixture.playlist.tracks, serverURL: serverURL)
+        let audio = try fixture.playableAudio()
+        for task in fixture.tasks { try fixture.complete(task, in: store, audio: audio) }
+        try store.save(second, tracks: [fixture.playlist.tracks[0]], serverURL: serverURL)
+        XCTAssertEqual(fixture.tasks.count, 2)
+
+        let entries = try fixture.playlist.tracks.map { track in
+            (track, try XCTUnwrap(store.localAudioURL(for: track, in: fixture.playlist)))
+        }
+        let player = AudioPlayerService(onPlaybackFilesChanged: store.playbackQueueChanged)
+        try player.playDownloadedTracks(entries)
+        try store.remove(fixture.playlist)
+        XCTAssertEqual(player.queueTracks, fixture.playlist.tracks)
+        XCTAssertEqual(player.currentTrack, entries[0].0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: entries[1].1.path))
+        player.skipToNext()
+        XCTAssertEqual(player.currentTrack, entries[1].0)
+        let advanced = expectation(description: "The unpinned track keeps playing")
+        let progress = player.progress.$elapsedTime.first(where: { $0 > 0.25 }).sink { _ in
+            advanced.fulfill()
+        }
+        await fulfillment(of: [advanced], timeout: 5)
+        progress.cancel()
+        player.stop()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: entries[1].1.path))
+
+        let reopened = fixture.makeStore()
+        _ = reopened.reconcile([])
+        let saved = reopened.savedPlaylists(serverURL: serverURL)
+        XCTAssertEqual(saved.map(\.id), [second.id])
+        let remaining = try XCTUnwrap(saved.first)
+        let shared = try XCTUnwrap(reopened.localAudioURL(for: remaining.tracks[0], in: remaining))
+        XCTAssertEqual(shared, entries[0].1)
+        try player.playDownloadedTracks([(remaining.tracks[0], shared)])
+        XCTAssertEqual(player.currentTrack, remaining.tracks[0])
+        player.stop()
+    }
+
+    func testRemovingDuringInitialDownloadRejectsOldCallbacksAfterRepinning() throws {
+        let fixture = try Fixture(filenames: ["keep.m4a"], saveSnapshot: false)
+        let playlist = try JSONDecoder().decode(Playlist.self, from: Data(#"{"id":12,"name":"Original"}"#.utf8))
+        let store = fixture.makeStore()
+        _ = store.reconcile([])
+        try store.save(playlist, tracks: fixture.playlist.tracks, serverURL: fixture.playlist.serverURL)
+        let oldTask = try XCTUnwrap(fixture.tasks.last)
+        let journal = fixture.directory.appendingPathComponent("pending-audio.json")
+        let staleJournal = try Data(contentsOf: journal)
+        try store.remove(fixture.playlist)
+        XCTAssertEqual(fixture.cancelledTransfers.count, 1)
+
+        try staleJournal.write(to: journal)
+        let reopened = fixture.makeStore()
+        XCTAssertTrue(reopened.reconcile([oldTask]).isEmpty)
+        XCTAssertNil(reopened.latestCopy(of: fixture.playlist))
+        try reopened.save(playlist, tracks: fixture.playlist.tracks, serverURL: fixture.playlist.serverURL)
+        let newTask = try XCTUnwrap(fixture.tasks.last)
+        XCTAssertNotEqual(oldTask.key, newTask.key)
+        try fixture.complete(oldTask, in: reopened)
+        XCTAssertNil(reopened.localAudioURL(for: fixture.playlist.tracks[0], in: fixture.playlist))
+        try fixture.complete(newTask, in: reopened)
+        XCTAssertNotNil(reopened.localAudioURL(for: fixture.playlist.tracks[0], in: fixture.playlist))
+    }
+
+    func testRelaunchReclaimsAudioDeferredForThePreviousProcessQueue() throws {
+        let fixture = try Fixture(filenames: ["keep.m4a"])
+        let store = fixture.makeStore()
+        _ = store.reconcile([])
+        try store.downloadMissingAudio(for: fixture.playlist)
+        try fixture.complete(fixture.task(for: "keep.m4a"), in: store)
+        let file = try XCTUnwrap(store.localAudioURL(for: fixture.playlist.tracks[0], in: fixture.playlist))
+        store.playbackQueueChanged([file])
+        try store.remove(fixture.playlist)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+
+        let reopened = fixture.makeStore()
+        _ = reopened.reconcile([])
+        XCTAssertNil(reopened.latestCopy(of: fixture.playlist))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testRemovingDuringRefreshDownloadInvalidatesTasksAndAStaleJournal() async throws {
+        let fixture = try Fixture(filenames: ["keep.m4a"])
+        let store = fixture.makeStore()
+        _ = store.reconcile([])
+        try await store.refresh(fixture.playlist, using: fixture.refreshClient())
+        let added = try fixture.task(for: "added.m4a")
+        let late = try fixture.task(for: "other.m4a")
+        try fixture.complete(added, in: store)
+        let journal = fixture.directory.appendingPathComponent("pending-audio.json")
+        let interruptedRemovalJournal = try Data(contentsOf: journal)
+        let pending = try JSONDecoder().decode(PendingCandidate.self, from: interruptedRemovalJournal)
+        let track = try XCTUnwrap(pending.candidate.tracks.first)
+        let file = try XCTUnwrap(store.localAudioURL(for: track, in: pending.candidate))
+
+        try store.remove(fixture.playlist)
+        XCTAssertEqual(fixture.cancelledTransfers, [pending.id])
+        XCTAssertNil(store.progress(for: fixture.playlist))
+        XCTAssertFalse(store.isBusy)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        try fixture.complete(late, in: store)
+        XCTAssertNil(store.localAudioURL(for: pending.candidate.tracks[2], in: pending.candidate))
+
+        // A process can exit after writing the index and before deleting the transfer journal.
+        try interruptedRemovalJournal.write(to: journal)
+        let reopened = fixture.makeStore()
+        try fixture.complete(late, in: reopened)
+        XCTAssertTrue(reopened.reconcile([late]).isEmpty)
+        XCTAssertTrue(reopened.savedPlaylists(serverURL: fixture.playlist.serverURL).isEmpty)
+        XCTAssertNil(reopened.localAudioURL(for: pending.candidate.tracks[2], in: pending.candidate))
+    }
+
+    func testOtherPlaylistsRefreshRetainsSharedAudioDuringRemoval() async throws {
+        let fixture = try Fixture(filenames: ["added.m4a"])
+        let second = SavedPlaylist(id: 13, name: "Second", serverURL: fixture.playlist.serverURL, tracks: [])
+        _ = try fixture.snapshots.save(second)
+        let store = fixture.makeStore()
+        _ = store.reconcile([])
+        try store.downloadMissingAudio(for: fixture.playlist)
+        try fixture.complete(fixture.task(for: "added.m4a"), in: store)
+        let shared = try XCTUnwrap(store.localAudioURL(for: fixture.playlist.tracks[0], in: fixture.playlist))
+        try await store.refresh(second, using: fixture.refreshClient())
+
+        try store.remove(fixture.playlist)
+        XCTAssertTrue(fixture.cancelledTransfers.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: shared.path))
+        try fixture.complete(fixture.task(for: "other.m4a"), in: store)
+        let refreshed = try XCTUnwrap(store.latestCopy(of: second))
+        XCTAssertEqual(store.localAudioURL(for: refreshed.tracks[1], in: refreshed), shared)
+        XCTAssertNil(store.latestCopy(of: fixture.playlist))
+    }
+
+    func testRemovingWhileForegroundRefreshFetchesMetadataSkipsALateResponse() async throws {
+        try await checkRemovalDuringMetadataFetch(response: "success")
+    }
+
+    func testRemovingWhileForegroundRefreshFetchesMetadataSkipsALateNetworkError() async throws {
+        try await checkRemovalDuringMetadataFetch(response: "networkError")
+    }
+
+    private func checkRemovalDuringMetadataFetch(response: String) async throws {
+        let fixture = try Fixture(filenames: ["keep.m4a"])
+        let second = SavedPlaylist(id: 13, name: "Second", serverURL: fixture.playlist.serverURL, tracks: [])
+        _ = try fixture.snapshots.save(second)
+        let store = fixture.makeStore()
+        _ = store.reconcile([])
+        let fetching = expectation(forNotification: RefreshProtocol.fetching, object: nil)
+        let finished = expectation(description: "Foreground refresh finished")
+        Task {
+            await store.refreshPinnedPlaylists(serverURL: fixture.playlist.serverURL,
+                                               using: fixture.refreshClient(delayedResponse: response))
+            finished.fulfill()
+        }
+        await fulfillment(of: [fetching], timeout: 5)
+        XCTAssertEqual(store.progress(for: fixture.playlist), 0)
+        try store.remove(fixture.playlist)
+        XCTAssertFalse(store.isBusy)
+
+        let downloading = expectation(description: "Only the remaining playlist queues downloads")
+        downloading.expectedFulfillmentCount = 2
+        fixture.onEnqueue = { downloading.fulfill() }
+        RefreshProtocol.allowResponse.signal()
+        await fulfillment(of: [downloading], timeout: 5)
+        for task in fixture.tasks { try fixture.complete(task, in: store) }
+        await fulfillment(of: [finished], timeout: 5)
+        XCTAssertEqual(fixture.tasks.count, 2)
+        XCTAssertNil(store.latestCopy(of: fixture.playlist))
+        XCTAssertEqual(store.latestCopy(of: second)?.tracks.map(\.trackID), ["other", "added"])
+    }
+
+    private struct PendingCandidate: Decodable {
+        let id: UUID
+        let candidate: SavedPlaylist
+    }
+
     func testReconcilesPendingTasksAndRestoresProgressWithoutStartingDuplicates() throws {
         let fixture = try Fixture(saveSnapshot: false)
         let original = fixture.makeStore()
@@ -217,12 +401,13 @@ final class OfflinePlaylistDownloadTests: XCTestCase {
 
     @MainActor
     private final class Fixture {
-        static let audio = Data("playlist audio".utf8)
+        nonisolated static let audio = Data("playlist audio".utf8)
 
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let snapshots: OfflinePlaylistSnapshots
         let playlist: SavedPlaylist
         private(set) var tasks: [OfflineAudioTask] = []
+        private(set) var cancelledTransfers: [UUID] = []
         var onEnqueue: (() -> Void)?
 
         init(filenames: [String] = ["keep.m4a", "keep.m4a", "added.m4a"], saveSnapshot: Bool = true) throws {
@@ -241,12 +426,12 @@ final class OfflinePlaylistDownloadTests: XCTestCase {
         }
 
         func makeStore() -> OfflinePlaylistStore {
-            OfflinePlaylistStore(directory: directory) { [unowned self] url, key in
+            OfflinePlaylistStore(directory: directory, enqueue: { [unowned self] url, key in
                 let id = tasks.count + 1
                 tasks.append(OfflineAudioTask(id: id, key: key, source: url, fraction: 0))
                 onEnqueue?()
                 return id
-            }
+            }, cancel: { [unowned self] in cancelledTransfers.append($0) })
         }
 
         func task(for filename: String) throws -> OfflineAudioTask {
@@ -254,24 +439,46 @@ final class OfflinePlaylistDownloadTests: XCTestCase {
             return try XCTUnwrap(tasks.first { $0.source == url })
         }
 
-        func complete(_ task: OfflineAudioTask, in store: OfflinePlaylistStore, status: Int = 200) throws {
+        func complete(_ task: OfflineAudioTask, in store: OfflinePlaylistStore, status: Int = 200,
+                      audio: Data = Fixture.audio) throws {
             let temp = directory.appendingPathComponent(UUID().uuidString)
-            try Self.audio.write(to: temp)
+            try audio.write(to: temp)
             defer { try? FileManager.default.removeItem(at: temp) }
             store.didDownload(task, location: temp, status: status)
             store.didComplete(task, error: nil)
         }
 
-        func refreshClient(offline: Bool = false) -> APIClient {
+        func playableAudio() throws -> Data {
+            let url = directory.appendingPathComponent("fixture.wav")
+            let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 8_000, channels: 1))
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 80_000))
+            buffer.frameLength = buffer.frameCapacity
+            let samples = try XCTUnwrap(buffer.floatChannelData?[0])
+            for index in 0 ..< Int(buffer.frameLength) {
+                samples[index] = 0.1 * sin(Float(index) * 2 * .pi * 440 / 8_000)
+            }
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            try file.write(from: buffer)
+            file.close()
+            return try Data(contentsOf: url)
+        }
+
+        func refreshClient(offline: Bool = false, delayedResponse: String? = nil) -> APIClient {
             let configuration = URLSessionConfiguration.ephemeral
             configuration.protocolClasses = [RefreshProtocol.self]
-            let url = offline ? playlist.serverURL.appending(queryItems: [URLQueryItem(name: "offline", value: "true")]) : playlist.serverURL
+            var query: [URLQueryItem] = []
+            if offline { query.append(URLQueryItem(name: "offline", value: "true")) }
+            if let delayedResponse { query.append(URLQueryItem(name: "delay", value: delayedResponse)) }
+            let url = query.isEmpty ? playlist.serverURL : playlist.serverURL.appending(queryItems: query)
             return APIClient(serverURL: url, session: URLSession(configuration: configuration))
         }
     }
 }
 
 private final class RefreshProtocol: URLProtocol {
+    static let fetching = Notification.Name("OfflinePlaylistDownloadTests.fetching")
+    static let allowResponse = DispatchSemaphore(value: 0)
+
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
@@ -283,6 +490,14 @@ private final class RefreshProtocol: URLProtocol {
         }
         let content: String
         if url.path == "/api/playlists/12/tracks" {
+            if url.query?.hasPrefix("delay=") == true {
+                NotificationCenter.default.post(name: Self.fetching, object: nil)
+                _ = Self.allowResponse.wait(timeout: .now() + 10)
+                if url.query == "delay=networkError" {
+                    client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+                    return
+                }
+            }
             content = """
                 {"playlist_name":"Updated","tracks":[
                   {"track_id":"added","local_audio_url":"audio/added.m4a"},
