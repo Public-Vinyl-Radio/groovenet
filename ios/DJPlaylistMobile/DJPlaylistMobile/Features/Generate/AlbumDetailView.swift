@@ -160,47 +160,26 @@ struct AlbumDetailView: View {
     private var albumHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 16) {
-                AsyncImage(url: displayAlbum.coverArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(.quaternary)
-                        Image(systemName: "opticaldisc.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(width: 140, height: 140)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                GNCover(url: displayAlbum.coverArtURL(relativeTo: appState.normalizedServerURL), size: .large)
+.frame(width: 140, height: 140)
 
                 VStack(alignment: .leading, spacing: 6) {
                     if let identifier = displayAlbum.physicalIdentifier?.nonEmpty {
-                        Text(identifier)
-                            .font(.caption)
-                            .fontWeight(.bold)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(.blue)
-                            .foregroundStyle(.white)
-                            .clipShape(Capsule())
+                        GNLibraryID(text: identifier)
                     }
 
                     Text(displayAlbum.displayName)
-                        .font(.title3)
-                        .fontWeight(.bold)
+                        .font(.gn(.title3, weight: .bold))
                         .lineLimit(3)
 
                     Text(displayAlbum.displayArtist)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.gn(.subheadline))
+                        .foregroundStyle(Theme.muted)
 
                     if let year = displayAlbum.year {
                         Text(year)
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
+                            .font(.gn(.caption))
+                            .foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -209,13 +188,13 @@ struct AlbumDetailView: View {
                 HStack(spacing: 8) {
                     if let label = displayAlbum.label {
                         Text(label)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.gn(.caption))
+                            .foregroundStyle(Theme.muted)
                     }
                     if let format = displayAlbum.format {
                         Text(format)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.gn(.caption))
+                            .foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -224,44 +203,32 @@ struct AlbumDetailView: View {
                 HStack(spacing: 8) {
                     if let condition = displayAlbum.condition?.nonEmpty {
                         Text(condition)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.gn(.caption))
+                            .foregroundStyle(Theme.muted)
                     }
                     if let purchasePrice = displayAlbum.purchasePrice {
                         Text(formatPurchasePrice(purchasePrice))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.gn(.caption))
+                            .foregroundStyle(Theme.muted)
                     }
                 }
             }
 
             if let notes = displayAlbum.albumNotes?.nonEmpty {
                 Text(notes)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.gn(.caption))
+                    .foregroundStyle(Theme.muted)
                     .lineLimit(4)
             }
 
             if let genres = displayAlbum.genres, !genres.isEmpty {
                 FlowLayout(spacing: 4) {
                     ForEach(genres, id: \.self) { genre in
-                        Text(genre)
-                            .font(.caption2)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(.blue.opacity(0.15))
-                            .foregroundStyle(.blue)
-                            .clipShape(Capsule())
+                        GNTag(text: genre)
                     }
                     if let styles = displayAlbum.styles {
                         ForEach(styles, id: \.self) { style in
-                            Text(style)
-                                .font(.caption2)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(.purple.opacity(0.15))
-                                .foregroundStyle(.purple)
-                                .clipShape(Capsule())
+                            GNTag(text: style)
                         }
                     }
                 }
@@ -274,12 +241,12 @@ struct AlbumDetailView: View {
         LazyVStack(alignment: .leading, spacing: 0) {
             if tracks.isEmpty {
                 Text("No tracks found.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .padding()
             } else {
                 Text("\(tracks.count) tracks")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .font(.gn(.caption))
+                    .foregroundStyle(Theme.muted)
                     .padding(.horizontal)
                     .padding(.bottom, 8)
 
@@ -292,20 +259,20 @@ struct AlbumDetailView: View {
                         HStack(alignment: .center, spacing: 12) {
                             if let position = track.displayPosition {
                                 Text(position)
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
+                                    .font(.gn(.caption))
+                                    .foregroundStyle(Theme.muted)
                                     .frame(width: 28, alignment: .trailing)
                             }
 
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(track.displayTitle)
-                                    .font(.body)
+                                    .font(.gn(.body))
                                     .lineLimit(2)
 
                                 if let artist = track.artist, artist != displayAlbum.artist {
                                     Text(artist)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .font(.gn(.caption))
+                                        .foregroundStyle(Theme.muted)
                                 }
                             }
 
@@ -313,8 +280,8 @@ struct AlbumDetailView: View {
 
                             if let duration = track.displayDuration {
                                 Text(duration)
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
+                                    .font(.gn(.caption))
+                                    .foregroundStyle(Theme.muted)
                             }
                         }
                         .padding(.horizontal)
@@ -409,22 +376,14 @@ struct AlbumDetailView: View {
                         .environmentObject(audioPlayer)
                 } label: {
                     HStack(alignment: .top, spacing: 12) {
-                        AsyncImage(url: similarTrack.albumArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 10).fill(.quaternary)
-                                Image(systemName: "music.note").foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(width: 48, height: 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        GNCover(url: similarTrack.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
+.frame(width: 48, height: 48)
 
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(similarTrack.displayTitle).font(.headline).lineLimit(2)
-                            Text(similarTrack.displayArtist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                            Text(similarTrack.displayTitle).font(.gn(.headline)).lineLimit(2)
+                            Text(similarTrack.displayArtist).font(.gn(.subheadline)).foregroundStyle(Theme.muted).lineLimit(1)
                             if let bpm = similarTrack.bpm {
-                                Text("\(String(format: "%.0f", bpm)) BPM").font(.caption).foregroundStyle(.tertiary)
+                                Text("\(String(format: "%.0f", bpm)) BPM").font(.gn(.caption)).foregroundStyle(Theme.muted)
                             }
                         }
                     }
@@ -471,8 +430,9 @@ struct AlbumDetailView: View {
                 if let spinError {
                     Section {
                         Text(spinError)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.Status.missing.foreground)
                     }
+                        .listRowBackground(Theme.surface)
                 }
 
                 Section("Spin Details") {
@@ -482,6 +442,7 @@ struct AlbumDetailView: View {
                     TextEditor(text: $spinNote)
                         .frame(minHeight: 100)
                 }
+                    .listRowBackground(Theme.surface)
 
                 Section("Selection Mode") {
                     Picker("Mode", selection: $spinMode) {
@@ -491,13 +452,14 @@ struct AlbumDetailView: View {
                     }
                     .pickerStyle(.segmented)
                 }
+                    .listRowBackground(Theme.surface)
 
                 if let playableStructure {
                     if spinMode == .sides {
                         Section("Sides") {
                             if playableStructure.sides.isEmpty {
                                 Text("No normalized sides were returned for this album.")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.muted)
                             } else {
                                 ForEach(playableStructure.sides) { side in
                                     Button {
@@ -506,25 +468,26 @@ struct AlbumDetailView: View {
                                         HStack {
                                             VStack(alignment: .leading, spacing: 4) {
                                                 Text(side.displayLabel)
-                                                    .foregroundStyle(.primary)
+                                                    .foregroundStyle(Theme.ink)
                                                 Text("\(side.trackCount ?? side.tracks.count) tracks")
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
+                                                    .font(.gn(.caption))
+                                                    .foregroundStyle(Theme.muted)
                                             }
                                             Spacer()
                                             Image(systemName: selectedSideKeys.contains(side.sideKey) ? "checkmark.circle.fill" : "circle")
-                                                .foregroundStyle(selectedSideKeys.contains(side.sideKey) ? Color.accentColor : Color.secondary)
+                                                .foregroundStyle(selectedSideKeys.contains(side.sideKey) ? Theme.accent : Theme.muted)
                                         }
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
                         }
+                            .listRowBackground(Theme.surface)
                     } else {
                         Section("Tracks") {
                             if playableStructure.tracks.isEmpty {
                                 Text("No playable tracks were returned for this album.")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.muted)
                             } else {
                                 ForEach(playableStructure.tracks) { track in
                                     Button {
@@ -533,37 +496,39 @@ struct AlbumDetailView: View {
                                         HStack(alignment: .center, spacing: 12) {
                                             if let position = track.position?.nonEmpty {
                                                 Text(position)
-                                                    .font(.caption)
-                                                    .foregroundStyle(.tertiary)
+                                                    .font(.gn(.caption))
+                                                    .foregroundStyle(Theme.muted)
                                                     .frame(width: 28, alignment: .trailing)
                                             }
 
                                             VStack(alignment: .leading, spacing: 2) {
                                                 Text(track.displayTitle)
-                                                    .foregroundStyle(.primary)
+                                                    .foregroundStyle(Theme.ink)
                                                 if let artist = track.displayArtist,
                                                    artist != displayAlbum.displayArtist {
                                                     Text(artist)
-                                                        .font(.caption)
-                                                        .foregroundStyle(.secondary)
+                                                        .font(.gn(.caption))
+                                                        .foregroundStyle(Theme.muted)
                                                 }
                                             }
 
                                             Spacer()
 
                                             Image(systemName: selectedTrackIDs.contains(track.trackID) ? "checkmark.circle.fill" : "circle")
-                                                .foregroundStyle(selectedTrackIDs.contains(track.trackID) ? Color.accentColor : Color.secondary)
+                                                .foregroundStyle(selectedTrackIDs.contains(track.trackID) ? Theme.accent : Theme.muted)
                                         }
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
                         }
+                            .listRowBackground(Theme.surface)
                     }
                 } else if isLoadingSpins {
                     Section {
                         ProgressView("Loading spin data...")
                     }
+                        .listRowBackground(Theme.surface)
                 }
 
                 Section("Recent Spins") {
@@ -571,30 +536,29 @@ struct AlbumDetailView: View {
                         ProgressView("Loading recent spins...")
                     } else if recentSpins.isEmpty {
                         Text("No recent spins logged for this album.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     } else {
                         ForEach(recentSpins.prefix(5)) { spin in
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Text(formattedSpinPlayedAt(spin.playedAt))
-                                        .font(.subheadline)
-                                        .fontWeight(.medium)
+                                        .font(.gn(.subheadline, weight: .medium))
                                     Spacer()
                                     if let context = spin.contextType?.nonEmpty {
                                         Text(context)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .font(.gn(.caption))
+                                            .foregroundStyle(Theme.muted)
                                     }
                                 }
 
                                 Text(spinSelectionSummary(spin))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .font(.gn(.caption))
+                                    .foregroundStyle(Theme.muted)
 
                                 if let note = spin.note?.nonEmpty {
                                     Text(note)
-                                        .font(.caption)
-                                        .foregroundStyle(.tertiary)
+                                        .font(.gn(.caption))
+                                        .foregroundStyle(Theme.muted)
                                         .lineLimit(3)
                                 }
                             }
@@ -602,6 +566,7 @@ struct AlbumDetailView: View {
                         }
                     }
                 }
+                    .listRowBackground(Theme.surface)
             }
             .disabled(isSavingSpin)
             .navigationTitle("Log Spin")
@@ -638,17 +603,20 @@ struct AlbumDetailView: View {
                     TextField("Purchase price", text: $editPurchasePrice)
                         .keyboardType(.decimalPad)
                 }
+                    .listRowBackground(Theme.surface)
 
                 Section("Notes") {
                     TextEditor(text: $editAlbumNotes)
                         .frame(minHeight: 120)
                 }
+                    .listRowBackground(Theme.surface)
 
                 if let editAlbumError {
                     Section {
                         Text(editAlbumError)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.Status.missing.foreground)
                     }
+                        .listRowBackground(Theme.surface)
                 }
             }
             .disabled(isSavingAlbum)
@@ -682,9 +650,9 @@ struct AlbumDetailView: View {
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(playlist.name).foregroundStyle(.primary)
+                            Text(playlist.name).foregroundStyle(Theme.ink)
                             if let count = playlist.tracks?.count {
-                                Text("\(count) tracks").font(.caption).foregroundStyle(.secondary)
+                                Text("\(count) tracks").font(.gn(.caption)).foregroundStyle(Theme.muted)
                             }
                         }
                         Spacer()

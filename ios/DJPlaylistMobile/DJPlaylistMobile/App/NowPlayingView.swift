@@ -23,7 +23,7 @@ struct NowPlayingView: View {
             bottomBar
         }
         .padding()
-        .background(.background)
+        .background(Theme.ground)
         .sheet(isPresented: $showQueue, onDismiss: { queueNavigationPath = NavigationPath() }) {
             queueSheet
         }
@@ -32,15 +32,14 @@ struct NowPlayingView: View {
     private var header: some View {
         ZStack {
             Text("Now Playing")
-                .font(.subheadline)
-                .fontWeight(.semibold)
+                .font(.gn(.subheadline, weight: .semibold))
 
             HStack {
                 Button {
                     dismiss()
                 } label: {
                     Image(systemName: "chevron.down")
-                        .font(.title3)
+                        .font(.gn(.title3))
                         .frame(width: 36, height: 36)
                 }
                 .buttonStyle(.plain)
@@ -55,7 +54,7 @@ struct NowPlayingView: View {
                         showQueue = true
                     } label: {
                         Image(systemName: "list.bullet")
-                            .font(.title3)
+                            .font(.gn(.title3))
                             .frame(width: 36, height: 36)
                     }
                     .buttonStyle(.plain)
@@ -65,43 +64,28 @@ struct NowPlayingView: View {
     }
 
     private var artwork: some View {
-        AsyncImage(url: audioPlayer.currentTrack?.albumArtURL(relativeTo: appState.normalizedServerURL)) { image in
-            image
-                .resizable()
-                .scaledToFill()
-        } placeholder: {
-            ZStack {
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(.quaternary)
-                Image(systemName: "music.note")
-                    .font(.system(size: 60))
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: 320, maxHeight: 320)
-        .aspectRatio(1, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(radius: 12, y: 8)
+        GNCover(url: audioPlayer.currentTrack?.albumArtURL(relativeTo: appState.normalizedServerURL), size: .large)
+            .frame(maxWidth: 320, maxHeight: 320)
+            .aspectRatio(1, contentMode: .fit)
     }
 
     private var trackInfo: some View {
         VStack(spacing: 4) {
             Text(audioPlayer.currentTrack?.displayTitle ?? "")
-                .font(.title3)
-                .fontWeight(.bold)
+                .font(.gn(.title3, weight: .bold))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
 
             Text(audioPlayer.currentTrack?.displayArtist ?? "")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.gn(.subheadline))
+                .foregroundStyle(Theme.muted)
                 .lineLimit(1)
 
             if let albumName = audioPlayer.currentTrack?.albumName,
                !albumName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(albumName)
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .font(.gn(.caption))
+                    .foregroundStyle(Theme.muted)
                     .lineLimit(1)
             }
         }
@@ -118,15 +102,15 @@ struct NowPlayingView: View {
 
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(.quaternary)
+                        .fill(Theme.surface)
                         .frame(height: isScrubbing ? 6 : 4)
 
                     Capsule()
-                        .fill(.tint)
+                        .fill(Theme.accent)
                         .frame(width: geo.size.width * progressFraction, height: isScrubbing ? 6 : 4)
 
                     Circle()
-                        .fill(.tint)
+                        .fill(Theme.accent)
                         .frame(width: isScrubbing ? 18 : 12, height: isScrubbing ? 18 : 12)
                         .offset(x: max(0, (geo.size.width * progressFraction) - (isScrubbing ? 9 : 6)))
                         .opacity(duration > 0 ? 1 : 0)
@@ -150,15 +134,15 @@ struct NowPlayingView: View {
 
             HStack {
                 Text(formatTime(displayElapsedTime))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(.gn(.caption2))
+                    .foregroundStyle(Theme.muted)
                     .monospacedDigit()
 
                 Spacer()
 
                 Text(formatTime(progress.totalDuration))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(.gn(.caption2))
+                    .foregroundStyle(Theme.muted)
                     .monospacedDigit()
             }
         }
@@ -171,7 +155,7 @@ struct NowPlayingView: View {
                 audioPlayer.skipToPrevious()
             } label: {
                 Image(systemName: "backward.fill")
-                    .font(.title2)
+                    .font(.gn(.title2))
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
@@ -192,11 +176,11 @@ struct NowPlayingView: View {
                 audioPlayer.skipToNext()
             } label: {
                 Image(systemName: "forward.fill")
-                    .font(.title2)
+                    .font(.gn(.title2))
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(audioPlayer.hasNext ? .primary : .quaternary)
+            .foregroundStyle(audioPlayer.hasNext ? Theme.ink : Theme.border)
             .disabled(!audioPlayer.hasNext)
         }
         .padding(.bottom, 24)
@@ -206,11 +190,11 @@ struct NowPlayingView: View {
         HStack {
             if let bpm = audioPlayer.currentTrack?.bpm {
                 Text("\(String(format: "%.0f", bpm)) BPM")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.gn(.caption))
+                    .foregroundStyle(Theme.muted)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(.quaternary)
+                    .background(Theme.surface)
                     .clipShape(Capsule())
             }
 
@@ -218,8 +202,8 @@ struct NowPlayingView: View {
 
             if audioPlayer.queueTracks.count > 1 {
                 Text("\(audioPlayer.currentQueueIndex + 1) of \(audioPlayer.queueTracks.count)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.gn(.caption))
+                    .foregroundStyle(Theme.muted)
             }
         }
     }
@@ -231,36 +215,27 @@ struct NowPlayingView: View {
                     HStack(spacing: 12) {
                         if index == audioPlayer.currentQueueIndex {
                             Image(systemName: "waveform")
-                                .font(.caption)
-                                .foregroundStyle(.tint)
+                                .font(.gn(.caption))
+                                .foregroundStyle(Theme.accent)
                                 .frame(width: 20)
                         } else {
                             Text("\(index + 1)")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .font(.gn(.caption))
+                                .foregroundStyle(Theme.muted)
                                 .frame(width: 20)
                         }
 
-                        AsyncImage(url: track.albumArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 6).fill(.quaternary)
-                                Image(systemName: "music.note").font(.caption2).foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(width: 40, height: 40)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        GNCover(url: track.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
+.frame(width: 40, height: 40)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(track.displayTitle)
-                                .font(.subheadline)
-                                .fontWeight(index == audioPlayer.currentQueueIndex ? .semibold : .regular)
+                                .font(.gn(.subheadline, weight: index == audioPlayer.currentQueueIndex ? .semibold : .regular))
                                 .lineLimit(1)
 
                             Text(track.displayArtist)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.gn(.caption))
+                                .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
                         }
 
@@ -268,11 +243,11 @@ struct NowPlayingView: View {
 
                         if let duration = track.displayDuration {
                             Text(duration)
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .font(.gn(.caption))
+                                .foregroundStyle(Theme.muted)
                         }
                     }
-                    .listRowBackground(index == audioPlayer.currentQueueIndex ? Color.accentColor.opacity(0.08) : nil)
+                    .listRowBackground(index == audioPlayer.currentQueueIndex ? Theme.accentSubtle : Theme.ground)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         audioPlayer.skipToIndex(index)

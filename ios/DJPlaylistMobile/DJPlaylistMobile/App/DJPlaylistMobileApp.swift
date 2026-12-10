@@ -13,6 +13,10 @@ struct DJPlaylistMobileApp: App {
     @UIApplicationDelegateAdaptor(OfflineDownloadAppDelegate.self) private var appDelegate
     @StateObject private var offlinePlaylists = OfflinePlaylistStore.shared
 
+    init() {
+        Theme.registerFonts()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

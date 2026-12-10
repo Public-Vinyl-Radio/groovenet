@@ -99,7 +99,7 @@ struct TrackDetailView: View {
                     ProgressView("Loading playlists...")
                 } else if relatedPlaylists.isEmpty {
                     Text("This track is not in any playlists.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 } else {
                     ForEach(relatedPlaylists) { playlist in
                         relatedPlaylistRow(for: playlist)
@@ -186,48 +186,34 @@ struct TrackDetailView: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 16) {
-            AsyncImage(url: displayTrack.albumArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(.quaternary)
-                    Image(systemName: "music.note")
-                        .font(.largeTitle)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 140, height: 140)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
+            GNCover(url: displayTrack.albumArtURL(relativeTo: appState.normalizedServerURL), size: .large)
+.frame(width: 140, height: 140)
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(displayTrack.displayTitle)
-                    .font(.title3)
-                    .fontWeight(.bold)
+                    .font(.gn(.title3, weight: .bold))
                     .lineLimit(3)
 
                 Text(displayTrack.displayArtist)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.gn(.subheadline))
+                    .foregroundStyle(Theme.muted)
 
                 if let albumName = displayTrack.albumName?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !albumName.isEmpty {
                     Label(albumName, systemImage: "opticaldisc")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.gn(.subheadline))
+                        .foregroundStyle(Theme.muted)
                 }
 
                 HStack(spacing: 8) {
                     if let position = displayTrack.displayPosition {
-                        tag(position)
+                        GNTag(text: position)
                     }
                     if let duration = displayTrack.displayDuration {
-                        tag(duration)
+                        GNTag(text: duration)
                     }
                     if isTrackDownloaded {
-                        tag("Offline", color: .green)
+                        GNTag(text: "Offline", status: .success, systemImage: "arrow.down.circle.fill")
                     }
                 }
 
@@ -236,9 +222,7 @@ struct TrackDetailView: View {
                 } label: {
                     Label(audioPlayer.currentTrackID == displayTrack.id && audioPlayer.isPlaying ? "Pause" : "Play", systemImage: playbackIconName)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.primary)
-                .foregroundStyle(.background)
+                .buttonStyle(.gnPrimary)
                 .disabled(!displayTrack.isPlayable)
             }
         }
@@ -341,35 +325,23 @@ struct TrackDetailView: View {
                         .environmentObject(audioPlayer)
                 } label: {
                     HStack(alignment: .top, spacing: 12) {
-                        AsyncImage(url: similarTrack.albumArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                            image
-                                .resizable()
-                                .scaledToFill()
-                        } placeholder: {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 10)
-                                    .fill(.quaternary)
-                                Image(systemName: "music.note")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(width: 48, height: 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        GNCover(url: similarTrack.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
+.frame(width: 48, height: 48)
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text(similarTrack.displayTitle)
-                                .font(.headline)
+                                .font(.gn(.headline))
                                 .lineLimit(2)
 
                             Text(similarTrack.displayArtist)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .font(.gn(.subheadline))
+                                .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
 
                             if let bpm = similarTrack.bpm {
                                 Text("\(String(format: "%.0f", bpm)) BPM")
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
+                                    .font(.gn(.caption))
+                                    .foregroundStyle(Theme.muted)
                             }
                         }
                     }
@@ -434,12 +406,12 @@ struct TrackDetailView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(playlist.name)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(Theme.ink)
 
                             if let count = playlist.tracks?.count {
                                 Text("\(count) tracks")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .font(.gn(.caption))
+                                    .foregroundStyle(Theme.muted)
                             }
                         }
 
@@ -447,7 +419,7 @@ struct TrackDetailView: View {
 
                         if relatedPlaylists.contains(where: { $0.id == playlist.id }) {
                             Image(systemName: "checkmark")
-                                .foregroundStyle(.green)
+                                .foregroundStyle(Theme.Status.success.foreground)
                         }
                     }
                 }
@@ -522,8 +494,8 @@ struct TrackDetailView: View {
         if let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.gn(.caption))
+                    .foregroundStyle(Theme.muted)
                 Text(value)
                     .textSelection(.enabled)
             }
@@ -550,17 +522,6 @@ struct TrackDetailView: View {
         return url
     }
 
-    private func tag(_ text: String, color: Color = .blue) -> some View {
-        Text(text)
-            .font(.caption)
-            .fontWeight(.medium)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(color.opacity(0.14))
-            .foregroundStyle(color)
-            .clipShape(Capsule())
-    }
-
     private func formatDate(_ dateString: String) -> String {
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -580,15 +541,15 @@ struct TrackDetailView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(playlist.name)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Theme.ink)
 
                     HStack(spacing: 10) {
                         if let createdAt = playlist.createdAt {
                             Label(formatDate(createdAt), systemImage: "calendar")
                         }
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.gn(.caption))
+                    .foregroundStyle(Theme.muted)
                 }
 
                 Spacer()

@@ -2,6 +2,7 @@ import GroovenetAPI
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var appState: AppState
     @State private var friends: [Friend] = []
     @State private var isLoadingFriends = false
@@ -28,21 +29,23 @@ struct SettingsView: View {
                     LabeledContent("Build", value: buildNumber ?? "Unknown")
                     LabeledContent {
                         Text(bundleIdentifier ?? "Unknown")
-                            .font(.footnote.monospaced())
+                            .font(.gnMono(.footnote))
                             .textSelection(.enabled)
                     } label: {
                         Text("Bundle ID")
                     }
                 }
+                    .listRowBackground(Theme.surface)
 
                 Section("Server") {
                     Text(appState.serverURLString.isEmpty ? "Not configured" : appState.serverURLString)
-                        .font(.footnote)
+                        .font(.gn(.footnote))
 
                     NavigationLink("Change Server") {
                         ServerSetupView()
                     }
                 }
+                    .listRowBackground(Theme.surface)
 
                 Section {
                     Picker("Default Library", selection: $appState.defaultFriendID) {
@@ -58,12 +61,14 @@ struct SettingsView: View {
                 } footer: {
                     Text("Albums and tracks will be filtered to this library by default.")
                 }
+                    .listRowBackground(Theme.surface)
 
                 Section("Mode") {
                     Text("Auth disabled (trusted network mode)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(.gn(.footnote))
+                        .foregroundStyle(Theme.muted)
                 }
+                    .listRowBackground(Theme.surface)
 
                 Section {
                     Toggle("Autoplay", isOn: $appState.autoplayEnabled)
@@ -72,12 +77,19 @@ struct SettingsView: View {
                 } footer: {
                     Text("When the queue runs out, automatically fetch similar tracks to keep the music going.")
                 }
+                    .listRowBackground(Theme.surface)
             }
             .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .gnScreen()
             .task {
                 await loadFriends()
             }
-            .miniPlayerSpacer()
         }
     }
 

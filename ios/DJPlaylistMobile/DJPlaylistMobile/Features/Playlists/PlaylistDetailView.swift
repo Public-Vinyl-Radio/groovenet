@@ -73,8 +73,8 @@ struct PlaylistDetailView: View {
                                 Label(formatDate(createdAt), systemImage: "calendar")
                             }
                         }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.gn(.caption))
+                        .foregroundStyle(Theme.muted)
                     }
 
                     Section {
@@ -370,35 +370,23 @@ struct PlaylistDetailView: View {
                         .environmentObject(audioPlayer)
                 } label: {
                     HStack(alignment: .top, spacing: 12) {
-                        AsyncImage(url: similarTrack.albumArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                            image
-                                .resizable()
-                                .scaledToFill()
-                        } placeholder: {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 10)
-                                    .fill(.quaternary)
-                                Image(systemName: "music.note")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(width: 48, height: 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        GNCover(url: similarTrack.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
+.frame(width: 48, height: 48)
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text(similarTrack.displayTitle)
-                                .font(.headline)
+                                .font(.gn(.headline))
                                 .lineLimit(2)
 
                             Text(similarTrack.displayArtist)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .font(.gn(.subheadline))
+                                .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
 
                             if let bpm = similarTrack.bpm {
                                 Text("\(String(format: "%.0f", bpm)) BPM")
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
+                                    .font(.gn(.caption))
+                                    .foregroundStyle(Theme.muted)
                             }
                         }
                     }
@@ -464,45 +452,31 @@ struct PlaylistDetailView: View {
                         .environmentObject(audioPlayer)
                 } label: {
                     HStack(alignment: .top, spacing: 12) {
-                        AsyncImage(url: track.albumArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 8).fill(.quaternary)
-                                Image(systemName: "music.note").foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(width: 48, height: 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        GNCover(url: track.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
+.frame(width: 48, height: 48)
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text(track.displayTitle)
-                                .font(.headline)
+                                .font(.gn(.headline))
                                 .lineLimit(1)
                             Text(track.displayArtist)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .font(.gn(.subheadline))
+                                .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
                             HStack(spacing: 8) {
                                 if let bpm = track.bpm {
                                     Text("\(String(format: "%.0f", bpm)) BPM")
                                 }
                                 if let identifier = track.displayPhysicalIdentifier {
-                                    Text(identifier)
-                                        .fontWeight(.bold)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(.blue)
-                                        .foregroundStyle(.white)
-                                        .clipShape(Capsule())
+                                    GNLibraryID(text: identifier)
                                 }
                                 if addedRecommendationIDs.contains(track.id) {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(.green)
+                                        .foregroundStyle(Theme.Status.success.foreground)
                                 }
                             }
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
+                            .font(.gn(.caption))
+                            .foregroundStyle(Theme.muted)
                         }
                     }
                 }
@@ -575,30 +549,18 @@ struct PlaylistDetailView: View {
                 TrackDetailView(track: track)
             } label: {
                 HStack(alignment: .top, spacing: 12) {
-                    AsyncImage(url: track.albumArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    } placeholder: {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(.quaternary)
-                            Image(systemName: "music.note")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(width: 56, height: 56)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    GNCover(url: track.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
+.frame(width: 56, height: 56)
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(track.displayTitle)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
+                            .font(.gn(.headline))
+                            .foregroundStyle(Theme.ink)
                             .lineLimit(1)
 
                         Text(track.displayArtist)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(.gn(.subheadline))
+                            .foregroundStyle(Theme.muted)
                             .lineLimit(1)
 
                         HStack(spacing: 8) {
@@ -609,18 +571,11 @@ struct PlaylistDetailView: View {
                                 Label(duration, systemImage: "clock")
                             }
                             if let identifier = track.displayPhysicalIdentifier {
-                                Text(identifier)
-                                    .fontWeight(.bold)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(.blue)
-                                    .foregroundStyle(.white)
-                                    .clipShape(Capsule())
-                                    .textSelection(.enabled)
+                                GNLibraryID(text: identifier)
                             }
                         }
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .font(.gn(.caption))
+                        .foregroundStyle(Theme.muted)
                     }
                 }
                 .contentShape(Rectangle())
