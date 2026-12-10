@@ -23,6 +23,7 @@ import { addStatusCommand } from "../commands/status.js";
 import { addProfilesCommands } from "../commands/profiles.js";
 import { addDiscogsCommands } from "../commands/discogs.js";
 import { addExploreCommands } from "../commands/explore.js";
+import { addBandcampCommands } from "../commands/bandcamp.js";
 
 const require = createRequire(import.meta.url);
 const { version } = require("../../package.json") as { version: string };
@@ -53,6 +54,7 @@ addStatusCommand(program);
 addProfilesCommands(program);
 addDiscogsCommands(program);
 addExploreCommands(program);
+addBandcampCommands(program);
 
 program.parseAsync(process.argv).catch((err: unknown) => {
   process.stderr.write(`Fatal: ${err instanceof Error ? err.message : String(err)}\n`);

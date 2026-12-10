@@ -22,6 +22,7 @@ import dotenv from "dotenv";
 import { captureException, initSentry } from "./observability.js";
 import { PLAYER_TOOL_NAMES, handlePlayerTool, playerTools } from "./player.js";
 import { DISCOGS_TOOL_NAMES, discogsTools, handleDiscogsTool } from "./discogs.js";
+import { BANDCAMP_TOOL_NAMES, bandcampTools, handleBandcampTool } from "./bandcamp.js";
 import { EXPLORATION_TOOL_NAMES, explorationTools, handleExplorationTool } from "./explorations.js";
 
 // Stdio is the MCP protocol channel; dotenv's startup banner must stay off it.
@@ -863,6 +864,7 @@ const tools = [
   },
   ...discogsTools,
   ...explorationTools,
+  ...bandcampTools,
   ...playerTools,
 ];
 
@@ -1096,6 +1098,9 @@ async function handleToolCall(name: string, args: ToolArgs) {
   }
   if (DISCOGS_TOOL_NAMES.includes(name)) {
     return handleDiscogsTool(name, args as Record<string, unknown>, client);
+  }
+  if (BANDCAMP_TOOL_NAMES.includes(name)) {
+    return handleBandcampTool(name, args as Record<string, unknown>, client);
   }
   if (EXPLORATION_TOOL_NAMES.includes(name)) {
     return handleExplorationTool(name, args as Record<string, unknown>, client);

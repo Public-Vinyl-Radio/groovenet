@@ -1,7 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BandcampParseError, inStock, parseAlbumPage, parseSearchResults } from "../parse";
+import {
+  BandcampParseError,
+  inStock,
+  parseAlbumPage,
+  parseDiscographyPage,
+  parseSearchResults,
+} from "../parse";
 
 const fixture = (name: string) => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8");
 const json = (name: string) => JSON.parse(fixture(name));
@@ -224,5 +230,141 @@ describe("parseAlbumPage() (#1397)", () => {
         quantity: null,
       },
     ]);
+  });
+});
+
+describe("parseDiscographyPage() (#1430)", () => {
+  const artistPage = "https://orchestre.bandcamp.com/music";
+
+  it("reads an artist's grid: title, address, cover and year when shown", () => {
+    expect(parseDiscographyPage(fixture("music-artist.html"), artistPage)).toEqual([
+      {
+        title: "Soleil Levant",
+        url: "https://orchestre.bandcamp.com/album/soleil-levant",
+        kind: "album",
+        cover_url: "https://f4.bcbits.com/img/a3333333301_9.jpg",
+        year: 2021,
+        artist: "Orchestre Example",
+      },
+      {
+        title: "Nuit & Jour (Remastered)",
+        url: "https://orchestre.bandcamp.com/album/nuit-jour",
+        kind: "album",
+        // The lazy-loaded image's real address, not the placeholder.
+        cover_url: "https://f4.bcbits.com/img/a3333333302_9.jpg",
+        year: null,
+        artist: null,
+      },
+      {
+        title: "Single Only",
+        url: "https://orchestre.bandcamp.com/track/single-only",
+        kind: "track",
+        // No markup for it: built from the art id.
+        cover_url: "https://f4.bcbits.com/img/a3333333303_9.jpg",
+        year: null,
+        artist: null,
+      },
+    ]);
+  });
+
+  it("skips repeats, merch and links that leave Bandcamp", () => {
+    const urls = parseDiscographyPage(fixture("music-artist.html"), artistPage).map((r) => r.url);
+    expect(urls).toHaveLength(3);
+    expect(urls.every((url) => new URL(url).hostname === "orchestre.bandcamp.com")).toBe(true);
+  });
+
+  it("reads a label page: releases by other artists on their own pages, https only", () => {
+    const releases = parseDiscographyPage(
+      fixture("music-label.html"),
+      "https://examplerecords.bandcamp.com/music",
+    );
+    expect(releases.map((r) => [r.artist, r.title, r.url, r.year])).toEqual([
+      [
+        "Various Artists",
+        "Compilation One",
+        "https://examplerecords.bandcamp.com/album/compilation-one",
+        null,
+      ],
+      ["Alpha Band", "Les Nuits", "https://alphaband.bandcamp.com/album/les-nuits", null],
+      ["Beta Sound", "Dub Versions", "https://betasound.bandcamp.com/album/dub-versions", 2019],
+    ]);
+  });
+
+  it("reads the grid's markup alone when the page carries no JSON", () => {
+    const html = `<ol id="music-grid">
+      <li class="music-grid-item"><a href="/album/one"><img src="https://f4.bcbits.com/img/a1_9.jpg"><p class="title">One<br><span class="artist-override">X</span></p></a></li>
+      <li class="music-grid-item"><a href="/track/two"><img src="https://tracker.example/pixel.gif"><p class="title">Two</p></a></li>
+      <li class="music-grid-item"><a href="/album/untitled"></a></li>
+      <li class="music-grid-item"><a href="https://evil.example/album/x"><p class="title">Off</p></a></li>
+      <li class="music-grid-item"><p class="title">No link</p></li>
+    </ol>`;
+    expect(parseDiscographyPage(html, artistPage)).toEqual([
+      {
+        title: "One",
+        url: "https://orchestre.bandcamp.com/album/one",
+        kind: "album",
+        cover_url: "https://f4.bcbits.com/img/a1_9.jpg",
+        year: null,
+        artist: null,
+      },
+      {
+        title: "Two",
+        url: "https://orchestre.bandcamp.com/track/two",
+        kind: "track",
+        // An image from another host is never kept.
+        cover_url: null,
+        year: null,
+        artist: null,
+      },
+    ]);
+  });
+
+  it("skips an address or image that is not a valid URL", () => {
+    const html = `<ol id="music-grid">
+      <li class="music-grid-item"><a href="http://[bad"><p class="title">Bad link</p></a></li>
+      <li class="music-grid-item"><a href="/album/ok"><img src="https://"><p class="title">Ok</p></a></li>
+    </ol>`;
+    expect(parseDiscographyPage(html, artistPage).map((r) => [r.title, r.cover_url])).toEqual([
+      ["Ok", null],
+    ]);
+  });
+
+  it("returns an empty list for an empty grid", () => {
+    expect(parseDiscographyPage('<ol id="music-grid"></ol>', artistPage)).toEqual([]);
+    expect(
+      parseDiscographyPage('<ol id="music-grid" data-client-items="[]"></ol>', artistPage),
+    ).toEqual([]);
+  });
+
+  it("drops covers whose art id is not a number", () => {
+    const html = `<ol id="music-grid" data-client-items="[{&quot;title&quot;:&quot;A&quot;,&quot;page_url&quot;:&quot;/album/a&quot;,&quot;type&quot;:&quot;album&quot;,&quot;art_id&quot;:&quot;x&quot;},{&quot;title&quot;:&quot;B&quot;,&quot;page_url&quot;:&quot;/album/b&quot;,&quot;type&quot;:&quot;album&quot;,&quot;art_id&quot;:&quot;42&quot;}]"></ol>`;
+    expect(parseDiscographyPage(html, artistPage).map((r) => r.cover_url)).toEqual([
+      null,
+      "https://f4.bcbits.com/img/a42_9.jpg",
+    ]);
+  });
+
+  it("throws on a page with no music grid", () => {
+    expect(() => parseDiscographyPage(fixture("music-unknown.html"), artistPage)).toThrow(
+      BandcampParseError,
+    );
+  });
+
+  it("throws on grid data that is not JSON, is not a list, or lists non-objects", () => {
+    const grid = (attr: string) => `<ol id="music-grid" data-client-items="${attr}"></ol>`;
+    expect(() => parseDiscographyPage(grid("not json"), artistPage)).toThrow(BandcampParseError);
+    expect(() => parseDiscographyPage(grid("{&quot;a&quot;:1}"), artistPage)).toThrow(
+      BandcampParseError,
+    );
+    expect(() => parseDiscographyPage(grid("[1]"), artistPage)).toThrow(BandcampParseError);
+  });
+
+  it("throws when the markup has items but none can be read", () => {
+    expect(() =>
+      parseDiscographyPage(
+        '<ol id="music-grid"><li class="music-grid-item"><a href="/album/x"></a></li></ol>',
+        artistPage,
+      ),
+    ).toThrow(BandcampParseError);
   });
 });

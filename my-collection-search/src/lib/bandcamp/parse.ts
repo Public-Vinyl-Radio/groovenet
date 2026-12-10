@@ -189,3 +189,142 @@ export function parseAlbumPage(html: string): BandcampAlbum {
 
 /** A vinyl package is in stock unless it says sold out. */
 export const inStock = (pack: AlbumBandcampPackage): boolean => !pack.sold_out;
+
+export type BandcampDiscographyRelease = {
+  title: string;
+  url: string;
+  kind: "album" | "track";
+  cover_url: string | null;
+  /** Only when the page shows one: the grid usually does not. */
+  year: number | null;
+  /** Set on a label page, where releases are by different artists. */
+  artist: string | null;
+};
+
+const isBandcampUrl = (url: URL) =>
+  url.protocol === "https:" &&
+  (url.hostname === "bandcamp.com" || url.hostname.endsWith(".bandcamp.com"));
+
+/** A release address resolved against the artist's page; null when it leaves Bandcamp. */
+function releaseUrl(raw: unknown, base: string): string | null {
+  const value = text(raw);
+  if (!value) return null;
+  try {
+    const url = new URL(value, base);
+    if (!isBandcampUrl(url)) return null;
+    url.hash = "";
+    url.search = "";
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+const coverFromArt = (artId: unknown): string | null => {
+  const id = typeof artId === "number" ? artId : typeof artId === "string" ? Number(artId) : NaN;
+  return Number.isSafeInteger(id) && id > 0 ? `https://f4.bcbits.com/img/a${id}_9.jpg` : null;
+};
+
+/** A cover address from the grid's own markup: only Bandcamp's image host. */
+function safeCover(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(decodeEntities(raw));
+    return url.protocol === "https:" && url.hostname.endsWith(".bcbits.com")
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+const yearOf = (value: unknown): number | null => {
+  const match = typeof value === "string" ? /\b(1[89]\d\d|20\d\d)\b/.exec(value) : null;
+  return match ? Number(match[1]) : null;
+};
+
+/** The grid's own `<li>` blocks, keyed by their link's path, for the cover the page chose. */
+function gridMarkup(html: string): Map<string, { cover: string | null; title: string | null }> {
+  const items = new Map<string, { cover: string | null; title: string | null }>();
+  for (const block of html.match(/<li\b[^>]*music-grid-item[^>]*>[\s\S]*?<\/li>/gi) ?? []) {
+    const href = /<a\b[^>]*\shref="([^"]*)"/i.exec(block)?.[1];
+    if (!href) continue;
+    const img = /<img\b[^>]*>/i.exec(block)?.[0] ?? "";
+    const src = /\sdata-original="([^"]*)"/i.exec(img)?.[1] ?? /\ssrc="([^"]*)"/i.exec(img)?.[1];
+    const title = /<p\b[^>]*class="[^"]*title[^"]*"[^>]*>([\s\S]*?)(?:<br|<span|<\/p>)/i.exec(
+      block,
+    )?.[1];
+    items.set(decodeEntities(href), {
+      cover: safeCover(src),
+      title: title ? text(decodeEntities(title.split("<")[0])) : null,
+    });
+  }
+  return items;
+}
+
+/**
+ * An artist's (or label's) `/music` page → its releases. Reads the grid's
+ * `data-client-items` JSON, with the grid's markup for covers, or the markup
+ * alone when the JSON is absent. An empty grid is an empty list; a page
+ * without a grid, or JSON of an unknown shape, throws `BandcampParseError`.
+ * `pageUrl` resolves the relative links; a link that leaves Bandcamp is
+ * skipped, never followed.
+ */
+export function parseDiscographyPage(html: string, pageUrl: string): BandcampDiscographyRelease[] {
+  if (!/\sid="music-grid"/.test(html)) throw new BandcampParseError("no music grid on the page");
+  const markup = gridMarkup(html);
+  const attribute = /\sdata-client-items="([^"]*)"/.exec(html);
+  const releases: BandcampDiscographyRelease[] = [];
+  const seen = new Set<string>();
+  const add = (release: BandcampDiscographyRelease | null) => {
+    if (release && !seen.has(release.url)) {
+      seen.add(release.url);
+      releases.push(release);
+    }
+  };
+
+  if (attribute) {
+    let items: unknown;
+    try {
+      items = JSON.parse(decodeEntities(attribute[1]));
+    } catch {
+      throw new BandcampParseError("the music grid is not JSON");
+    }
+    if (!Array.isArray(items)) throw new BandcampParseError("the music grid has an unknown shape");
+    for (const item of items) {
+      if (!isRecord(item)) throw new BandcampParseError("the music grid has an unknown shape");
+      const kind = item.type === "album" || item.type === "track" ? item.type : null;
+      const title = text(item.title);
+      const url = releaseUrl(item.page_url, pageUrl);
+      if (!kind || !title || !url) continue;
+      const path = String(item.page_url);
+      add({
+        title,
+        url,
+        kind,
+        cover_url: markup.get(path)?.cover ?? coverFromArt(item.art_id),
+        year: yearOf(item.release_date ?? item.publish_date),
+        artist: text(item.artist),
+      });
+    }
+    return releases;
+  }
+
+  for (const [href, { cover, title }] of markup) {
+    const url = releaseUrl(href, pageUrl);
+    if (!url || !title) continue;
+    add({
+      title,
+      url,
+      kind: /\/track\//.test(href) ? "track" : "album",
+      cover_url: cover,
+      year: null,
+      artist: null,
+    });
+  }
+  const hasItems = /<li\b[^>]*music-grid-item/i.test(html);
+  if (hasItems && releases.length === 0) {
+    throw new BandcampParseError("the music grid's items were not understood");
+  }
+  return releases;
+}

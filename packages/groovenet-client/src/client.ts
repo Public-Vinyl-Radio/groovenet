@@ -15,6 +15,7 @@ import type {
   ExplorationSource,
   ExplorationSubjectsResponse,
   ExplorationTopicsResponse,
+  BandcampDiscographyResponse,
   DiscogsDiscographyResponse,
   DiscogsExploreFormats,
   DiscogsLabelResponse,
@@ -703,6 +704,25 @@ export class GroovenetClient {
       }),
       ...exploreParams(options),
     });
+  }
+
+  /**
+   * An artist's Bandcamp releases (#1430), matched to the library and the cached
+   * Discogs discography. `artist` is a library slug or a Discogs artist id. The
+   * Bandcamp page comes only from the artist's Discogs links; `state` says when
+   * there is none, the library's Bandcamp lookup is off, or Bandcamp could not
+   * be read. Cached on the server; `refresh` reads Bandcamp again. Owner only.
+   */
+  async getArtistBandcamp(
+    artist: string | number,
+    options: { refresh?: boolean; topic?: string } = {},
+  ): Promise<BandcampDiscographyResponse> {
+    return this.request<BandcampDiscographyResponse>(
+      "GET",
+      `/artists/${encodeURIComponent(String(artist))}/bandcamp`,
+      undefined,
+      definedParams({ refresh: options.refresh, topic: options.topic }),
+    );
   }
 
   /** A Discogs master (#1418), optionally with its vinyl pressings, marked against the library. */

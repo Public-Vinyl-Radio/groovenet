@@ -56,6 +56,9 @@ Tools, grouped:
   `get_exploration_topics`, `log_exploration` (one event per subject). Its
   description tells a model starting a dig to call it first; keep that wording.
   `add_to_wantlist`/`remove_from_wantlist` take `topic` and are logged by the server.
+- **bandcamp** (#1430, `src/bandcamp.ts`) — `bandcamp_discography`: an artist's Bandcamp
+  releases, matched to the library and the cached Discogs discography. Its description says it
+  needs the artist's Discogs Bandcamp link and never guesses or searches; keep that wording.
 - **external** — `search_apple_music`, `search_youtube`
 - **records** — `log_record_action`, `list_record_care`,
   `get_record_care_summary`, `get_record_copies` (with history),

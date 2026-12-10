@@ -24,3 +24,16 @@ issue allows.
 
 Prices and stock are a snapshot: they change on Bandcamp and are never asserted
 against the live site.
+
+## `/music` pages (#1430)
+
+| File                | Source       | What it is                                                                                      |
+| ------------------- | ------------ | ----------------------------------------------------------------------------------------------- |
+| `music-artist.html` | hand-written | an artist grid: `data-client-items` JSON plus the grid markup, a repeat, merch, an off-site link |
+| `music-label.html`  | hand-written | a label grid: releases by other artists on their own subdomains, an off-site and an http link   |
+| `music-unknown.html`| hand-written | a page with no music grid: what a redesign looks like                                           |
+
+No live page was fetched: these follow the shape the parser reads (`ol#music-grid`,
+`data-client-items`, `li.music-grid-item`), written from what Bandcamp's grid is known to
+embed, with invented names. If Bandcamp's real markup differs, the parser throws and the lookup
+answers "unavailable"; record a real page (once, through `BandcampHttp`) to replace these.

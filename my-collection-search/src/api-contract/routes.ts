@@ -53,6 +53,7 @@ import { albumMarketContracts } from "./albumMarket";
 import { wantlistContracts } from "./wantlist";
 import { discogsExploreContracts } from "./discogsExplore";
 import { explorationContracts } from "./explorations";
+import { bandcampDiscographyContracts } from "./bandcampDiscography";
 import { albumPromotionContracts } from "./albumPromotions";
 import {
   artistReconcileRequestSchema,
@@ -4109,6 +4110,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
   ...wantlistContracts,
   ...discogsExploreContracts,
   ...explorationContracts,
+  ...bandcampDiscographyContracts,
   ...albumPromotionContracts,
   ...artistAboutContracts,
   ...openDataContracts,
