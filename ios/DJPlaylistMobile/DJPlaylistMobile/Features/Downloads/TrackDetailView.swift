@@ -9,6 +9,12 @@ struct TrackDetailView: View {
 
     let track: Track
 
+    /// `playsWell` lets a preview or a test start with the suggestions already loaded.
+    init(track: Track, playsWell: PlaysWellWithModel? = nil) {
+        self.track = track
+        _playsWell = State(initialValue: playsWell)
+    }
+
     @State private var detailTrack: Track?
     @State private var selectedAlbum: Album?
     @State private var relatedPlaylists: [Playlist] = []
@@ -25,7 +31,8 @@ struct TrackDetailView: View {
     @State private var isLoadingAllPlaylists = false
     @State private var addToPlaylistError: String?
     @State private var addedToPlaylistName: String?
-    @State private var showWebApp = false
+    @State private var webPage: WebPage?
+    @State private var playsWell: PlaysWellWithModel?
 
     private var displayTrack: Track { detailTrack ?? track }
 
@@ -67,51 +74,18 @@ struct TrackDetailView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                header
-            }
-
-            Section("Metadata") {
-                metadataRow("Title", value: displayTrack.displayTitle)
-                metadataRow("Artist", value: displayTrack.displayArtist)
-                metadataRow("Album", value: displayTrack.albumName)
-                metadataRow("Position", value: displayTrack.position)
-                metadataRow("Duration", value: displayTrack.displayDuration)
-                metadataRow("BPM", value: displayTrack.bpm.map { String(format: "%.1f", $0) })
-                metadataRow("Track ID", value: displayTrack.trackID)
-                metadataRow("Release ID", value: displayTrack.releaseID)
-                metadataRow("Friend ID", value: displayTrack.friendID.map(String.init))
-                metadataRow("Physical ID", value: displayTrack.physicalIdentifier)
-                metadataRow("Audio URL", value: displayTrack.localAudioURL)
-            }
-
-            if hasExternalLinks {
-                Section("Links") {
-                    linkRow("Apple Music", value: displayTrack.appleMusicURL, systemImage: "music.note")
-                    linkRow("Discogs", value: displayTrack.discogsURL, systemImage: "record.circle")
-                    linkRow("YouTube", value: displayTrack.youtubeURL, systemImage: "play.rectangle")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                ForEach(TrackPage.sections(for: displayTrack), id: \.self) { section in
+                    sectionView(section)
                 }
             }
-
-            Section("In Playlists") {
-                if isLoadingRelatedPlaylists {
-                    ProgressView("Loading playlists...")
-                } else if relatedPlaylists.isEmpty {
-                    Text("This track is not in any playlists.")
-                        .foregroundStyle(Theme.muted)
-                } else {
-                    ForEach(relatedPlaylists) { playlist in
-                        relatedPlaylistRow(for: playlist)
-                    }
-                }
-            }
+            .padding()
         }
-        .overlay {
-            if isLoading {
-                ProgressView("Loading track...")
-            }
-        }
+        .background(Theme.ground)
+        .foregroundStyle(Theme.ink)
+        .font(.gn(.body))
+        .tint(Theme.accent)
         .navigationTitle(displayTrack.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $selectedAlbum) { album in
@@ -120,11 +94,6 @@ struct TrackDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Play", systemImage: "play.fill") {
-                        togglePlayback()
-                    }
-                    .disabled(!displayTrack.isPlayable)
-
                     Button(isTrackDownloaded ? "Downloaded" : "Download", systemImage: isTrackDownloaded ? "checkmark.circle.fill" : "arrow.down.circle") {
                         Task { await downloadTrack() }
                     }
@@ -140,13 +109,9 @@ struct TrackDetailView: View {
                         showSimilarVibes = true
                     }
 
-                    Button("Add to Playlist", systemImage: "text.badge.plus") {
-                        showAddToPlaylist = true
-                    }
-
                     if webAppTrackURL != nil {
                         Button("Open in Web App", systemImage: "safari") {
-                            showWebApp = true
+                            if let url = webAppTrackURL { webPage = WebPage(url: url) }
                         }
                     }
                 } label: {
@@ -157,7 +122,9 @@ struct TrackDetailView: View {
         .task {
             downloadService.refreshDownloadedFiles()
             await loadTrackDetail()
-            await loadRelatedPlaylists()
+            async let related: Void = loadRelatedPlaylists()
+            async let suggestions: Void = loadPlaysWellWith()
+            _ = await (related, suggestions)
         }
         .onChange(of: audioPlayer.errorMessage) { _, newValue in
             if let newValue {
@@ -175,58 +142,235 @@ struct TrackDetailView: View {
         .sheet(isPresented: $showAddToPlaylist) {
             addToPlaylistSheet
         }
-        .sheet(isPresented: $showWebApp) {
-            if let url = webAppTrackURL {
-                SafariView(url: url)
-                    .ignoresSafeArea()
-            }
+        .sheet(item: $webPage) { page in
+            SafariView(url: page.url)
+                .ignoresSafeArea()
         }
         .miniPlayerSpacer()
     }
 
-    private var header: some View {
-        HStack(alignment: .top, spacing: 16) {
-            GNCover(url: displayTrack.albumArtURL(relativeTo: appState.normalizedServerURL), size: .large)
-.frame(width: 140, height: 140)
+    // MARK: Sections
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text(displayTrack.displayTitle)
-                    .font(.gn(.title3, weight: .bold))
-                    .lineLimit(3)
+    @ViewBuilder
+    private func sectionView(_ section: TrackPageSection) -> some View {
+        switch section {
+        case .cover: cover
+        case .titleBlock: titleBlock
+        case .strip: strip
+        case .actions: actions
+        case .genres: genres
+        case .playsWellWith: playsWellWithSection
+        case .playlistsAndLinks: playlistsAndLinks
+        case .technical: technical
+        }
+    }
 
-                Text(displayTrack.displayArtist)
-                    .font(.gn(.subheadline))
-                    .foregroundStyle(Theme.muted)
+    private var cover: some View {
+        GNCover(url: displayTrack.albumArtURL(relativeTo: appState.normalizedServerURL), size: .large)
+            .aspectRatio(1, contentMode: .fit)
+            .frame(maxWidth: 320)
+            .frame(maxWidth: .infinity)
+    }
 
-                if let albumName = displayTrack.albumName?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !albumName.isEmpty {
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(displayTrack.displayTitle)
+                .font(.gn(.title2, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+
+            if displayTrack.artist?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
+                Button {
+                    if let url = artistURL { webPage = WebPage(url: url) }
+                } label: {
+                    Text(displayTrack.displayArtist)
+                        .font(.gn(.headline, weight: .medium))
+                        .underline()
+                        .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+                .disabled(artistURL == nil)
+                .accessibilityHint("Opens this artist's albums")
+            }
+
+            if let albumName = displayTrack.albumName?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !albumName.isEmpty {
+                Button {
+                    selectedAlbum = relatedAlbum
+                } label: {
                     Label(albumName, systemImage: "opticaldisc")
                         .font(.gn(.subheadline))
                         .foregroundStyle(Theme.muted)
+                        .underline()
+                        .multilineTextAlignment(.leading)
                 }
+                .buttonStyle(.plain)
+                .disabled(relatedAlbum == nil)
+                .accessibilityHint("Opens the album")
+            }
 
-                HStack(spacing: 8) {
-                    if let position = displayTrack.displayPosition {
-                        GNTag(text: position)
-                    }
-                    if let duration = displayTrack.displayDuration {
-                        GNTag(text: duration)
-                    }
-                    if isTrackDownloaded {
-                        GNTag(text: "Offline", status: .success, systemImage: "arrow.down.circle.fill")
-                    }
-                }
-
-                Button {
-                    togglePlayback()
-                } label: {
-                    Label(audioPlayer.currentTrackID == displayTrack.id && audioPlayer.isPlaying ? "Pause" : "Play", systemImage: playbackIconName)
-                }
-                .buttonStyle(.gnPrimary)
-                .disabled(!displayTrack.isPlayable)
+            if isTrackDownloaded {
+                GNTag(text: "Offline", status: .success, systemImage: "arrow.down.circle.fill")
+                    .padding(.top, 2)
             }
         }
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var strip: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(TrackPage.strip(for: displayTrack).enumerated()), id: \.offset) { index, cell in
+                if index > 0 {
+                    Rectangle().fill(Theme.border).frame(width: 1)
+                }
+                VStack(spacing: 4) {
+                    Text(cell.label.uppercased())
+                        .font(.gnMono(.caption2))
+                        .foregroundStyle(Theme.muted)
+                    if cell.kind == .libraryID, cell.value != nil {
+                        GNLibraryID(text: cell.text)
+                    } else {
+                        Text(cell.text)
+                            .font(.gnMono(.caption, weight: .semibold))
+                            .foregroundStyle(cell.value == nil ? Theme.muted : Theme.ink)
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(cell.label) \(cell.value ?? "unknown")")
+            }
+        }
+        .padding(.vertical, 12)
+        .gnCard()
+    }
+
+    private var actions: some View {
+        VStack(spacing: 12) {
+            Button {
+                togglePlayback()
+            } label: {
+                Label(audioPlayer.currentTrackID == displayTrack.id && audioPlayer.isPlaying ? "Pause" : "Play", systemImage: playbackIconName)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.gnPrimary)
+            .disabled(!displayTrack.isPlayable)
+
+            HStack(spacing: 12) {
+                Button {
+                    playNext(displayTrack)
+                } label: {
+                    Label("Play next", systemImage: "text.insert")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.gnSecondary)
+                .disabled(!displayTrack.isPlayable)
+
+                Button {
+                    showAddToPlaylist = true
+                } label: {
+                    Label("Add to playlist", systemImage: "text.badge.plus")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.gnSecondary)
+            }
+        }
+    }
+
+    private var genres: some View {
+        TagFlow(spacing: 8) {
+            ForEach(displayTrack.genreTags, id: \.self) { GNTag(text: $0) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var playsWellWithSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            GNSectionLabel(title: "Plays well with")
+            if let playsWell {
+                PlaysWellWithList(model: playsWell, serverURL: appState.normalizedServerURL, playNext: playNext)
+            } else if displayTrack.friendID == nil {
+                SectionNote(text: "No suggestions yet.")
+            } else {
+                SectionPlaceholder(height: 120)
+            }
+        }
+    }
+
+    private var playlistsAndLinks: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            GNSectionLabel(title: "In playlists · Links")
+            VStack(spacing: 0) {
+                if isLoadingRelatedPlaylists {
+                    ProgressView().frame(maxWidth: .infinity).padding()
+                } else if relatedPlaylists.isEmpty {
+                    SectionNote(text: "This track is not in any playlists.").padding()
+                } else {
+                    ForEach(relatedPlaylists) { playlist in
+                        relatedPlaylistRow(for: playlist)
+                    }
+                }
+                if hasExternalLinks {
+                    linkRow("Apple Music", value: displayTrack.appleMusicURL, systemImage: "music.note")
+                    linkRow("Discogs", value: displayTrack.discogsURL, systemImage: "record.circle")
+                    linkRow("YouTube", value: displayTrack.youtubeURL, systemImage: "play.rectangle")
+                }
+            }
+            .gnCard()
+        }
+    }
+
+    private var technical: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(TrackPage.technicalRows(for: displayTrack), id: \.label) { row in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.label.uppercased())
+                            .font(.gnMono(.caption2))
+                            .foregroundStyle(Theme.muted)
+                        Text(row.value)
+                            .font(.gnMono(.footnote))
+                            .textSelection(.enabled)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.top, 8)
+        } label: {
+            Text("TECHNICAL")
+                .font(.gnMono(.caption, weight: .semibold))
+        }
+        .padding()
+        .gnCard()
+    }
+
+    private var artistURL: URL? {
+        guard let serverURL = appState.normalizedServerURL,
+              let artist = displayTrack.artist?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !artist.isEmpty else { return nil }
+        var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false)
+        components?.path = "/albums"
+        components?.queryItems = [URLQueryItem(name: "q", value: artist)]
+            + (displayTrack.friendID.map { [URLQueryItem(name: "friend_id", value: String($0))] } ?? [])
+        return components?.url
+    }
+
+    /// Reuses the app's one queue action: the track joins the queue, and starts it when nothing is playing.
+    private func playNext(_ track: Track) {
+        guard let serverURL = appState.normalizedServerURL else {
+            errorMessage = "Server URL is not configured."
+            return
+        }
+        audioPlayer.appendPendingTracks([track], serverURL: serverURL)
+    }
+
+    private func loadPlaysWellWith() async {
+        guard playsWell == nil, let client, let friendID = track.friendID else { return }
+        let model = PlaysWellWithModel(client: client, trackID: track.trackID, friendID: friendID)
+        playsWell = model
+        await model.load()
     }
 
     private var playbackIconName: String {
@@ -490,24 +634,17 @@ struct TrackDetailView: View {
     }
 
     @ViewBuilder
-    private func metadataRow(_ title: String, value: String?) -> some View {
-        if let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.gn(.caption))
-                    .foregroundStyle(Theme.muted)
-                Text(value)
-                    .textSelection(.enabled)
-            }
-            .padding(.vertical, 2)
-        }
-    }
-
-    @ViewBuilder
     private func linkRow(_ title: String, value: String?, systemImage: String) -> some View {
         if let url = externalURL(from: value) {
             Link(destination: url) {
-                Label(title, systemImage: systemImage)
+                HStack {
+                    Label(title, systemImage: systemImage)
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .foregroundStyle(Theme.muted)
+                }
+                .padding()
+                .overlay(alignment: .top) { Rectangle().fill(Theme.border).frame(height: 1) }
             }
         }
     }
@@ -554,9 +691,16 @@ struct TrackDetailView: View {
 
                 Spacer()
             }
+            .padding()
+            .overlay(alignment: .top) { Rectangle().fill(Theme.border).frame(height: 1) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private struct WebPage: Identifiable {
+        let url: URL
+        var id: URL { url }
     }
 
     private struct SafariView: UIViewControllerRepresentable {
