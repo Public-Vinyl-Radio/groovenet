@@ -143,6 +143,11 @@ extension ButtonStyle where Self == GNPrimaryButtonStyle {
     static var gnPrimary: GNPrimaryButtonStyle { GNPrimaryButtonStyle() }
 }
 
+extension ButtonStyle where Self == GNCompactButtonStyle {
+    /// A small outlined button for a row action.
+    static var gnCompact: GNCompactButtonStyle { GNCompactButtonStyle() }
+}
+
 extension ButtonStyle where Self == GNSecondaryButtonStyle {
     static var gnSecondary: GNSecondaryButtonStyle { GNSecondaryButtonStyle() }
 }
@@ -156,6 +161,23 @@ struct GNPrimaryButtonStyle: ButtonStyle {
 struct GNSecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         GNButtonStyle(primary: false).makeBody(configuration: configuration)
+    }
+}
+
+/// Outlined, radius 14, no shadow: for an action that sits in a row.
+struct GNCompactButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
+        configuration.label
+            .font(.gnMono(.caption, weight: .semibold))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(configuration.isPressed ? Theme.accentSubtle : Theme.ground, in: shape)
+            .overlay(shape.strokeBorder(Theme.outline, lineWidth: Theme.Stroke.outline))
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }
 

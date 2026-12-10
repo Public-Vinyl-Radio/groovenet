@@ -266,7 +266,7 @@ private struct PlaylistRowView: View {
     }
 }
 
-private struct SectionPlaceholder: View {
+struct SectionPlaceholder: View {
     let height: CGFloat
 
     var body: some View {
@@ -277,7 +277,7 @@ private struct SectionPlaceholder: View {
     }
 }
 
-private struct SectionError: View {
+struct SectionError: View {
     let section: String
     let message: String
 

@@ -40,6 +40,10 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
     public let appleMusicURL: String?
     public let discogsURL: String?
     public let youtubeURL: String?
+    /// Musical key as stored, e.g. "A minor" or "8A".
+    public let key: String?
+    /// The track's genre tags: its DJ genres, else the raw `local_tags` words.
+    public let genreTags: [String]
 
     public var id: String { trackID }
     public var displayTitle: String { title?.nonEmpty ?? trackID }
@@ -76,6 +80,17 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         return Self.normalizedArtworkURL(from: artworkURLString, relativeTo: serverURL)
     }
 
+    /// The record side from the position: "A2" is "A", "AA1" is "AA". Numbered
+    /// positions ("3", "1-2") carry no side.
+    public var side: String? {
+        guard let position = position?.nonEmpty else { return nil }
+        let letters = position.prefix { $0.isLetter }
+        guard !letters.isEmpty, position.dropFirst(letters.count).allSatisfy(\.isNumber) else { return nil }
+        return letters.uppercased()
+    }
+
+    public var displayKey: String? { key?.nonEmpty }
+
     public var isPlayable: Bool {
         localAudioURL?.nonEmpty != nil
     }
@@ -106,6 +121,13 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         case appleMusicURL = "apple_music_url"
         case discogsURL = "discogs_url"
         case youtubeURL = "youtube_url"
+        case key
+        case trackGenres = "track_genres"
+        case localTags = "local_tags"
+    }
+
+    private struct GenreName: Decodable {
+        let name: String
     }
 
     public init(
@@ -126,7 +148,9 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         durationSeconds: Double? = nil,
         appleMusicURL: String? = nil,
         discogsURL: String? = nil,
-        youtubeURL: String? = nil
+        youtubeURL: String? = nil,
+        key: String? = nil,
+        genreTags: [String] = []
     ) {
         self.trackID = trackID
         self.friendID = friendID
@@ -146,6 +170,8 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         self.appleMusicURL = appleMusicURL
         self.discogsURL = discogsURL
         self.youtubeURL = youtubeURL
+        self.key = key
+        self.genreTags = genreTags
     }
 
     public init(from decoder: Decoder) throws {
@@ -175,6 +201,15 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         appleMusicURL = Self.decodeOptionalString(forKey: .appleMusicURL, from: container)
         discogsURL = Self.decodeOptionalString(forKey: .discogsURL, from: container)
         youtubeURL = Self.decodeOptionalString(forKey: .youtubeURL, from: container)
+        key = Self.decodeOptionalString(forKey: .key, from: container)
+        let genres = ((try? container.decodeIfPresent([GenreName].self, forKey: .trackGenres)) ?? nil) ?? []
+        let reconciled = genres.compactMap { $0.name.nonEmpty }
+        if !reconciled.isEmpty {
+            genreTags = reconciled
+        } else {
+            let raw = ((try? container.decodeIfPresent(String.self, forKey: .localTags)) ?? nil) ?? ""
+            genreTags = raw.split(separator: ",").compactMap { String($0).nonEmpty }
+        }
 
         if let value = try container.decodeIfPresent(String.self, forKey: .artist), !value.isEmpty {
             artist = value
@@ -213,6 +248,10 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         try container.encodeIfPresent(appleMusicURL, forKey: .appleMusicURL)
         try container.encodeIfPresent(discogsURL, forKey: .discogsURL)
         try container.encodeIfPresent(youtubeURL, forKey: .youtubeURL)
+        try container.encodeIfPresent(key, forKey: .key)
+        if !genreTags.isEmpty {
+            try container.encode(genreTags.joined(separator: ", "), forKey: .localTags)
+        }
     }
 
     private static func decodeOptionalString(
