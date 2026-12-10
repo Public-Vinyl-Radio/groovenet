@@ -26,6 +26,11 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   playback: { busy: false, problem: null as string | null },
+  exploreAvailable: false as boolean | null,
+}));
+vi.mock("@/hooks/useExplore", () => ({ useExploreAvailable: () => mocks.exploreAvailable }));
+vi.mock("@/components/genres/ExploreView", () => ({
+  default: (props: { genre: string }) => <div data-testid="explore-view">{props.genre}</div>,
 }));
 vi.mock("next/navigation", () => ({ useParams: () => ({ slug: mocks.slug }) }));
 vi.mock("@/providers/UsernameProvider", () => ({ useUsername: () => ({ friend: mocks.friend }) }));
@@ -133,6 +138,7 @@ describe("genre detail", () => {
     mocks.slug = "psychedelic%20cumbia";
     mocks.query = { data: undefined, error: null, refetch: vi.fn() };
     mocks.friend = { id: 6 };
+    mocks.exploreAvailable = false;
     mocks.results = {
       data: { pages: [{ refs: [{ id: "r1", friend_id: 6 }] }] },
       isPending: false,
@@ -505,6 +511,46 @@ describe("genre detail", () => {
       );
     }
   });
+  it("offers Explore only to the owner with a Discogs token (#1438)", async () => {
+    mocks.query.data = fullPage;
+    const { rerender } = renderWithProviders(<GenrePage />);
+    expect(screen.queryByRole("button", { name: "Explore", hidden: true })).toBeNull();
+    mocks.exploreAvailable = null;
+    rerender(<GenrePage />);
+    expect(screen.queryByRole("button", { name: "Explore", hidden: true })).toBeNull();
+  });
+
+  it("switches to Explore and back, keeping the collection queries on Tracks (#1438)", async () => {
+    mocks.query.data = fullPage;
+    mocks.exploreAvailable = true;
+    const { user, rerender } = renderWithProviders(<GenrePage />);
+    const header = within(screen.getByTestId("page-header-desktop-actions"));
+    await user.click(header.getByRole("button", { name: "Explore", hidden: true }));
+    expect(screen.getByTestId("explore-view").textContent).toBe("psychedelic-cumbia");
+    // Losing access (another profile picked) falls back to the collection.
+    mocks.exploreAvailable = false;
+    rerender(<GenrePage />);
+    expect(screen.queryByTestId("explore-view")).toBeNull();
+    expect(screen.getByTestId("track-row")).toBeTruthy();
+    mocks.exploreAvailable = true;
+    rerender(<GenrePage />);
+    expect(screen.queryByTestId("track-row")).toBeNull();
+    expect(screen.queryByText("Selva")).toBeNull();
+    expect(screen.queryByTestId("genre-results-sentinel")).toBeNull();
+    expect(
+      header.getByRole("button", { name: "Explore", hidden: true }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(mocks.useGenreResults).toHaveBeenLastCalledWith(
+      "psychedelic-cumbia",
+      6,
+      "tracks",
+      expect.any(Number),
+    );
+    await user.click(header.getByRole("button", { name: "Albums", hidden: true }));
+    expect(screen.queryByTestId("explore-view")).toBeNull();
+    expect(screen.getByTestId("album-row")).toBeTruthy();
+  });
+
   it("puts the toggle in the header before the ⋯ menu, with no counts in its labels", async () => {
     mocks.query.data = fullPage;
     const { user } = renderWithProviders(<GenrePage />);

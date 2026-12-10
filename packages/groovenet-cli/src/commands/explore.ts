@@ -5,6 +5,8 @@ import type {
   ExplorationEventInput,
   ExplorationKind,
   ExplorationTopicSummary,
+  ExplorePick,
+  ExploreResponse,
   GroovenetClient,
 } from "@groovenet/client";
 import { EXPLORATION_KINDS } from "@groovenet/contracts";
@@ -16,7 +18,8 @@ import { consoleIO, makeClient, type FingerprintLibraryIO } from "./fingerprintL
  * `groovenet explore` (#1437): the exploration log. `log` records a step of a
  * dig (a pass, a "not interested", a note); `history` reads it back; `topics`
  * says what has been explored. Wants and unwants are logged by
- * `groovenet albums want|unwant --topic` themselves.
+ * `groovenet albums want|unwant --topic` themselves. `genre` (#1438) lists the
+ * Explore picks for a genre or a Discogs style, ranked by your taste there.
  */
 
 type IO = FingerprintLibraryIO;
@@ -180,6 +183,83 @@ export async function runTopics(
   else for (const line of formatTopics(result.topics)) io.log(line);
 }
 
+// ─── explore genre (#1438) ────────────────────────────────────────────────────
+
+const KIND_LABEL: Record<ExplorePick["kind"], string> = {
+  artist: "Artist you like",
+  label: "Label",
+  people: "People",
+  scene: "Scene",
+};
+
+export function formatPick(p: ExplorePick, index: number): string[] {
+  const year = p.year ? ` (${p.year})` : "";
+  const styles = p.styles.length > 0 ? chalk.dim(`  ${p.styles.slice(0, 3).join(", ")}`) : "";
+  return [
+    `${String(index).padStart(3)}. ${chalk.bold(p.artist)} — ${p.title}${year}  ${chalk.cyan(
+      `[${KIND_LABEL[p.kind]}]`,
+    )}  ${chalk.dim(`score ${p.score.toFixed(2)}`)}${styles}`,
+    `     ${p.reason}`,
+    `     ${chalk.dim(p.discogs_url)}`,
+  ];
+}
+
+const EMPTY: Record<Exclude<ExploreResponse["state"], "ready">, string> = {
+  not_built: "Nothing built yet: run again with --refresh.",
+  no_style: "Explore needs a Discogs style for this genre. Try --style <Discogs style>.",
+  no_taste: "Own or rate a few records in this genre first.",
+};
+
+export function formatExplore(r: ExploreResponse): string[] {
+  const lines = [`${chalk.bold(r.topic)}  ${chalk.dim(r.styles.join(", "))}`];
+  if (r.build) {
+    const skipped = Object.entries(r.build.skipped)
+      .filter(([, n]) => n > 0)
+      .map(([kind, n]) => `${n} ${kind}`)
+      .join(", ");
+    lines.push(
+      chalk.dim(
+        `Built ${r.build.built_at?.slice(0, 16).replace("T", " ") ?? "—"} · ${r.build.requests}/${r.build.request_cap} Discogs requests` +
+          (skipped ? ` · left for the next refresh: ${skipped}` : ""),
+      ),
+    );
+  }
+  if (r.state !== "ready") return [...lines, EMPTY[r.state]];
+  if (r.picks.length === 0)
+    return [...lines, "No picks left: everything was wanted, owned or passed."];
+  r.picks.forEach((p, i) => lines.push(...formatPick(p, r.offset + i + 1)));
+  if (r.has_more)
+    lines.push(
+      chalk.dim(
+        `${r.total - r.offset - r.picks.length} more: --offset ${r.offset + r.picks.length}`,
+      ),
+    );
+  return lines;
+}
+
+export interface ExploreGenreFlags {
+  style?: boolean;
+  refresh?: boolean;
+  limit?: number;
+  offset?: number;
+  json?: boolean;
+}
+
+export async function runExploreGenre(
+  client: Pick<GroovenetClient, "exploreGenre">,
+  name: string,
+  flags: ExploreGenreFlags,
+  io: IO = consoleIO,
+): Promise<void> {
+  const result = await client.exploreGenre(flags.style ? { style: name } : { genre: name }, {
+    ...(flags.refresh ? { refresh: true } : {}),
+    ...(flags.limit !== undefined ? { limit: flags.limit } : {}),
+    ...(flags.offset !== undefined ? { offset: flags.offset } : {}),
+  });
+  if (flags.json) io.write(JSON.stringify(result, null, 2) + "\n");
+  else for (const line of formatExplore(result)) io.log(line);
+}
+
 const action =
   <A extends unknown[]>(run: (...args: A) => Promise<void>) =>
   async (...args: A): Promise<void> => {
@@ -224,6 +304,22 @@ export function addExploreCommands(program: Command, client: () => GroovenetClie
     .option("--limit <n>", "At most this many (default 50, max 500)", boundedIntOption(1))
     .option("--json", "Output JSON")
     .action(action((flags: ExploreHistoryFlags) => runHistory(client(), flags)));
+
+  explore
+    .command("genre <genre>")
+    .description(
+      "Albums you don't have, by artists you like or new artists linked to records you love, " +
+        "ranked by your taste in a genre (slug or id). Builds on first use or with --refresh " +
+        "(Discogs requests capped and cached); logs the picks shown (owner profile)",
+    )
+    .option("--style", '<genre> is a Discogs style ("Afrobeat"), not a taxonomy genre')
+    .option("--refresh", "Rebuild from Discogs (cached data is re-used)")
+    .option("--limit <n>", "Picks to show (default 24, max 100)", boundedIntOption(1))
+    .option("--offset <n>", "Picks to skip", boundedIntOption(0))
+    .option("--json", "Output JSON")
+    .action(
+      action((name: string, flags: ExploreGenreFlags) => runExploreGenre(client(), name, flags)),
+    );
 
   explore
     .command("topics")

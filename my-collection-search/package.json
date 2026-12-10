@@ -47,6 +47,7 @@
     "test:wantlist-write": "RUN_DB_TESTS=1 vitest run src/server/services/__tests__/wantlistWrite.integration.test.ts",
     "test:discogs-explore": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/discogsExplore.integration.test.ts",
     "test:explorations": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/explorations.integration.test.ts",
+    "test:explore-results": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/exploreResults.integration.test.ts",
     "test:album-years": "RUN_DB_TESTS=1 vitest run src/server/repositories/__tests__/albumOriginalYear.integration.test.ts",
     "test:redis": "RUN_REDIS_TESTS=1 vitest run --no-file-parallelism src/server/services/__tests__/redisJobService.integration.test.ts src/server/services/__tests__/ingestMetricsService.integration.test.ts src/server/services/__tests__/embeddingQueueService.integration.test.ts",
     "test:e2e": "playwright test",

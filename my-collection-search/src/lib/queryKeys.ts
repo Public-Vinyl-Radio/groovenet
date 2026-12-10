@@ -67,6 +67,8 @@ export const queryKeys = {
     view: "albums" | "tracks",
     pageSize: number,
   ) => ["genres", "results", slug, friendId ?? null, view, pageSize] as const,
+  /** Explore picks for a genre (#1438), one page per offset. */
+  explore: (genre: string) => ["explore", genre] as const,
   friends: () => ["friends"] as const,
   // Under "friends", so adding or removing a friend refreshes it too.
   libraries: () => ["friends", "libraries"] as const,

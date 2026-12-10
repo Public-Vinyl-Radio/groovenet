@@ -524,7 +524,7 @@ jobs:
         run: npm --workspace mcp-server test
 
       - name: Test evaluation harnesses (#379, #382, #409, #424, #1170, #1196, #1218, #1334, #1338, #1365)
-        run: node --test evaluations/379/*.test.mjs evaluations/382/*.test.mjs evaluations/409/*.test.mjs evaluations/424/*.test.mjs evaluations/1170/*.test.mjs evaluations/1196/*.test.mjs evaluations/1218/*.test.mjs evaluations/1217/*.test.mjs evaluations/1338/*.test.mjs evaluations/1334/*.test.mjs evaluations/1365/*.test.mjs evaluations/1390/*.test.mjs
+        run: node --test evaluations/379/*.test.mjs evaluations/382/*.test.mjs evaluations/409/*.test.mjs evaluations/424/*.test.mjs evaluations/1170/*.test.mjs evaluations/1196/*.test.mjs evaluations/1218/*.test.mjs evaluations/1217/*.test.mjs evaluations/1338/*.test.mjs evaluations/1334/*.test.mjs evaluations/1365/*.test.mjs evaluations/1390/*.test.mjs scripts/eval/explore-blind-review/*.test.mjs
 
       - name: Upload CLI coverage to Codecov
         uses: codecov/codecov-action@v7
@@ -839,6 +839,11 @@ jobs:
 
       - name: Run exploration log integration tests
         run: npm run test:explorations
+        env:
+          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
+
+      - name: Run Explore results integration tests
+        run: npm run test:explore-results
         env:
           DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
 

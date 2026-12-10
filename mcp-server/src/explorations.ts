@@ -2,6 +2,7 @@ import type {
   ExplorationEvent,
   ExplorationEventInput,
   ExplorationKind,
+  ExploreResponse,
   GroovenetClient,
 } from "@groovenet/client";
 
@@ -98,6 +99,35 @@ export const explorationTools = [
         },
       },
       required: ["kind"],
+    },
+  },
+  {
+    name: "explore_genre",
+    description:
+      "Albums the user doesn't have in a genre or Discogs style, by artists they like or new " +
+      "artists linked to records they love (same label, same players or producer, same " +
+      "scene), ranked by their taste in that genre. Every pick comes from real Discogs data " +
+      "and carries its reason and score parts: quote the reason, never invent one. Prefer " +
+      "this over suggesting records from memory when the user asks what to dig for in a " +
+      "genre. Owned, wanted, passed and dismissed records are already left out, and the " +
+      "picks returned are logged as shown. Want one with add_to_wantlist (its release_id) " +
+      "and the same topic. The first call for a genre builds from Discogs (capped, cached; " +
+      "may take a minute); later calls re-rank the cache unless refresh. Owner profile only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        genre: { type: "string", description: 'A genre slug or id, e.g. "afrobeat"' },
+        style: {
+          type: "string",
+          description: 'A Discogs style instead of a genre, e.g. "Highlife"',
+        },
+        limit: { type: "number", description: "Picks to return (default 12, max 100)" },
+        offset: { type: "number", description: "Picks to skip, for the next page" },
+        refresh: {
+          type: "boolean",
+          description: "Rebuild from Discogs (what is cached is re-used); only when asked",
+        },
+      },
     },
   },
 ];
@@ -257,12 +287,70 @@ export function summariseEvents(events: ExplorationEvent[], topic?: string): str
   return lines.join("\n");
 }
 
+const EMPTY_EXPLORE: Record<Exclude<ExploreResponse["state"], "ready">, string> = {
+  not_built: "Nothing built yet. Call again with refresh: true.",
+  no_style:
+    "This genre has no Discogs style to explore. Ask the user for a Discogs style and pass it as style.",
+  no_taste:
+    "The user owns or rates too few records in this genre to judge their taste. Say so; don't guess.",
+};
+
+/** Readable in chat: one block per pick, its reason, ids for the wantlist. */
+export function summariseExplore(r: ExploreResponse): string {
+  const head = `Explore "${r.topic}" (Discogs styles: ${r.styles.join(", ") || "none"})`;
+  if (r.state !== "ready") return `${head}: ${EMPTY_EXPLORE[r.state]}`;
+  const hidden = Object.entries(r.excluded)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${n} ${k}`)
+    .join(", ");
+  const lines = [
+    `${head}: picks ${r.offset + 1}–${r.offset + r.picks.length} of ${r.total}` +
+      (hidden ? ` (left out: ${hidden})` : "") +
+      ".",
+  ];
+  if (r.build && !r.build.complete) {
+    lines.push(
+      `Build stopped at its Discogs request cap (${r.build.requests}/${r.build.request_cap}); refresh continues it.`,
+    );
+  }
+  if (r.picks.length === 0) lines.push("No picks left in this genre.");
+  for (const p of r.picks) {
+    const ids = [
+      p.release_id ? `release_id ${p.release_id}` : null,
+      p.master_id ? `master_id ${p.master_id}` : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    lines.push(
+      "",
+      `- ${p.artist} — ${p.title}${p.year ? ` (${p.year})` : ""} [${p.kind}; score ${p.score.toFixed(2)}]`,
+      `  ${p.reason}`,
+      `  ${[p.styles.slice(0, 3).join(", "), p.label, ids].filter(Boolean).join(" · ")}`,
+      `  ${p.discogs_url}`,
+    );
+  }
+  if (r.has_more) lines.push("", `More: offset ${r.offset + r.picks.length}.`);
+  return lines.join("\n");
+}
+
+function optCount(args: Args, key: string, min: number, max: number): number | undefined {
+  const value = args[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${key} must be a whole number from ${min} to ${max}`);
+  }
+  return value;
+}
+
 const textResult = (text: string) => ({ content: [{ type: "text" as const, text }] });
 
 export async function handleExplorationTool(
   name: string,
   args: Args,
-  client: Pick<GroovenetClient, "logExplorations" | "getExplorations" | "getExplorationTopics">,
+  client: Pick<
+    GroovenetClient,
+    "logExplorations" | "getExplorations" | "getExplorationTopics" | "exploreGenre"
+  >,
 ) {
   switch (name) {
     case "get_explorations": {
@@ -300,6 +388,19 @@ export async function handleExplorationTool(
       const events = eventsFromArgs(args);
       const { logged } = await client.logExplorations(events);
       return textResult(`✓ Logged ${logged} ${events[0].kind} event(s).`);
+    }
+    case "explore_genre": {
+      const genre = optText(args, "genre");
+      const style = optText(args, "style");
+      if (!genre === !style) throw new Error("Give genre or style, not both");
+      const limit = optCount(args, "limit", 1, 100) ?? 12;
+      const offset = optCount(args, "offset", 0, 10_000);
+      const result = await client.exploreGenre(genre ? { genre } : { style: style! }, {
+        limit,
+        ...(offset !== undefined ? { offset } : {}),
+        ...(args.refresh === true ? { refresh: true } : {}),
+      });
+      return textResult(summariseExplore(result));
     }
     default:
       throw new Error(`Unknown tool: ${name}`);

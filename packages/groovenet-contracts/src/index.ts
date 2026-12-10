@@ -13,6 +13,7 @@ export * from "./wantlist.js";
 export * from "./discogsExplore.js";
 export * from "./explorations.js";
 export * from "./bandcampDiscography.js";
+export * from "./exploreGenre.js";
 export * from "./friends.js";
 export * from "./discogsImports.js";
 export * from "./recordCare.js";

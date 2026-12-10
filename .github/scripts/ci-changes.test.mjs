@@ -134,6 +134,9 @@ test("app modules the profile evaluation imports rerun its tests", () => {
     "my-collection-search/src/lib/recommendation-pre-scorer.ts",
     "my-collection-search/src/lib/trackFilterSpec.ts",
     "my-collection-search/src/lib/genres/albumTaxonomySql.ts",
+    "my-collection-search/src/lib/explore/scoring.ts",
+    "my-collection-search/src/lib/explore/reasons.ts",
+    "scripts/eval/explore-blind-review/review.mjs",
   ])
     assert.equal(classify([path]).cli, true, path);
   assert.equal(classify(["my-collection-search/src/lib/ranking/ranker.ts"]).cli, false);

@@ -429,6 +429,18 @@ export type {
   TrackLyricsSource,
 } from "@groovenet/contracts";
 export type { IsrcBackfillRequest, IsrcBackfillRun } from "@groovenet/contracts";
+// Explore on genre pages (#1438).
+export type {
+  ExploreBuild,
+  ExploreLink,
+  ExploreParts,
+  ExplorePick,
+  ExplorePickKind,
+  ExploreProgress,
+  ExploreResponse,
+  ExploreState,
+  ExploreWeights,
+} from "@groovenet/contracts";
 
 // ─── Fingerprint indexing (#277) ──────────────────────────────────────────────
 

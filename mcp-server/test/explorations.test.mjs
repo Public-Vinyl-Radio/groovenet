@@ -5,7 +5,12 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { eventsFromArgs, subjectLabel, summariseEvents } from "../build/explorations.js";
+import {
+  eventsFromArgs,
+  subjectLabel,
+  summariseEvents,
+  summariseExplore,
+} from "../build/explorations.js";
 
 const ev = (over) => ({
   id: 1,
@@ -22,6 +27,95 @@ const ev = (over) => ({
   release_id: null,
   evidence: null,
   ...over,
+});
+
+const pick = (over = {}) => ({
+  subject: "master:101",
+  master_id: 101,
+  release_id: 1010,
+  title: "My Love And Music",
+  artist: "Ebo Taylor",
+  artist_id: 10,
+  year: 1976,
+  styles: ["Afrobeat", "Highlife"],
+  label: "Essiebons",
+  thumb: null,
+  community: { have: 90, want: 900 },
+  kind: "artist",
+  link: { type: "artist", id: 10, name: "Ebo Taylor", scope: "genre" },
+  reason: "You own 2 Ebo Taylor records. This is the most-wanted one you don't have.",
+  evidence: {},
+  parts: { affinity: 1, significance: 1, fit: 1, novelty: 0 },
+  score: 0.9,
+  discogs_url: "https://www.discogs.com/master/101",
+  ...over,
+});
+
+const explored = (over = {}) => ({
+  topic: "Afrobeat",
+  genre: null,
+  styles: ["Afrobeat"],
+  state: "ready",
+  picks: [pick()],
+  total: 1,
+  offset: 0,
+  limit: 12,
+  has_more: false,
+  excluded: { owned: 2, wanted: 0, passed: 0, dismissed: 1, already_have: 0, ignored: 0 },
+  build: {
+    built_at: null,
+    requests: 10,
+    request_cap: 60,
+    skipped: {},
+    complete: true,
+    candidates: 3,
+  },
+  building: null,
+  weights: { affinity: 0.4, significance: 0.3, fit: 0.2, novelty: 0.1 },
+  ...over,
+});
+
+// Explore on genre pages, as an MCP tool (#1438).
+describe("explore_genre summary", () => {
+  it("lists each pick with its reason and the ids to want it by", () => {
+    assert.equal(
+      summariseExplore(explored()),
+      [
+        'Explore "Afrobeat" (Discogs styles: Afrobeat): picks 1–1 of 1 (left out: 2 owned, 1 dismissed).',
+        "",
+        "- Ebo Taylor — My Love And Music (1976) [artist; score 0.90]",
+        "  You own 2 Ebo Taylor records. This is the most-wanted one you don't have.",
+        "  Afrobeat, Highlife · Essiebons · release_id 1010, master_id 101",
+        "  https://www.discogs.com/master/101",
+      ].join("\n"),
+    );
+  });
+
+  it("says when the cap stopped the build, when more remain, and when nothing is left", () => {
+    const partial = summariseExplore(
+      explored({
+        has_more: true,
+        total: 30,
+        excluded: { owned: 0 },
+        build: { requests: 60, request_cap: 60, complete: false },
+        picks: [pick({ year: null, release_id: null, master_id: null, styles: [], label: null })],
+      }),
+    );
+    assert.match(partial, /picks 1–1 of 30\.\n/);
+    assert.match(partial, /request cap \(60\/60\); refresh continues it/);
+    assert.match(partial, /- Ebo Taylor — My Love And Music \[artist/);
+    assert.match(partial, /More: offset 1\./);
+    assert.match(summariseExplore(explored({ picks: [], build: null })), /No picks left/);
+  });
+
+  it("explains each empty state", () => {
+    assert.match(
+      summariseExplore(explored({ state: "no_style", styles: [] })),
+      /styles: none\): This genre has no Discogs style/,
+    );
+    assert.match(summariseExplore(explored({ state: "no_taste" })), /too few records/);
+    assert.match(summariseExplore(explored({ state: "not_built" })), /refresh: true/);
+  });
 });
 
 // The exploration log tools (#1437).
@@ -236,6 +330,31 @@ describe("exploration tools over MCP stdio", { timeout: 15_000 }, () => {
       assert.equal((await call("get_explorations", args)).isError, true);
     }
     assert.equal(requests.length, 3);
+  });
+
+  it("explores a genre, waiting for the build, as the MCP client (#1438)", async () => {
+    responses["POST /api/explore"] = explored();
+    const result = await call("explore_genre", { genre: "afrobeat" });
+    assert.match(text(result), /Ebo Taylor — My Love And Music/);
+    assert.equal(requests[0].client, "mcp");
+    assert.deepEqual(requests[0].body, { genre: "afrobeat", wait: true, limit: 12 });
+    await call("explore_genre", { style: "Highlife", limit: 5, offset: 5, refresh: true });
+    assert.deepEqual(requests[1].body, {
+      style: "Highlife",
+      wait: true,
+      refresh: true,
+      limit: 5,
+      offset: 5,
+    });
+    for (const args of [
+      {},
+      { genre: "a", style: "b" },
+      { genre: "a", limit: 0 },
+      { genre: "a", offset: "x" },
+    ]) {
+      assert.equal((await call("explore_genre", args)).isError, true);
+    }
+    assert.equal(requests.length, 2);
   });
 
   it("lists topics", async () => {

@@ -1,0 +1,1605 @@
+{
+  "kind": "1438-explore-review-pools",
+  "note": "Synthetic: fictional records in the shape GET /api/explore returns. For trying the tool only.",
+  "topics": [
+    {
+      "topic": "Afrobeat",
+      "picks": [
+        {
+          "subject": "master:1000",
+          "master_id": 1000,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 1",
+          "artist": "Fixture Artist 1",
+          "artist_id": null,
+          "year": 1970,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 748
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 0",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.956,
+            "significance": 0.748,
+            "fit": 0.903,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1000"
+        },
+        {
+          "subject": "master:1001",
+          "master_id": 1001,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 2",
+          "artist": "Fixture Artist 2",
+          "artist_id": null,
+          "year": 1971,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 951
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 1",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.622,
+            "significance": 0.951,
+            "fit": 0.946,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1001"
+        },
+        {
+          "subject": "master:1002",
+          "master_id": 1002,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 3",
+          "artist": "Fixture Artist 3",
+          "artist_id": null,
+          "year": 1972,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 229
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 2",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.671,
+            "significance": 0.229,
+            "fit": 0.797,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1002"
+        },
+        {
+          "subject": "master:1003",
+          "master_id": 1003,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 4",
+          "artist": "Fixture Artist 4",
+          "artist_id": null,
+          "year": 1973,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": null
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 3",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.382,
+            "significance": null,
+            "fit": 0.4,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1003"
+        },
+        {
+          "subject": "master:1004",
+          "master_id": 1004,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 5",
+          "artist": "Fixture Artist 5",
+          "artist_id": null,
+          "year": 1974,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 408
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 4",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.466,
+            "significance": 0.408,
+            "fit": null,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1004"
+        },
+        {
+          "subject": "master:1005",
+          "master_id": 1005,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 6",
+          "artist": "Fixture Artist 6",
+          "artist_id": null,
+          "year": 1975,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 920
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 5",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.81,
+            "significance": 0.92,
+            "fit": 0.577,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1005"
+        },
+        {
+          "subject": "master:1006",
+          "master_id": 1006,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 7",
+          "artist": "Fixture Artist 1",
+          "artist_id": null,
+          "year": 1976,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 309
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 6",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.913,
+            "significance": 0.309,
+            "fit": 0.684,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1006"
+        },
+        {
+          "subject": "master:1007",
+          "master_id": 1007,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 8",
+          "artist": "Fixture Artist 2",
+          "artist_id": null,
+          "year": 1977,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 44
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 7",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.318,
+            "significance": 0.044,
+            "fit": 0.449,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1007"
+        },
+        {
+          "subject": "master:1008",
+          "master_id": 1008,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 9",
+          "artist": "Fixture Artist 3",
+          "artist_id": null,
+          "year": 1978,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 856
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 8",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.4,
+            "significance": 0.856,
+            "fit": 0.268,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1008"
+        },
+        {
+          "subject": "master:1009",
+          "master_id": 1009,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 10",
+          "artist": "Fixture Artist 4",
+          "artist_id": null,
+          "year": 1979,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 92
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 9",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.453,
+            "significance": 0.092,
+            "fit": null,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1009"
+        },
+        {
+          "subject": "master:1010",
+          "master_id": 1010,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 11",
+          "artist": "Fixture Artist 5",
+          "artist_id": null,
+          "year": 1980,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": null
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 10",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.808,
+            "significance": null,
+            "fit": 0.976,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1010"
+        },
+        {
+          "subject": "master:1011",
+          "master_id": 1011,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 12",
+          "artist": "Fixture Artist 6",
+          "artist_id": null,
+          "year": 1981,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 406
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 11",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.111,
+            "significance": 0.406,
+            "fit": 0.264,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1011"
+        },
+        {
+          "subject": "master:1012",
+          "master_id": 1012,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 13",
+          "artist": "Fixture Artist 1",
+          "artist_id": null,
+          "year": 1982,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 127
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 12",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.674,
+            "significance": 0.127,
+            "fit": 0.918,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1012"
+        },
+        {
+          "subject": "master:1013",
+          "master_id": 1013,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 14",
+          "artist": "Fixture Artist 2",
+          "artist_id": null,
+          "year": 1983,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 377
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 13",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.719,
+            "significance": 0.377,
+            "fit": 0.884,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1013"
+        },
+        {
+          "subject": "master:1014",
+          "master_id": 1014,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 15",
+          "artist": "Fixture Artist 3",
+          "artist_id": null,
+          "year": 1984,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 863
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 14",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.867,
+            "significance": 0.863,
+            "fit": null,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1014"
+        },
+        {
+          "subject": "master:1015",
+          "master_id": 1015,
+          "release_id": null,
+          "title": "Afrobeat Fixture Record 16",
+          "artist": "Fixture Artist 4",
+          "artist_id": null,
+          "year": 1985,
+          "styles": ["Afrobeat"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 56
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 15",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.519,
+            "significance": 0.056,
+            "fit": 0.996,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/1015"
+        }
+      ]
+    },
+    {
+      "topic": "Highlife",
+      "picks": [
+        {
+          "subject": "master:2000",
+          "master_id": 2000,
+          "release_id": null,
+          "title": "Highlife Fixture Record 1",
+          "artist": "Fixture Artist 1",
+          "artist_id": null,
+          "year": 1970,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 747
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 0",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.322,
+            "significance": 0.747,
+            "fit": 0.517,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2000"
+        },
+        {
+          "subject": "master:2001",
+          "master_id": 2001,
+          "release_id": null,
+          "title": "Highlife Fixture Record 2",
+          "artist": "Fixture Artist 2",
+          "artist_id": null,
+          "year": 1971,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 162
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 1",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.632,
+            "significance": 0.162,
+            "fit": 0.612,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2001"
+        },
+        {
+          "subject": "master:2002",
+          "master_id": 2002,
+          "release_id": null,
+          "title": "Highlife Fixture Record 3",
+          "artist": "Fixture Artist 3",
+          "artist_id": null,
+          "year": 1972,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 54
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 2",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.328,
+            "significance": 0.054,
+            "fit": 0.349,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2002"
+        },
+        {
+          "subject": "master:2003",
+          "master_id": 2003,
+          "release_id": null,
+          "title": "Highlife Fixture Record 4",
+          "artist": "Fixture Artist 4",
+          "artist_id": null,
+          "year": 1973,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": null
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 3",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.323,
+            "significance": null,
+            "fit": 0.324,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2003"
+        },
+        {
+          "subject": "master:2004",
+          "master_id": 2004,
+          "release_id": null,
+          "title": "Highlife Fixture Record 5",
+          "artist": "Fixture Artist 5",
+          "artist_id": null,
+          "year": 1974,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 107
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 4",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.688,
+            "significance": 0.107,
+            "fit": null,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2004"
+        },
+        {
+          "subject": "master:2005",
+          "master_id": 2005,
+          "release_id": null,
+          "title": "Highlife Fixture Record 6",
+          "artist": "Fixture Artist 6",
+          "artist_id": null,
+          "year": 1975,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 204
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 5",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.399,
+            "significance": 0.204,
+            "fit": 0.775,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2005"
+        },
+        {
+          "subject": "master:2006",
+          "master_id": 2006,
+          "release_id": null,
+          "title": "Highlife Fixture Record 7",
+          "artist": "Fixture Artist 1",
+          "artist_id": null,
+          "year": 1976,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 146
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 6",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.893,
+            "significance": 0.146,
+            "fit": 0.578,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2006"
+        },
+        {
+          "subject": "master:2007",
+          "master_id": 2007,
+          "release_id": null,
+          "title": "Highlife Fixture Record 8",
+          "artist": "Fixture Artist 2",
+          "artist_id": null,
+          "year": 1977,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 684
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 7",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.233,
+            "significance": 0.684,
+            "fit": 0.401,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2007"
+        },
+        {
+          "subject": "master:2008",
+          "master_id": 2008,
+          "release_id": null,
+          "title": "Highlife Fixture Record 9",
+          "artist": "Fixture Artist 3",
+          "artist_id": null,
+          "year": 1978,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 648
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 8",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.8,
+            "significance": 0.648,
+            "fit": 0.246,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2008"
+        },
+        {
+          "subject": "master:2009",
+          "master_id": 2009,
+          "release_id": null,
+          "title": "Highlife Fixture Record 10",
+          "artist": "Fixture Artist 4",
+          "artist_id": null,
+          "year": 1979,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 430
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 9",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.436,
+            "significance": 0.43,
+            "fit": null,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2009"
+        },
+        {
+          "subject": "master:2010",
+          "master_id": 2010,
+          "release_id": null,
+          "title": "Highlife Fixture Record 11",
+          "artist": "Fixture Artist 5",
+          "artist_id": null,
+          "year": 1980,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": null
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 10",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.991,
+            "significance": null,
+            "fit": 0.467,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2010"
+        },
+        {
+          "subject": "master:2011",
+          "master_id": 2011,
+          "release_id": null,
+          "title": "Highlife Fixture Record 12",
+          "artist": "Fixture Artist 6",
+          "artist_id": null,
+          "year": 1981,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 511
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 11",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.392,
+            "significance": 0.511,
+            "fit": 0.981,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2011"
+        },
+        {
+          "subject": "master:2012",
+          "master_id": 2012,
+          "release_id": null,
+          "title": "Highlife Fixture Record 13",
+          "artist": "Fixture Artist 1",
+          "artist_id": null,
+          "year": 1982,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 853
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 12",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.701,
+            "significance": 0.853,
+            "fit": 0.548,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2012"
+        },
+        {
+          "subject": "master:2013",
+          "master_id": 2013,
+          "release_id": null,
+          "title": "Highlife Fixture Record 14",
+          "artist": "Fixture Artist 2",
+          "artist_id": null,
+          "year": 1983,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 505
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 13",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.397,
+            "significance": 0.505,
+            "fit": 0.956,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2013"
+        },
+        {
+          "subject": "master:2014",
+          "master_id": 2014,
+          "release_id": null,
+          "title": "Highlife Fixture Record 15",
+          "artist": "Fixture Artist 3",
+          "artist_id": null,
+          "year": 1984,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 919
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 14",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.972,
+            "significance": 0.919,
+            "fit": null,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2014"
+        },
+        {
+          "subject": "master:2015",
+          "master_id": 2015,
+          "release_id": null,
+          "title": "Highlife Fixture Record 16",
+          "artist": "Fixture Artist 4",
+          "artist_id": null,
+          "year": 1985,
+          "styles": ["Highlife"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 106
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 15",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.728,
+            "significance": 0.106,
+            "fit": 0.315,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/2015"
+        }
+      ]
+    },
+    {
+      "topic": "Jazz-Funk",
+      "picks": [
+        {
+          "subject": "master:3000",
+          "master_id": 3000,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 1",
+          "artist": "Fixture Artist 1",
+          "artist_id": null,
+          "year": 1970,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 421
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 0",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.578,
+            "significance": 0.421,
+            "fit": 0.206,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3000"
+        },
+        {
+          "subject": "master:3001",
+          "master_id": 3001,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 2",
+          "artist": "Fixture Artist 2",
+          "artist_id": null,
+          "year": 1971,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 486
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 1",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.304,
+            "significance": 0.486,
+            "fit": 0.56,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3001"
+        },
+        {
+          "subject": "master:3002",
+          "master_id": 3002,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 3",
+          "artist": "Fixture Artist 3",
+          "artist_id": null,
+          "year": 1972,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 633
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 2",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.663,
+            "significance": 0.633,
+            "fit": 0.447,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3002"
+        },
+        {
+          "subject": "master:3003",
+          "master_id": 3003,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 4",
+          "artist": "Fixture Artist 4",
+          "artist_id": null,
+          "year": 1973,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": null
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 3",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.432,
+            "significance": null,
+            "fit": 0.818,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3003"
+        },
+        {
+          "subject": "master:3004",
+          "master_id": 3004,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 5",
+          "artist": "Fixture Artist 5",
+          "artist_id": null,
+          "year": 1974,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 512
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 4",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.989,
+            "significance": 0.512,
+            "fit": null,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3004"
+        },
+        {
+          "subject": "master:3005",
+          "master_id": 3005,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 6",
+          "artist": "Fixture Artist 6",
+          "artist_id": null,
+          "year": 1975,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 684
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 5",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.157,
+            "significance": 0.684,
+            "fit": 0.939,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3005"
+        },
+        {
+          "subject": "master:3006",
+          "master_id": 3006,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 7",
+          "artist": "Fixture Artist 1",
+          "artist_id": null,
+          "year": 1976,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 462
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 6",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.512,
+            "significance": 0.462,
+            "fit": 0.872,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3006"
+        },
+        {
+          "subject": "master:3007",
+          "master_id": 3007,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 8",
+          "artist": "Fixture Artist 2",
+          "artist_id": null,
+          "year": 1977,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 194
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 7",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.821,
+            "significance": 0.194,
+            "fit": 0.947,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3007"
+        },
+        {
+          "subject": "master:3008",
+          "master_id": 3008,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 9",
+          "artist": "Fixture Artist 3",
+          "artist_id": null,
+          "year": 1978,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 343
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 8",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.846,
+            "significance": 0.343,
+            "fit": 0.363,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3008"
+        },
+        {
+          "subject": "master:3009",
+          "master_id": 3009,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 10",
+          "artist": "Fixture Artist 4",
+          "artist_id": null,
+          "year": 1979,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 990
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 9",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.137,
+            "significance": 0.99,
+            "fit": null,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3009"
+        },
+        {
+          "subject": "master:3010",
+          "master_id": 3010,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 11",
+          "artist": "Fixture Artist 5",
+          "artist_id": null,
+          "year": 1980,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": null
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 10",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.657,
+            "significance": null,
+            "fit": 0.325,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3010"
+        },
+        {
+          "subject": "master:3011",
+          "master_id": 3011,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 12",
+          "artist": "Fixture Artist 6",
+          "artist_id": null,
+          "year": 1981,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 376
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 11",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.414,
+            "significance": 0.376,
+            "fit": 0.872,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3011"
+        },
+        {
+          "subject": "master:3012",
+          "master_id": 3012,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 13",
+          "artist": "Fixture Artist 1",
+          "artist_id": null,
+          "year": 1982,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 1",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 49
+          },
+          "kind": "artist",
+          "link": {
+            "type": "artist",
+            "id": null,
+            "name": "Link 12",
+            "scope": "genre"
+          },
+          "reason": "Synthetic artist pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.731,
+            "significance": 0.049,
+            "fit": 0.463,
+            "novelty": 0
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3012"
+        },
+        {
+          "subject": "master:3013",
+          "master_id": 3013,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 14",
+          "artist": "Fixture Artist 2",
+          "artist_id": null,
+          "year": 1983,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 2",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 581
+          },
+          "kind": "label",
+          "link": {
+            "type": "label",
+            "id": null,
+            "name": "Link 13",
+            "scope": "genre"
+          },
+          "reason": "Synthetic label pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.561,
+            "significance": 0.581,
+            "fit": 0.74,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3013"
+        },
+        {
+          "subject": "master:3014",
+          "master_id": 3014,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 15",
+          "artist": "Fixture Artist 3",
+          "artist_id": null,
+          "year": 1984,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 3",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 416
+          },
+          "kind": "people",
+          "link": {
+            "type": "people",
+            "id": null,
+            "name": "Link 14",
+            "scope": "genre"
+          },
+          "reason": "Synthetic people pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.598,
+            "significance": 0.416,
+            "fit": null,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3014"
+        },
+        {
+          "subject": "master:3015",
+          "master_id": 3015,
+          "release_id": null,
+          "title": "Jazz-Funk Fixture Record 16",
+          "artist": "Fixture Artist 4",
+          "artist_id": null,
+          "year": 1985,
+          "styles": ["Jazz-Funk"],
+          "label": "Fixture Label 4",
+          "thumb": null,
+          "community": {
+            "have": null,
+            "want": 587
+          },
+          "kind": "scene",
+          "link": {
+            "type": "scene",
+            "id": null,
+            "name": "Link 15",
+            "scope": "genre"
+          },
+          "reason": "Synthetic scene pick for trying the review.",
+          "evidence": {},
+          "parts": {
+            "affinity": 0.939,
+            "significance": 0.587,
+            "fit": 0.67,
+            "novelty": 1
+          },
+          "score": 0,
+          "discogs_url": "https://www.discogs.com/master/3015"
+        }
+      ]
+    }
+  ]
+}

@@ -51,6 +51,7 @@ now-playing         enable | disable | status (macOS login item for the Now Play
 local-model         [on | off] (local-model fact extraction setting, #1334)
 discogs             discography | label | search | master   (Discogs exploration, #1418)
 explore             log <kind> | history | topics            (exploration log, #1437)
+                    genre <genre> [--style] [--refresh] [--limit] [--offset]   (#1438)
 bandcamp            discography <artist>                     (artist's Bandcamp releases, #1430)
 ```
 
@@ -621,7 +622,9 @@ Discogs pacing is the server's; the CLI only reads `/api/discogs/*`.
 `src/commands/explore.ts`: `runLog`, `runHistory` and `runTopics` take the client and an `io`;
 `eventFromFlags` builds the one event `log` sends and refuses an action with no Discogs id before any
 request. `sinceOption` turns `7d`, `12h` or a date into an ISO time. The server sets `source: "cli"`
-from the client header.
+from the client header. `genre` (#1438) is `runExploreGenre`: one `exploreGenre` call (POST
+`/api/explore` with `wait: true`; the server builds, ranks and logs the page as shown), rendered by
+`formatExplore` / `formatPick`, with a line for each empty state.
 
 ## bandcamp (#1430)
 
