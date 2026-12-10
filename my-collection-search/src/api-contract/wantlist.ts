@@ -2,6 +2,7 @@ import {
   wantlistAddRequestSchema,
   wantlistAddResponseSchema,
   wantlistRemoveParamsSchema,
+  wantlistRemoveQuerySchema,
   wantlistRemoveResponseSchema,
 } from "@groovenet/contracts";
 import { z } from "zod";
@@ -69,10 +70,31 @@ export const wantlistContracts: ApiContractRoute[] = [
       "Remove a release from the owner's Discogs wantlist and mark its album passed now (owner only)",
     tags: ["Albums"],
     paramsSchema: wantlistRemoveParamsSchema,
+    querySchema: wantlistRemoveQuerySchema,
     successSchema: wantlistRemoveResponseSchema,
     errorSchema: z.object({ error: z.string() }),
     openapi: {
-      parameters: [{ name: "releaseId", in: "path", required: true, schema: { type: "string" } }],
+      parameters: [
+        { name: "releaseId", in: "path", required: true, schema: { type: "string" } },
+        {
+          name: "topic",
+          in: "query",
+          required: false,
+          description: "The dig this came from, for the exploration log (#1437)",
+          schema: { type: "string" },
+        },
+        {
+          name: "source",
+          in: "query",
+          required: false,
+          description:
+            "Where the removal came from, for the exploration log. Omitted: the calling client (cli, mcp), else album_page",
+          schema: {
+            type: "string",
+            enum: ["genre_explore", "mcp", "cli", "album_page", "wantlist"],
+          },
+        },
+      ],
       responses: {
         "200": {
           description:
@@ -83,7 +105,7 @@ export const wantlistContracts: ApiContractRoute[] = [
             },
           },
         },
-        "400": errorResponse("Invalid release id"),
+        "400": errorResponse("Invalid release id, topic or source"),
         "403": errorResponse("Owner profile required"),
         "409": errorResponse("The server has no Discogs token or account"),
         "502": errorResponse("Discogs refused or failed the request; nothing changed here"),

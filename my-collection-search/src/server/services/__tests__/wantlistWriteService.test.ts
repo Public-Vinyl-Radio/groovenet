@@ -21,6 +21,10 @@ const mocks = vi.hoisted(() => ({
   },
   ingest: vi.fn(),
   writeFileSync: vi.fn(),
+  logExplorationSafely: vi.fn(async () => true),
+}));
+vi.mock("@/server/services/explorationService", () => ({
+  logExplorationSafely: mocks.logExplorationSafely,
 }));
 vi.mock("fs", () => ({ default: { writeFileSync: mocks.writeFileSync } }));
 vi.mock("@/server/repositories/friendRepository", () => ({
@@ -41,6 +45,7 @@ vi.mock("@/server/services/discogsReleaseIngest", () => ({ ingestReleaseBatch: m
 
 import {
   addToWantlist,
+  notesWithTopic,
   importWantedRelease,
   rememberWant,
   removeFromWantlist,
@@ -58,6 +63,7 @@ function makeDeps(overrides: Partial<WantlistWriteDeps> = {}): WantlistWriteDeps
     deleteWant: mocks.deleteWant,
     importRelease: vi.fn(async () => ({ trackFailures: 0 })),
     rememberWant: vi.fn(),
+    logExploration: vi.fn(async () => true),
     ...overrides,
   };
 }
@@ -222,7 +228,7 @@ describe("removeFromWantlist() (#1416)", () => {
   it("deletes the want and marks the album passed", async () => {
     getOwnership.mockResolvedValue("passed");
     mocks.deleteWant.mockResolvedValue({ removed: true });
-    expect(await removeFromWantlist("9", makeDeps())).toEqual({
+    expect(await removeFromWantlist("9", {}, makeDeps())).toEqual({
       kind: "ok",
       response: { release_id: "9", outcome: "removed", ownership: "passed" },
     });
@@ -234,7 +240,7 @@ describe("removeFromWantlist() (#1416)", () => {
     getOwnership.mockResolvedValue(null);
     mocks.deleteWant.mockResolvedValue({ removed: false });
     mocks.ownership.markPassed.mockResolvedValue(false);
-    expect(await removeFromWantlist("9", makeDeps())).toEqual({
+    expect(await removeFromWantlist("9", {}, makeDeps())).toEqual({
       kind: "ok",
       response: { release_id: "9", outcome: "unchanged", ownership: null },
     });
@@ -242,13 +248,13 @@ describe("removeFromWantlist() (#1416)", () => {
 
   it("changes nothing when Discogs refuses, and when there is no account", async () => {
     mocks.deleteWant.mockRejectedValue(Object.assign(new Error("HTTP 500"), { status: 500 }));
-    expect(await removeFromWantlist("9", makeDeps())).toEqual({
+    expect(await removeFromWantlist("9", {}, makeDeps())).toEqual({
       kind: "discogs_error",
       status: 500,
       message: "HTTP 500",
     });
     expect(mocks.ownership.markPassed).not.toHaveBeenCalled();
-    expect(await removeFromWantlist("9", makeDeps({ accountUsername: () => null }))).toEqual({
+    expect(await removeFromWantlist("9", {}, makeDeps({ accountUsername: () => null }))).toEqual({
       kind: "not_configured",
     });
   });
@@ -260,6 +266,99 @@ describe("removeFromWantlist() (#1416)", () => {
     await removeFromWantlist("9");
     expect(mocks.deleteWant).toHaveBeenCalledWith("dj", "9");
     vi.unstubAllEnvs();
+  });
+});
+
+describe("the exploration log hooks (#1437)", () => {
+  it("logs a want with its dig, source and profile, and puts the dig in the Discogs notes", async () => {
+    getOwnership.mockResolvedValueOnce(null).mockResolvedValueOnce("wanted");
+    const deps = makeDeps();
+    const result = await addToWantlist(
+      "9",
+      { notes: "first press", topic: " Afrobeat ", source: "mcp", profileId: "p1" },
+      deps,
+    );
+    expect(result).toMatchObject({ kind: "ok", response: { outcome: "added" } });
+    expect(mocks.putWant).toHaveBeenCalledWith("dj", "9", { notes: "first press\nDig: Afrobeat" });
+    expect(mocks.ownership.markWanted).toHaveBeenCalledWith(6, "9", {
+      wantedAt: "2026-12-06T10:00:00-08:00",
+      notes: "first press\nDig: Afrobeat",
+    });
+    expect(deps.logExploration).toHaveBeenCalledWith(
+      {
+        kind: "wanted",
+        discogs_release_id: 9,
+        topic: "Afrobeat",
+        evidence: { outcome: "added" },
+      },
+      { profileId: "p1", source: "mcp", releaseId: "9" },
+    );
+  });
+
+  it("defaults to the album page, and names no library album when there is none", async () => {
+    getOwnership.mockResolvedValue(null);
+    const deps = makeDeps({ importRelease: vi.fn(async () => Promise.reject(new Error("x"))) });
+    await addToWantlist("9", {}, deps);
+    expect(deps.logExploration).toHaveBeenCalledWith(
+      { kind: "wanted", discogs_release_id: 9, evidence: { outcome: "not_imported" } },
+      { profileId: undefined, source: "album_page", releaseId: null },
+    );
+  });
+
+  it("logs a removal as unwanted", async () => {
+    getOwnership.mockResolvedValue("passed");
+    mocks.deleteWant.mockResolvedValue({ removed: true });
+    const deps = makeDeps();
+    await removeFromWantlist("9", { topic: "Jazz", source: "cli" }, deps);
+    expect(deps.logExploration).toHaveBeenCalledWith(
+      { kind: "unwanted", discogs_release_id: 9, topic: "Jazz", evidence: { outcome: "removed" } },
+      { profileId: undefined, source: "cli", releaseId: "9" },
+    );
+  });
+
+  it("logs nothing when Discogs refused or the record is owned", async () => {
+    const deps = makeDeps();
+    getOwnership.mockResolvedValue("owned");
+    await addToWantlist("9", { topic: "x" }, deps);
+    mocks.deleteWant.mockRejectedValue(new Error("HTTP 500"));
+    await removeFromWantlist("9", { topic: "x" }, deps);
+    expect(deps.logExploration).not.toHaveBeenCalled();
+  });
+
+  it("never fails the wantlist call when logging fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    getOwnership.mockResolvedValue("wanted");
+    mocks.deleteWant.mockResolvedValue({ removed: true });
+    const throwing = makeDeps({
+      logExploration: vi.fn(async () => Promise.reject(new Error("db down"))),
+    });
+    expect(await addToWantlist("9", {}, throwing)).toMatchObject({ kind: "ok" });
+    expect(await removeFromWantlist("9", {}, throwing)).toMatchObject({ kind: "ok" });
+    expect(console.error).toHaveBeenCalledWith(
+      "[wantlist] exploration log failed:",
+      expect.any(Error),
+    );
+    const refused = makeDeps({ logExploration: vi.fn(async () => false) });
+    expect(await addToWantlist("9", {}, refused)).toMatchObject({ kind: "ok" });
+  });
+
+  it("logs through the exploration service by default", async () => {
+    vi.stubEnv("DISCOGS_USERNAME", "dj");
+    getOwnership.mockResolvedValue("wanted");
+    await addToWantlist("9", { topic: "Afrobeat" });
+    expect(mocks.logExplorationSafely).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "wanted", topic: "Afrobeat" }),
+      { profileId: undefined, source: "album_page", releaseId: "9" },
+    );
+    vi.unstubAllEnvs();
+  });
+
+  it("adds the dig to the notes once, on its own line", () => {
+    expect(notesWithTopic(undefined, undefined)).toBeUndefined();
+    expect(notesWithTopic("first press", "  ")).toBe("first press");
+    expect(notesWithTopic(undefined, "Afrobeat")).toBe("Dig: Afrobeat");
+    expect(notesWithTopic("x", "Afrobeat")).toBe("x\nDig: Afrobeat");
+    expect(notesWithTopic("x\nDig: Afrobeat", "Afrobeat")).toBe("x\nDig: Afrobeat");
   });
 });
 

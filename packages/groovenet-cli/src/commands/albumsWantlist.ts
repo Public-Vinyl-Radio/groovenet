@@ -69,10 +69,13 @@ export function formatUnwant(result: WantlistRemoveResponse): string[] {
 export async function runWant(
   client: Pick<GroovenetClient, "addToWantlist">,
   ref: string,
-  opts: { notes?: string; json?: boolean },
+  opts: { notes?: string; topic?: string; json?: boolean },
   io: IO = consoleIO,
 ): Promise<number> {
-  const result = await client.addToWantlist(parseReleaseRef(ref), { notes: opts.notes });
+  const result = await client.addToWantlist(parseReleaseRef(ref), {
+    notes: opts.notes,
+    ...(opts.topic ? { topic: opts.topic } : {}),
+  });
   if (opts.json) io.write(JSON.stringify(result, null, 2) + "\n");
   else for (const line of formatWant(result)) io.log(line);
   // A good PUT with a failed import is not a success: say so in the exit code too.
@@ -82,10 +85,13 @@ export async function runWant(
 export async function runUnwant(
   client: Pick<GroovenetClient, "removeFromWantlist">,
   ref: string,
-  opts: { json?: boolean },
+  opts: { topic?: string; json?: boolean },
   io: IO = consoleIO,
 ): Promise<number> {
-  const result = await client.removeFromWantlist(parseReleaseRef(ref));
+  const result = await client.removeFromWantlist(
+    parseReleaseRef(ref),
+    opts.topic ? { topic: opts.topic } : {},
+  );
   if (opts.json) io.write(JSON.stringify(result, null, 2) + "\n");
   else for (const line of formatUnwant(result)) io.log(line);
   return 0;
@@ -111,8 +117,12 @@ export function addAlbumWantlistCommands(
         "wanted album now. Changes your real Discogs account; owner profile only",
     )
     .option("--notes <text>", "A note to put on the Discogs want")
+    .option(
+      "--topic <name>",
+      'The dig it came from, e.g. "Afrobeat" (logged, and added to the notes)',
+    )
     .option("--json", "Output JSON")
-    .action((release: string, opts: { notes?: string; json?: boolean }) =>
+    .action((release: string, opts: { notes?: string; topic?: string; json?: boolean }) =>
       action(() => runWant(client(), release, opts))(),
     );
   albums
@@ -121,8 +131,9 @@ export function addAlbumWantlistCommands(
       "Take a release off your Discogs wantlist and mark its album passed now (notes, ratings " +
         "and audio stay). Changes your real Discogs account; owner profile only",
     )
+    .option("--topic <name>", "The dig it came from, for the exploration log")
     .option("--json", "Output JSON")
-    .action((release: string, opts: { json?: boolean }) =>
+    .action((release: string, opts: { topic?: string; json?: boolean }) =>
       action(() => runUnwant(client(), release, opts))(),
     );
 }

@@ -21,7 +21,7 @@ const response = { release_id: "9", outcome: "added", ownership: "wanted", error
 beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  getCurrentUser.mockResolvedValue({ is_owner: true });
+  getCurrentUser.mockResolvedValue({ id: "owner", is_owner: true });
 });
 
 describe("POST /api/wantlist (#1416)", () => {
@@ -38,7 +38,36 @@ describe("POST /api/wantlist (#1416)", () => {
     const res = await post({ release_id: "9", notes: "first press" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(response);
-    expect(addToWantlist).toHaveBeenCalledWith("9", { notes: "first press" });
+    expect(addToWantlist).toHaveBeenCalledWith("9", {
+      notes: "first press",
+      topic: undefined,
+      source: "album_page",
+      profileId: "owner",
+    });
+  });
+
+  it("passes the dig's topic and source, or the calling client, to the log (#1437)", async () => {
+    addToWantlist.mockResolvedValue({ kind: "ok", response });
+    await post({ release_id: "9", topic: "Afrobeat", source: "genre_explore" });
+    expect(addToWantlist).toHaveBeenLastCalledWith("9", {
+      notes: undefined,
+      topic: "Afrobeat",
+      source: "genre_explore",
+      profileId: "owner",
+    });
+    await POST(
+      new NextRequest("http://app/api/wantlist", {
+        method: "POST",
+        headers: { "X-Groovenet-Client": "cli" },
+        body: JSON.stringify({ release_id: "9" }),
+      }),
+    );
+    expect(addToWantlist).toHaveBeenLastCalledWith("9", {
+      notes: undefined,
+      topic: undefined,
+      source: "cli",
+      profileId: "owner",
+    });
   });
 
   it("passes a not-imported result through as a 200 with its reason", async () => {

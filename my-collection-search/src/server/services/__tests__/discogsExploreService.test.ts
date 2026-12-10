@@ -3,6 +3,10 @@ import path from "path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/serverDb", () => ({ dbQuery: vi.fn(), dbPool: {} }));
+const logLookup = vi.hoisted(() => vi.fn());
+vi.mock("@/server/services/explorationService", () => ({
+  explorationDismissedLookup: () => logLookup,
+}));
 
 import type {
   ArtistCacheRow,
@@ -148,7 +152,7 @@ const discogsError = (status: number) => Object.assign(new Error(`HTTP ${status}
 beforeEach(() => {
   fake = fakeRepo();
   log = vi.fn<(message: string) => void>();
-  setDismissedLookup(null);
+  setDismissedLookup(noDismissals);
   deps = {
     ...defaultExploreDeps,
     repo: fake.repo as unknown as ExploreDeps["repo"],
@@ -362,8 +366,18 @@ describe("getArtistDiscography", () => {
       ],
       OWNER,
     );
-    setDismissedLookup(null);
+    setDismissedLookup(noDismissals);
     expect(await noDismissals([], null)).toEqual(new Set());
+  });
+
+  it("reads dismissals from the exploration log by default (#1437)", async () => {
+    logLookup.mockResolvedValue(new Set(["master:23541"]));
+    setDismissedLookup(null);
+    deps.dismissed = defaultExploreDeps.dismissed;
+    const result = await getArtistDiscography(30724, {}, deps);
+    expect(result.items.find((i) => i.id === 23541)?.dismissed).toBe(true);
+    expect(logLookup).toHaveBeenCalledWith(expect.any(Array), OWNER);
+    setDismissedLookup(noDismissals);
   });
 });
 
@@ -621,7 +635,7 @@ describe("getMasterDetail", () => {
     setDismissedLookup(async () => new Set(["master:1000"]));
     deps.dismissed = defaultExploreDeps.dismissed;
     expect((await getMasterDetail(1000, {}, deps)).dismissed).toBe(true);
-    setDismissedLookup(null);
+    setDismissedLookup(noDismissals);
   });
 });
 

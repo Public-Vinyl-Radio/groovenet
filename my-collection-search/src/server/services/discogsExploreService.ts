@@ -16,8 +16,10 @@
  *   `refresh` asks Discogs again.
  * - **Library status** is per library (default: the owner's, `DISCOGS_USERNAME`):
  *   by Discogs master first, then by release (`libraryStatusFor`).
- * - **Dismissed** (#1437) slots in through `setDismissedLookup`; until then
- *   the lookup returns nothing and no result carries `dismissed`.
+ * - **Dismissed** (#1437): a result whose latest exploration-log action for
+ *   the owner profile is unwanted, passed or not interested carries
+ *   `dismissed: true` (`explorationDismissedLookup`). `setDismissedLookup`
+ *   swaps the lookup (tests); null restores the log.
  */
 import type {
   AlbumOwnership,
@@ -127,13 +129,18 @@ export type DismissedLookup = (
 
 export const subjectKey = (s: ExploreSubject) => `${s.kind}:${s.id}`;
 
-/** Until the exploration log (#1437) lands, nothing is dismissed. */
+/** A lookup that dismisses nothing. */
 export const noDismissals: DismissedLookup = async () => new Set();
-let dismissedLookup: DismissedLookup = noDismissals;
+/** The exploration log (#1437), read lazily so this module never needs it loaded first. */
+const logDismissals: DismissedLookup = async (subjects, friendId) => {
+  const { explorationDismissedLookup } = await import("@/server/services/explorationService");
+  return explorationDismissedLookup()(subjects, friendId);
+};
+let dismissedLookup: DismissedLookup = logDismissals;
 
-/** #1437 registers its lookup here; every exploration result then carries `dismissed`. */
+/** Swap the dismissed lookup; null goes back to the exploration log. */
 export function setDismissedLookup(lookup: DismissedLookup | null): void {
-  dismissedLookup = lookup ?? noDismissals;
+  dismissedLookup = lookup ?? logDismissals;
 }
 
 // ---------------------------------------------------------------------------

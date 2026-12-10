@@ -22,6 +22,7 @@ import dotenv from "dotenv";
 import { captureException, initSentry } from "./observability.js";
 import { PLAYER_TOOL_NAMES, handlePlayerTool, playerTools } from "./player.js";
 import { DISCOGS_TOOL_NAMES, discogsTools, handleDiscogsTool } from "./discogs.js";
+import { EXPLORATION_TOOL_NAMES, explorationTools, handleExplorationTool } from "./explorations.js";
 
 // Stdio is the MCP protocol channel; dotenv's startup banner must stay off it.
 dotenv.config({ quiet: true });
@@ -334,6 +335,11 @@ const tools = [
       properties: {
         release_id: { type: "string", description: "The Discogs release ID (digits only)" },
         notes: { type: "string", description: "A note to put on the Discogs want (optional)" },
+        topic: {
+          type: "string",
+          description:
+            'The dig this pick came from, e.g. "Afrobeat": logged in the exploration log and added to the want\'s notes',
+        },
       },
       required: ["release_id"],
     },
@@ -348,6 +354,7 @@ const tools = [
       type: "object",
       properties: {
         release_id: { type: "string", description: "The Discogs release ID (digits only)" },
+        topic: { type: "string", description: "The dig it came from, for the exploration log" },
       },
       required: ["release_id"],
     },
@@ -855,6 +862,7 @@ const tools = [
     },
   },
   ...discogsTools,
+  ...explorationTools,
   ...playerTools,
 ];
 
@@ -877,6 +885,7 @@ interface ToolArgs {
   track_id?: string;
   username?: string;
   notes?: string;
+  topic?: string;
   local_tags?: string;
   apple_music_url?: string;
   spotify_url?: string;
@@ -1087,6 +1096,9 @@ async function handleToolCall(name: string, args: ToolArgs) {
   }
   if (DISCOGS_TOOL_NAMES.includes(name)) {
     return handleDiscogsTool(name, args as Record<string, unknown>, client);
+  }
+  if (EXPLORATION_TOOL_NAMES.includes(name)) {
+    return handleExplorationTool(name, args as Record<string, unknown>, client);
   }
   switch (name) {
     case "search_artists": {
@@ -1482,6 +1494,7 @@ ${track.soundcloud_url ? `- SoundCloud: ${track.soundcloud_url}` : ""}
     case "add_to_wantlist": {
       const result = await client.addToWantlist(args.release_id!, {
         ...(args.notes ? { notes: args.notes } : {}),
+        ...(args.topic ? { topic: args.topic } : {}),
       });
       const text =
         result.outcome === "not_imported"
@@ -1495,7 +1508,10 @@ ${track.soundcloud_url ? `- SoundCloud: ${track.soundcloud_url}` : ""}
     }
 
     case "remove_from_wantlist": {
-      const result = await client.removeFromWantlist(args.release_id!);
+      const result = await client.removeFromWantlist(
+        args.release_id!,
+        args.topic ? { topic: args.topic } : {},
+      );
       return {
         content: [
           {

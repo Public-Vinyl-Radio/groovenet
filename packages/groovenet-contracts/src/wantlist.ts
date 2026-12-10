@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { albumOwnershipSchema } from "./ownership.js";
+import { explorationSourceSchema, explorationTopicSchema } from "./explorations.js";
 
 // Adding to and removing from the Discogs wantlist from Groovenet (#1416, epic
 // #1383). Only the library whose Discogs token the server holds can be written
@@ -16,6 +17,20 @@ export const wantlistAddRequestSchema = z.object({
   notes: z.string().trim().max(4000).optional().meta({
     description: "A note to put on the Discogs want. Omitted, the want has none.",
   }),
+  topic: explorationTopicSchema.optional().meta({
+    description:
+      'The dig this came from (#1437): logged with the want, and added to its Discogs notes as "Dig: <topic>"',
+  }),
+  source: explorationSourceSchema.optional().meta({
+    description:
+      "Where the add came from, for the exploration log. Omitted: the calling client (cli, mcp), else album_page",
+  }),
+});
+
+/** `DELETE /api/wantlist/{releaseId}?topic=&source=`: both optional, for the exploration log (#1437). */
+export const wantlistRemoveQuerySchema = z.object({
+  topic: explorationTopicSchema.optional(),
+  source: explorationSourceSchema.optional(),
 });
 
 export const wantlistRemoveParamsSchema = z.object({ releaseId: wantlistReleaseIdSchema });
@@ -49,6 +64,7 @@ export const wantlistRemoveResponseSchema = z.object({
 export type WantlistAddRequest = z.infer<typeof wantlistAddRequestSchema>;
 export type WantlistAddResponse = z.infer<typeof wantlistAddResponseSchema>;
 export type WantlistRemoveResponse = z.infer<typeof wantlistRemoveResponseSchema>;
+export type WantlistRemoveQuery = z.infer<typeof wantlistRemoveQuerySchema>;
 
 export const wantlistJsonSchemas = {
   WantlistAddRequest: z.toJSONSchema(wantlistAddRequestSchema, { io: "input" }),

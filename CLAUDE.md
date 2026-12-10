@@ -218,7 +218,7 @@ is failing.
   `just spin-sessions-test`, `just play-detections-test`,
   `just record-care-test`, `just embedding-versions-test`, `just artist-open-data-test`, `just backfill-test`,
   `just ranking-profiles-test`, `just discogs-imports-test`, `just track-ratings-test`, `just playlist-owners-test`,
-  `just album-facts-test`, `just album-years-test`, `just album-extracted-facts-test`, `just album-market-test`, `just album-bandcamp-test`, `just album-promotions-test`, `just wantlist-write-test`, `just discogs-explore-test`). Use them when bumping
+  `just album-facts-test`, `just album-years-test`, `just album-extracted-facts-test`, `just album-market-test`, `just album-bandcamp-test`, `just album-promotions-test`, `just wantlist-write-test`, `just discogs-explore-test`, `just explorations-test`). Use them when bumping
   dependencies, and when the SQL is something a mocked driver would accept but a
   real one would not.
 - **New env vars** go in the repo-root `.env.example`, which is the file

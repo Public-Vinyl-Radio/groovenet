@@ -37,6 +37,18 @@ the owner's library. Cached on the server; needs its Discogs token and the owner
 | `discogs_search`             | Masters by Discogs style and/or genre, year range and country, sorted by want, have, year or title      |
 | `discogs_master`             | A master's styles, tracklist, year and counts; `include_versions` lists its vinyl pressings             |
 
+### Exploration log
+
+Every step of a dig, per profile, so the next dig carries on where the last one stopped and never
+re-suggests what you dismissed. `add_to_wantlist` and `remove_from_wantlist` take a `topic` and log
+themselves.
+
+| Tool                     | Description                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `get_explorations`       | A dig (or recent activity) summarised per record: shown count, latest decision, notes. Read first |
+| `get_exploration_topics` | Every dig with its counts by kind and last activity                                               |
+| `log_exploration`        | Log shown, viewed, passed, not interested, already have or a note (owner profile)                 |
+
 ### Playlists
 
 | Tool                   | Description                                                                                                                                                                                                                                                                                                         |

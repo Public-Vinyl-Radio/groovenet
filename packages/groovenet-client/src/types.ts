@@ -408,6 +408,17 @@ export type {
   DiscogsSearchItem,
   DiscogsSearchResponse,
   DiscogsSearchSort,
+  ExplorationEvent,
+  ExplorationEventInput,
+  ExplorationEventsResponse,
+  ExplorationKind,
+  ExplorationListResponse,
+  ExplorationSource,
+  ExplorationSubjectState,
+  ExplorationSubjectsResponse,
+  ExplorationSubjectType,
+  ExplorationTopicSummary,
+  ExplorationTopicsResponse,
 } from "@groovenet/contracts";
 export type {
   TrackLyrics,
