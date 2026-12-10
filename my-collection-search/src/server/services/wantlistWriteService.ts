@@ -11,9 +11,19 @@
  * local changes unless it worked. Then Groovenet catches up at once instead of
  * waiting for the next import, with the same ingest (`ingestReleaseBatch`) and
  * the same ownership values the import's sync writes, so that sync agrees.
+ *
+ * Each good call is also logged to the exploration log (#1437): `wanted` or
+ * `unwanted`, with the dig's `topic` and `source` when the caller gave them.
+ * Logging never fails the call. A topic on an add also goes into the want's
+ * Discogs notes ("Dig: Afrobeat"), so the provenance shows on Discogs too.
  */
 import fs from "fs";
-import type { WantlistAddResponse, WantlistRemoveResponse } from "@groovenet/contracts";
+import type {
+  ExplorationEventInput,
+  ExplorationSource,
+  WantlistAddResponse,
+  WantlistRemoveResponse,
+} from "@groovenet/contracts";
 import { albumOwnershipRepository } from "@/server/repositories/albumOwnershipRepository";
 import { friendRepository } from "@/server/repositories/friendRepository";
 import {
@@ -32,6 +42,7 @@ import {
 } from "@/server/services/discogsManifestService";
 import { RELEASE_DELAY_MS } from "@/server/services/discogsImportRunner";
 import { ingestReleaseBatch } from "@/server/services/discogsReleaseIngest";
+import { logExplorationSafely } from "@/server/services/explorationService";
 
 /** A Discogs failure: its HTTP status when it had one. */
 export type DiscogsWriteFailure = { kind: "discogs_error"; status: number | null; message: string };
@@ -60,7 +71,56 @@ export type WantlistWriteDeps = {
   importRelease: (username: string, releaseId: string) => Promise<{ trackFailures: number }>;
   /** Remember a fetched want so the next import does not fetch it again. */
   rememberWant: (username: string, releaseId: string) => void;
+  /** Log to the exploration log; never throws. */
+  logExploration: (
+    event: ExplorationEventInput,
+    ctx: { profileId?: string | null; source: ExplorationSource; releaseId?: string | null },
+  ) => Promise<boolean>;
 };
+
+/** Where a wantlist call came from, for the exploration log (#1437). */
+export type WantlistLogContext = {
+  /** The dig it belongs to. */
+  topic?: string;
+  /** Omitted: `album_page`. Routes pass the calling client's. */
+  source?: ExplorationSource;
+  /** The profile acting; omitted, the owner's. */
+  profileId?: string | null;
+};
+
+/** The want's notes with the dig on its own line, once. */
+export function notesWithTopic(
+  notes: string | undefined,
+  topic: string | undefined,
+): string | undefined {
+  const dig = topic?.trim() ? `Dig: ${topic.trim()}` : "";
+  if (!dig || notes?.split("\n").some((line) => line.trim() === dig)) return notes;
+  return notes ? `${notes}\n${dig}` : dig;
+}
+
+/** The log is a side record: even a dependency that throws never fails the wantlist call. */
+async function logQuietly(
+  deps: WantlistWriteDeps,
+  ...args: Parameters<WantlistWriteDeps["logExploration"]>
+): Promise<void> {
+  try {
+    await deps.logExploration(...args);
+  } catch (error) {
+    console.error("[wantlist] exploration log failed:", error);
+  }
+}
+
+const wantlistEvent = (
+  kind: "wanted" | "unwanted",
+  releaseId: string,
+  topic: string | undefined,
+  evidence: Record<string, unknown>,
+): ExplorationEventInput => ({
+  kind,
+  discogs_release_id: Number(releaseId),
+  ...(topic?.trim() ? { topic: topic.trim() } : {}),
+  evidence,
+});
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -101,6 +161,7 @@ const defaultDeps: WantlistWriteDeps = {
   deleteWant,
   importRelease: importWantedRelease,
   rememberWant,
+  logExploration: (event, ctx) => logExplorationSafely(event, ctx),
 };
 
 const failure = (error: unknown): DiscogsWriteFailure => ({
@@ -125,9 +186,10 @@ const validDate = (value: string | undefined) =>
  */
 export async function addToWantlist(
   releaseId: string,
-  { notes }: { notes?: string } = {},
+  { notes: givenNotes, topic, source, profileId }: { notes?: string } & WantlistLogContext = {},
   deps: WantlistWriteDeps = defaultDeps,
 ): Promise<AddToWantlistOutcome> {
+  const notes = notesWithTopic(givenNotes, topic);
   const username = deps.accountUsername();
   if (!username) return { kind: "not_configured" };
   const friendId = await deps.ensureFriendId(username);
@@ -165,20 +227,21 @@ export async function addToWantlist(
     });
   }
   const ownership = await deps.ownership.getOwnership(friendId, releaseId);
+  const outcome = importError
+    ? "not_imported"
+    : before === null
+      ? "added"
+      : before === "passed"
+        ? "restored"
+        : "unchanged";
+  await logQuietly(deps, wantlistEvent("wanted", releaseId, topic, { outcome }), {
+    profileId,
+    source: source ?? "album_page",
+    releaseId: ownership ? releaseId : null,
+  });
   return {
     kind: "ok",
-    response: {
-      release_id: releaseId,
-      outcome: importError
-        ? "not_imported"
-        : before === null
-          ? "added"
-          : before === "passed"
-            ? "restored"
-            : "unchanged",
-      ownership,
-      error: importError,
-    },
+    response: { release_id: releaseId, outcome, ownership, error: importError },
   };
 }
 
@@ -190,6 +253,7 @@ export async function addToWantlist(
  */
 export async function removeFromWantlist(
   releaseId: string,
+  { topic, source, profileId }: WantlistLogContext = {},
   deps: WantlistWriteDeps = defaultDeps,
 ): Promise<RemoveFromWantlistOutcome> {
   const username = deps.accountUsername();
@@ -204,8 +268,14 @@ export async function removeFromWantlist(
 
   const changed = await deps.ownership.markPassed(friendId, releaseId);
   const ownership = await deps.ownership.getOwnership(friendId, releaseId);
+  const outcome = changed ? "removed" : "unchanged";
+  await logQuietly(deps, wantlistEvent("unwanted", releaseId, topic, { outcome }), {
+    profileId,
+    source: source ?? "album_page",
+    releaseId: ownership ? releaseId : null,
+  });
   return {
     kind: "ok",
-    response: { release_id: releaseId, outcome: changed ? "removed" : "unchanged", ownership },
+    response: { release_id: releaseId, outcome, ownership },
   };
 }

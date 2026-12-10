@@ -103,6 +103,25 @@ describe("wantlist tools over MCP stdio (#1416)", { timeout: 15_000 }, () => {
     assert.match(text(result), /already wanted/);
   });
 
+  it("passes a dig's topic to the exploration log (#1437)", async () => {
+    responses["POST /api/wantlist"] = add("added");
+    await client.callTool({
+      name: "add_to_wantlist",
+      arguments: { release_id: "9", topic: "Afrobeat" },
+    });
+    assert.deepEqual(requests[0].body, { release_id: "9", topic: "Afrobeat" });
+    responses["DELETE /api/wantlist/9?topic=Afrobeat"] = {
+      release_id: "9",
+      outcome: "removed",
+      ownership: "passed",
+    };
+    await client.callTool({
+      name: "remove_from_wantlist",
+      arguments: { release_id: "9", topic: "Afrobeat" },
+    });
+    assert.equal(requests[1].url, "/api/wantlist/9?topic=Afrobeat");
+  });
+
   it("removes a release, and reports a repeat as unchanged", async () => {
     responses["DELETE /api/wantlist/9"] = {
       release_id: "9",

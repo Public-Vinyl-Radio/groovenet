@@ -3172,6 +3172,86 @@ describe("GroovenetClient wantlist writes (#1416)", () => {
   });
 });
 
+describe("GroovenetClient exploration log (#1437)", () => {
+  it("passes a dig's topic and source to the wantlist", async () => {
+    const client = clientReturning({ release_id: "9", outcome: "added" });
+    await client.addToWantlist("9", { topic: "Afrobeat", source: "genre_explore" });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/wantlist",
+      data: { release_id: "9", topic: "Afrobeat", source: "genre_explore" },
+      params: undefined,
+    });
+    await client.removeFromWantlist("9", { topic: "Afrobeat" });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "DELETE",
+      url: "/wantlist/9",
+      data: undefined,
+      params: { topic: "Afrobeat" },
+    });
+  });
+
+  it("logs a batch of events", async () => {
+    const client = clientReturning({ logged: 1 });
+    const events = [{ kind: "passed" as const, topic: "Afrobeat", discogs_master_id: 12 }];
+    expect(await client.logExplorations(events)).toEqual({ logged: 1 });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/explorations/events",
+      data: { events },
+      params: undefined,
+    });
+  });
+
+  it("reads the log with only the filters given", async () => {
+    const client = clientReturning({ events: [] });
+    await client.getExplorations();
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/explorations",
+      data: undefined,
+      params: {},
+    });
+    await client.getExplorations({
+      topic: "Afrobeat",
+      kind: ["passed", "wanted"],
+      since: "2026-12-01T00:00:00Z",
+      limit: 20,
+    });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/explorations",
+      data: undefined,
+      params: {
+        topic: "Afrobeat",
+        kind: "passed,wanted",
+        since: "2026-12-01T00:00:00Z",
+        limit: 20,
+      },
+    });
+    await client.getExplorations({ kind: [] });
+    expect(requestMock).toHaveBeenLastCalledWith(expect.objectContaining({ params: {} }));
+  });
+
+  it("reads topics and subject states", async () => {
+    const client = clientReturning({ topics: [] });
+    await client.getExplorationTopics();
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/explorations/topics",
+      data: undefined,
+      params: undefined,
+    });
+    await client.getExplorationSubjects(["master:1", "release:2"]);
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/explorations/subjects",
+      data: undefined,
+      params: { ids: "master:1,release:2" },
+    });
+  });
+});
+
 describe("GroovenetClient Discogs exploration (#1418)", () => {
   it("reads a discography by Discogs id or slug, with only the flags given", async () => {
     const client = clientReturning({ items: [] });

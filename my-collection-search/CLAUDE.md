@@ -1067,8 +1067,34 @@ owned / wanted / passed against the owner's library. `GET /api/discogs/artists/{
   a master fetch writes the year as `found` and reruns `refreshOriginalYears`.
 - **Library status:** owner library (`DISCOGS_USERNAME`), master id first via
   `album_release_facts.master_id`, then release id; several matches rank owned > wanted > passed.
-- **Dismissals** are #1437's: `setDismissedLookup` is the hook, a no-op until then.
+- **Dismissals** come from the exploration log (#1437, below): `defaultExploreDeps.dismissed` reads it
+  (`explorationDismissedLookup`, lazily imported); `setDismissedLookup` swaps it in tests, null restores it.
 - `just discogs-explore-test` runs the tables against real Postgres.
+
+## Exploration log (#1437, epic #584)
+
+`exploration_events`: one append-only row per step of a dig, per household profile (`profile_id` →
+`users`, cascade; `friend_id` the owner library, set null when it goes). `kind` is `shown | viewed |
+wanted | unwanted | passed | not_interested | already_have | note`; `source` is `genre_explore | mcp |
+cli | album_page | wantlist`. Subject: any of the four Discogs ids (plus our `release_id`); only a
+`note` may have none (a CHECK). `topic` (genre id or free text) is grouped by the generated
+`topic_key` (lower, trimmed). No update or delete anywhere; sessions, taste (#1438) and a history page
+derive from it.
+
+- **Service:** `explorationService.ts`. `logExplorations` (batch), `logExplorationSafely` (never
+  throws), `listExplorations`, `explorationTopics`, `explorationSubjects`; `summariseTopics` and
+  `summariseSubjects` are pure. A subject's `last_action` is its latest action kind; `dismissed` while
+  that is unwanted, passed or not_interested, so a later want undoes a pass.
+- **Writes:** automatic from `wantlistWriteService` (`wanted` on add, `unwanted` on remove, after
+  Discogs succeeded; a failed log never fails the call). Both take `topic`/`source`/`profileId`; a
+  topic also goes into the want's notes as `Dig: <topic>` (`notesWithTopic`). Explicit through `POST
+/api/explorations/events` (owner profile, batches of up to 500).
+- **Source:** `sourceFor`: the caller's, else `X-Groovenet-Client` (cli, mcp), else the route's
+  default (`album_page` for the wantlist, `genre_explore` for events).
+- **Reads** are the current profile's own: `GET /api/explorations` (topic, kind list, since, limit),
+  `/topics`, `/subjects?ids=master:1,release:2`.
+- `just explorations-test` runs it against real Postgres and prints the row size (~300 B tuple,
+  ~530 B with indexes).
 
 ## Background work
 

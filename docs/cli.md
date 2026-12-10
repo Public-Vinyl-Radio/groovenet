@@ -719,6 +719,23 @@ At most `--max-pages` pages of 100 are fetched (default 5) and the output says w
 the server's Discogs token and the owner profile; read-only. The MCP server has the same four as
 `discogs_*` tools.
 
+### The exploration log (#1437)
+
+```bash
+groovenet explore topics                                           # what you've been digging into
+groovenet explore history --topic Afrobeat --since 30d             # a dig's events, newest first
+groovenet explore log passed --topic Afrobeat --master 62413 --note "too smooth"
+groovenet explore log note --topic Afrobeat --note "Ghanaian highlife next"
+groovenet albums want 249504 --topic Afrobeat                      # logs `wanted`, adds "Dig: Afrobeat" to the want's notes
+```
+
+Every step of a dig, per profile: shown, viewed, wanted, unwanted, passed, not interested, already
+have, and notes. Wants and unwants are logged by `albums want|unwant` (and the web and MCP) on their
+own; `--topic` names the dig. `log` needs the owner profile and, for every kind but `note`, a Discogs
+`--master`, `--release`, `--artist` or `--label` ID. `history` takes `--kind passed,wanted`,
+`--since` (`7d`, `12h`, a date or an ISO time) and `--limit`. Discogs exploration results mark a
+record you passed, removed or said you're not interested in as dismissed.
+
 ### Album context from open sources (#1371)
 
 Uses the same **Settings → Open data** switch. Albums are matched through their

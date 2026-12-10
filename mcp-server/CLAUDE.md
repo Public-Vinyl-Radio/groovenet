@@ -51,6 +51,11 @@ Tools, grouped:
   `discogs_label_releases`, `discogs_search`, `discogs_master`: real Discogs data,
   read-only and cached on the server, marked owned/wanted/passed. Their
   descriptions tell the model to prefer them over its memory; keep that wording.
+- **exploration log** (#1437, `src/explorations.ts`) — `get_explorations`
+  (summarised per subject by `summariseEvents`, not a raw event dump),
+  `get_exploration_topics`, `log_exploration` (one event per subject). Its
+  description tells a model starting a dig to call it first; keep that wording.
+  `add_to_wantlist`/`remove_from_wantlist` take `topic` and are logged by the server.
 - **external** — `search_apple_music`, `search_youtube`
 - **records** — `log_record_action`, `list_record_care`,
   `get_record_care_summary`, `get_record_copies` (with history),

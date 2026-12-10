@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { wantlistAddRequestSchema, wantlistAddResponseSchema } from "@groovenet/contracts";
 import { getCurrentUser } from "@/server/auth/currentUser";
+import { sourceFor } from "@/server/services/explorationService";
 import { addToWantlist } from "@/server/services/wantlistWriteService";
 
 export const runtime = "nodejs";
@@ -12,17 +13,27 @@ export const runtime = "nodejs";
  * "not_imported"` and the reason when the release could not be ingested yet;
  * 409 for a record already in the collection or a server without a Discogs
  * token; 502 when Discogs refused it (nothing changed here).
+ *
+ * The add is logged as `wanted` in the profile's exploration log (#1437) with
+ * the optional `topic` and `source` (default: the calling client, cli or mcp,
+ * else album_page); a topic is also added to the want's notes.
  */
 export async function POST(request: NextRequest) {
   try {
-    if (!(await getCurrentUser(request))?.is_owner) {
+    const user = await getCurrentUser(request);
+    if (!user?.is_owner) {
       return NextResponse.json({ error: "Owner profile required" }, { status: 403 });
     }
     const body = wantlistAddRequestSchema.safeParse(await request.json());
     if (!body.success) {
       return NextResponse.json({ error: body.error.issues[0].message }, { status: 400 });
     }
-    const result = await addToWantlist(body.data.release_id, { notes: body.data.notes });
+    const result = await addToWantlist(body.data.release_id, {
+      notes: body.data.notes,
+      topic: body.data.topic,
+      source: sourceFor(body.data.source, request, "album_page"),
+      profileId: user.id,
+    });
     switch (result.kind) {
       case "ok":
         return NextResponse.json(wantlistAddResponseSchema.parse(result.response));

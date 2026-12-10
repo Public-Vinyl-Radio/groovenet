@@ -27,7 +27,7 @@ tracks              search | show | update | missing-apple-music | deleted
 albums              list | show | about | about-backfill | context | context-backfill
                     facts | extract-facts
                     promotions (list | show | promote [--pair F=T] [--dry-run] | keep)
-                    want <id|url> [--notes] | unwant <id>   (Discogs wantlist writes, #1416)
+                    want <id|url> [--notes] [--topic] | unwant <id> [--topic]   (Discogs wantlist writes, #1416)
                     update | download | delete
 playlists           list | show | check | create [--private] | visibility | set-tracks
                     generate | log-spins
@@ -50,6 +50,7 @@ status              (no subcommands — one-line segment for tmux / status bars)
 now-playing         enable | disable | status (macOS login item for the Now Playing helper)
 local-model         [on | off] (local-model fact extraction setting, #1334)
 discogs             discography | label | search | master   (Discogs exploration, #1418)
+explore             log <kind> | history | topics            (exploration log, #1437)
 ```
 
 **Every command takes `--json`.** Use it for anything programmatic — the default
@@ -613,6 +614,13 @@ copies and later source edits never propagate.
 client and an `io`; `format*` render the rows, `exploreOptions` maps `--all-formats`,
 `--hide-owned`, `--refresh`, `--max-pages`. `--year N` is a one-year range. All work, caching and
 Discogs pacing is the server's; the CLI only reads `/api/discogs/*`.
+
+## explore (#1437)
+
+`src/commands/explore.ts`: `runLog`, `runHistory` and `runTopics` take the client and an `io`;
+`eventFromFlags` builds the one event `log` sends and refuses an action with no Discogs id before any
+request. `sinceOption` turns `7d`, `12h` or a date into an ISO time. The server sets `source: "cli"`
+from the client header.
 
 ## Household API tokens (#1282)
 

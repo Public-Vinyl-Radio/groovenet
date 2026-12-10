@@ -86,9 +86,23 @@ describe("runWant / runUnwant", () => {
   it("removes, in text and JSON", async () => {
     const client = { removeFromWantlist: vi.fn(async () => remove("removed")) };
     expect(await runUnwant(client, "249504", {}, io)).toBe(0);
-    expect(client.removeFromWantlist).toHaveBeenCalledWith("249504");
+    expect(client.removeFromWantlist).toHaveBeenCalledWith("249504", {});
     expect(await runUnwant(client, "249504", { json: true }, io)).toBe(0);
     expect(io.write).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes a dig's topic to the exploration log (#1437)", async () => {
+    const client = {
+      addToWantlist: vi.fn(async () => add("added")),
+      removeFromWantlist: vi.fn(async () => remove("removed")),
+    };
+    await runWant(client, "249504", { topic: "Afrobeat" }, io);
+    expect(client.addToWantlist).toHaveBeenCalledWith("249504", {
+      notes: undefined,
+      topic: "Afrobeat",
+    });
+    await runUnwant(client, "249504", { topic: "Afrobeat" }, io);
+    expect(client.removeFromWantlist).toHaveBeenCalledWith("249504", { topic: "Afrobeat" });
   });
 });
 
@@ -118,8 +132,8 @@ describe("albums want / unwant wiring", () => {
   it("wants and unwants", async () => {
     await run("want", "https://www.discogs.com/release/249504-X", "--notes", "first press");
     expect(client.addToWantlist).toHaveBeenCalledWith("249504", { notes: "first press" });
-    await run("unwant", "249504", "--json");
-    expect(client.removeFromWantlist).toHaveBeenCalledWith("249504");
+    await run("unwant", "249504", "--json", "--topic", "Jazz");
+    expect(client.removeFromWantlist).toHaveBeenCalledWith("249504", { topic: "Jazz" });
     expect(process.exitCode).toBe(0);
   });
 

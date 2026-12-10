@@ -68,6 +68,7 @@ const deps = (): WantlistWriteDeps => ({
     return { trackFailures: 0 };
   },
   rememberWant: () => {},
+  logExploration: async () => true,
 });
 
 const sync = (collection: string[], wants: string[], notes = "") =>
@@ -165,7 +166,7 @@ describe("wantlist writes then a wantlist sync (#1416)", () => {
     });
     expect(await snapshot()).toEqual(afterAdd);
 
-    const removed = await removeFromWantlist("9001", deps());
+    const removed = await removeFromWantlist("9001", {}, deps());
     expect(removed).toMatchObject({
       kind: "ok",
       response: { outcome: "removed", ownership: "passed" },
@@ -179,7 +180,7 @@ describe("wantlist writes then a wantlist sync (#1416)", () => {
     expect(await snapshot()).toEqual(afterRemove);
 
     // Removing again is a no-op.
-    expect(await removeFromWantlist("9001", deps())).toMatchObject({
+    expect(await removeFromWantlist("9001", {}, deps())).toMatchObject({
       response: { outcome: "unchanged", ownership: "passed" },
     });
     expect(await snapshot()).toEqual(afterRemove);
@@ -187,7 +188,7 @@ describe("wantlist writes then a wantlist sync (#1416)", () => {
 
   dbTest("a passed album comes back as wanted, and a sync agrees", async () => {
     await addToWantlist("9002", {}, deps());
-    await removeFromWantlist("9002", deps());
+    await removeFromWantlist("9002", {}, deps());
     expect(await ownershipOf("9002")).toBe("passed");
 
     const restored = await addToWantlist("9002", {}, deps());
@@ -204,7 +205,7 @@ describe("wantlist writes then a wantlist sync (#1416)", () => {
     expect(putWant).not.toHaveBeenCalled();
     expect(await ownershipOf("9003")).toBe("owned");
     // Removing the want of an owned record never changes the album.
-    expect(await removeFromWantlist("9003", deps())).toMatchObject({
+    expect(await removeFromWantlist("9003", {}, deps())).toMatchObject({
       response: { outcome: "unchanged", ownership: "owned" },
     });
   });
@@ -238,7 +239,7 @@ describe("wantlist writes then a wantlist sync (#1416)", () => {
     await ingest("9006", USERNAME, friendId, "wanted");
     const before = await snapshot();
     deleteWant.mockRejectedValue(Object.assign(new Error("HTTP 500"), { status: 500 }));
-    expect(await removeFromWantlist("9006", deps())).toMatchObject({ kind: "discogs_error" });
+    expect(await removeFromWantlist("9006", {}, deps())).toMatchObject({ kind: "discogs_error" });
     expect(await snapshot()).toEqual(before);
   });
 
@@ -248,7 +249,7 @@ describe("wantlist writes then a wantlist sync (#1416)", () => {
       await ingest("9007", OTHER, otherId);
       const friendBefore = await snapshot(otherId);
       await addToWantlist("9007", {}, deps());
-      await removeFromWantlist("9007", deps());
+      await removeFromWantlist("9007", {}, deps());
       expect(await snapshot(otherId)).toEqual(friendBefore);
       expect(await ownershipOf("9007")).toBe("passed");
       expect(await ownershipOf("9007", otherId)).toBe("owned");

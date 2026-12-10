@@ -58,6 +58,10 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/discogs/labels/{id}/releases` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
 | GET | `/api/discogs/search` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
 | GET | `/api/discogs/masters/{id}` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
+| POST | `/api/explorations/events` | explorations | contracts | Owner only; append-only exploration log (#1437). |
+| GET | `/api/explorations` | explorations | contracts | The current profile's events, newest first (#1437). |
+| GET | `/api/explorations/topics` | explorations | contracts | Per-topic counts by kind (#1437). |
+| GET | `/api/explorations/subjects` | explorations | contracts | Latest state per Discogs subject (#1437). |
 | GET | `/api/albums/{releaseId}/your-copy` | albumYourCopy | contracts |  |
 | GET | `/api/albums/promotions` | albumPromotions | contracts |  |
 | GET | `/api/albums/promotions/{id}` | albumPromotions | contracts |  |

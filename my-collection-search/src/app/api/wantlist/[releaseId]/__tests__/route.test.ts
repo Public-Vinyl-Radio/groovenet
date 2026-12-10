@@ -8,17 +8,18 @@ vi.mock("@/server/auth/currentUser", () => ({ getCurrentUser }));
 
 import { DELETE } from "../route";
 
-const del = (releaseId: string) =>
-  DELETE(new NextRequest(`http://app/api/wantlist/${releaseId}`, { method: "DELETE" }), {
-    params: Promise.resolve({ releaseId }),
-  });
+const del = (releaseId: string, query = "", headers: Record<string, string> = {}) =>
+  DELETE(
+    new NextRequest(`http://app/api/wantlist/${releaseId}${query}`, { method: "DELETE", headers }),
+    { params: Promise.resolve({ releaseId }) },
+  );
 
 const response = { release_id: "9", outcome: "removed", ownership: "passed" };
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  getCurrentUser.mockResolvedValue({ is_owner: true });
+  getCurrentUser.mockResolvedValue({ id: "owner", is_owner: true });
 });
 
 describe("DELETE /api/wantlist/{releaseId} (#1416)", () => {
@@ -35,7 +36,28 @@ describe("DELETE /api/wantlist/{releaseId} (#1416)", () => {
     const res = await del("9");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(response);
-    expect(removeFromWantlist).toHaveBeenCalledWith("9");
+    expect(removeFromWantlist).toHaveBeenCalledWith("9", {
+      topic: undefined,
+      source: "album_page",
+      profileId: "owner",
+    });
+  });
+
+  it("passes the dig's topic and source to the exploration log (#1437)", async () => {
+    removeFromWantlist.mockResolvedValue({ kind: "ok", response });
+    await del("9", "?topic=Afrobeat&source=genre_explore");
+    expect(removeFromWantlist).toHaveBeenCalledWith("9", {
+      topic: "Afrobeat",
+      source: "genre_explore",
+      profileId: "owner",
+    });
+    await del("9", "", { "X-Groovenet-Client": "mcp" });
+    expect(removeFromWantlist).toHaveBeenLastCalledWith("9", {
+      topic: undefined,
+      source: "mcp",
+      profileId: "owner",
+    });
+    expect((await del("9", "?source=web")).status).toBe(400);
   });
 
   it("rejects a release id that is not digits", async () => {

@@ -8,6 +8,13 @@ import type {
   WantlistAddRequest,
   WantlistAddResponse,
   WantlistRemoveResponse,
+  ExplorationEventInput,
+  ExplorationEventsResponse,
+  ExplorationKind,
+  ExplorationListResponse,
+  ExplorationSource,
+  ExplorationSubjectsResponse,
+  ExplorationTopicsResponse,
   DiscogsDiscographyResponse,
   DiscogsExploreFormats,
   DiscogsLabelResponse,
@@ -569,14 +576,18 @@ export class GroovenetClient {
    * now (#1416; owner profile only). `outcome: "not_imported"` means Discogs
    * has the want but Groovenet could not ingest it yet (see `error`); the next
    * import picks it up. 409 when the record is already in the collection.
+   * `topic` names the dig it came from (#1437): logged with the want and
+   * added to its Discogs notes.
    */
   async addToWantlist(
     releaseId: string,
-    options: { notes?: string } = {},
+    options: { notes?: string; topic?: string; source?: ExplorationSource } = {},
   ): Promise<WantlistAddResponse> {
     const body: WantlistAddRequest = {
       release_id: releaseId,
       ...(options.notes ? { notes: options.notes } : {}),
+      ...(options.topic ? { topic: options.topic } : {}),
+      ...(options.source ? { source: options.source } : {}),
     };
     return this.request<WantlistAddResponse>("POST", "/wantlist", body);
   }
@@ -584,13 +595,62 @@ export class GroovenetClient {
   /**
    * Take a release off the owner's Discogs wantlist and mark its album passed
    * now (#1416; owner profile only). Removing one that is not there is
-   * `outcome: "unchanged"`, not an error.
+   * `outcome: "unchanged"`, not an error. `topic` names the dig, for the
+   * exploration log (#1437).
    */
-  async removeFromWantlist(releaseId: string): Promise<WantlistRemoveResponse> {
+  async removeFromWantlist(
+    releaseId: string,
+    options: { topic?: string; source?: ExplorationSource } = {},
+  ): Promise<WantlistRemoveResponse> {
+    const params = definedParams({ topic: options.topic, source: options.source });
     return this.request<WantlistRemoveResponse>(
       "DELETE",
       `/wantlist/${encodeURIComponent(releaseId)}`,
+      undefined,
+      Object.keys(params).length > 0 ? params : undefined,
     );
+  }
+
+  /**
+   * Log exploration events (#1437): shown, viewed, wanted, passed, not
+   * interested, notes. Owner profile only. Without a `source` each event takes
+   * this client's (cli or mcp), from the `X-Groovenet-Client` header.
+   */
+  async logExplorations(events: ExplorationEventInput[]): Promise<ExplorationEventsResponse> {
+    return this.request<ExplorationEventsResponse>("POST", "/explorations/events", { events });
+  }
+
+  /** The profile's exploration log, newest first (#1437). */
+  async getExplorations(
+    query: { topic?: string; kind?: ExplorationKind[]; since?: string; limit?: number } = {},
+  ): Promise<ExplorationListResponse> {
+    return this.request<ExplorationListResponse>(
+      "GET",
+      "/explorations",
+      undefined,
+      definedParams({
+        topic: query.topic,
+        kind: query.kind?.length ? query.kind.join(",") : undefined,
+        since: query.since,
+        limit: query.limit,
+      }),
+    );
+  }
+
+  /** Each explored topic with its counts by kind and last activity (#1437). */
+  async getExplorationTopics(): Promise<ExplorationTopicsResponse> {
+    return this.request<ExplorationTopicsResponse>("GET", "/explorations/topics");
+  }
+
+  /**
+   * The latest state of Discogs subjects (#1437), as `type:id`
+   * (`master:123`): counts by kind, last action, dismissed. Subjects never
+   * logged are left out.
+   */
+  async getExplorationSubjects(ids: string[]): Promise<ExplorationSubjectsResponse> {
+    return this.request<ExplorationSubjectsResponse>("GET", "/explorations/subjects", undefined, {
+      ids: ids.join(","),
+    });
   }
 
   /**
