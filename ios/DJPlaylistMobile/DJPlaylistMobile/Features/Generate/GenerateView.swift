@@ -34,40 +34,20 @@ struct AlbumsView: View {
                 ForEach(albums) { album in
                     NavigationLink(value: album) {
                         HStack(alignment: .top, spacing: 12) {
-                            AsyncImage(url: album.coverArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                                image
-                                    .resizable()
-                                    .scaledToFill()
-                            } placeholder: {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .fill(.quaternary)
-                                    Image(systemName: "opticaldisc.fill")
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .frame(width: 64, height: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            GNCover(url: album.coverArtURL(relativeTo: appState.normalizedServerURL), size: .small)
+.frame(width: 64, height: 64)
 
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(album.displayArtist)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .font(.gn(.subheadline))
+                                    .foregroundStyle(Theme.muted)
 
                                 Text(album.displayName)
-                                    .font(.headline)
+                                    .font(.gn(.headline))
                                     .lineLimit(2)
 
                                 if let identifier = physicalIdentifier(for: album) {
-                                    Text(identifier)
-                                        .font(.caption)
-                                        .fontWeight(.bold)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 3)
-                                        .background(.blue)
-                                        .foregroundStyle(.white)
-                                        .clipShape(Capsule())
-                                        .textSelection(.enabled)
+                                    GNLibraryID(text: identifier)
                                 }
                             }
 
@@ -107,6 +87,7 @@ struct AlbumsView: View {
                 }
             }
             .navigationTitle("Albums")
+            .settingsAvatar()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

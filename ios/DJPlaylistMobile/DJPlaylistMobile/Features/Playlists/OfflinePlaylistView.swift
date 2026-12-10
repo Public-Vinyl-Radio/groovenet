@@ -1,44 +1,6 @@
 import GroovenetAPI
 import SwiftUI
 
-struct OfflinePlaylistsView: View {
-    @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var offlinePlaylists: OfflinePlaylistStore
-
-    var body: some View {
-        let playlists = offlinePlaylists.savedPlaylists(serverURL: appState.normalizedServerURL)
-
-        NavigationStack {
-            Group {
-                if let error = offlinePlaylists.loadError {
-                    ContentUnavailableView(
-                        "Couldn’t Open Saved Playlists",
-                        systemImage: "exclamationmark.circle",
-                        description: Text(error.localizedDescription)
-                    )
-                } else if playlists.isEmpty {
-                    ContentUnavailableView(
-                        "No Saved Playlists",
-                        systemImage: "arrow.down.circle",
-                        description: Text("Choose Keep Offline from a playlist’s menu to save it for this device.")
-                    )
-                } else {
-                    List(playlists) { playlist in
-                        NavigationLink(playlist.name) {
-                            OfflinePlaylistView(playlist: playlist)
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Offline")
-            .miniPlayerSpacer()
-        }
-        .task {
-            offlinePlaylists.loadPlaylists()
-        }
-    }
-}
-
 struct OfflinePlaylistView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var offlinePlaylists: OfflinePlaylistStore
@@ -93,7 +55,7 @@ struct OfflinePlaylistView: View {
                 }
                 if let error = offlinePlaylists.error(for: playlist) {
                     Text(error.localizedDescription)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                 }
                 Button("Play Downloaded Tracks", systemImage: "play.fill") {
                     play(playlist)
@@ -120,13 +82,13 @@ struct OfflinePlaylistView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(track.displayTitle)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(Theme.ink)
                             Text(track.displayArtist)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                             if files[index] == nil {
                                 Text(track.isPlayable ? "Download needed" : "No audio on server")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .font(.gn(.caption))
+                                    .foregroundStyle(Theme.muted)
                             }
                         }
                     }

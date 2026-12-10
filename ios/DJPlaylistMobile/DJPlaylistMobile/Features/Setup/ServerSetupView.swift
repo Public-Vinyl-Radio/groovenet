@@ -18,10 +18,11 @@ struct ServerSetupView: View {
 
                     if urlText.lowercased().hasPrefix("http://") {
                         Text("Warning: Using plain HTTP. Recommended only on trusted networks like Tailscale.")
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
+                            .font(.gn(.footnote))
+                            .foregroundStyle(Theme.Status.missing.foreground)
                     }
                 }
+                    .listRowBackground(Theme.surface)
 
                 Section {
                     Button(isTesting ? "Testing..." : "Test Connection") {
@@ -29,6 +30,7 @@ struct ServerSetupView: View {
                     }
                     .disabled(isTesting)
                 }
+                    .listRowBackground(Theme.surface)
             }
             .navigationTitle("Server Setup")
             .onAppear {

@@ -7,6 +7,9 @@ struct PlaylistsView: View {
     @State private var listingUnavailable = false
     @State private var playlists: [Playlist] = []
     @State private var selectedPlaylist: Playlist?
+    @State private var selectedSavedPlaylist: SavedPlaylist?
+    @State private var filter: PlaylistFilter = .all
+    @State private var togglingPlaylistIDs: Set<Int> = []
     @State private var searchText = ""
     @State private var isLoadingPlaylists = false
     @State private var errorMessage: String?
@@ -14,102 +17,81 @@ struct PlaylistsView: View {
     @State private var newPlaylistName = ""
     @State private var isCreating = false
 
-    private var filteredPlaylists: [Playlist] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return playlists }
-
-        return playlists.filter { playlist in
-            playlist.name.localizedCaseInsensitiveContains(query)
-        }
-    }
-
-    private var savedPlaylists: [SavedPlaylist] {
+    /// Server playlists, plus saved copies the server list does not show, which stay
+    /// reachable when the server is unreachable.
+    private var rows: [PlaylistRow] {
         let saved = offlinePlaylists.savedPlaylists(serverURL: appState.normalizedServerURL)
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return saved }
-        return saved.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        let matches: (String) -> Bool = { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
+
+        var result = playlists.filter { matches($0.name) }.map { playlist in
+            PlaylistRow(playlist: playlist, saved: saved.first { $0.id == playlist.id })
+        }
+        let serverIDs = Set(playlists.map { $0.id })
+        for copy in saved where (listingUnavailable || !serverIDs.contains(copy.id)) && matches(copy.name) {
+            if let index = result.firstIndex(where: { $0.id == copy.id }) {
+                result[index].serverUnavailable = listingUnavailable
+            } else {
+                result.append(PlaylistRow(playlist: nil, saved: copy))
+            }
+        }
+        return filter == .downloaded ? result.filter { $0.saved != nil } : result
     }
 
     var body: some View {
+        let rows = rows
         NavigationStack {
             List {
-                if !savedPlaylists.isEmpty {
-                    Section("Available Offline") {
-                        ForEach(savedPlaylists) { playlist in
-                            NavigationLink {
-                                OfflinePlaylistView(playlist: playlist)
-                            } label: {
-                                Label(playlist.name, systemImage: "arrow.down.circle")
-                            }
+                Section {
+                    Picker("Show", selection: $filter) {
+                        ForEach(PlaylistFilter.allCases) { option in
+                            Text(option.title).tag(option)
                         }
                     }
+                    .pickerStyle(.segmented)
+                    .gnRow()
+                    .listRowSeparator(.hidden)
                 }
-                if listingUnavailable, !savedPlaylists.isEmpty {
+
+                if listingUnavailable, rows.contains(where: { $0.saved != nil }) {
                     Section {
                         Label("Couldn’t load server playlists", systemImage: "wifi.exclamationmark")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .font(.gn(.footnote))
+                            .foregroundStyle(Theme.muted)
+                            .gnRow()
                     }
                 }
-                Section("Server Playlists") {
-                    ForEach(filteredPlaylists) { playlist in
-                        Button {
-                            Task { await loadTracks(for: playlist) }
-                        } label: {
-                            HStack(alignment: .top, spacing: 12) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(playlist.name)
-                                        .font(.headline)
-                                        .foregroundStyle(.primary)
-                                        .multilineTextAlignment(.leading)
 
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        HStack(spacing: 12) {
-                                            Label(
-                                                "\(playlist.tracks?.count ?? 0) tracks",
-                                                systemImage: "music.note"
-                                            )
-
-                                            if let duration = playlistDuration(for: playlist) {
-                                                Label(duration, systemImage: "clock")
-                                            }
-                                        }
-
-                                        if let createdAt = playlist.createdAt {
-                                            Label(
-                                                formatDate(createdAt),
-                                                systemImage: "calendar"
-                                            )
-                                        }
-                                    }
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                }
-
-                                Spacer()
-
-                                Image(systemName: "chevron.right")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 4)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                if let error = offlinePlaylists.loadError {
+                    Section {
+                        Label("Couldn’t open saved playlists: \(error.localizedDescription)", systemImage: "exclamationmark.circle")
+                            .font(.gn(.footnote))
+                            .foregroundStyle(Theme.muted)
+                            .gnRow()
                     }
+                }
+
+                Section {
+                    ForEach(rows) { row in
+                        playlistRow(row)
+                            .gnRow()
+                    }
+                } header: {
+                    GNSectionLabel(title: filter == .downloaded ? "Downloaded" : "Playlists")
+                        .textCase(nil)
+                        .padding(.vertical, 4)
                 }
             }
+            .listStyle(.plain)
+            .gnScreen()
             .overlay {
-                if isLoadingPlaylists && playlists.isEmpty && savedPlaylists.isEmpty {
+                if isLoadingPlaylists && playlists.isEmpty && rows.isEmpty {
                     ProgressView("Loading playlists...")
-                } else if !isLoadingPlaylists && filteredPlaylists.isEmpty && savedPlaylists.isEmpty {
+                } else if !isLoadingPlaylists && rows.isEmpty {
                     ContentUnavailableView(
-                        searchText.isEmpty ? "No Playlists" : "No Results",
-                        systemImage: "music.note.list",
-                        description: Text(searchText.isEmpty
-                            ? (listingUnavailable ? "Couldn’t load playlists from the server." : "No playlists were returned by the server.")
-                            : "Try a different search term.")
+                        emptyTitle,
+                        systemImage: filter == .downloaded ? "arrow.down.circle" : "music.note.list",
+                        description: Text(emptyDescription)
                     )
                 }
             }
@@ -117,6 +99,7 @@ struct PlaylistsView: View {
                 await loadPlaylists()
             }
             .navigationTitle("Playlists")
+            .settingsAvatar()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -146,6 +129,9 @@ struct PlaylistsView: View {
             .navigationDestination(item: $selectedPlaylist) { playlist in
                 PlaylistDetailView(playlist: playlist)
             }
+            .navigationDestination(item: $selectedSavedPlaylist) { saved in
+                OfflinePlaylistView(playlist: saved)
+            }
             .onChange(of: selectedPlaylist) { _, newValue in
                 guard newValue == nil else { return }
                 Task { await loadPlaylists() }
@@ -156,6 +142,99 @@ struct PlaylistsView: View {
                 Text(errorMessage ?? "Unknown error")
             }
             .miniPlayerSpacer()
+        }
+    }
+
+    private var emptyTitle: String {
+        if !searchText.isEmpty { return "No Results" }
+        return filter == .downloaded ? "Nothing Downloaded" : "No Playlists"
+    }
+
+    private var emptyDescription: String {
+        if !searchText.isEmpty { return "Try a different search term." }
+        if filter == .downloaded { return "Turn on Available offline for a playlist to keep it on this device." }
+        return listingUnavailable ? "Couldn’t load playlists from the server." : "No playlists were returned by the server."
+    }
+
+    private func playlistRow(_ row: PlaylistRow) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Button {
+                if let playlist = row.playlist, !row.serverUnavailable {
+                    selectedPlaylist = playlist
+                } else if let saved = row.saved {
+                    selectedSavedPlaylist = saved
+                }
+            } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(row.name)
+                            .font(.gn(.headline))
+                            .foregroundStyle(Theme.ink)
+                            .multilineTextAlignment(.leading)
+
+                        HStack(spacing: 12) {
+                            Label("\(row.trackCount) tracks", systemImage: "music.note")
+                            if let duration = row.playlist.flatMap(playlistDuration(for:)) {
+                                Label(duration, systemImage: "clock")
+                            }
+                            if let createdAt = row.playlist?.createdAt {
+                                Label(formatDate(createdAt), systemImage: "calendar")
+                            }
+                        }
+                        .font(.gn(.caption))
+                        .foregroundStyle(Theme.muted)
+
+                        if row.saved != nil {
+                            GNTag(text: "Offline", status: .success, systemImage: "arrow.down.circle.fill")
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Toggle("Available offline", isOn: offlineBinding(for: row))
+                .labelsHidden()
+                .tint(Theme.accent)
+                .disabled(togglingPlaylistIDs.contains(row.id) || (row.saved == nil && (row.playlist == nil || offlinePlaylists.isBusy)))
+                .accessibilityLabel("Available offline")
+        }
+        .padding(.vertical, 4)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+
+    private func offlineBinding(for row: PlaylistRow) -> Binding<Bool> {
+        Binding(
+            get: { row.saved != nil },
+            set: { enabled in
+                Task { await setOffline(enabled, for: row) }
+            }
+        )
+    }
+
+    private func setOffline(_ enabled: Bool, for row: PlaylistRow) async {
+        if !enabled {
+            guard let saved = row.saved else { return }
+            do {
+                try offlinePlaylists.remove(saved)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            return
+        }
+        guard row.saved == nil, let playlist = row.playlist, let service,
+              let serverURL = appState.normalizedServerURL else { return }
+        togglingPlaylistIDs.insert(playlist.id)
+        defer { togglingPlaylistIDs.remove(playlist.id) }
+        do {
+            let tracks = try await service.fetchTracks(for: playlist.id)
+            try offlinePlaylists.save(playlist, tracks: tracks, serverURL: serverURL)
+        } catch is CancellationError {
+            return
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -241,4 +320,22 @@ struct PlaylistsView: View {
         return "\(minutes)m"
     }
 
+}
+
+enum PlaylistFilter: String, CaseIterable, Identifiable {
+    case all, downloaded
+
+    var id: String { rawValue }
+    var title: String { self == .all ? "All" : "Downloaded" }
+}
+
+struct PlaylistRow: Identifiable {
+    let playlist: Playlist?
+    let saved: SavedPlaylist?
+    /// The server list failed to load, so open the saved copy instead of fetching.
+    var serverUnavailable = false
+
+    var id: Int { playlist?.id ?? saved?.id ?? 0 }
+    var name: String { playlist?.name ?? saved?.name ?? "" }
+    var trackCount: Int { playlist?.tracks?.count ?? saved?.tracks.count ?? 0 }
 }

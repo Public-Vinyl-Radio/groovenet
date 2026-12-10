@@ -44,33 +44,30 @@ struct MainTabView: View {
     @EnvironmentObject private var audioPlayer: AudioPlayerService
     @EnvironmentObject private var appState: AppState
     @State private var tabBarHeight: CGFloat = 49
+    @State private var showSettings = false
 
     var body: some View {
         TabView {
-            PlaylistsView()
-                .tabItem {
-                    Label("Playlists", systemImage: "music.note.list")
-                }
+            HomeView()
+                .tabItem { tabIcon("Home", systemImage: "house") }
 
-            OfflinePlaylistsView()
-                .tabItem {
-                    Label("Offline", systemImage: "arrow.down.circle")
-                }
+            PlaylistsView()
+                .tabItem { tabIcon("Playlists", systemImage: "music.note.list") }
 
             AlbumsView()
-                .tabItem {
-                    Label("Albums", systemImage: "opticaldisc")
-                }
+                .tabItem { tabIcon("Albums", systemImage: "opticaldisc") }
 
             TracksView()
-                .tabItem {
-                    Label("Tracks", systemImage: "music.note")
-                }
+                .tabItem { tabIcon("Tracks", systemImage: "music.note") }
 
+            SearchView()
+                .tabItem { tabIcon("Search", systemImage: "magnifyingglass") }
+        }
+        .tint(Theme.accent)
+        .environment(\.openSettings) { showSettings = true }
+        .sheet(isPresented: $showSettings) {
             SettingsView()
-                .tabItem {
-                    Label("Settings", systemImage: "gearshape")
-                }
+                .environmentObject(appState)
         }
         .background(TabBarHeightReader(height: $tabBarHeight).frame(width: 0, height: 0))
         .overlay(alignment: .bottom) {
@@ -99,4 +96,10 @@ struct MainTabView: View {
             }
         }
     }
+}
+
+/// Icon-only tab item; the title stays as the accessibility label.
+private func tabIcon(_ title: String, systemImage: String) -> some View {
+    Image(systemName: systemImage)
+        .accessibilityLabel(title)
 }

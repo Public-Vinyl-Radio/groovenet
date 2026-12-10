@@ -27,29 +27,17 @@ struct BasicTracksView: View {
         NavigationStack {
             List(tracks) { track in
                 HStack(alignment: .center, spacing: 12) {
-                    AsyncImage(url: track.albumArtURL) { image in
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    } placeholder: {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(.quaternary)
-                            Image(systemName: "music.note")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(width: 48, height: 48)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    GNCover(url: track.albumArtURL, size: .small)
+.frame(width: 48, height: 48)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(track.displayTitle)
-                            .font(.body)
+                            .font(.gn(.body))
                             .lineLimit(1)
 
                         Text(track.displayArtist)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(.gn(.subheadline))
+                            .foregroundStyle(Theme.muted)
                             .lineLimit(1)
                     }
 
@@ -57,8 +45,8 @@ struct BasicTracksView: View {
 
                     if let duration = track.displayDuration {
                         Text(duration)
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
+                            .font(.gn(.caption))
+                            .foregroundStyle(Theme.muted)
                             .monospacedDigit()
                     }
 
@@ -75,8 +63,8 @@ struct BasicTracksView: View {
                         Image(systemName: audioPlayer.currentTrackID == track.id && audioPlayer.isPlaying
                               ? "pause.circle.fill"
                               : "play.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(.tint)
+                            .font(.gn(.title2))
+                            .foregroundStyle(Theme.accent)
                     }
                     .buttonStyle(.plain)
                 }

@@ -61,6 +61,7 @@ struct TracksView: View {
                 }
             }
             .navigationTitle("Tracks")
+            .settingsAvatar()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -206,12 +207,12 @@ struct TracksView: View {
 
     private func downloadIconColor(for track: Track) -> Color {
         if isTrackDownloaded(track) {
-            return .green
+            return Theme.Status.success.foreground
         }
         if !trackIsDownloadable(track) {
-            return .secondary
+            return Theme.muted
         }
-        return .accentColor
+        return Theme.accent
     }
 
     private func isTrackDownloaded(_ track: Track) -> Bool {
@@ -261,35 +262,23 @@ struct TracksView: View {
                         .environmentObject(audioPlayer)
                 } label: {
                     HStack(alignment: .top, spacing: 12) {
-                        AsyncImage(url: similarTrack.albumArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                            image
-                                .resizable()
-                                .scaledToFill()
-                        } placeholder: {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 10)
-                                    .fill(.quaternary)
-                                Image(systemName: "music.note")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(width: 48, height: 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        GNCover(url: similarTrack.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
+.frame(width: 48, height: 48)
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text(similarTrack.displayTitle)
-                                .font(.headline)
+                                .font(.gn(.headline))
                                 .lineLimit(2)
 
                             Text(similarTrack.displayArtist)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .font(.gn(.subheadline))
+                                .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
 
                             if let bpm = similarTrack.bpm {
                                 Text("\(String(format: "%.0f", bpm)) BPM")
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
+                                    .font(.gn(.caption))
+                                    .foregroundStyle(Theme.muted)
                             }
                         }
                     }
@@ -355,11 +344,11 @@ struct TracksView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(playlist.name)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(Theme.ink)
                             if let count = playlist.tracks?.count {
                                 Text("\(count) tracks")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .font(.gn(.caption))
+                                    .foregroundStyle(Theme.muted)
                             }
                         }
                         Spacer()
@@ -425,29 +414,17 @@ struct TracksView: View {
     private func trackRow(for track: Track) -> some View {
         NavigationLink(value: track) {
             HStack(alignment: .top, spacing: 12) {
-                AsyncImage(url: track.albumArtURL(relativeTo: appState.normalizedServerURL)) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(.quaternary)
-                        Image(systemName: "music.note")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(width: 64, height: 64)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                GNCover(url: track.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
+.frame(width: 64, height: 64)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(track.displayTitle)
-                        .font(.headline)
+                        .font(.gn(.headline))
                         .lineLimit(2)
 
                     Text(track.displayArtist)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.gn(.subheadline))
+                        .foregroundStyle(Theme.muted)
                         .lineLimit(1)
 
                     HStack(spacing: 8) {
@@ -460,11 +437,11 @@ struct TracksView: View {
                         }
                         if isTrackDownloaded(track) {
                             Label("Offline", systemImage: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
+                                .foregroundStyle(Theme.Status.success.foreground)
                         }
                     }
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .font(.gn(.caption))
+                    .foregroundStyle(Theme.muted)
                 }
             }
         }
