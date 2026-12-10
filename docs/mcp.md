@@ -54,11 +54,12 @@ Every step of a dig, per profile, so the next dig carries on where the last one 
 re-suggests what you dismissed. `add_to_wantlist` and `remove_from_wantlist` take a `topic` and log
 themselves.
 
-| Tool                     | Description                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------- |
-| `get_explorations`       | A dig (or recent activity) summarised per record: shown count, latest decision, notes. Read first |
-| `get_exploration_topics` | Every dig with its counts by kind and last activity                                               |
-| `log_exploration`        | Log shown, viewed, passed, not interested, already have or a note (owner profile)                 |
+| Tool                     | Description                                                                                                                                         |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_explorations`       | A dig (or recent activity) summarised per record: shown count, latest decision, notes. Read first                                                   |
+| `get_exploration_topics` | Every dig with its counts by kind and last activity                                                                                                 |
+| `log_exploration`        | Log shown, viewed, passed, not interested, already have or a note (owner profile)                                                                   |
+| `explore_genre`          | Albums you don't have in a genre or Discogs style, ranked by your taste there, each with its reason. The picks returned are logged as shown (#1438) |
 
 ### Playlists
 

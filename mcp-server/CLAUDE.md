@@ -56,6 +56,10 @@ Tools, grouped:
   `get_exploration_topics`, `log_exploration` (one event per subject). Its
   description tells a model starting a dig to call it first; keep that wording.
   `add_to_wantlist`/`remove_from_wantlist` take `topic` and are logged by the server.
+  `explore_genre` (#1438, same file, so `index.ts` needs no change) asks `POST /api/explore` with
+  `wait: true`: picks for a genre or Discogs style, ranked by taste, rendered by `summariseExplore`
+  with each pick's reason and the ids to want it by. The server logs the page as shown (source
+  `mcp`). Its description tells the model to quote reasons and prefer it over memory; keep that.
 - **bandcamp** (#1430, `src/bandcamp.ts`) — `bandcamp_discography`: an artist's Bandcamp
   releases, matched to the library and the cached Discogs discography. Its description says it
   needs the artist's Discogs Bandcamp link and never guesses or searches; keep that wording.

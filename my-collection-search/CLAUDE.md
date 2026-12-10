@@ -1096,6 +1096,45 @@ derive from it.
 - `just explorations-test` runs it against real Postgres and prints the row size (~300 B tuple,
   ~530 B with indexes).
 
+## Explore on genre pages (#1438, epic #584)
+
+Albums the owner doesn't have, by artists they like or new artists linked by label, people or
+scene, ranked by taste within the genre. The genre page's third view (`SegmentedControl`: Albums /
+Tracks / Explore), offered only to the owner profile with a Discogs token (`useExploreAvailable`);
+`groovenet explore genre` and MCP `explore_genre` are the same service.
+
+- **Pure parts, in `src/lib/explore/`:** `taste.ts` (album signal: owned 1, wanted 0.5, passed −1,
+  rating from 3★ up, the profile's track ratings, plays capped, promoted; affinities per artist,
+  label, credited person and country × decade scene, in the genre first, then a half-weight
+  library-wide fill), `scoring.ts` (exclusion, `weightedScore` = affinity 0.4 · significance 0.3 ·
+  fit 0.2 · novelty 0.1 with unknown parts at 0.5, variety caps of 2 per artist and 3 per label per
+  page, ×0.8 affinity per pass of the same link in the topic), `reasons.ts` (one template per
+  source, from the pick's evidence only) and `events.ts` (the log events, shared with the browser).
+- **Candidates come only from #1418's reads** (`discogsExploreService`, its paced client and
+  cache): favourite artists' discographies, favourite labels' catalogues (new artists only; label
+  ids resolved from saved release files with `resolveLabelRef`), credited players' and producers'
+  own records, and a want-sorted style search per favourite scene. Masters are then settled in
+  provisional order (`getMasterDetail`, with versions when the format is unknown): singles drop,
+  label, people and scene picks outside the topic's styles drop, styles set fit.
+- **Request cap and resume:** `countedDeps` counts every Discogs request against
+  `DEFAULT_REQUEST_CAP` (60; `request_cap` per call). A unit whose cost doesn't fit is skipped
+  unless #1418's cache would serve it free, and `build.skipped` says what was left; the next
+  build re-uses every cached unit, so it carries on.
+- **Storage:** `explore_results` (per profile and `topic_key`, generated like the log's): the
+  candidate pool, a taste summary and the build. Saved after each unit, so the web polls `GET`
+  (`building` carries the progress, kept in memory per process) and shows results as they arrive.
+- **Reads re-rank, never fetch:** `readExplore` excludes owned / wanted / passed (library status
+  plus the log), dismissed, already have, and "ignored" (shown 3+ times with no action in 30 days),
+  then scores and pages. `GET /api/explore` logs nothing; the tab logs each page as `shown` once
+  (`genre_explore`), and `exploreNow` (MCP, CLI) logs the page it returns.
+- **Actions:** Want is `POST /api/explore/want` → `addToWantlist` with the topic (never call it
+  against a real account from tests); Not interested and Already have are exploration events.
+- **Singles in discographies:** Discogs lists an artist's masters without a format.
+  `discographyAlbumCheck` calls one with an `A / B` title a single, else asks the stored master's
+  main release format (`masterPressings`); `groovenet discogs discography` uses the same rule.
+- `just explore-results-test` runs the taste query, the upsert and the passes against Postgres.
+  `scripts/eval/explore-blind-review/` is the owner's blind review of the weights.
+
 ## Background work
 
 `src/instrumentation.ts` is where anything periodic starts, once per server

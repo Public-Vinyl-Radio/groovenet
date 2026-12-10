@@ -395,13 +395,62 @@ export function formatTokens(format: string | readonly string[] | null | undefin
  * drops it, even beside "Album" ("LP, Album, Promo"). Otherwise it needs a
  * sign that it is an album: "Album", "LP", "Live" or "Mini-Album". Unknown
  * format (null: artist listings give masters none) is kept, since most masters
- * are albums and dropping them would hide the discography.
+ * are albums and dropping them would hide the discography; discographies
+ * settle those with `discographyAlbumCheck` first.
  */
 export function isAlbumFormat(format: string | readonly string[] | null | undefined): boolean {
   const tokens = formatTokens(format);
   if (tokens.length === 0) return true;
   if (tokens.some((t) => EXCLUDED_FORMAT_TOKENS.has(t))) return false;
   return tokens.some((t) => ALBUM_FORMAT_TOKENS.has(t));
+}
+
+// ---------------------------------------------------------------------------
+// Singles in artist discographies (#1438). Discogs artist listings give a
+// master no format, so `isAlbumFormat` keeps it. Real discographies open with
+// 7" singles ("Viva Nigeria / Witchcraft"), so a master with no format is
+// settled in order: an A-side / B-side title is a single; otherwise its main
+// release's format, from the pressings a master fetch stored; otherwise kept.
+
+/** "Viva Nigeria / Witchcraft": an A / B title, how Discogs names a single's master. */
+export function isSidesTitle(title: string): boolean {
+  return /\S\s+\/\s+\S/.test(title);
+}
+
+/** A master's cached pressings (vinyl only, as `getMasterVersions` asks). */
+export type MasterPressings = {
+  main_release_id: number | null;
+  versions: readonly { id: number; format?: string | null }[] | null;
+};
+
+/**
+ * The format that decides a master: its main release's, when that is among
+ * the stored pressings. The pressings are vinyl only, so a main release on CD
+ * is missing: then any album pressing makes it an album, else the first
+ * pressing with a format decides. Null when nothing is stored.
+ */
+export function mainReleaseFormat(master: MasterPressings | null | undefined): string | null {
+  const versions = master?.versions;
+  if (!versions || versions.length === 0) return null;
+  const main = versions.find((v) => v.id === master.main_release_id && v.format);
+  if (main?.format) return main.format;
+  const album = versions.find((v) => v.format && isAlbumFormat(v.format));
+  return album?.format ?? versions.find((v) => v.format)?.format ?? null;
+}
+
+/** What decided whether a discography row is an album. `unknown` is kept, and worth a master fetch. */
+export type AlbumEvidence = "format" | "sides_title" | "main_release" | "unknown";
+
+/** Whether a discography row is an album, and on what evidence. */
+export function discographyAlbumCheck(
+  item: { kind: "master" | "release"; format: string | null; title: string },
+  mainFormat?: string | null,
+): { album: boolean; by: AlbumEvidence } {
+  if (item.format) return { album: isAlbumFormat(item.format), by: "format" };
+  if (item.kind === "master" && isSidesTitle(item.title))
+    return { album: false, by: "sides_title" };
+  if (mainFormat) return { album: isAlbumFormat(mainFormat), by: "main_release" };
+  return { album: true, by: "unknown" };
 }
 
 // ---------------------------------------------------------------------------

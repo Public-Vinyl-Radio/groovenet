@@ -63,6 +63,9 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/explorations/topics` | explorations | contracts | Per-topic counts by kind (#1437). |
 | GET | `/api/explorations/subjects` | explorations | contracts | Latest state per Discogs subject (#1437). |
 | GET | `/api/artists/{slug}/bandcamp` | bandcampDiscography | contracts | Owner only; paced, cached Bandcamp read (#1430). |
+| GET | `/api/explore` | exploreGenre | contracts | Owner only; cached Explore picks re-ranked, never fetches (#1438). |
+| POST | `/api/explore` | exploreGenre | contracts | Owner only; build Explore picks, capped Discogs requests (#1438). |
+| POST | `/api/explore/want` | exploreGenre | contracts | Owner only; wantlist add for a pick, logged under its topic (#1438). |
 | GET | `/api/albums/{releaseId}/your-copy` | albumYourCopy | contracts |  |
 | GET | `/api/albums/promotions` | albumPromotions | contracts |  |
 | GET | `/api/albums/promotions/{id}` | albumPromotions | contracts |  |

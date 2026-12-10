@@ -6,6 +6,7 @@ import {
   asYear,
   cachedListingUsable,
   clampMaxPages,
+  discographyAlbumCheck,
   discogsSearchQuery,
   exploreCacheDays,
   exploreSearchCacheDays,
@@ -14,7 +15,9 @@ import {
   isFresh,
   isSharedArtistName,
   isSharedLabelName,
+  isSidesTitle,
   joinArtists,
+  mainReleaseFormat,
   parseArtistReleasesPage,
   parseEntityProfile,
   parseLabelReleasesPage,
@@ -396,5 +399,75 @@ describe("search queries", () => {
     expect(searchParams(discogsSearchQuery({}), 1).toString()).toBe(
       "type=master&per_page=100&page=1",
     );
+  });
+});
+
+describe("singles in discographies (#1438)", () => {
+  const master = (title: string) => ({ kind: "master" as const, format: null, title });
+
+  it("calls an A / B master title a single", () => {
+    for (const title of [
+      "Viva Nigeria / Witchcraft",
+      "Wayo / Lover",
+      "Black Man's Cry / Beautiful Dancer",
+    ]) {
+      expect(isSidesTitle(title)).toBe(true);
+      expect(discographyAlbumCheck(master(title))).toEqual({ album: false, by: "sides_title" });
+    }
+    expect(isSidesTitle("AC/DC Live")).toBe(false);
+    expect(isSidesTitle("Expensive Shit")).toBe(false);
+  });
+
+  it("lets a listed format decide first, and a release keep its A / B title", () => {
+    expect(discographyAlbumCheck({ kind: "master", format: "LP, Album", title: "A / B" })).toEqual({
+      album: true,
+      by: "format",
+    });
+    expect(
+      discographyAlbumCheck({ kind: "release", format: null, title: "Viva Nigeria / Witchcraft" }),
+    ).toEqual({ album: true, by: "unknown" });
+  });
+
+  it("settles the rest with the main release, else keeps it", () => {
+    expect(discographyAlbumCheck(master("Zombie"), 'Vinyl, 12", Single')).toEqual({
+      album: false,
+      by: "main_release",
+    });
+    expect(discographyAlbumCheck(master("Zombie"), "Vinyl, LP, Album")).toEqual({
+      album: true,
+      by: "main_release",
+    });
+    expect(discographyAlbumCheck(master("Gentleman"))).toEqual({ album: true, by: "unknown" });
+  });
+
+  it("finds the main release's format among the pressings", () => {
+    expect(mainReleaseFormat(null)).toBeNull();
+    expect(mainReleaseFormat({ main_release_id: 1, versions: [] })).toBeNull();
+    expect(
+      mainReleaseFormat({
+        main_release_id: 2,
+        versions: [
+          { id: 1, format: "Vinyl, LP, Album" },
+          { id: 2, format: 'Vinyl, 7", Single' },
+        ],
+      }),
+    ).toBe('Vinyl, 7", Single');
+    // Main release not on vinyl: any album pressing decides, else the first with a format.
+    expect(
+      mainReleaseFormat({
+        main_release_id: 9,
+        versions: [
+          { id: 1, format: 'Vinyl, 7"' },
+          { id: 2, format: "Vinyl, LP" },
+        ],
+      }),
+    ).toBe("Vinyl, LP");
+    expect(
+      mainReleaseFormat({
+        main_release_id: 9,
+        versions: [{ id: 1 }, { id: 2, format: 'Vinyl, 7"' }],
+      }),
+    ).toBe('Vinyl, 7"');
+    expect(mainReleaseFormat({ main_release_id: 9, versions: [{ id: 1 }] })).toBeNull();
   });
 });

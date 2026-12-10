@@ -8,14 +8,8 @@ vi.mock("@/server/services/explorationService", () => ({
   explorationDismissedLookup: () => logLookup,
 }));
 
-import type {
-  ArtistCacheRow,
-  CachedListing,
-  LibraryMatchRow,
-  MasterRow,
-  SearchCacheRow,
-} from "@/server/repositories/discogsExploreRepository";
-import type { LabelReleaseItem } from "@/lib/discogs/explore";
+import type { MasterRow } from "@/server/repositories/discogsExploreRepository";
+import { fakeDiscogsExploreRepo } from "./fakeDiscogsExploreRepo";
 import {
   ExploreError,
   artistLibraryCounts,
@@ -45,103 +39,7 @@ const NOW = new Date("2026-12-08T12:00:00Z");
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 86_400_000);
 const OWNER = 6;
 
-/** An in-memory stand-in for `discogsExploreRepository`. */
-function fakeRepo() {
-  const state = {
-    artists: new Map<number, ArtistCacheRow>(),
-    labels: new Map<number, CachedListing<LabelReleaseItem>>(),
-    searches: new Map<string, SearchCacheRow>(),
-    masters: new Map<number, MasterRow>(),
-    library: [] as LibraryMatchRow[],
-    knownMasters: new Map<number, number>(),
-    artistCounts: new Map<number, { owned: number; wanted: number; passed: number }>(),
-    slugs: new Map<string, number>(),
-    labelsInLibrary: [] as { label: string; release_ids: string[] }[],
-  };
-  const emptyMaster = (master_id: number): MasterRow => ({
-    master_id,
-    status: "listed",
-    year: null,
-    title: null,
-    artist: null,
-    artists: null,
-    styles: null,
-    genres: null,
-    thumb: null,
-    main_release_id: null,
-    tracklist: null,
-    num_for_sale: null,
-    lowest_price: null,
-    community_have: null,
-    community_want: null,
-    community_at: null,
-    detail_fetched_at: null,
-    versions: null,
-    versions_fetched_at: null,
-  });
-  const repo = {
-    getArtist: vi.fn(async (id: number) => state.artists.get(id) ?? null),
-    saveArtistDiscography: vi.fn(async (id: number, listing, profile) => {
-      const prev = state.artists.get(id);
-      state.artists.set(id, {
-        ...listing,
-        fetched_at: NOW,
-        profile: profile ?? prev?.profile ?? null,
-        profile_fetched_at: profile ? NOW : (prev?.profile_fetched_at ?? null),
-      });
-    }),
-    saveArtistProfile: vi.fn(async () => {}),
-    getLabel: vi.fn(async (id: number) => state.labels.get(id) ?? null),
-    saveLabel: vi.fn(async (id: number, listing) => {
-      state.labels.set(id, { ...listing, fetched_at: NOW });
-    }),
-    getSearch: vi.fn(async (key: string) => state.searches.get(key) ?? null),
-    saveSearch: vi.fn(async (key: string, _query, listing) => {
-      state.searches.set(key, { query_key: key, ...listing, fetched_at: NOW });
-    }),
-    getMaster: vi.fn(async (id: number) => state.masters.get(id) ?? null),
-    saveMasterDetail: vi.fn(async (d) => {
-      state.masters.set(d.master_id, {
-        ...(state.masters.get(d.master_id) ?? emptyMaster(d.master_id)),
-        ...d,
-        status: "found",
-        detail_fetched_at: NOW,
-      });
-    }),
-    saveMasterNotFound: vi.fn(async (id: number) => {
-      state.masters.set(id, { ...emptyMaster(id), status: "not_found", detail_fetched_at: NOW });
-    }),
-    saveMasterVersions: vi.fn(async (id: number, versions) => {
-      state.masters.set(id, { ...state.masters.get(id)!, versions, versions_fetched_at: NOW });
-    }),
-    upsertListedMasters: vi.fn(async () => {}),
-    libraryMatches: vi.fn(async (friendId: number, masterIds: number[], releaseIds: number[]) =>
-      state.library.filter(
-        (r) =>
-          r.friend_id === friendId &&
-          ((r.master_id !== null && masterIds.includes(r.master_id)) ||
-            releaseIds.map(String).includes(r.release_id)),
-      ),
-    ),
-    mastersForReleases: vi.fn(async (ids: number[]) => {
-      return new Map(
-        ids.flatMap((id) =>
-          state.knownMasters.has(id) ? [[id, state.knownMasters.get(id)!]] : [],
-        ),
-      );
-    }),
-    artistLibraryCounts: vi.fn(async (_f: number, ids: number[]) => {
-      return new Map(
-        ids.flatMap((id) =>
-          state.artistCounts.has(id) ? [[id, state.artistCounts.get(id)!]] : [],
-        ),
-      );
-    }),
-    findArtistDiscogsIdBySlug: vi.fn(async (slug: string) => state.slugs.get(slug) ?? null),
-    listLibraryLabels: vi.fn(async () => state.labelsInLibrary),
-  };
-  return { state, repo, emptyMaster };
-}
+const fakeRepo = () => fakeDiscogsExploreRepo(NOW);
 
 let fake: ReturnType<typeof fakeRepo>;
 let deps: ExploreDeps;
@@ -251,6 +149,48 @@ describe("edge cases", () => {
 });
 
 describe("getArtistDiscography", () => {
+  it("drops formatless singles: A / B titles, then a stored main release (#1438)", async () => {
+    const row = (id: number, title: string) => ({
+      id,
+      type: "master",
+      role: "Main",
+      title,
+      artist: "Fela Kuti",
+      main_release: id * 10,
+      year: 1971,
+    });
+    deps.getArtistReleasesPage = vi.fn(async () => ({
+      pagination: { pages: 1, items: 6 },
+      releases: [
+        row(1, "Viva Nigeria / Witchcraft"),
+        row(2, "Wayo / Lover"),
+        row(3, "Black Man's Cry / Beautiful Dancer"),
+        row(4, "Expensive Shit"),
+        row(5, "Zombie"),
+        row(6, "Gentleman"),
+      ],
+    }));
+    // Master 5's main release is a 12" single; 4's is an LP; 6 was never fetched.
+    fake.state.masters.set(5, {
+      ...(await fake.repo.getMaster(5)),
+      master_id: 5,
+      main_release_id: 50,
+      versions: [{ id: 50, format: 'Vinyl, 12", Single' }],
+    } as MasterRow);
+    fake.state.masters.set(4, {
+      master_id: 4,
+      main_release_id: 999,
+      versions: [{ id: 41, format: "Vinyl, LP, Album" }],
+    } as MasterRow);
+    const result = await getArtistDiscography(5098, {}, deps);
+    expect(result.items.map((i) => i.title)).toEqual(["Expensive Shit", "Gentleman"]);
+    expect(result.hidden.formats).toBe(4);
+    expect(fake.repo.masterPressings).toHaveBeenCalledWith([1, 2, 3, 4, 5, 6]);
+
+    const all = await getArtistDiscography(5098, { formats: "all" }, deps);
+    expect(all.items).toHaveLength(6);
+  });
+
   it("fetches, caches and marks an artist's albums", async () => {
     fake.state.library = [
       { release_id: "1", friend_id: OWNER, ownership: "wanted", master_id: 23541 },

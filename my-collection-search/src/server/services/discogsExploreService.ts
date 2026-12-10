@@ -43,12 +43,14 @@ import {
   SHARED_LABEL_IDS,
   cachedListingUsable,
   clampMaxPages,
+  discographyAlbumCheck,
   discogsSearchQuery,
   exploreCacheDays,
   exploreSearchCacheDays,
   isAlbumFormat,
   isFresh,
   isSharedLabelName,
+  mainReleaseFormat,
   parseArtistReleasesPage,
   parseEntityProfile,
   parseLabelReleasesPage,
@@ -374,17 +376,21 @@ async function annotateAndFilter<T>(
     ref,
     subject,
     format,
+    isAlbum,
   }: {
     ref: (item: T) => LibraryRef;
     subject: (item: T) => ExploreSubject;
     format: (item: T) => string | null;
+    /** Overrides the format check (discographies settle formatless masters, #1438). */
+    isAlbum?: (item: T) => boolean;
   },
   opts: Resolved,
   deps: ExploreDeps,
 ): Promise<{ items: (T & Annotated)[]; hidden: { formats: number; owned: number } }> {
   const hidden = { formats: 0, owned: 0 };
+  const albumCheck = isAlbum ?? ((item: T) => isAlbumFormat(format(item)));
   const kept = items.filter((item) => {
-    if (opts.formats === "albums" && !isAlbumFormat(format(item))) {
+    if (opts.formats === "albums" && !albumCheck(item)) {
       hidden.formats += 1;
       return false;
     }
@@ -563,12 +569,21 @@ export async function getArtistDiscography(
     };
   }
 
+  const pressings = await deps.repo.masterPressings(
+    items.filter((i) => i.kind === "master" && !i.format).map((i) => i.id),
+  );
   const { items: visible, hidden } = await annotateAndFilter(
     items,
     {
       ref: (i) => ({ master_id: i.master_id, release_ids: i.release_id ? [i.release_id] : [] }),
       subject: (i) => ({ kind: i.kind, id: i.id }),
       format: (i) => i.format,
+      // A formatless master: an A / B title is a single, else its main release decides (#1438).
+      isAlbum: (i) =>
+        discographyAlbumCheck(
+          i,
+          i.kind === "master" ? mainReleaseFormat(pressings.get(i.id)) : null,
+        ).album,
     },
     opts,
     deps,

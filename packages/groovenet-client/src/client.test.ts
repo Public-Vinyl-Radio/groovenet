@@ -3343,3 +3343,65 @@ describe("GroovenetClient Discogs exploration (#1418)", () => {
     });
   });
 });
+
+describe("Explore (#1438)", () => {
+  it("explores a genre, waiting for the build, with only the options given", async () => {
+    const client = clientReturning({ topic: "Afrobeat", picks: [] });
+    expect(await client.exploreGenre({ genre: "afrobeat" })).toEqual({
+      topic: "Afrobeat",
+      picks: [],
+    });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/explore",
+      data: { genre: "afrobeat", wait: true },
+      params: undefined,
+    });
+    await client.exploreGenre(
+      { style: "Afrobeat" },
+      { limit: 5, offset: 10, refresh: true, requestCap: 30 },
+    );
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/explore",
+      data: { style: "Afrobeat", wait: true, refresh: true, limit: 5, offset: 10, request_cap: 30 },
+      params: undefined,
+    });
+  });
+
+  it("reads the cached result", async () => {
+    const client = clientReturning({ state: "not_built" });
+    await client.getExplore({ style: "Afrobeat" });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/explore",
+      data: undefined,
+      params: { style: "Afrobeat" },
+    });
+    await client.getExplore({ genre: "afrobeat" }, { limit: 12, offset: 12 });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/explore",
+      data: undefined,
+      params: { genre: "afrobeat", limit: 12, offset: 12 },
+    });
+  });
+
+  it("wants a pick by master or release", async () => {
+    const client = clientReturning({ outcome: "added" });
+    await client.wantExplorePick("Afrobeat", { master_id: 101, release_id: null });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/explore/want",
+      data: { topic: "Afrobeat", master_id: 101 },
+      params: undefined,
+    });
+    await client.wantExplorePick("Afrobeat", { release_id: 5 });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/explore/want",
+      data: { topic: "Afrobeat", release_id: 5 },
+      params: undefined,
+    });
+  });
+});

@@ -713,7 +713,9 @@ groovenet discogs master 62413 --versions
 ```
 
 Real Discogs data, each row marked `[owned]`, `[wanted]` or `[passed]` against your library. Albums
-only by default (`--all-formats` adds compilations, singles, EPs and promos); `--hide-owned` drops
+only by default (`--all-formats` adds compilations, singles, EPs and promos). Discogs lists an
+artist's masters without a format, so a master titled as two sides (`Viva Nigeria / Witchcraft`) is
+a single, and one the server has fetched before is judged by its main release's format. `--hide-owned` drops
 what you own. Answers are cached on the server (30 days, searches 7); `--refresh` asks Discogs again.
 At most `--max-pages` pages of 100 are fetched (default 5) and the output says when more exist. Needs
 the server's Discogs token and the owner profile; read-only. The MCP server has the same four as
@@ -756,6 +758,24 @@ caches the list for `BANDCAMP_REFRESH_DAYS` (7); a failed read keeps the last go
 outside the library needs a Discogs artist ID and the server's Discogs token. The artist is logged as
 viewed (and releases with a Discogs master as shown) in the exploration log. The MCP server has the
 same as `bandcamp_discography`.
+
+### Explore a genre (#1438)
+
+```bash
+groovenet explore genre afrobeat                     # a genre slug or id
+groovenet explore genre Highlife --style             # a Discogs style instead
+groovenet explore genre afrobeat --limit 10 --offset 10
+groovenet explore genre afrobeat --refresh --json    # rebuild from Discogs, print the raw result
+```
+
+Albums you don't have, by artists you like or new artists linked to records you love (same label,
+same players or producer, same scene), ranked by your taste in that genre. Each pick says why
+("You own 4 Ebo Taylor records (2 rated 5★). This is the most-wanted one you don't have.") and
+carries its score parts. Owned, wanted, passed and dismissed records are left out, and the picks shown
+are logged to the exploration log. The first run for a genre builds from Discogs: at most 60
+requests, everything cached by #1418, so a run stopped by the cap continues on the next `--refresh`.
+Later runs re-rank the stored result without calling Discogs. Owner profile and the server's Discogs
+token. The genre page has the same picks as its Explore tab, and the MCP server has `explore_genre`.
 
 ### Album context from open sources (#1371)
 

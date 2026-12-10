@@ -6,6 +6,7 @@ import type {
   ExploreCommunity,
   LabelReleaseItem,
   MasterDetail,
+  MasterPressings,
   SearchMasterItem,
 } from "@/lib/discogs/explore";
 import type { DiscogsMasterVersion } from "@/server/services/discogsApiClient";
@@ -216,6 +217,29 @@ export class DiscogsExploreRepository {
     await dbQuery(
       `DELETE FROM discogs_search_cache WHERE fetched_at < now() - make_interval(days => $1)`,
       [SEARCH_RETENTION_DAYS],
+    );
+  }
+
+  /**
+   * The stored pressings of these masters (#1438), for settling a formatless
+   * discography row by its main release. Only masters whose pressings were fetched.
+   */
+  async masterPressings(masterIds: number[]): Promise<Map<number, MasterPressings>> {
+    if (masterIds.length === 0) return new Map();
+    const { rows } = await dbQuery<{
+      master_id: string;
+      main_release_id: string | null;
+      versions: DiscogsMasterVersion[];
+    }>(
+      `SELECT master_id, main_release_id, versions FROM discogs_masters
+        WHERE master_id = ANY($1::bigint[]) AND versions IS NOT NULL`,
+      [masterIds],
+    );
+    return new Map(
+      rows.map((r) => [
+        Number(r.master_id),
+        { main_release_id: toNumber(r.main_release_id), versions: r.versions },
+      ]),
     );
   }
 

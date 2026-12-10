@@ -29,6 +29,8 @@ import { useTrack } from "@/hooks/useTrack";
 import { useInfiniteScrollSentinel } from "@/hooks/useInfiniteScrollSentinel";
 import GenreBpmSpread from "@/components/genres/GenreBpmSpread";
 import { GenreCrate } from "@/components/genres/GenreCrate";
+import ExploreView from "@/components/genres/ExploreView";
+import { useExploreAvailable } from "@/hooks/useExplore";
 import PageHeader from "@/components/layout/PageHeader";
 import PageContainer from "@/components/layout/PageContainer";
 import { useGenrePageQuery } from "@/hooks/useGenrePageQuery";
@@ -111,7 +113,12 @@ function GenreContent({
   const { genre, counts, stats } = page;
   const isThin = counts.albums_total < THIN_GENRE_ALBUM_THRESHOLD;
   const relatedTitle = isThin ? "Neighbouring crates" : "Related genres";
-  const [view, setView] = React.useState<GenreView>("tracks");
+  const [chosenView, setView] = React.useState<GenreView | "explore">("tracks");
+  // Explore (#1438) is the owner's, with a Discogs token; anyone else never sees it.
+  const exploreAvailable = useExploreAvailable() === true;
+  const exploring = chosenView === "explore" && exploreAvailable;
+  // While exploring, the collection queries stay on the default view, already loaded.
+  const view: GenreView = chosenView === "explore" ? "tracks" : chosenView;
   // ssr: false reads the real viewport on the first render. This component only
   // mounts once the page query has resolved on the client, so there is no
   // hydration mismatch, and the page size (part of the query key) never flips
@@ -161,7 +168,7 @@ function GenreContent({
       reason: unplayableReason,
     },
   ];
-  if (view === "tracks" && isDesktop) {
+  if (view === "tracks" && isDesktop && !exploring) {
     menuEntries.unshift(
       viewModeEntry<TrackViewMode>(viewMode, setViewMode, { list: "row", grid: "card" }),
     );
@@ -175,9 +182,10 @@ function GenreContent({
       items={[
         { value: "albums", label: "Albums" },
         { value: "tracks", label: "Tracks" },
+        ...(exploreAvailable ? [{ value: "explore", label: "Explore" }] : []),
       ]}
-      value={view}
-      onValueChange={(next) => setView(next as GenreView)}
+      value={exploring ? "explore" : view}
+      onValueChange={(next) => setView(next as GenreView | "explore")}
     />
   );
   const statItems = [
@@ -296,12 +304,13 @@ function GenreContent({
                 </Text>
               </Stack>
             )}
-            {view === "albums" && page.children.length > 0 && (
+            {exploring && <ExploreView genre={genre.slug} />}
+            {!exploring && view === "albums" && page.children.length > 0 && (
               <Box as="section" aria-label="Subgenres" pb={2} pe={1.5}>
                 <GenreCrate title="Subgenres" genres={page.children} maxRows={GENRE_LIST_CAP} />
               </Box>
             )}
-            {isThin && view === "albums" && (
+            {!exploring && isThin && view === "albums" && (
               <Box>
                 <SectionHeading>Build this crate</SectionHeading>
                 <Text color="fg.muted" fontSize="sm" mt={2}>
@@ -309,7 +318,7 @@ function GenreContent({
                 </Text>
               </Box>
             )}
-            {results.isPending ? (
+            {exploring ? null : results.isPending ? (
               <AlbumCardGrid data-testid="genre-results-loading">
                 <Skeleton h={ALBUM_CARD_MIN_H} mb="14px" />
                 <Skeleton h={ALBUM_CARD_MIN_H} mb="14px" />
@@ -397,7 +406,7 @@ function GenreContent({
                 )}
               </>
             )}
-            {results.error && (
+            {!exploring && results.error && (
               <Box role="alert">
                 <Text color="fg.error">
                   Couldn&apos;t load {view}: {results.error.message}
@@ -414,7 +423,8 @@ function GenreContent({
                 </Button>
               </Box>
             )}
-            {results.hasNextPage &&
+            {!exploring &&
+              results.hasNextPage &&
               !results.error &&
               (isXl ? (
                 <Box ref={sentinelRef} h="1px" data-testid="genre-results-sentinel" />

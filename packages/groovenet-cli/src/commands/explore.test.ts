@@ -1,12 +1,19 @@
 import { Command, InvalidArgumentError } from "commander";
 import chalk from "chalk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ExplorationEvent, GroovenetClient } from "@groovenet/client";
+import type {
+  ExplorationEvent,
+  ExplorePick,
+  ExploreResponse,
+  GroovenetClient,
+} from "@groovenet/client";
 import {
   addExploreCommands,
   eventFromFlags,
   formatEvent,
+  formatExplore,
   formatHistory,
+  runExploreGenre,
   formatTopics,
   idOption,
   kindOption,
@@ -181,6 +188,7 @@ describe("groovenet explore wiring (#1437)", () => {
     logExplorations: vi.fn(async () => ({ logged: 1 })),
     getExplorations: vi.fn(async () => ({ events: [] })),
     getExplorationTopics: vi.fn(async () => ({ topics: [] })),
+    exploreGenre: vi.fn(async () => explored),
   };
   let program: Command;
 
@@ -216,6 +224,17 @@ describe("groovenet explore wiring (#1437)", () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it("explores a genre or a style (#1438)", async () => {
+    await run("genre", "afrobeat", "--limit", "5", "--refresh");
+    expect(client.exploreGenre).toHaveBeenCalledWith(
+      { genre: "afrobeat" },
+      { refresh: true, limit: 5 },
+    );
+    await run("genre", "Afrobeat", "--style", "--offset", "24", "--json");
+    expect(client.exploreGenre).toHaveBeenLastCalledWith({ style: "Afrobeat" }, { offset: 24 });
+    expect(process.exitCode).toBeUndefined();
+  });
+
   it("reports a bad kind, a missing subject and a server error as exit code 1", async () => {
     await run("log", "liked", "--master", "1");
     expect(process.exitCode).toBe(1);
@@ -227,5 +246,94 @@ describe("groovenet explore wiring (#1437)", () => {
     client.getExplorationTopics.mockRejectedValueOnce("plain");
     await run("topics");
     expect(process.exitCode).toBe(1);
+  });
+});
+
+const pick: ExplorePick = {
+  subject: "master:101",
+  master_id: 101,
+  release_id: 1010,
+  title: "My Love And Music",
+  artist: "Ebo Taylor",
+  artist_id: 10,
+  year: 1976,
+  styles: ["Afrobeat", "Highlife"],
+  label: "Essiebons",
+  thumb: null,
+  community: { have: 90, want: 900 },
+  kind: "artist",
+  link: { type: "artist", id: 10, name: "Ebo Taylor", scope: "genre" },
+  reason: "You own 2 Ebo Taylor records. This is the most-wanted one you don't have.",
+  evidence: {},
+  parts: { affinity: 1, significance: 1, fit: 1, novelty: 0 },
+  score: 0.9,
+  discogs_url: "https://www.discogs.com/master/101",
+};
+
+const explored: ExploreResponse = {
+  topic: "Afrobeat",
+  genre: { id: "g", slug: "afrobeat", name: "Afrobeat" },
+  styles: ["Afrobeat"],
+  state: "ready",
+  picks: [
+    pick,
+    { ...pick, subject: "release:5", master_id: null, year: null, styles: [], kind: "scene" },
+  ],
+  total: 5,
+  offset: 0,
+  limit: 2,
+  has_more: true,
+  excluded: { owned: 1, wanted: 0, passed: 0, dismissed: 0, already_have: 0, ignored: 0 },
+  build: {
+    built_at: "2026-12-09T12:00:00.000Z",
+    requests: 40,
+    request_cap: 60,
+    skipped: { artists: 0, labels: 2, people: 0, scene: 0, masters: 0 },
+    complete: false,
+    candidates: 30,
+  },
+  building: null,
+  weights: { affinity: 0.4, significance: 0.3, fit: 0.2, novelty: 0.1 },
+};
+
+describe("explore genre (#1438)", () => {
+  it("formats picks with their reason, kind and what the cap left", () => {
+    expect(formatExplore(explored)).toEqual([
+      "Afrobeat  Afrobeat",
+      "Built 2026-12-09 12:00 · 40/60 Discogs requests · left for the next refresh: 2 labels",
+      "  1. Ebo Taylor — My Love And Music (1976)  [Artist you like]  score 0.90  Afrobeat, Highlife",
+      "     You own 2 Ebo Taylor records. This is the most-wanted one you don't have.",
+      "     https://www.discogs.com/master/101",
+      "  2. Ebo Taylor — My Love And Music  [Scene]  score 0.90",
+      "     You own 2 Ebo Taylor records. This is the most-wanted one you don't have.",
+      "     https://www.discogs.com/master/101",
+      "3 more: --offset 2",
+    ]);
+  });
+
+  it("says why there is nothing to show", () => {
+    const base = { ...explored, build: null, picks: [], has_more: false };
+    expect(formatExplore({ ...base, state: "no_style" }).at(-1)).toMatch(/Discogs style/);
+    expect(formatExplore({ ...base, state: "no_taste" }).at(-1)).toMatch(/Own or rate/);
+    expect(formatExplore({ ...base, state: "not_built" }).at(-1)).toMatch(/--refresh/);
+    expect(formatExplore(base).at(-1)).toMatch(/No picks left/);
+    expect(formatExplore({ ...explored, has_more: false }).at(-1)).toBe(
+      "     https://www.discogs.com/master/101",
+    );
+    const complete = {
+      ...explored.build!,
+      built_at: null,
+      skipped: { ...explored.build!.skipped, labels: 0 },
+    };
+    expect(formatExplore({ ...base, build: complete })[1]).toBe("Built — · 40/60 Discogs requests");
+  });
+
+  it("prints JSON or lines", async () => {
+    const io = { log: vi.fn(), write: vi.fn() };
+    const client = { exploreGenre: vi.fn(async () => explored) };
+    await runExploreGenre(client, "afrobeat", { json: true }, io);
+    expect(JSON.parse(io.write.mock.calls[0][0])).toEqual(explored);
+    await runExploreGenre(client, "afrobeat", {}, io);
+    expect(io.log).toHaveBeenCalledWith("Afrobeat  Afrobeat");
   });
 });

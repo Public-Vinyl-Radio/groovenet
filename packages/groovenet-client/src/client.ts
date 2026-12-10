@@ -16,6 +16,7 @@ import type {
   ExplorationSubjectsResponse,
   ExplorationTopicsResponse,
   BandcampDiscographyResponse,
+  ExploreResponse,
   DiscogsDiscographyResponse,
   DiscogsExploreFormats,
   DiscogsLabelResponse,
@@ -651,6 +652,60 @@ export class GroovenetClient {
   async getExplorationSubjects(ids: string[]): Promise<ExplorationSubjectsResponse> {
     return this.request<ExplorationSubjectsResponse>("GET", "/explorations/subjects", undefined, {
       ids: ids.join(","),
+    });
+  }
+
+  /**
+   * Explore picks for a genre (slug or id) or a Discogs style (#1438): albums
+   * you don't have, by artists you like or new artists linked to records you
+   * love, ranked by your taste in that genre, each with its reason and score
+   * parts. Builds when nothing is built yet or `refresh` asks (Discogs
+   * requests capped, cached by #1418), else re-ranks the cached result; the
+   * page returned is logged as shown, with this client as the source. Owner
+   * profile only.
+   */
+  async exploreGenre(
+    topic: { genre: string; style?: never } | { style: string; genre?: never },
+    options: { limit?: number; offset?: number; refresh?: boolean; requestCap?: number } = {},
+  ): Promise<ExploreResponse> {
+    return this.request<ExploreResponse>("POST", "/explore", {
+      ...topic,
+      wait: true,
+      ...(options.refresh ? { refresh: true } : {}),
+      ...(options.limit !== undefined ? { limit: options.limit } : {}),
+      ...(options.offset !== undefined ? { offset: options.offset } : {}),
+      ...(options.requestCap !== undefined ? { request_cap: options.requestCap } : {}),
+    });
+  }
+
+  /**
+   * The cached Explore result for a genre or style, re-ranked (#1438). Never
+   * fetches from Discogs and logs nothing; `state: "not_built"` until a build.
+   */
+  async getExplore(
+    topic: { genre: string; style?: never } | { style: string; genre?: never },
+    options: { limit?: number; offset?: number } = {},
+  ): Promise<ExploreResponse> {
+    return this.request<ExploreResponse>(
+      "GET",
+      "/explore",
+      undefined,
+      definedParams({ ...topic, limit: options.limit, offset: options.offset }),
+    );
+  }
+
+  /**
+   * Want an Explore pick (#1438): its release, else its master's main release,
+   * goes on the owner's Discogs wantlist, logged under `topic`.
+   */
+  async wantExplorePick(
+    topic: string,
+    pick: { master_id?: number | null; release_id?: number | null },
+  ): Promise<WantlistAddResponse> {
+    return this.request<WantlistAddResponse>("POST", "/explore/want", {
+      topic,
+      ...(pick.master_id ? { master_id: pick.master_id } : {}),
+      ...(pick.release_id ? { release_id: pick.release_id } : {}),
     });
   }
 
