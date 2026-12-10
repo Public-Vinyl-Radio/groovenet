@@ -6,6 +6,13 @@ public struct Playlist: Decodable, Identifiable, Hashable, Sendable {
     public let createdAt: String?
     public let tracks: [Track]?
 
+    public init(id: Int, name: String, createdAt: String? = nil, tracks: [Track]? = nil) {
+        self.id = id
+        self.name = name
+        self.createdAt = createdAt
+        self.tracks = tracks
+    }
+
     enum CodingKeys: String, CodingKey {
         case id
         case name

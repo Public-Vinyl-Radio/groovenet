@@ -45,26 +45,35 @@ struct MainTabView: View {
     @EnvironmentObject private var appState: AppState
     @State private var tabBarHeight: CGFloat = 49
     @State private var showSettings = false
+    @State private var selectedTab = Tab.home
+
+    private enum Tab { case home, playlists, albums, tracks, search }
 
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             HomeView()
                 .tabItem { tabIcon("Home", systemImage: "house") }
+                .tag(Tab.home)
 
             PlaylistsView()
                 .tabItem { tabIcon("Playlists", systemImage: "music.note.list") }
+                .tag(Tab.playlists)
 
             AlbumsView()
                 .tabItem { tabIcon("Albums", systemImage: "opticaldisc") }
+                .tag(Tab.albums)
 
             TracksView()
                 .tabItem { tabIcon("Tracks", systemImage: "music.note") }
+                .tag(Tab.tracks)
 
             SearchView()
                 .tabItem { tabIcon("Search", systemImage: "magnifyingglass") }
+                .tag(Tab.search)
         }
         .tint(Theme.accent)
         .environment(\.openSettings) { showSettings = true }
+        .environment(\.openPlaylists) { selectedTab = .playlists }
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .environmentObject(appState)
