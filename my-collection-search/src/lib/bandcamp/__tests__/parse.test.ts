@@ -270,7 +270,7 @@ describe("parseDiscographyPage() (#1430)", () => {
   it("skips repeats, merch and links that leave Bandcamp", () => {
     const urls = parseDiscographyPage(fixture("music-artist.html"), artistPage).map((r) => r.url);
     expect(urls).toHaveLength(3);
-    expect(urls.some((url) => url.includes("example.com"))).toBe(false);
+    expect(urls.every((url) => new URL(url).hostname === "orchestre.bandcamp.com")).toBe(true);
   });
 
   it("reads a label page: releases by other artists on their own pages, https only", () => {

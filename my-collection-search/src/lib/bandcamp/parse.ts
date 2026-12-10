@@ -256,7 +256,7 @@ function gridMarkup(html: string): Map<string, { cover: string | null; title: st
     )?.[1];
     items.set(decodeEntities(href), {
       cover: safeCover(src),
-      title: title ? text(decodeEntities(title.replace(/<[^>]*>/g, ""))) : null,
+      title: title ? text(decodeEntities(title.split("<")[0])) : null,
     });
   }
   return items;
