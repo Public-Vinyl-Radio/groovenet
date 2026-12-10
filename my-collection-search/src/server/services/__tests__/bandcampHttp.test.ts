@@ -67,6 +67,21 @@ describe("BandcampHttp (#1397)", () => {
     expect(init.body).toBeUndefined();
   });
 
+  it("fetches a /music page as text and reports a failed status (#1430)", async () => {
+    const ok = make(vi.fn(async () => reply("<ol id='music-grid'></ol>")));
+    expect(await ok.http.musicPage("https://a.bandcamp.com/music")).toBe(
+      "<ol id='music-grid'></ol>",
+    );
+    const missing = make(vi.fn(async () => reply("no", { status: 404 })));
+    await expect(missing.http.musicPage("https://a.bandcamp.com/music")).rejects.toMatchObject({
+      message: "Bandcamp music page HTTP 404",
+      status: 404,
+    });
+    await expect(ok.http.musicPage("https://example.com/music")).rejects.toThrow(
+      "Host not allowed",
+    );
+  });
+
   it("makes no request at all while the setting is off", async () => {
     const fetchMock = vi.fn();
     const { http } = make(fetchMock, () => Promise.resolve(false));

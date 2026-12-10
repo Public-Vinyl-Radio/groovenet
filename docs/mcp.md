@@ -37,6 +37,17 @@ the owner's library. Cached on the server; needs its Discogs token and the owner
 | `discogs_search`             | Masters by Discogs style and/or genre, year range and country, sorted by want, have, year or title      |
 | `discogs_master`             | A master's styles, tracklist, year and counts; `include_versions` lists its vinyl pressings             |
 
+### Bandcamp
+
+| Tool                   | Description                                                                                                                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bandcamp_discography` | An artist's Bandcamp releases (library slug or Discogs ID), each marked owned / wanted / passed and Discogs master or Bandcamp-only. Owner profile; logs the artist as viewed (`topic`) |
+
+It needs the artist's Bandcamp link on their Discogs profile and **never guesses or searches** for a
+page: no link answers `state: no_link`, and a library with Bandcamp lookup off (Settings → Libraries)
+answers `disabled`. Reads one paced `/music` page and caches it for a week (`refresh` reads again).
+Run `discogs_artist_discography` first so releases can be matched to Discogs masters.
+
 ### Exploration log
 
 Every step of a dig, per profile, so the next dig carries on where the last one stopped and never

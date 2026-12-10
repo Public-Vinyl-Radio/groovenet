@@ -120,6 +120,13 @@ export class BandcampHttp {
     return response.json();
   }
 
+  /** An artist's or label's `/music` page HTML (#1430): the same guarded GET as an album page. */
+  async musicPage(url: string): Promise<string> {
+    const response = await this.send(url, { method: "GET", accept: "text/html" });
+    if (!response.ok) throw bandcampError("music page", response.status);
+    return readText(response, MAX_PAGE_BYTES);
+  }
+
   /** An album page's HTML. */
   async albumPage(url: string): Promise<string> {
     const response = await this.send(url, { method: "GET", accept: "text/html" });

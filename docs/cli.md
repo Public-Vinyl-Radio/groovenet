@@ -736,6 +736,27 @@ own; `--topic` names the dig. `log` needs the owner profile and, for every kind 
 `--since` (`7d`, `12h`, a date or an ISO time) and `--limit`. Discogs exploration results mark a
 record you passed, removed or said you're not interested in as dismissed.
 
+### An artist's Bandcamp releases (#1430)
+
+```bash
+groovenet bandcamp discography fela-kuti                 # a library slug or a Discogs artist ID
+groovenet bandcamp discography 30724 --topic Afrobeat    # log it to a dig
+groovenet bandcamp discography fela-kuti --refresh       # read Bandcamp again
+```
+
+Lists the releases on the artist's Bandcamp page (title, address, year when the page shows one), each
+marked `[owned]`, `[wanted]` or `[passed]` by title against your library, and with its Discogs master
+or `Bandcamp only` (digital-only releases, for example). The Discogs match reads the discography
+`groovenet discogs discography` cached, so run that first; without it the list says nothing about
+Bandcamp-only. The Bandcamp page comes **only** from the Bandcamp link on the artist's Discogs
+profile: it is never searched for or guessed, and an artist with no link answers "No Bandcamp link".
+It needs **Bandcamp lookup** switched on (Settings → Libraries; off by default) and the owner
+profile. The server reads one `/music` page, four seconds behind any other Bandcamp request, and
+caches the list for `BANDCAMP_REFRESH_DAYS` (7); a failed read keeps the last good list. An artist
+outside the library needs a Discogs artist ID and the server's Discogs token. The artist is logged as
+viewed (and releases with a Discogs master as shown) in the exploration log. The MCP server has the
+same as `bandcamp_discography`.
+
 ### Album context from open sources (#1371)
 
 Uses the same **Settings → Open data** switch. Albums are matched through their

@@ -51,6 +51,7 @@ now-playing         enable | disable | status (macOS login item for the Now Play
 local-model         [on | off] (local-model fact extraction setting, #1334)
 discogs             discography | label | search | master   (Discogs exploration, #1418)
 explore             log <kind> | history | topics            (exploration log, #1437)
+bandcamp            discography <artist>                     (artist's Bandcamp releases, #1430)
 ```
 
 **Every command takes `--json`.** Use it for anything programmatic — the default
@@ -621,6 +622,13 @@ Discogs pacing is the server's; the CLI only reads `/api/discogs/*`.
 `eventFromFlags` builds the one event `log` sends and refuses an action with no Discogs id before any
 request. `sinceOption` turns `7d`, `12h` or a date into an ISO time. The server sets `source: "cli"`
 from the client header.
+
+## bandcamp (#1430)
+
+`src/commands/bandcamp.ts`: `runBandcampDiscography` takes the client and an `io`;
+`formatBandcampDiscography` renders the rows (`libraryMarker`, `discogsMarker`). `--refresh` and
+`--topic` pass through; the server sets `source: "cli"` from the client header and does all the work
+(setting check, pacing, cache, logging). A state other than `ok` prints its message only.
 
 ## Household API tokens (#1282)
 

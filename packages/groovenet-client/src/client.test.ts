@@ -3324,4 +3324,22 @@ describe("GroovenetClient Discogs exploration (#1418)", () => {
       params: { include_versions: true, refresh: false },
     });
   });
+
+  it("reads an artist's Bandcamp releases, with the dig's topic (#1430)", async () => {
+    const client = clientReturning({ state: "ok", releases: [] });
+    expect((await client.getArtistBandcamp("orchestre")).state).toBe("ok");
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/artists/orchestre/bandcamp",
+      data: undefined,
+      params: {},
+    });
+    await client.getArtistBandcamp(42, { refresh: true, topic: "Afrobeat" });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "GET",
+      url: "/artists/42/bandcamp",
+      data: undefined,
+      params: { refresh: true, topic: "Afrobeat" },
+    });
+  });
 });
