@@ -180,6 +180,10 @@ describe("buildTaste ties", () => {
       album({ release_id: "4", country: "Nigeria" }),
     ]);
     expect(taste.people[0].role).toBe("Organ");
+    expect(buildTaste([album({ ownership: "wanted" })]).artists[0]).toMatchObject({
+      wanted: 1,
+      owned: 0,
+    });
     expect(taste.scenes.map((c) => c.country)).toEqual(["Ghana", "Nigeria"]);
   });
 });

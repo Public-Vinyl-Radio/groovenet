@@ -294,8 +294,8 @@ async function artistCached(ctx: BuildContext, id: number, pages: number) {
 }
 
 /** Run one source unit if the cap allows; false when the cap left it. */
-async function withinCap(
-  ctx: BuildContext,
+export async function withinCap(
+  ctx: Pick<BuildContext, "budget">,
   cost: number,
   cached: () => Promise<boolean>,
   run: () => Promise<void>,
@@ -538,7 +538,8 @@ async function sceneSource(ctx: BuildContext) {
           { friendId: ctx.friendId, maxPages: pages },
           ctx.discogs,
         );
-        const name = q.style ?? q.genre ?? "";
+        // A scene query names a style or, failing that, the Discogs genre.
+        const name = (q.style ?? q.genre) as string;
         for (const item of result.items) {
           if (ctx.libraryArtistNames.has(item.artist.trim().toLowerCase())) continue;
           addCandidate(ctx.pool, {
@@ -617,8 +618,8 @@ async function settleMasters(ctx: BuildContext, rankNow: () => ExploreCandidate[
           { friendId: ctx.friendId, includeVersions: needsFormat },
           ctx.discogs,
         );
-        const current = ctx.pool.get(c.subject);
-        if (!current) return;
+        // Only this iteration ever removes the subject, so it is still in the pool.
+        const current = ctx.pool.get(c.subject)!;
         if (needsFormat) {
           const format = mainReleaseFormat({
             main_release_id: detail.main_release_id,

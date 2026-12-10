@@ -26,6 +26,8 @@ import {
   exploreNow,
   mergeStates,
   pickEvent,
+  provisionalOrder,
+  withinCap,
   readExplore,
   resolveTopic,
   sceneQueries,
@@ -35,6 +37,8 @@ import {
   type ExploreServiceDeps,
 } from "../exploreGenreService";
 import { fakeDiscogsExploreRepo } from "./fakeDiscogsExploreRepo";
+import { DEFAULT_EXPLORE_WEIGHTS } from "@/lib/explore/scoring";
+import { candidate } from "@/lib/explore/__tests__/scoring.test";
 
 const NOW = new Date("2026-12-09T12:00:00Z");
 const OWNER = 6;
@@ -145,6 +149,7 @@ const MASTERS: Record<number, { styles: string[]; versions?: { id: number; forma
   201: { styles: ["Afrobeat", "Highlife"] },
   301: { styles: ["Afrobeat"], versions: [{ id: 3010, format: 'Vinyl, 7", Single' }] },
   302: { styles: ["Disco"], versions: [{ id: 3020, format: "Vinyl, LP, Album" }] },
+  303: { styles: ["Afrobeat"], versions: [{ id: 3030, format: "Vinyl, LP, Album" }] },
 };
 
 function fakeExploreRepo() {
@@ -455,6 +460,63 @@ describe("build edges", () => {
     expect(buildProgress(PROFILE, "afrobeat")).toBeNull();
   });
 
+  it("re-uses every cached unit when the cap leaves nothing, and skips what isn't cached", async () => {
+    await build();
+    const fetched = requests();
+    await build(0);
+    const cached = await readExplore({ genre: "afrobeat" }, { profileId: PROFILE }, deps);
+    expect(requests()).toBe(fetched);
+    expect(cached.build?.skipped.scene).toBe(0);
+    expect(cached.picks.length).toBeGreaterThan(0);
+
+    // A fresh profile and nothing cached for a new scene search: that unit is left.
+    vi.mocked(discogs.searchPage).mockClear();
+    store.repo.tasteAlbums.mockResolvedValueOnce([
+      ...ALBUMS,
+      album({ release_id: "9", country: "Nigeria", year: 1972 }),
+      album({ release_id: "10", country: "Nigeria", year: 1973 }),
+    ]);
+    await build(0);
+    const partial = await readExplore({ genre: "afrobeat" }, { profileId: PROFILE }, deps);
+    expect(partial.build?.skipped.scene).toBeGreaterThan(0);
+    expect(discogs.searchPage).not.toHaveBeenCalled();
+  });
+
+  it("takes at most four labels, and skips a scene record by a library artist", async () => {
+    store.repo.tasteAlbums.mockResolvedValueOnce([
+      album({ release_id: "1", album_rating: 5, labels: ["L1", "L2", "L3", "L4", "L5", "L6"] }),
+      album({ release_id: "2", artists: [{ id: 11, name: "Pat Thomas" }], year: 1978, labels: [] }),
+    ]);
+    deps.resolveLabel = vi.fn(async (name: string) => Number(name.slice(1)) + 700);
+    discogs.searchPage = vi.fn(async () => ({
+      ...SEARCH_PAGE,
+      results: [
+        ...SEARCH_PAGE.results,
+        { ...SEARCH_PAGE.results[0], id: 402, master_id: 402, title: "Pat Thomas - Again" },
+      ],
+    }));
+    await build();
+    expect(vi.mocked(discogs.getLabelReleasesPage).mock.calls.map((c) => c[0])).toHaveLength(4);
+    const result = await readExplore({ genre: "afrobeat" }, { profileId: PROFILE }, deps);
+    expect(result.picks.map((p) => p.subject)).not.toContain("master:402");
+  });
+
+  it("falls back to the person's name and Discogs' year for a record that lists neither", async () => {
+    discogs.getArtistReleasesPage = vi.fn(async (id: number) =>
+      id === 50
+        ? {
+            pagination: { pages: 1, items: 1 },
+            releases: [{ ...master(303, "Afro Disco Beat", 500), artist: "", year: undefined }],
+          }
+        : (ARTIST_PAGES[id] ?? null),
+    );
+    await build();
+    const result = await readExplore({ genre: "afrobeat" }, { profileId: PROFILE }, deps);
+    const person = result.picks.find((p) => p.subject === "master:303")!;
+    expect(person.artist).toBe("Tony Allen");
+    expect(person.year).toBe(1976);
+  });
+
   it("refuses a topic with neither genre nor style", async () => {
     await expect(resolveTopic({}, deps)).rejects.toMatchObject({ code: "not_found" });
   });
@@ -509,13 +571,14 @@ describe("reading", () => {
       topic: "Afrobeat",
       genre_id: null,
       styles: [],
-      candidates: [],
+      candidates: [candidate({ subject: "release:77", master_id: null, release_id: 77 })],
       taste: {},
       build: {},
       built_at: NOW,
     });
     const result = await readExplore({ genre: "afrobeat" }, { profileId: PROFILE }, deps);
     expect(result.build).toMatchObject({ requests: 0, request_cap: 60, complete: false });
+    expect(result.picks.map((p) => p.discogs_url)).toEqual(["https://www.discogs.com/release/77"]);
   });
 });
 
@@ -612,6 +675,12 @@ describe("pieces", () => {
       shown: 3,
       last_shown_at: "2026-12-02T00:00:00Z",
     });
+    const undated = new Map([
+      ["master:1", s("master:1", { last_action: "passed", last_action_at: null })],
+      ["release:2", s("release:2", { last_action: "already_have", last_action_at: null })],
+    ]);
+    expect(mergeStates(["master:1", "release:2"], undated).last_action).toBe("passed");
+    expect(provisionalOrder([], DEFAULT_EXPLORE_WEIGHTS)).toEqual([]);
     expect(mergeStates(["master:9"], by)).toEqual({
       last_action: null,
       shown: 0,
@@ -704,5 +773,27 @@ describe("pieces", () => {
     await expect(defaultExploreServiceDeps.resolveLabel("Nowhere", OWNER)).rejects.toThrow(
       "db down",
     );
+  });
+});
+
+describe("withinCap", () => {
+  const ctx = (remaining: number) => ({ budget: { remaining } as never });
+
+  it("skips a unit the cap can't pay for unless the cache serves it", async () => {
+    const run = vi.fn(async () => {});
+    expect(await withinCap(ctx(0), 1, async () => false, run)).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+    expect(await withinCap(ctx(0), 1, async () => true, run)).toBe(true);
+  });
+
+  it("stops a unit that hits the cap part way, and rethrows anything else", async () => {
+    const capped = async () => {
+      throw new RequestCapReached();
+    };
+    expect(await withinCap(ctx(5), 1, async () => false, capped)).toBe(false);
+    const boom = async () => {
+      throw new Error("boom");
+    };
+    await expect(withinCap(ctx(5), 1, async () => false, boom)).rejects.toThrow("boom");
   });
 });

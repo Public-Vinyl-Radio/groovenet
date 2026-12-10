@@ -175,3 +175,24 @@ describe("library reads", () => {
     expect(params(2)).toEqual([6]);
   });
 });
+
+describe("masterPressings (#1438)", () => {
+  beforeEach(() => dbQuery.mockReset());
+
+  it("asks nothing for no masters, and maps stored pressings by master", async () => {
+    expect((await repo.masterPressings([])).size).toBe(0);
+    expect(dbQuery).not.toHaveBeenCalled();
+    const versions = [{ release_id: 5, format: "Vinyl, LP, Album" }];
+    dbQuery.mockResolvedValueOnce({
+      rows: [
+        { master_id: "7", main_release_id: "5", versions },
+        { master_id: "8", main_release_id: null, versions: [] },
+      ],
+    });
+    const map = await repo.masterPressings([7, 8]);
+    expect(params()).toEqual([[7, 8]]);
+    expect(sql()).toContain("versions IS NOT NULL");
+    expect(map.get(7)).toEqual({ main_release_id: 5, versions });
+    expect(map.get(8)).toEqual({ main_release_id: null, versions: [] });
+  });
+});
