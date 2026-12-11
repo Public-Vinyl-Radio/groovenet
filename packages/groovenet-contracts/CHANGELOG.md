@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.16.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-contracts-v1.15.0...groovenet-contracts-v1.16.0) (2026-12-11)
+
+
+### Features
+
+* **albums:** add to and remove from the Discogs wantlist from Groovenet ([#1417](https://github.com/Public-Vinyl-Radio/groovenet/issues/1417)) ([010cd83](https://github.com/Public-Vinyl-Radio/groovenet/commit/010cd832c0daac68b762286fff20a1c61be5b2c0))
+* **albums:** opt-in Bandcamp lookup for wanted albums ([#1414](https://github.com/Public-Vinyl-Radio/groovenet/issues/1414)) ([6159d58](https://github.com/Public-Vinyl-Radio/groovenet/commit/6159d585641ac04e58a2a9ea5ec9e04f8b19df73))
+* **explore:** Bandcamp discography tool for digs ([#1449](https://github.com/Public-Vinyl-Radio/groovenet/issues/1449)) ([9295a23](https://github.com/Public-Vinyl-Radio/groovenet/commit/9295a23ede629c98bcd3360775f99298a5083e26))
+* **explore:** Discogs discographies, labels, style search and masters with library status ([#1439](https://github.com/Public-Vinyl-Radio/groovenet/issues/1439)) ([cb3d62a](https://github.com/Public-Vinyl-Radio/groovenet/commit/cb3d62ae62e6df8bd545790817e735d0f605c339))
+* **explore:** exploration log and taste signals ([#1447](https://github.com/Public-Vinyl-Radio/groovenet/issues/1447)) ([d9165a0](https://github.com/Public-Vinyl-Radio/groovenet/commit/d9165a08a257d039aee0900d70b9047137fec0b5))
+* **explore:** Explore tab on genre pages, ranked by your taste ([#1451](https://github.com/Public-Vinyl-Radio/groovenet/issues/1451)) ([96f05dd](https://github.com/Public-Vinyl-Radio/groovenet/commit/96f05dd2053bdff611e8ea741f8b19d6c5eb2b71))
+
 ## [1.15.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-contracts-v1.14.0...groovenet-contracts-v1.15.0) (2026-12-06)
 
 

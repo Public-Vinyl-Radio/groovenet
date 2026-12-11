@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.4.5](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.4...v0.4.5) (2026-12-11)
+
+
+### Features
+
+* **albums:** add to and remove from the Discogs wantlist from Groovenet ([#1417](https://github.com/Public-Vinyl-Radio/groovenet/issues/1417)) ([010cd83](https://github.com/Public-Vinyl-Radio/groovenet/commit/010cd832c0daac68b762286fff20a1c61be5b2c0))
+* **albums:** opt-in Bandcamp lookup for wanted albums ([#1414](https://github.com/Public-Vinyl-Radio/groovenet/issues/1414)) ([6159d58](https://github.com/Public-Vinyl-Radio/groovenet/commit/6159d585641ac04e58a2a9ea5ec9e04f8b19df73))
+* **apple:** share offline playlist snapshots and refresh ([#1433](https://github.com/Public-Vinyl-Radio/groovenet/issues/1433)) ([3753e6e](https://github.com/Public-Vinyl-Radio/groovenet/commit/3753e6ea057cab4f2e62fc7dca819c16f34cfd24))
+* **apple:** share the Swift playlist API client ([#1432](https://github.com/Public-Vinyl-Radio/groovenet/issues/1432)) ([9c05b97](https://github.com/Public-Vinyl-Radio/groovenet/commit/9c05b9782670c804fcb9afa96f2f0b45125f98f5))
+* **explore:** Bandcamp discography tool for digs ([#1449](https://github.com/Public-Vinyl-Radio/groovenet/issues/1449)) ([9295a23](https://github.com/Public-Vinyl-Radio/groovenet/commit/9295a23ede629c98bcd3360775f99298a5083e26))
+* **explore:** Discogs discographies, labels, style search and masters with library status ([#1439](https://github.com/Public-Vinyl-Radio/groovenet/issues/1439)) ([cb3d62a](https://github.com/Public-Vinyl-Radio/groovenet/commit/cb3d62ae62e6df8bd545790817e735d0f605c339))
+* **explore:** exploration log and taste signals ([#1447](https://github.com/Public-Vinyl-Radio/groovenet/issues/1447)) ([d9165a0](https://github.com/Public-Vinyl-Radio/groovenet/commit/d9165a08a257d039aee0900d70b9047137fec0b5))
+* **explore:** Explore tab on genre pages, ranked by your taste ([#1451](https://github.com/Public-Vinyl-Radio/groovenet/issues/1451)) ([96f05dd](https://github.com/Public-Vinyl-Radio/groovenet/commit/96f05dd2053bdff611e8ea741f8b19d6c5eb2b71))
+* **genres:** compact genre page header, related genres you can open ([#1431](https://github.com/Public-Vinyl-Radio/groovenet/issues/1431)) ([55180bf](https://github.com/Public-Vinyl-Radio/groovenet/commit/55180bf9c143355651ee431bec83363542f532a4))
+* **ios:** "Plays well with" on the track page ([#1453](https://github.com/Public-Vinyl-Radio/groovenet/issues/1453)) ([99d3bd3](https://github.com/Public-Vinyl-Radio/groovenet/commit/99d3bd3e7c687ef5af776f1703dc4c5886aa9916))
+* **ios:** download offline playlist audio in the background ([#1436](https://github.com/Public-Vinyl-Radio/groovenet/issues/1436)) ([5b93084](https://github.com/Public-Vinyl-Radio/groovenet/commit/5b93084641800a2850d16e6e79e50d1fd89c9b3f))
+* **ios:** finish the redesign against the canvas ([#1455](https://github.com/Public-Vinyl-Radio/groovenet/issues/1455)) ([b715574](https://github.com/Public-Vinyl-Radio/groovenet/commit/b715574adc02a738147056b95c5120f3af05ae15))
+* **ios:** Home tab ([#1452](https://github.com/Public-Vinyl-Radio/groovenet/issues/1452)) ([a5be2a9](https://github.com/Public-Vinyl-Radio/groovenet/commit/a5be2a9de51f8d1bf4145beac5bb2eb926fe4243))
+* **ios:** refresh offline playlists on foreground entry ([#1440](https://github.com/Public-Vinyl-Radio/groovenet/issues/1440)) ([2532914](https://github.com/Public-Vinyl-Radio/groovenet/commit/2532914d8716a31e028e451b9cf4b215a19d6cac))
+* **ios:** remove offline playlist copies ([#1448](https://github.com/Public-Vinyl-Radio/groovenet/issues/1448)) ([1365f53](https://github.com/Public-Vinyl-Radio/groovenet/commit/1365f5333d9ff1cd526a90c2484fd76f7ebe6f59))
+* **ios:** save playlists for offline playback ([#1429](https://github.com/Public-Vinyl-Radio/groovenet/issues/1429)) ([63ec4c4](https://github.com/Public-Vinyl-Radio/groovenet/commit/63ec4c4d22a8a5cc24237b804f5f5a1cfaaa0344))
+* **ios:** shared theme and new tab structure ([#1450](https://github.com/Public-Vinyl-Radio/groovenet/issues/1450)) ([89a1705](https://github.com/Public-Vinyl-Radio/groovenet/commit/89a1705d0a5e6b2421d7fbeb0bd5dc10f30b5ec5))
+* **ui:** compact Downloads header, Home sync menu, sidebar shortcut ([#1427](https://github.com/Public-Vinyl-Radio/groovenet/issues/1427)) ([693a0d8](https://github.com/Public-Vinyl-Radio/groovenet/commit/693a0d865dd8a47117bbe202180e9d645c2da40f))
+* **ui:** list pages search through the command palette, compact headers ([#1423](https://github.com/Public-Vinyl-Radio/groovenet/issues/1423)) ([4caa6e9](https://github.com/Public-Vinyl-Radio/groovenet/commit/4caa6e993ca3a490e779ce355d05be85a3a144ae))
+
 ## [0.4.4](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.3...v0.4.4) (2026-12-06)
 
 

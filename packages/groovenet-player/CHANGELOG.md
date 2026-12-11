@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.5](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-player-v0.2.4...groovenet-player-v0.2.5) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/client bumped from ^4.4.0 to ^4.5.0
+    * @groovenet/contracts bumped from 1.15.0 to 1.16.0
+
 ## [0.2.4](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-player-v0.2.3...groovenet-player-v0.2.4) (2026-12-06)
 
 
