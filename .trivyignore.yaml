@@ -34,3 +34,15 @@ vulnerabilities:
       lands on a rebuild with a fresh apt layer. Remove by dropping build-essential from
       the final image (a multi-stage build), or once a rebuild picks up 6.12.117-1.
     expired_at: 2027-02-01
+
+  - id: CVE-2026-139281
+    purls:
+      - "pkg:deb/debian/linux-libc-dev"
+    statement: >-
+      A kernel firewall bypass via IPv6 fragment headers, reported against linux-libc-dev.
+      Same case as CVE-2026-99362: the package is the kernel's C headers (installed by
+      build-essential in the download-worker image for wheel builds), holds no kernel code,
+      and a container runs the host's kernel, so nothing in the image can be exploited
+      through it. Remove by dropping build-essential from the final image (a multi-stage
+      build), or once a rebuild picks up 6.12.121-1.
+    expired_at: 2027-02-01
