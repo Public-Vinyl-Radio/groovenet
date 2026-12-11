@@ -59,7 +59,8 @@ updates:
       # gamdl's pywidevine/protobuf dependency crashes at import on Python 3.14
       # (PR #571 broke every Apple Music download, GROOVENET-NEXTJS-2J). Hold the
       # base image on 3.13 until gamdl, pywidevine and protobuf support 3.14,
-      # then drop this entry.
+      # then drop this entry. It matches by dependency name, so it covers both the
+      # builder and the final stage's FROM python line.
       - dependency-name: python
         update-types:
           - version-update:semver-major
