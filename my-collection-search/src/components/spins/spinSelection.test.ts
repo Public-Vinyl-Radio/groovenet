@@ -3,6 +3,7 @@ import {
   describeNeighbour,
   describeSessionPosition,
   describeSpinHeadline,
+  contextTypeLabel,
   describeSpinLogging,
   describeTrackPlays,
   findSpinSelection,
@@ -146,12 +147,55 @@ describe("describeSpinLogging", () => {
     ).toBeNull();
   });
 
+  it("says a browser play was played in the browser, naming AirPlay", () => {
+    expect(
+      describeSpinLogging(
+        firstPlay({ medium: "digital", context_type: "browser", output_name: "This browser" }),
+      ),
+    ).toEqual({ source: "Digital", loggedBy: "Browser", note: "Played in the browser." });
+    expect(
+      describeSpinLogging(
+        firstPlay({ medium: "digital", context_type: "browser", output_name: "AirPlay" }),
+      ).note,
+    ).toBe("Played in the browser, through AirPlay.");
+    expect(
+      describeSpinLogging(
+        firstPlay({ medium: "digital", context_type: "browser", output_name: null }),
+      ).note,
+    ).toBe("Played in the browser.");
+  });
+
+  it("says an iOS play was played on iPhone, naming the route", () => {
+    expect(
+      describeSpinLogging(
+        firstPlay({ medium: "digital", context_type: "ios", output_name: "AirPods" }),
+      ),
+    ).toEqual({
+      source: "Digital",
+      loggedBy: "iOS app",
+      note: "Played on iPhone, through AirPods.",
+    });
+    expect(
+      describeSpinLogging(firstPlay({ medium: "digital", context_type: "ios", output_name: null }))
+        .note,
+    ).toBe("Played on iPhone.");
+  });
+
   it("credits a digital play to the player without an output", () => {
     expect(describeSpinLogging(firstPlay({ medium: "digital" }))).toEqual({
       source: "Digital",
       loggedBy: "Player",
       note: null,
     });
+  });
+});
+
+describe("contextTypeLabel", () => {
+  it("names the players' contexts and leaves typed ones alone", () => {
+    expect(contextTypeLabel("player")).toBe("Server player");
+    expect(contextTypeLabel("browser")).toBe("Browser");
+    expect(contextTypeLabel("ios")).toBe("iOS app");
+    expect(contextTypeLabel("gig")).toBe("gig");
   });
 });
 

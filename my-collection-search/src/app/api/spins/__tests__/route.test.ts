@@ -328,6 +328,33 @@ describe("POST /api/spins", () => {
     expect((await res.json()).error).toBe("Digital play already logged");
   });
 
+  it.each([
+    ["browser", "This browser"],
+    ["browser", "AirPlay"],
+    ["ios", "AirPods"],
+  ])("passes a local %s play through with output %s (#1434)", async (context_type, output_name) => {
+    mockCreateSpinSession.mockResolvedValueOnce(makeSpinSessionDetail());
+    const res = await POST(
+      new Request("http://localhost/api/spins", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          friend_id: 1,
+          release_id: "rel-1",
+          medium: "digital",
+          played_at: "2026-06-24T01:00:00.000Z",
+          context_type,
+          output_name,
+          track_refs: [{ track_id: "trk-a1", friend_id: 1 }],
+        }),
+      }) as never,
+    );
+    expect(res.status).toBe(200);
+    expect(mockCreateSpinSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ medium: "digital", context_type, output_name }),
+    );
+  });
+
   it("rejects an unknown medium", async () => {
     const res = await POST(
       new Request("http://localhost/api/spins", {

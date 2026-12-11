@@ -25,6 +25,7 @@ vi.mock("@/providers/SyncStreamsProvider", () => ({ SyncStreamsProvider: pass })
 vi.mock("@/hooks/useAppearanceSettings", () => ({ useSyncAppearance: vi.fn() }));
 vi.mock("@/hooks/useDiscogsImports", () => ({ DiscogsImportWatcher: () => null }));
 vi.mock("@/components/PlaylistPlayer", () => ({ default: () => null }));
+vi.mock("@/components/player/LocalPlayLogger", () => ({ LocalPlayLogger: () => null }));
 vi.mock("@/components/ThemeColorSync", () => ({ default: () => null }));
 vi.mock("@/services/internalApi/profiles", () => ({
   profilesApi: {
