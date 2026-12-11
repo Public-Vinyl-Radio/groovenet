@@ -40,6 +40,7 @@ private struct HomeContent: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var offlinePlaylists: OfflinePlaylistStore
     @Environment(\.openPlaylists) private var openPlaylists
+    @Environment(\.openAlbums) private var openAlbums
     @StateObject private var model: HomeModel
     private let friendID: Int
 
@@ -52,9 +53,11 @@ private struct HomeContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 if let counts = model.summary.value?.counts {
-                    Text(HomeFormat.counts(counts))
-                        .font(.gnMono(.footnote))
+                    Text(HomeFormat.counts(counts).uppercased())
+                        .font(.gnMono(.caption2))
+                        .tracking(0.6)
                         .foregroundStyle(Theme.muted)
+                        .padding(.top, -16)
                 }
                 if model.summary.value?.counts.albums == 0 {
                     // The same one-line empty state as the web: nothing else would ever fill.
@@ -77,10 +80,10 @@ private struct HomeContent: View {
 
     @ViewBuilder private var arrivals: some View {
         VStack(alignment: .leading, spacing: 12) {
-            GNSectionLabel(title: "New arrivals")
+            GNSectionLabel(title: "New arrivals", allAction: openAlbums)
             switch model.summary {
             case .loading:
-                SectionPlaceholder(height: 190)
+                SectionPlaceholder(height: 250)
             case let .failed(message):
                 SectionError(section: "new arrivals", message: message)
             case let .loaded(home):
@@ -129,7 +132,6 @@ private struct HomeContent: View {
     @ViewBuilder private var monthCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             // The app has no recap screen, so the header carries no link.
-            GNSectionLabel(title: "This month")
             Group {
                 switch model.month {
                 case .loading:
@@ -160,7 +162,7 @@ private struct HomeContent: View {
                     VStack(spacing: 0) {
                         let saved = offlinePlaylists.savedPlaylists(serverURL: appState.normalizedServerURL)
                         ForEach(Array(home.playlists.recent.enumerated()), id: \.element.id) { index, playlist in
-                            if index > 0 { Divider().overlay(Theme.border) }
+                            if index > 0 { Rectangle().fill(Theme.outline).frame(height: Theme.Stroke.outline) }
                             NavigationLink(value: Playlist(id: playlist.id, name: playlist.name, createdAt: playlist.createdAt)) {
                                 PlaylistRowView(playlist: playlist, isOffline: saved.contains { $0.id == playlist.id })
                             }
@@ -181,27 +183,54 @@ private struct ArrivalTile: View {
     let coverURL: URL?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            GNCover(url: coverURL, size: .small)
-                .frame(width: 140, height: 140)
-            Text(item.title)
-                .font(.gn(.subheadline, weight: .semibold))
-                .lineLimit(1)
-            Text(item.artist)
-                .font(.gn(.caption))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
-            HStack(spacing: 6) {
-                Text(HomeFormat.plays(item.playCount))
-                    .font(.gnMono(.caption2, weight: .semibold))
-                    .lineLimit(1)
-                if item.isUnrated {
-                    GNTag(text: "Unrated")
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+                .frame(width: 144, height: 144)
+                .overlay { ArrivalCover(url: coverURL) }
+                .clipped()
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Theme.outline).frame(height: Theme.Stroke.outline)
                 }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.gn(.footnote, weight: .semibold))
+                    .lineLimit(1)
+                Text(item.artist)
+                    .font(.gn(.caption))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(HomeFormat.plays(item.playCount).uppercased())
+                        .font(.gnMono(.caption2, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                    if item.isUnrated {
+                        GNTag(text: "Unrated")
+                    }
+                }
+                .padding(.top, 6)
+            }
+            .padding(8)
+        }
+        .frame(width: 148, alignment: .leading)
+        .gnCard(radius: Theme.Radius.button, shadow: 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ArrivalCover: View {
+    let url: URL?
+
+    var body: some View {
+        AsyncImage(url: url) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            ZStack {
+                Theme.accentSubtle
+                Image(systemName: "opticaldisc").foregroundStyle(Theme.muted)
             }
         }
-        .frame(width: 140, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -210,30 +239,51 @@ private struct MonthStats: View {
     let stats: SpinRecapStats
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 0) {
             Text(title)
                 .font(.gnMono(.caption, weight: .semibold))
-                .foregroundStyle(Theme.muted)
-            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 14) {
-                stat("Spins", "\(Int(stats.spins.value))")
-                stat("Hours", HomeFormat.hours(stats.hours.value, knownShare: stats.hoursKnownShare))
-                stat("Records pulled", "\(Int(stats.recordsPulled.value))")
-                stat("New to rotation", "\(Int(stats.newToRotation.value))")
+                .tracking(1)
+                .foregroundStyle(Theme.ground)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 12)
+                .background(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow {
+                    stat("Spins", "\(Int(stats.spins.value))")
+                    stat("Hours", HomeFormat.hours(stats.hours.value, knownShare: stats.hoursKnownShare)).overlay(alignment: .leading) { rule(vertical: true) }
+                }
+                Rectangle().fill(Theme.outline).frame(height: Theme.Stroke.outline)
+                GridRow {
+                    stat("Records pulled", "\(Int(stats.recordsPulled.value))")
+                    stat("New to rotation", "\(Int(stats.newToRotation.value))").overlay(alignment: .leading) { rule(vertical: true) }
+                }
             }
         }
-        .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .gnCard()
+    }
+
+    private func rule(vertical: Bool) -> some View {
+        Rectangle().fill(Theme.outline).frame(width: Theme.Stroke.outline)
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label.uppercased())
                 .font(.gnMono(.caption2))
+                .tracking(0.8)
                 .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(value)
                 .font(.gnMono(.title2, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -244,24 +294,27 @@ private struct PlaylistRowView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(playlist.name)
-                    .font(.gn(.headline))
+                    .font(.gn(.callout, weight: .semibold))
                     .lineLimit(1)
-                Text("\(HomeFormat.tracks(playlist.trackCount)) · \(HomeFormat.duration(seconds: playlist.durationSeconds, knownShare: playlist.durationKnownShare))")
-                    .font(.gnMono(.caption))
+                Text("\(HomeFormat.tracks(playlist.trackCount)) · \(HomeFormat.duration(seconds: playlist.durationSeconds, knownShare: playlist.durationKnownShare))".uppercased())
+                    .font(.gnMono(.caption2, weight: .regular))
                     .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
             }
             Spacer(minLength: 0)
             if isOffline {
-                GNTag(text: "Offline", status: .success, systemImage: "arrow.down.circle.fill")
+                Image(systemName: "arrow.down.circle")
+                    .foregroundStyle(Theme.accentForeground)
+                    .accessibilityLabel("Available offline")
             }
             Image(systemName: "chevron.right")
-                .font(.caption)
+                .font(.caption.weight(.bold))
                 .foregroundStyle(Theme.muted)
         }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 64)
         .contentShape(Rectangle())
     }
 }

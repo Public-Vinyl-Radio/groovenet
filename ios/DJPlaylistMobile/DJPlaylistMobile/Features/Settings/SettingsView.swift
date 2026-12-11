@@ -17,7 +17,9 @@ struct SettingsView: View {
                     HStack {
                         Spacer()
                         Image("AppLogo")
+                            .renderingMode(.template)
                             .resizable()
+                            .foregroundStyle(Theme.ink)
                             .scaledToFit()
                             .frame(height: 120)
                         Spacer()
@@ -90,7 +92,12 @@ struct SettingsView: View {
             .task {
                 await loadFriends()
             }
+            .onChange(of: appState.defaultFriendID) { _, _ in syncFriendName() }
         }
+    }
+
+    private func syncFriendName() {
+        appState.defaultFriendName = friends.first { $0.id == appState.defaultFriendID }?.username
     }
 
     private func loadFriends() async {
@@ -100,6 +107,7 @@ struct SettingsView: View {
         defer { isLoadingFriends = false }
         do {
             friends = try await service.fetchFriends()
+            syncFriendName()
         } catch {
             friends = []
         }

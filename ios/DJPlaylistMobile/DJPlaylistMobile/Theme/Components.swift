@@ -3,24 +3,30 @@ import SwiftUI
 // MARK: Card
 
 private struct CardModifier: ViewModifier {
+    var radius: CGFloat = Theme.Radius.card
+    var shadow: CGFloat = Theme.Stroke.cardShadow
+
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
+            .clipShape(shape)
             .background(Theme.surface, in: shape)
             .overlay(shape.strokeBorder(Theme.outline, lineWidth: Theme.Stroke.outline))
             .background(
                 shape
                     .fill(Theme.shadow)
-                    .offset(x: Theme.Stroke.cardShadow, y: Theme.Stroke.cardShadow)
+                    .offset(x: shadow, y: shadow)
             )
-            .padding(.trailing, Theme.Stroke.cardShadow)
-            .padding(.bottom, Theme.Stroke.cardShadow)
+            .padding(.trailing, shadow)
+            .padding(.bottom, shadow)
     }
 }
 
 extension View {
     /// 2px ink outline and a hard 6px offset shadow, radius 16.
-    func gnCard() -> some View { modifier(CardModifier()) }
+    func gnCard(radius: CGFloat = Theme.Radius.card, shadow: CGFloat = Theme.Stroke.cardShadow) -> some View {
+        modifier(CardModifier(radius: radius, shadow: shadow))
+    }
 
     /// Ground background for a screen, hiding the grouped-list backdrop.
     func gnScreen() -> some View {

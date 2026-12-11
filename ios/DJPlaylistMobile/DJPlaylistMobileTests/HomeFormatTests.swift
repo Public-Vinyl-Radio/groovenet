@@ -33,4 +33,11 @@ final class HomeFormatTests: XCTestCase {
         XCTAssertEqual(HomeFormat.month(of: date, calendar: calendar), "2026-12")
         XCTAssertEqual(HomeFormat.monthTitle(of: date, calendar: calendar), "DECEMBER SO FAR")
     }
+
+    func testEmptyMonthHoursIsPlainZero() {
+        XCTAssertEqual(HomeFormat.hours(0, knownShare: 0), "0")
+        XCTAssertEqual(HomeFormat.hours(0, knownShare: 1), "0")
+        XCTAssertEqual(HomeFormat.hours(2.5, knownShare: 0.5), "≈2.5")
+        XCTAssertEqual(HomeFormat.hours(2.5, knownShare: 1), "2.5")
+    }
 }
