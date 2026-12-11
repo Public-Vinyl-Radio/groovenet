@@ -3,9 +3,9 @@ name = "download-worker"
 version = "1.0.0"
 requires-python = ">=3.12"
 dependencies = [
-    "redis==8.1.0",
-    "yt-dlp==2026.10.26",
-    "gamdl[widevine]==4.1.1",
+    "redis==8.2.0",
+    "yt-dlp==2026.11.23",
+    "gamdl[widevine]==4.1.2",
     "requests==2.34.2",
     "psycopg2-binary>=2.9.13,<2.10",
     "groovenet-python-client",
@@ -18,7 +18,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=6.0",
     "pytest-mock>=3.17.0",
-    "fakeredis>=2.40.0",
+    "fakeredis>=2.41.0",
 ]
 
 [tool.uv.sources]
