@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.6](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.5...v0.4.6) (2026-12-11)
+
+
+### Features
+
+* **spins:** log browser and iOS plays as digital spins ([#1461](https://github.com/Public-Vinyl-Radio/groovenet/issues/1461)) ([5c74068](https://github.com/Public-Vinyl-Radio/groovenet/commit/5c74068fc38804e1e82344d4aa6d29513f1344b5))
+
 ## [0.4.5](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.4...v0.4.5) (2026-12-11)
 
 
