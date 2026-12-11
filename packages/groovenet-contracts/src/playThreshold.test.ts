@@ -6,6 +6,7 @@ import {
   playThreshold,
   type ListenProgress,
 } from "./playThreshold.js";
+import fixture from "../fixtures/play-threshold.json" with { type: "json" };
 
 describe("playThreshold", () => {
   it("is half the duration for ordinary tracks", () => {
@@ -77,5 +78,33 @@ describe("advanceProgress", () => {
 
   it("starts from the first position seen when there is no reference", () => {
     expect(advanceProgress(at(0, null), 4, true)).toEqual(at(0, 4));
+  });
+});
+
+interface FixtureSegment {
+  from: number;
+  to: number;
+  step: number;
+  playing: boolean;
+}
+interface FixtureCase {
+  name: string;
+  duration: number | null;
+  segments: FixtureSegment[];
+  listened: number;
+  isPlay: boolean;
+}
+
+describe("shared fixture (also replayed by the Swift port)", () => {
+  it.each((fixture as { cases: FixtureCase[] }).cases)("$name", (testCase) => {
+    let progress: ListenProgress = initialProgress;
+    for (const { from, to, step, playing } of testCase.segments) {
+      const count = Math.round((to - from) / step);
+      for (let i = 0; i <= count; i++) {
+        progress = advanceProgress(progress, from + i * step, playing);
+      }
+    }
+    expect(progress.listened).toBeCloseTo(testCase.listened, 9);
+    expect(isPlay(progress.listened, testCase.duration)).toBe(testCase.isPlay);
   });
 });

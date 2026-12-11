@@ -1,5 +1,6 @@
 // The spin detail (#864): which play is selected, where it sits in its
 // listening session, and how it came to be logged.
+import { DIGITAL_SPIN_CONTEXT_TYPES } from "@groovenet/contracts";
 import {
   describeProvenance,
   formatClockTime,
@@ -67,15 +68,44 @@ export type SpinLogging = {
   note: string | null;
 };
 
+const CONTEXT_LABELS: Record<string, string> = {
+  [DIGITAL_SPIN_CONTEXT_TYPES.player]: "Server player",
+  [DIGITAL_SPIN_CONTEXT_TYPES.browser]: "Browser",
+  [DIGITAL_SPIN_CONTEXT_TYPES.ios]: "iOS app",
+};
+
+/** A spin's context as a tag: players' values get a name, typed ones show as typed. */
+export function contextTypeLabel(contextType: string): string {
+  return CONTEXT_LABELS[contextType] ?? contextType;
+}
+
 export function describeSpinLogging(play: SpinPlay): SpinLogging {
   const session = play.item.session;
   if (play.medium === "digital") {
+    const output = session.output_name;
+    if (session.context_type === DIGITAL_SPIN_CONTEXT_TYPES.browser) {
+      return {
+        source: "Digital",
+        loggedBy: "Browser",
+        note:
+          output && output !== "This browser"
+            ? `Played in the browser, through ${output}.`
+            : "Played in the browser.",
+      };
+    }
+    if (session.context_type === DIGITAL_SPIN_CONTEXT_TYPES.ios) {
+      return {
+        source: "Digital",
+        loggedBy: "iOS app",
+        note: output ? `Played on iPhone, through ${output}.` : "Played on iPhone.",
+      };
+    }
     return {
       source: "Digital",
       loggedBy: "Player",
       note:
-        session.context_type === "player" && session.output_name
-          ? `Logged when the player played it on ${session.output_name}.`
+        session.context_type === DIGITAL_SPIN_CONTEXT_TYPES.player && output
+          ? `Logged when the player played it on ${output}.`
           : null,
     };
   }

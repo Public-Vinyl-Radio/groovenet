@@ -1,3 +1,9 @@
+// What counts as a play of a digital track (#653, #1434). One rule for every
+// player: the server daemon, the web app's local player and, ported to Swift,
+// the iOS app (packages/groovenet-swift/Sources/GroovenetAPI/PlayThreshold.swift).
+// fixtures/play-threshold.json holds position sequences both languages replay,
+// so a change here must be made there too.
+
 /** A track shorter than this is never a play. */
 export const MIN_TRACK_SECONDS = 30;
 /** Half of the track, or this many seconds, whichever comes first. */
@@ -5,7 +11,8 @@ export const MAX_THRESHOLD_SECONDS = 240;
 export const THRESHOLD_FRACTION = 0.5;
 /**
  * The largest forward jump between two position updates that still counts as
- * listening. mpv reports about once a second, so anything bigger is a seek.
+ * listening. Players report about once a second (mpv, AVPlayer) or several
+ * times a second (a browser's timeupdate), so anything bigger is a seek.
  */
 export const MAX_STEP_SECONDS = 5;
 

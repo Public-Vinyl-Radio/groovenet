@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DIGITAL_SPIN_CONTEXT_TYPES,
   SPIN_MEDIA,
   SPIN_PROVENANCES,
   SPIN_SELECTION_MODES,
@@ -372,4 +373,22 @@ it("validates the track-stats query and a never-spun response", () => {
     spinTrackStatsResponseSchema.safeParse({ play_count: 0, last_played_at: null }).success,
   ).toBe(true);
   expect(spinJsonSchemas.SpinTrackStatsResponse.required).toEqual(["play_count", "last_played_at"]);
+});
+
+describe("digital spin context types (#1434)", () => {
+  it("accepts a browser or iOS play as a digital spin with its output", () => {
+    for (const context_type of Object.values(DIGITAL_SPIN_CONTEXT_TYPES)) {
+      const parsed = spinCreateSchema.safeParse({
+        friend_id: 1,
+        release_id: "42",
+        played_at: "2026-12-10T20:00:00.000Z",
+        medium: "digital",
+        context_type,
+        output_name: "This browser",
+        track_refs: [{ track_id: "t1", friend_id: 1 }],
+      });
+      expect(parsed.success).toBe(true);
+    }
+    expect(Object.values(DIGITAL_SPIN_CONTEXT_TYPES)).toEqual(["player", "browser", "ios"]);
+  });
 });

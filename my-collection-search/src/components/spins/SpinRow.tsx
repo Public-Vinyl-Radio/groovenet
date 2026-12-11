@@ -9,6 +9,7 @@ import { FiChevronDown, FiChevronUp } from "react-icons/fi";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useDisplayTimeZone } from "@/providers/DisplayTimeZoneProvider";
 import SpinSessionActions from "./SpinSessionActions";
+import { contextTypeLabel } from "./spinSelection";
 import {
   describeProvenance,
   describeSpinAlbum,
@@ -63,7 +64,9 @@ export default function SpinRow({ item, showAlbum = false, timeOnly = false }: P
               {provenance.label}
             </SourceTag>
           </Tooltip>
-          {item.session.context_type && <MetaTag size="xs">{item.session.context_type}</MetaTag>}
+          {item.session.context_type && (
+            <MetaTag size="xs">{contextTypeLabel(item.session.context_type)}</MetaTag>
+          )}
           <Text fontSize="xs" color="fg.muted">
             {formatPlayedAt(item.session.played_at, timeOnly, timeZone)}
           </Text>

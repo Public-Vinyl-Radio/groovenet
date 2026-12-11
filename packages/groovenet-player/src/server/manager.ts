@@ -11,6 +11,10 @@ import {
   type ServerPlayerCommandResult,
   type ServerPlayerDevice,
   type SpeakerObservation,
+  advanceProgress,
+  initialProgress,
+  isPlay,
+  type ListenProgress,
 } from "@groovenet/contracts";
 import { audioSource } from "../resolver.js";
 import {
@@ -19,7 +23,6 @@ import {
   type OutputFailureReason,
   type PlaybackBackend,
 } from "../types.js";
-import { advanceProgress, initialProgress, isPlay, type ListenProgress } from "../playThreshold.js";
 import { ServerPlayerError, type PlayerStore, type ServerPlay } from "./store.js";
 
 export interface PlayerEngine {

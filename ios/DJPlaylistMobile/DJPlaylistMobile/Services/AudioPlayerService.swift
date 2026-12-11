@@ -54,6 +54,9 @@ final class AudioPlayerService: ObservableObject {
     private let fileManager = FileManager.default
     private let player = AVQueuePlayer()
     private let onPlaybackFilesChanged: (Set<URL>) -> Void
+    private let onPlay: (ListenedPlay) -> Void
+    /// Counts listening per queue entry with the shared play rule (#1434).
+    private var listeningTracker = ListeningTracker()
     private var queueEntries: [QueueEntry] = []
     private var currentIndex = 0
     private var playbackEndedObserver: NSObjectProtocol?
@@ -73,8 +76,12 @@ final class AudioPlayerService: ObservableObject {
     private var interruptionObserver: NSObjectProtocol?
     private var wasPlayingBeforeInterruption = false
 
-    init(onPlaybackFilesChanged: @escaping (Set<URL>) -> Void = { _ in }) {
+    init(
+        onPlaybackFilesChanged: @escaping (Set<URL>) -> Void = { _ in },
+        onPlay: @escaping (ListenedPlay) -> Void = { _ in }
+    ) {
         self.onPlaybackFilesChanged = onPlaybackFilesChanged
+        self.onPlay = onPlay
         configurePlayerObservers()
         configureRemoteCommands()
         configureInterruptionHandling()
@@ -155,6 +162,7 @@ final class AudioPlayerService: ObservableObject {
         isPlaying = false
         autoplayTriggerTrack = nil
         progress.reset()
+        listeningTracker = ListeningTracker()
         artworkLoadTask?.cancel()
         cachedArtwork = nil
         cachedArtworkTrackID = nil
@@ -266,8 +274,24 @@ final class AudioPlayerService: ObservableObject {
                         self.progress.totalDuration = self.playbackDurationSeconds(for: track) ?? 0
                     }
                 }
+                self.trackListening(at: self.progress.elapsedTime)
                 self.refreshNowPlayingInfo()
             }
+        }
+    }
+
+    /// Feeds the play rule. This app only plays on the phone (it never drives
+    /// a server player), so every local play is the phone's to log.
+    private func trackListening(at position: Double) {
+        let track = queueEntries[safe: currentIndex]?.track
+        let duration = progress.totalDuration > 0 ? progress.totalDuration : nil
+        if let play = listeningTracker.update(
+            track: track.map(ListenedTrack.init),
+            position: position,
+            duration: duration,
+            playing: player.timeControlStatus == .playing
+        ) {
+            onPlay(play)
         }
     }
 

@@ -10,6 +10,7 @@ import { UsernameProvider } from "@/providers/UsernameProvider";
 import PlaylistPlayer from "@/components/PlaylistPlayer";
 import { PlaylistPlayerProvider } from "@/providers/PlaylistPlayerProvider";
 import { PlaybackTargetProvider } from "@/providers/PlaybackTargetProvider";
+import { LocalPlayLogger } from "@/components/player/LocalPlayLogger";
 import TrackEditProvider from "@/providers/TrackEditProvider";
 import PlaylistsProvider from "@/providers/PlaylistsProvider";
 import { JobWatcherProvider } from "@/providers/JobWatcherProvider";
@@ -80,6 +81,7 @@ export default function ClientProviders({
                           </SyncStreamsProvider>
                         </SettingsDialogsProvider>
                         <PlaylistPlayer />
+                        <LocalPlayLogger />
                       </PlaybackTargetProvider>
                     </PlaylistPlayerProvider>
                   </PlaylistsProvider>

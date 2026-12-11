@@ -77,6 +77,14 @@ test("Swift package and iOS playlist changes select the macOS package tests", ()
   }
 });
 
+test("the shared play-rule fixture also runs the Swift package tests", () => {
+  assert.equal(
+    classify(["packages/groovenet-contracts/fixtures/play-threshold.json"]).swift_api,
+    true,
+  );
+  assert.equal(classify(["packages/groovenet-contracts/src/spins.ts"]).swift_api, false);
+});
+
 test("workflow and toolchain edits rerun tests; main always has every release image", () => {
   for (const path of [
     ".github/workflows/test.yml",
