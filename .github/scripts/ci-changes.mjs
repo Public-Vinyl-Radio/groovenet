@@ -104,6 +104,8 @@ export function classify(files, { full = false, mainPush = false } = {}) {
       enable("client", "player", "cli", "web", "migrate", "lint", "webapp");
     if (file.startsWith("packages/groovenet-player/")) enable("player", "cli", "migrate", "lint");
     if (/^(packages\/groovenet-swift\/|ios\/DJPlaylistMobile\/)/.test(file)) enable("swift_api");
+    // The play rule's shared fixture is replayed by the Swift port's tests too (#1434).
+    if (file === "packages/groovenet-contracts/fixtures/play-threshold.json") enable("swift_api");
     if (
       /^(packages\/groovenet-cli\/|mcp-server\/|evaluations\/|scripts\/eval\/explore-blind-review\/)/.test(
         file,
