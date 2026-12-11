@@ -211,7 +211,7 @@ services:
     # when it starts as root, so running as postgres needs no capabilities. The
     # data directory is already postgres's on every existing install.
     user: postgres
-    image: pgvector/pgvector:pg15@sha256:e0b617fffc06dd37323ee99873c7a8683f19f1dce34633670262b0113ce32638
+    image: pgvector/pgvector:pg15@sha256:a5d6858530e7969de86f546e075b1abb7fb875d002a7b3053154576ab7811a1a
     restart: always
     command: ["postgres", "-c", "maintenance_work_mem=256MB"]
     environment:
