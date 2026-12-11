@@ -50,7 +50,8 @@ enum HomeFormat {
     /// The recap's hours: one decimal, "≈" when some spins have no known duration.
     static func hours(_ hours: Double, knownShare: Double) -> String {
         let text = hours.formatted(.number.precision(.fractionLength(0 ... 1)))
-        return knownShare < 1 ? "≈" + text : text
+        // An empty month has nothing to approximate: "≈0" reads as a bug.
+        return knownShare < 1 && hours > 0 ? "≈" + text : text
     }
 
     /// "YYYY-MM" for `date` in `calendar`'s time zone.

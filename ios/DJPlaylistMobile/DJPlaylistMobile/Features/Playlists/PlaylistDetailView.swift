@@ -64,26 +64,26 @@ struct PlaylistDetailView: View {
             } else {
                 List {
                     Section {
-                        HStack(spacing: 12) {
-                            Label("\(tracks.count) tracks", systemImage: "music.note")
-                            if let duration = totalDuration {
-                                Label(duration, systemImage: "clock")
-                            }
-                            if let createdAt = playlist.createdAt {
-                                Label(formatDate(createdAt), systemImage: "calendar")
-                            }
-                        }
-                        .font(.gn(.caption))
-                        .foregroundStyle(Theme.muted)
+                        playlistHeader
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
                     }
 
                     Section {
                         ForEach(tracks) { track in
                             trackRow(for: track)
+                                .gnRow()
                         }
                         .onMove(perform: moveTracks)
+                    } header: {
+                        GNSectionLabel(title: "Set order")
+                            .textCase(nil)
+                            .padding(.vertical, 4)
                     }
                 }
+                .listStyle(.plain)
+                .gnScreen()
             }
         }
         .navigationTitle(playlist.name)
@@ -234,7 +234,7 @@ struct PlaylistDetailView: View {
         return "play.circle"
     }
 
-    private func playPlaylist() {
+    private func playPlaylist(shuffled: Bool = false) {
         guard let serverURL = appState.normalizedServerURL else {
             errorMessage = "Server URL is not configured."
             return
@@ -246,7 +246,7 @@ struct PlaylistDetailView: View {
 
         Task {
             do {
-                try await audioPlayer.playQueuedPlaylist(tracks, serverURL: serverURL)
+                try await audioPlayer.playQueuedPlaylist(shuffled ? tracks.shuffled() : tracks, serverURL: serverURL)
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -543,6 +543,37 @@ struct PlaylistDetailView: View {
         func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
     }
 
+    private var playlistHeader: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(playlist.name)
+                    .font(.gn(.title, weight: .semibold))
+                    .lineLimit(3)
+                Text(playlistMeta)
+                    .font(.gnMono(.caption2, weight: .regular))
+                    .foregroundStyle(Theme.muted)
+            }
+            HStack(spacing: 12) {
+                Button { playPlaylist() } label: {
+                    Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.gnPrimary)
+                Button { playPlaylist(shuffled: true) } label: {
+                    Text("Shuffle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.gnSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var playlistMeta: String {
+        var parts = [tracks.count == 1 ? "1 TRACK" : "\(tracks.count) TRACKS"]
+        if let duration = totalDuration { parts.append(duration.uppercased()) }
+        if let createdAt = playlist.createdAt { parts.append("UPDATED \(formatDate(createdAt).uppercased())") }
+        return parts.joined(separator: " · ")
+    }
+
     private func trackRow(for track: Track) -> some View {
         HStack(alignment: .top, spacing: 12) {
             NavigationLink {
@@ -554,7 +585,7 @@ struct PlaylistDetailView: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(track.displayTitle)
-                            .font(.gn(.headline))
+                            .font(.gn(.callout, weight: .semibold))
                             .foregroundStyle(Theme.ink)
                             .lineLimit(1)
 
@@ -564,18 +595,17 @@ struct PlaylistDetailView: View {
                             .lineLimit(1)
 
                         HStack(spacing: 8) {
-                            if let position = track.displayPosition {
-                                Label(position, systemImage: "square.grid.2x2")
-                            }
-                            if let duration = track.displayDuration {
-                                Label(duration, systemImage: "clock")
-                            }
                             if let identifier = track.displayPhysicalIdentifier {
                                 GNLibraryID(text: identifier)
                             }
+                            if let position = track.displayPosition {
+                                Text(position)
+                            }
+                            if let duration = track.displayDuration {
+                                Text(duration).foregroundStyle(Theme.muted)
+                            }
                         }
-                        .font(.gn(.caption))
-                        .foregroundStyle(Theme.muted)
+                        .font(.gnMono(.caption2, weight: .regular))
                     }
                 }
                 .contentShape(Rectangle())

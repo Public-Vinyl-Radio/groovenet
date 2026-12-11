@@ -4,6 +4,10 @@ private struct OpenPlaylistsKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
 
+private struct OpenAlbumsKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
 private struct OpenSettingsKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
@@ -15,6 +19,12 @@ extension EnvironmentValues {
         set { self[OpenPlaylistsKey.self] = newValue }
     }
 
+    /// Switches to the Albums tab (New arrivals' "All ›").
+    var openAlbums: () -> Void {
+        get { self[OpenAlbumsKey.self] }
+        set { self[OpenAlbumsKey.self] = newValue }
+    }
+
     /// Presents Settings as a sheet from the tab root.
     var openSettings: () -> Void {
         get { self[OpenSettingsKey.self] }
@@ -24,12 +34,13 @@ extension EnvironmentValues {
 
 private struct SettingsAvatarModifier: ViewModifier {
     @Environment(\.openSettings) private var openSettings
+    @EnvironmentObject private var appState: AppState
 
     func body(content: Content) -> some View {
         content.toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(action: openSettings) {
-                    GNAvatar(initial: "G")
+                    GNAvatar(initial: appState.defaultFriendName ?? "G")
                 }
                 .accessibilityLabel("Settings")
             }

@@ -74,6 +74,7 @@ struct MainTabView: View {
         .tint(Theme.accent)
         .environment(\.openSettings) { showSettings = true }
         .environment(\.openPlaylists) { selectedTab = .playlists }
+        .environment(\.openAlbums) { selectedTab = .albums }
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .environmentObject(appState)

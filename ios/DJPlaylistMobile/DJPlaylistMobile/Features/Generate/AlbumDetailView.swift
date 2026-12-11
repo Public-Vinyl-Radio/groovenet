@@ -157,79 +157,90 @@ struct AlbumDetailView: View {
         .miniPlayerSpacer()
     }
 
-    private var albumHeader: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 16) {
-                GNCover(url: displayAlbum.coverArtURL(relativeTo: appState.normalizedServerURL), size: .large)
-.frame(width: 140, height: 140)
+    private var albumMeta: String {
+        let count = tracks.isEmpty ? nil : (tracks.count == 1 ? "1 track" : "\(tracks.count) tracks")
+        return [displayAlbum.year, displayAlbum.format, count]
+            .compactMap { $0?.nonEmpty }
+            .joined(separator: " · ")
+            .uppercased()
+    }
 
-                VStack(alignment: .leading, spacing: 6) {
+    private var albumHeader: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .bottom, spacing: 16) {
+                GNCover(url: displayAlbum.coverArtURL(relativeTo: appState.normalizedServerURL), size: .large)
+                    .frame(width: 156, height: 156)
+                    .background(
+                        RoundedRectangle(cornerRadius: Theme.Radius.coverLarge, style: .continuous)
+                            .fill(Theme.shadow)
+                            .offset(x: Theme.Stroke.cardShadow, y: Theme.Stroke.cardShadow)
+                    )
+                    .padding(.trailing, Theme.Stroke.cardShadow)
+
+                VStack(alignment: .leading, spacing: 2) {
                     if let identifier = displayAlbum.physicalIdentifier?.nonEmpty {
                         GNLibraryID(text: identifier)
                     }
 
                     Text(displayAlbum.displayName)
-                        .font(.gn(.title3, weight: .bold))
+                        .font(.gn(.title, weight: .semibold))
                         .lineLimit(3)
+                        .minimumScaleFactor(0.8)
 
                     Text(displayAlbum.displayArtist)
-                        .font(.gn(.subheadline))
-                        .foregroundStyle(Theme.muted)
+                        .font(.gn(.callout, weight: .medium))
+                        .lineLimit(2)
 
-                    if let year = displayAlbum.year {
-                        Text(year)
-                            .font(.gn(.caption))
+                    if !albumMeta.isEmpty {
+                        Text(albumMeta)
+                            .font(.gnMono(.caption2, weight: .regular))
                             .foregroundStyle(Theme.muted)
+                            .padding(.top, 4)
                     }
                 }
-            }
-
-            if displayAlbum.label != nil || displayAlbum.format != nil {
-                HStack(spacing: 8) {
-                    if let label = displayAlbum.label {
-                        Text(label)
-                            .font(.gn(.caption))
-                            .foregroundStyle(Theme.muted)
-                    }
-                    if let format = displayAlbum.format {
-                        Text(format)
-                            .font(.gn(.caption))
-                            .foregroundStyle(Theme.muted)
-                    }
-                }
-            }
-
-            if displayAlbum.condition?.nonEmpty != nil || displayAlbum.purchasePrice != nil {
-                HStack(spacing: 8) {
-                    if let condition = displayAlbum.condition?.nonEmpty {
-                        Text(condition)
-                            .font(.gn(.caption))
-                            .foregroundStyle(Theme.muted)
-                    }
-                    if let purchasePrice = displayAlbum.purchasePrice {
-                        Text(formatPurchasePrice(purchasePrice))
-                            .font(.gn(.caption))
-                            .foregroundStyle(Theme.muted)
-                    }
-                }
-            }
-
-            if let notes = displayAlbum.albumNotes?.nonEmpty {
-                Text(notes)
-                    .font(.gn(.caption))
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(4)
+                Spacer(minLength: 0)
             }
 
             if let genres = displayAlbum.genres, !genres.isEmpty {
-                FlowLayout(spacing: 4) {
+                FlowLayout(spacing: 6) {
                     ForEach(genres, id: \.self) { genre in
                         GNTag(text: genre)
                     }
-                    if let styles = displayAlbum.styles {
-                        ForEach(styles, id: \.self) { style in
-                            GNTag(text: style)
-                        }
+                    ForEach(displayAlbum.styles ?? [], id: \.self) { style in
+                        GNTag(text: style)
+                    }
+                }
+            }
+
+            HStack(spacing: 12) {
+                Button { playAlbum() } label: {
+                    Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.gnPrimary)
+                Button { playAlbum(shuffled: true) } label: {
+                    Text("Shuffle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.gnSecondary)
+            }
+            .disabled(!tracks.contains(where: \.isPlayable))
+
+            if displayAlbum.label != nil || displayAlbum.condition?.nonEmpty != nil || displayAlbum.purchasePrice != nil || displayAlbum.albumNotes?.nonEmpty != nil {
+                VStack(alignment: .leading, spacing: 4) {
+                    let details = [
+                        displayAlbum.label,
+                        displayAlbum.condition?.nonEmpty,
+                        displayAlbum.purchasePrice.map(formatPurchasePrice),
+                    ].compactMap { $0 }
+                    if !details.isEmpty {
+                        Text(details.joined(separator: " · "))
+                            .font(.gnMono(.caption2, weight: .regular))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    if let notes = displayAlbum.albumNotes?.nonEmpty {
+                        Text(notes)
+                            .font(.gn(.caption))
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(4)
                     }
                 }
             }
@@ -237,78 +248,118 @@ struct AlbumDetailView: View {
         .padding()
     }
 
+    private var albumSides: [AlbumSide<Track>] {
+        AlbumSides.group(tracks, position: \.displayPosition)
+    }
+
+    private var tracklistRuntime: String? {
+        let seconds = tracks.reduce(0.0) { $0 + ($1.durationSeconds ?? 0) }
+        return AlbumSides.runtime(seconds: seconds)
+    }
+
     private var trackList: some View {
-        LazyVStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
             if tracks.isEmpty {
                 Text("No tracks found.")
                     .foregroundStyle(Theme.muted)
-                    .padding()
             } else {
-                Text("\(tracks.count) tracks")
-                    .font(.gn(.caption))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.horizontal)
-                    .padding(.bottom, 8)
-
-                ForEach(tracks) { track in
-                    NavigationLink {
-                        TrackDetailView(track: track)
-                            .environmentObject(appState)
-                            .environmentObject(audioPlayer)
-                    } label: {
-                        HStack(alignment: .center, spacing: 12) {
-                            if let position = track.displayPosition {
-                                Text(position)
-                                    .font(.gn(.caption))
-                                    .foregroundStyle(Theme.muted)
-                                    .frame(width: 28, alignment: .trailing)
-                            }
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(track.displayTitle)
-                                    .font(.gn(.body))
-                                    .lineLimit(2)
-
-                                if let artist = track.artist, artist != displayAlbum.artist {
-                                    Text(artist)
-                                        .font(.gn(.caption))
-                                        .foregroundStyle(Theme.muted)
-                                }
-                            }
-
-                            Spacer(minLength: 0)
-
-                            if let duration = track.displayDuration {
-                                Text(duration)
-                                    .font(.gn(.caption))
-                                    .foregroundStyle(Theme.muted)
-                            }
-                        }
-                        .padding(.horizontal)
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Play", systemImage: "play.fill") {
-                            togglePlayback(for: track)
-                        }
-                        .disabled(!track.isPlayable)
-                        Button("Similar Vibes", systemImage: "waveform.path") {
-                            similarVibesTrack = track
-                            showSimilarVibes = true
-                        }
-                        Button("Add to Playlist", systemImage: "text.badge.plus") {
-                            addToPlaylistTrack = track
-                            showAddToPlaylist = true
-                        }
-                    }
-
-                    if track.id != tracks.last?.id {
-                        Divider()
-                            .padding(.leading, 40)
+                HStack(spacing: 10) {
+                    GNSectionLabel(title: "Tracklist")
+                    if let runtime = tracklistRuntime {
+                        Text(runtime)
+                            .font(.gnMono(.caption2))
+                            .foregroundStyle(Theme.muted)
                     }
                 }
+
+                VStack(alignment: .leading, spacing: 0) {
+                    let sides = albumSides
+                    let showHeaders = AlbumSides.hasSides(sides)
+                    ForEach(Array(sides.enumerated()), id: \.offset) { sideIndex, side in
+                        if showHeaders {
+                            sideHeader(side, first: sideIndex == 0)
+                        }
+                        ForEach(Array(side.items.enumerated()), id: \.element.id) { index, track in
+                            trackRow(track, number: index + 1, numbered: !showHeaders, divider: showHeaders ? index > 0 : (sideIndex > 0 || index > 0))
+                        }
+                    }
+                }
+                .gnCard()
+            }
+        }
+        .padding(.horizontal)
+        .padding(.bottom, 16)
+    }
+
+    private func sideHeader(_ side: AlbumSide<Track>, first: Bool) -> some View {
+        Text(side.label.uppercased())
+            .font(.gnMono(.caption2, weight: .semibold))
+            .tracking(1)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .padding(.horizontal, 12)
+            .background(Theme.accentSubtle)
+            .overlay(alignment: .top) {
+                if !first {
+                    Rectangle().fill(Theme.outline).frame(height: Theme.Stroke.outline)
+                }
+            }
+    }
+
+    @ViewBuilder
+    private func trackRow(_ track: Track, number: Int, numbered: Bool, divider: Bool) -> some View {
+        NavigationLink {
+            TrackDetailView(track: track)
+                .environmentObject(appState)
+                .environmentObject(audioPlayer)
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                Text(numbered ? "\(number)" : (track.displayPosition ?? ""))
+                    .font(.gnMono(.caption, weight: .regular))
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: 28, alignment: .leading)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(track.displayTitle)
+                        .font(.gn(.callout))
+                        .lineLimit(2)
+
+                    if let artist = track.artist, artist != displayAlbum.artist {
+                        Text(artist)
+                            .font(.gn(.caption))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                if let duration = track.displayDuration {
+                    Text(duration)
+                        .font(.gnMono(.caption, weight: .regular))
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+            .overlay(alignment: .top) {
+                if divider {
+                    Rectangle().fill(Theme.border).frame(height: 1)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Play", systemImage: "play.fill") {
+                togglePlayback(for: track)
+            }
+            .disabled(!track.isPlayable)
+            Button("Similar Vibes", systemImage: "waveform.path") {
+                similarVibesTrack = track
+                showSimilarVibes = true
+            }
+            Button("Add to Playlist", systemImage: "text.badge.plus") {
+                addToPlaylistTrack = track
+                showAddToPlaylist = true
             }
         }
     }
@@ -348,8 +399,10 @@ struct AlbumDetailView: View {
         }
     }
 
-    private func playAlbum() {
-        let playableTracks = tracks.filter(\.isPlayable)
+    private func playAlbum(shuffled: Bool = false) {
+        // Side order, as the tracklist shows it.
+        let inOrder = albumSides.flatMap(\.items).filter(\.isPlayable)
+        let playableTracks = shuffled ? inOrder.shuffled() : inOrder
         guard let serverURL = appState.normalizedServerURL, !playableTracks.isEmpty else { return }
         Task {
             do {

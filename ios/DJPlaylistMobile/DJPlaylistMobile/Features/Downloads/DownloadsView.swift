@@ -43,7 +43,10 @@ struct TracksView: View {
         NavigationStack {
             List(tracks) { track in
                 trackRow(for: track)
+                    .gnRow()
             }
+            .listStyle(.plain)
+            .gnScreen()
             .navigationDestination(for: Track.self) { track in
                 TrackDetailView(track: track)
             }

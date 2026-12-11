@@ -56,6 +56,7 @@ struct AlbumsView: View {
                         .padding(.vertical, 4)
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     }
+                    .gnRow()
                     .onAppear {
                         loadMoreAlbumsIfNeeded(currentAlbum: album)
                     }
@@ -69,6 +70,8 @@ struct AlbumsView: View {
                     }
                 }
             }
+            .listStyle(.plain)
+            .gnScreen()
             .scrollPosition(id: $visibleAlbumID, anchor: .top)
             .navigationDestination(for: Album.self) { album in
                 AlbumDetailView(album: album)

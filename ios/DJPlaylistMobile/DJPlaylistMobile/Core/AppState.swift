@@ -19,6 +19,11 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// The default library's username, kept so the avatar can show an initial.
+    @Published var defaultFriendName: String? {
+        didSet { UserDefaults.standard.set(defaultFriendName, forKey: Self.defaultFriendNameKey) }
+    }
+
     @Published var autoplayEnabled: Bool {
         didSet {
             UserDefaults.standard.set(autoplayEnabled, forKey: Self.autoplayEnabledKey)
@@ -27,12 +32,14 @@ final class AppState: ObservableObject {
 
     static let serverURLKey = "mobile.serverURL"
     static let defaultFriendIDKey = "mobile.defaultFriendID"
+    static let defaultFriendNameKey = "mobile.defaultFriendName"
     static let autoplayEnabledKey = "mobile.autoplayEnabled"
 
     init() {
         serverURLString = UserDefaults.standard.string(forKey: Self.serverURLKey) ?? ""
         let storedFriendID = UserDefaults.standard.integer(forKey: Self.defaultFriendIDKey)
         defaultFriendID = storedFriendID != 0 ? storedFriendID : nil
+        defaultFriendName = UserDefaults.standard.string(forKey: Self.defaultFriendNameKey)
         autoplayEnabled = UserDefaults.standard.bool(forKey: Self.autoplayEnabledKey)
     }
 
