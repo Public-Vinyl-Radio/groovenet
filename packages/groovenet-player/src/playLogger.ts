@@ -1,5 +1,10 @@
 import type { Track } from "@groovenet/client";
-import { advanceProgress, initialProgress, isPlay, type ListenProgress } from "./playThreshold.js";
+import {
+  advanceProgress,
+  initialProgress,
+  isPlay,
+  type ListenProgress,
+} from "@groovenet/contracts";
 import type { PlaybackSnapshot, QueueEntry } from "./types.js";
 
 /** The slice of PlayerCore the logger listens to, so tests need no player. */

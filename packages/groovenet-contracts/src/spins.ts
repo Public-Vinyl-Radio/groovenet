@@ -16,6 +16,27 @@ export const spinProvenanceSchema = z.enum(["manual", "automatic", "playlist"]);
 export const spinMediumSchema = z.enum(["vinyl", "digital"]);
 export const spinSelectionTypeSchema = z.enum(["side", "track"]);
 
+// Where a digital play was heard (#1434). `context_type` stays free text, since
+// a vinyl spin's is whatever the owner typed ("home", "gig"); these are the
+// values players write. The column is an unconstrained varchar(50), so adding
+// one needs no migration.
+export const DIGITAL_SPIN_CONTEXT_TYPES = {
+  /** The groovenet-player daemon, a server player. */
+  player: "player",
+  /** The web app's own player, in this browser (AirPlay from Safari included). */
+  browser: "browser",
+  /** The iOS app, playing on the phone. */
+  ios: "ios",
+} as const;
+export type DigitalSpinContextType =
+  (typeof DIGITAL_SPIN_CONTEXT_TYPES)[keyof typeof DIGITAL_SPIN_CONTEXT_TYPES];
+
+/** The 409 `error` when a digital play is posted twice (unique on friend, release, played_at). */
+export const DIGITAL_PLAY_ALREADY_LOGGED = "Digital play already logged";
+
+const contextTypeDescription =
+  "Free text for a manual spin. Players write `player` (a server player), `browser` (the web app's own player) or `ios` (the iOS app).";
+
 export const SPIN_SELECTION_MODES = spinSelectionModeSchema.options;
 export const SPIN_PROVENANCES = spinProvenanceSchema.options;
 export const SPIN_MEDIA = spinMediumSchema.options;
@@ -41,7 +62,7 @@ export const spinSessionSchema = z.object({
   selection_mode: spinSelectionModeSchema,
   played_at: dateTime(),
   note: z.string().nullable().optional(),
-  context_type: z.string().nullable().optional(),
+  context_type: z.string().nullable().optional().meta({ description: contextTypeDescription }),
   provenance: spinProvenanceSchema
     .optional()
     .meta({ description: "`automatic` when the listener detected the spin" }),
@@ -252,7 +273,7 @@ export const spinCreateObjectSchema = z.object({
   medium: spinMediumSchema.optional().meta({ description: "Defaults to `vinyl`" }),
   output_name: z.string().trim().min(1).max(255).nullable().optional(),
   note: z.string().nullable().optional(),
-  context_type: z.string().nullable().optional(),
+  context_type: z.string().nullable().optional().meta({ description: contextTypeDescription }),
   side_keys: z.array(z.string().min(1)).optional(),
   track_refs: z.array(spinTrackRefSchema).optional(),
 });

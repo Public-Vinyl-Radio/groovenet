@@ -13,7 +13,6 @@ export default defineConfig({
         "src/ownToneBackend.ts",
         "src/protocol.ts",
         "src/daemon.ts",
-        "src/playThreshold.ts",
         "src/playLogger.ts",
         "src/mprisMapping.ts",
         "src/mpris.ts",

@@ -1,7 +1,11 @@
 import { Pool } from "pg";
 import { z } from "zod";
 import { OwnToneBackend } from "../ownToneBackend.js";
-import { playerIdSchema } from "@groovenet/contracts";
+import {
+  DIGITAL_PLAY_ALREADY_LOGGED,
+  DIGITAL_SPIN_CONTEXT_TYPES,
+  playerIdSchema,
+} from "@groovenet/contracts";
 import {
   ServerPlayerManager,
   type PlayerEngine,
@@ -25,7 +29,7 @@ export async function postServerPlay(appUrl: string, play: ServerPlay): Promise<
       release_id: play.releaseId,
       medium: "digital",
       played_at: play.startedAt.toISOString(),
-      context_type: "player",
+      context_type: DIGITAL_SPIN_CONTEXT_TYPES.player,
       output_name: play.outputName,
       track_refs: [{ track_id: play.trackId, friend_id: play.friendId }],
     }),
@@ -34,7 +38,7 @@ export async function postServerPlay(appUrl: string, play: ServerPlay): Promise<
   if (response.ok) return;
   if (
     response.status === 409 &&
-    ((await response.json()) as { error?: string }).error === "Digital play already logged"
+    ((await response.json()) as { error?: string }).error === DIGITAL_PLAY_ALREADY_LOGGED
   )
     return;
   throw new Error(`Server play API returned ${response.status}`);
