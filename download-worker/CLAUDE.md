@@ -169,4 +169,5 @@ Two things worth knowing when adding tests:
   (`/app/audio`, `/app/cookies`, `/app/essentia-data`, covers), `/app/downloads`
   and `/tmp` (both disk-backed scratch volumes) and `$HOME` (a tmpfs). Anything
   else raises `Read-only file system`.
+- **The image is multi-stage.** A builder stage (`build-essential`, `git`, `uv sync`) makes `/opt/venv`; the final stage has only `ffmpeg` and `mediainfo` and copies the venv in. A new dependency that needs a compiler is fine; one that needs a runtime shared library must add it to the final stage (`gamdl --help` in the smoke test catches this). The venv installs the client editable from `/app/packages/groovenet-python`, so both stages keep it at that path. No `curl` or `git` at runtime.
 - Ruff runs over this directory in pre-commit; config is the root `ruff.toml`.
