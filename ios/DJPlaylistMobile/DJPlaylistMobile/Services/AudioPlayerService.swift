@@ -40,6 +40,28 @@ final class PlaybackProgress: ObservableObject {
     }
 }
 
+/// Decides whether a playback failure is a dropped connection worth
+/// resuming (#1478) rather than a decode or file error, which fail at once.
+enum StreamRetryPolicy {
+    static let maxAttempts = 2
+    static let baseDelay: TimeInterval = 1
+
+    static func isRetryable(_ error: Error?, url: URL?) -> Bool {
+        guard let url, !url.isFileURL, let error else { return false }
+        var current: NSError? = error as NSError
+        // AVFoundation wraps the URL loading error as an underlying error.
+        while let ns = current {
+            if ns.domain == NSURLErrorDomain { return true }
+            current = ns.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
+    }
+
+    static func delay(forAttempt attempt: Int) -> TimeInterval {
+        baseDelay * pow(2, Double(attempt))
+    }
+}
+
 @MainActor
 final class AudioPlayerService: ObservableObject {
     @Published private(set) var currentTrackID: String?
@@ -75,6 +97,8 @@ final class AudioPlayerService: ObservableObject {
     private let lookAheadCount = 3
     private var interruptionObserver: NSObjectProtocol?
     private var wasPlayingBeforeInterruption = false
+    private var streamRetryCount = 0
+    private var streamRetryTask: Task<Void, Never>?
 
     init(
         onPlaybackFilesChanged: @escaping (Set<URL>) -> Void = { _ in },
@@ -146,6 +170,9 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func clearQueue() {
+        streamRetryTask?.cancel()
+        streamRetryTask = nil
+        streamRetryCount = 0
         preparationTask?.cancel()
         preparationTask = nil
         isPlayingOffline = false
@@ -234,6 +261,7 @@ final class AudioPlayerService: ObservableObject {
         timeControlStatusObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
             MainActor.assumeIsolated {
                 self?.isPlaying = player.timeControlStatus == .playing
+                if player.timeControlStatus == .playing { self?.streamRetryCount = 0 }
                 self?.refreshNowPlayingInfo()
             }
         }
@@ -533,9 +561,44 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func handlePlaybackFailure(_ error: Error?) {
+        if retryDroppedStream(after: error) { return }
         let message = error?.localizedDescription ?? "Playback failed."
         stop()
         errorMessage = AudioPlayerError.playbackFailed(message).localizedDescription
+    }
+
+    /// Reloads the current streamed track and seeks back to where it dropped;
+    /// AVPlayer then issues a Range request. Returns false when the failure
+    /// is not a network one or the retries are spent.
+    private func retryDroppedStream(after error: Error?) -> Bool {
+        guard queueEntries.indices.contains(currentIndex) else { return false }
+        let entry = queueEntries[currentIndex]
+        guard StreamRetryPolicy.isRetryable(error, url: entry.playbackURL),
+              streamRetryCount < StreamRetryPolicy.maxAttempts else { return false }
+        // The status observer and the failed-to-end notification both fire.
+        if streamRetryTask != nil { return true }
+
+        let position = progress.elapsedTime
+        let delay = StreamRetryPolicy.delay(forAttempt: streamRetryCount)
+        streamRetryCount += 1
+        player.pause()
+        streamRetryTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            self.streamRetryTask = nil
+            guard self.queueEntries.indices.contains(self.currentIndex),
+                  self.queueEntries[self.currentIndex].id == entry.id else { return }
+            self.player.removeAllItems()
+            for queued in self.queueEntries[self.currentIndex...] {
+                self.player.insert(AVPlayerItem(url: queued.playbackURL), after: nil)
+            }
+            let target = CMTime(seconds: position, preferredTimescale: 600)
+            await self.player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+            self.player.play()
+            self.updatePlaybackState()
+            self.refreshNowPlayingInfo()
+        }
+        return true
     }
 
     private func refreshNowPlayingInfo() {
