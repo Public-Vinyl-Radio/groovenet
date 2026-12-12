@@ -27,6 +27,15 @@ class CheckServiceTest(unittest.TestCase):
         ports = [{"published": "3000", "target": 3000}]
         self.assertEqual(check.check_service("app", svc(ports=ports)), [])
 
+    def test_proxy_may_publish(self):
+        ports = [{"published": "3000", "target": 3000}]
+        self.assertEqual(check.check_service("proxy", svc(ports=ports)), [])
+
+    def test_app_colour_publishing_fails(self):
+        ports = [{"published": "3000", "target": 3000}]
+        out = check.check_service("app-blue", svc(ports=ports))
+        self.assertIn("only app or proxy may", out[0])
+
     def test_other_service_publishing_fails(self):
         ports = [{"published": "5432", "target": 5432}]
         out = check.check_service("db", svc(ports=ports))

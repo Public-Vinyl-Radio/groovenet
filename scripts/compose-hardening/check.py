@@ -4,8 +4,9 @@
 Renders `docker compose config` for every overlay combination we ship and fails
 when a service breaks a rule. Rules, with the reason for each:
 
-  published-ports  Only `app` may publish a port. Postgres, Redis and the
-                   workers stay on the internal network.
+  published-ports  Only `app` (a dev stack) or `proxy` (a blue/green stack,
+                   #1477) may publish a port. Postgres, Redis, the app colours
+                   and the workers stay on the internal network.
   docker-socket    Nothing mounts docker.sock: that is root on the host.
   privileged       No `privileged: true`.
   no-new-privileges / cap-drop  Every service sets
@@ -50,6 +51,8 @@ import sys
 from pathlib import Path
 
 PUBLISHER = "app"
+# The services allowed to publish a port: the dev app, or the blue/green proxy.
+PUBLISHERS = {PUBLISHER, "proxy"}
 EXEMPT_PROFILE = "players"
 # Our own published images (docker-compose.images.yml, docker-compose.prod.yml).
 OWN_IMAGE_PREFIX = "ghcr.io/public-vinyl-radio/"
@@ -60,13 +63,23 @@ ROOT_ALLOWED = {"volume-perms"}
 # Overlay combinations. Each is a list of -f files, in order.
 COMBOS: dict[str, list[str]] = {
     "base": ["docker-compose.yml"],
-    "local": ["docker-compose.yml", "docker-compose.local.yml"],
+    "bluegreen": ["docker-compose.yml", "docker-compose.bluegreen.yml"],
+    "local": [
+        "docker-compose.yml",
+        "docker-compose.bluegreen.yml",
+        "docker-compose.local.yml",
+    ],
     "installer": [
         "docker-compose.yml",
+        "docker-compose.bluegreen.yml",
         "docker-compose.images.yml",
         "docker-compose.local.yml",
     ],
-    "prod": ["docker-compose.yml", "docker-compose.prod.yml"],
+    "prod": [
+        "docker-compose.yml",
+        "docker-compose.bluegreen.yml",
+        "docker-compose.prod.yml",
+    ],
     "worktree": [
         "docker-compose.yml",
         "docker-compose.dev.yml",
@@ -80,6 +93,7 @@ COMBOS: dict[str, list[str]] = {
     ],
     "prod+players": [
         "docker-compose.yml",
+        "docker-compose.bluegreen.yml",
         "docker-compose.prod.yml",
         "docker-compose.players.yml",
     ],
@@ -214,9 +228,9 @@ def check_service(name: str, svc: dict, relaxed: bool = False) -> list[str]:
         return problems
 
     ports = svc.get("ports") or []
-    if name != PUBLISHER and ports:
+    if name not in PUBLISHERS and ports:
         published = ", ".join(str(p.get("published") or p.get("target")) for p in ports)
-        problems.append(f"publishes a port ({published}); only {PUBLISHER} may")
+        problems.append(f"publishes a port ({published}); only {' or '.join(sorted(PUBLISHERS))} may")
     if svc.get("network_mode") == "host":
         problems.append("uses network_mode: host, which publishes every port")
 

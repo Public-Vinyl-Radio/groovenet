@@ -1,43 +1,49 @@
-# Production compose template extending docker-compose.yml.
-# Usage:
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Production compose template extending docker-compose.yml and
+# docker-compose.bluegreen.yml. deploy-prod.sh runs it; by hand:
+#   docker compose -f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.prod.yml ps
+# Don't `up -d` the app by hand: scripts/colour-swap.sh swaps the colours.
 #
+# The app runs as two colours behind `proxy` (docker-compose.bluegreen.yml,
+# #1477), so the production settings below apply to both.
+x-prod-app: &prod-app
+  image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/webapp:${IMAGE_TAG:-latest}
+  env_file:
+    - .env
+  environment:
+    # Surfaced on the About page (/api/version). Reflects the deployed image
+    # tag at runtime so it stays accurate without a rebuild.
+    APP_VERSION: ${IMAGE_TAG:-latest}
+    GA_SERVICE_URL: ${GA_SERVICE_URL:-http://ga-service:8002}
+    APPLE_MUSIC_TEAM_ID: ${APPLE_MUSIC_TEAM_ID}
+    APPLE_MUSIC_KEY_ID: ${APPLE_MUSIC_KEY_ID}
+    APPLE_MUSIC_PRIVATE_KEY: ${APPLE_MUSIC_PRIVATE_KEY}
+    ANALYTICS_PROVIDER: ${ANALYTICS_PROVIDER:-none}
+    POSTHOG_KEY: ${POSTHOG_KEY:-${NEXT_PUBLIC_POSTHOG_KEY:-}}
+    POSTHOG_HOST: ${POSTHOG_HOST:-${NEXT_PUBLIC_POSTHOG_HOST:-}}
+  volumes:
+    - ${APP_AUDIO_MOUNT:-music_data:/app/audio}
+    - db_dumps:/app/dumps
+    - discogs_exports:/app/discogs_exports
+    - cookie_data:/app/cookies
+    - album_covers:/app/public/uploads/album-covers
+    - essentia_data:/app/essentia-data
+    # Storybook is packaged in the image at /app/public/storybook.
+    # Do not mount over it; STORYBOOK_STATIC_DIR is no longer supported.
+  restart: unless-stopped
+
 services:
-  app:
-    image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/webapp:${IMAGE_TAG:-latest}
-    container_name: groovenet_webapp
-    env_file:
-      - .env
-    environment:
-      # Surfaced on the About page (/api/version). Reflects the deployed image
-      # tag at runtime so it stays accurate without a rebuild.
-      APP_VERSION: ${IMAGE_TAG:-latest}
-      GA_SERVICE_URL: ${GA_SERVICE_URL:-http://ga-service:8002}
-      APPLE_MUSIC_TEAM_ID: ${APPLE_MUSIC_TEAM_ID}
-      APPLE_MUSIC_KEY_ID: ${APPLE_MUSIC_KEY_ID}
-      APPLE_MUSIC_PRIVATE_KEY: ${APPLE_MUSIC_PRIVATE_KEY}
-      ANALYTICS_PROVIDER: ${ANALYTICS_PROVIDER:-none}
-      POSTHOG_KEY: ${POSTHOG_KEY:-${NEXT_PUBLIC_POSTHOG_KEY:-}}
-      POSTHOG_HOST: ${POSTHOG_HOST:-${NEXT_PUBLIC_POSTHOG_HOST:-}}
-    volumes:
-      - ${APP_AUDIO_MOUNT:-music_data:/app/audio}
-      - db_dumps:/app/dumps
-      - discogs_exports:/app/discogs_exports
-      - cookie_data:/app/cookies
-      - album_covers:/app/public/uploads/album-covers
-      - essentia_data:/app/essentia-data
-      # Storybook is packaged in the image at /app/public/storybook.
-      # Do not mount over it; STORYBOOK_STATIC_DIR is no longer supported.
-    networks:
-      # Keep the old `myapp` name resolvable on the network so existing reverse
-      # proxies (e.g. Caddy: reverse_proxy myapp:3000) keep working after the
-      # container was renamed. `webapp` stays resolvable too, since the
-      # container is now `groovenet_webapp`.
-      default:
-        aliases:
-          - myapp
-          - webapp
-    restart: unless-stopped
+  # The old `myapp` and `webapp` names (what the host's Caddy proxies to) now
+  # belong to `proxy`, which forwards to whichever colour is live.
+  app-blue:
+    <<: *prod-app
+    container_name: groovenet_webapp_blue
+
+  app-green:
+    <<: *prod-app
+    container_name: groovenet_webapp_green
+
+  proxy:
+    container_name: groovenet_proxy
 
   # Fixed names for every service a prod deploy starts, so `docker ps` reads as
   # one groovenet stack. The Compose project stays `dj-playlist` on purpose:

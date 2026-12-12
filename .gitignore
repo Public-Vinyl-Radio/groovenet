@@ -75,3 +75,6 @@ evaluations/1390/results.json
 evaluations/1390/review.md
 evaluations/1390/review-key.json
 evaluations/1390/judgments.json
+
+# Which app colour production runs (deploy-prod.sh, #1477). Host state.
+/.live-colour

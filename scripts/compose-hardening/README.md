@@ -6,17 +6,17 @@ self-host epic (#926): hardening, with auth (#569), gates any public mode.
 ## Rules
 
 `scripts/compose-hardening/check.py` renders `docker compose config` for each
-overlay combination we ship (base, local, installer, prod, worktree, mac,
+overlay combination we ship (base, bluegreen, local, installer, prod, worktree, mac,
 prod + players) and fails when a service:
 
-| Rule                | Meaning                                          |
-| ------------------- | ------------------------------------------------ |
-| published port      | any service other than `app` publishes one       |
-| Docker socket       | anything mounts `docker.sock` (root on the host) |
-| privileged          | `privileged: true`                               |
-| `no-new-privileges` | `security_opt` lacks `no-new-privileges:true`    |
-| `cap_drop`          | `cap_drop` lacks `ALL`                           |
-| `mem_limit`         | no memory limit                                  |
+| Rule                | Meaning                                               |
+| ------------------- | ----------------------------------------------------- |
+| published port      | any service other than `app` or `proxy` publishes one |
+| Docker socket       | anything mounts `docker.sock` (root on the host)      |
+| privileged          | `privileged: true`                                    |
+| `no-new-privileges` | `security_opt` lacks `no-new-privileges:true`         |
+| `cap_drop`          | `cap_drop` lacks `ALL`                                |
+| `mem_limit`         | no memory limit                                       |
 
 Run it with `just compose-hardening-check`. Services in the `players` profile
 (`docker-compose.players.yml`, the opt-in OwnTone/AirPlay overlay) are exempt from

@@ -9,7 +9,7 @@
 #
 # It runs the README quick start in a throwaway Compose project of its own:
 # .env.example plus only the values a user must set, then
-#   COMPOSE_FILE=docker-compose.yml:docker-compose.images.yml:docker-compose.local.yml
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.bluegreen.yml:docker-compose.images.yml:docker-compose.local.yml
 #   docker compose up -d
 # and checks health, migrations, the first Discogs import and the album/track
 # API. Everything it creates is removed on exit, success or not. It never
@@ -71,12 +71,12 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/groovenet-clean-install.XXXXXX")"
 log_dir="${CLEAN_INSTALL_LOG_DIR:-$work/logs}"
 mkdir -p "$log_dir"
 
-export COMPOSE_FILE="docker-compose.yml:docker-compose.images.yml:docker-compose.local.yml"
+export COMPOSE_FILE="docker-compose.yml:docker-compose.bluegreen.yml:docker-compose.images.yml:docker-compose.local.yml"
 # The published Groovenet images are amd64 only. On an ARM host (Apple silicon)
 # run just those under emulation; db and redis stay native. This is a host
 # accommodation, not part of the documented install.
 if [[ "$(uname -m)" =~ ^(arm64|aarch64)$ ]]; then
-  printf 'services:\n  app:\n    platform: linux/amd64\n  migrate:\n    platform: linux/amd64\n' >"$work/platform.yml"
+  printf 'services:\n  app-blue:\n    platform: linux/amd64\n  app-green:\n    platform: linux/amd64\n  migrate:\n    platform: linux/amd64\n' >"$work/platform.yml"
   COMPOSE_FILE="$COMPOSE_FILE:$work/platform.yml"
 fi
 export IMAGE_TAG="$tag"
@@ -157,7 +157,7 @@ compose up -d --quiet-pull || die "docker compose up failed (a failing migrate k
 source "$repo_root/scripts/lib/clean-install-checks.sh"
 
 check_health
-check_services "app db redis"
+check_services "app-blue db proxy redis"
 check_migrations
 
 # --- Discogs import ----------------------------------------------------------

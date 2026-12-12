@@ -20,6 +20,8 @@ on:
       - scripts/lib/clean-install-checks.sh
       - scripts/clean-install-test.sh
       - docker-compose.yml
+      - docker-compose.bluegreen.yml
+      - scripts/colour-swap.sh
       - docker-compose.images.yml
       - docker-compose.local.yml
       - .env.example

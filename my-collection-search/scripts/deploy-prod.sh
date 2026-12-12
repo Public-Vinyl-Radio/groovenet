@@ -12,7 +12,8 @@ PROJECT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "${PROJECT_DIR}"
 
 PROJECT_NAME="${PROJECT_NAME:-dj-playlist}"
-COMPOSE_FILES=(-f docker-compose.yml -f docker-compose.prod.yml)
+# The app runs as two colours behind an in-stack proxy (#1477).
+COMPOSE_FILES=(-f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.prod.yml)
 if [[ -f "${PROJECT_DIR}/.env" ]]; then
   COMPOSE_ENV_FILE="${PROJECT_DIR}/.env"
 elif [[ -f "${PROJECT_DIR}/my-collection-search/.env" ]]; then
@@ -96,7 +97,9 @@ fi
 if [[ -f "${HOST_ENV_FILE}" && -n "$(env_file_value "$HOST_ENV_FILE" LOCAL_BACKUP_PATH || true)" ]]; then
   COMPOSE_FILES+=(-f docker-compose.local-backup.yml)
 fi
-SERVICES=(app migrate essentia ga-service download-worker fingerprint-service fingerprint-set-worker)
+SERVICES=(app-blue app-green proxy migrate essentia ga-service download-worker fingerprint-service fingerprint-set-worker)
+# Which app colour is live, so the next deploy starts the other (#1477).
+LIVE_COLOUR_FILE="${PROJECT_DIR}/.live-colour"
 MIN_FREE_GB="${MIN_FREE_GB:-5}"
 PGUSER="${POSTGRES_USER:-djplaylist}"
 PGDB="${POSTGRES_DB:-djplaylist}"
@@ -202,7 +205,11 @@ echo "==> Running migrations"
 IMAGE_TAG="${TAG}" "${COMPOSE_CMD[@]}" -p "${PROJECT_NAME}" "${COMPOSE_FILES[@]}" run --rm --use-aliases migrate
 verify_latest_migration_applied
 
-echo "==> Starting services"
-IMAGE_TAG="${TAG}" "${COMPOSE_CMD[@]}" -p "${PROJECT_NAME}" "${COMPOSE_FILES[@]}" up -d --remove-orphans
+# Zero-downtime swap: start the idle colour, wait until it is healthy, drain
+# and stop the live one, then bring up the rest. A colour that never gets
+# healthy fails the deploy here and leaves the old one serving.
+echo "==> Swapping app colours and starting services"
+IMAGE_TAG="${TAG}" sh "${PROJECT_DIR}/scripts/colour-swap.sh" --state "${LIVE_COLOUR_FILE}" -- \
+  "${COMPOSE_CMD[@]}" -p "${PROJECT_NAME}" "${COMPOSE_FILES[@]}"
 
 echo "==> Deployment complete"

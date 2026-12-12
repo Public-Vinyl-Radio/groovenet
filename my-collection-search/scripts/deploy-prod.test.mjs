@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -25,6 +33,11 @@ function deployment({
     mkdirSync(join(root, "my-collection-search/migrations"));
     writeFileSync(join(root, "my-collection-search/migrations/123_players.js"), "");
     copyFileSync(new URL("./deploy-prod.sh", import.meta.url), join(scripts, "deploy-prod.sh"));
+    mkdirSync(join(root, "scripts"));
+    copyFileSync(
+      new URL("../../scripts/colour-swap.sh", import.meta.url),
+      join(root, "scripts/colour-swap.sh"),
+    );
     const extra = profilesLine === undefined ? "" : `${profilesLine}\n`;
     if (base) writeFileSync(join(root, ".env"), `POSTGRES_PASSWORD=collection-secret\n${extra}`);
     if (hostEnv !== undefined) writeFileSync(join(root, ".env.host"), hostEnv);
@@ -51,6 +64,7 @@ esac
       env: {
         PATH: `${bin}:${process.env.PATH}`,
         MIN_FREE_GB: "0",
+        COLOUR_SWAP_SLEEP: "true",
         DEPLOY_TEST_LOG: log,
         DEPLOY_TEST_BUILD_STATUS: failBuild ? "1" : "0",
         DEPLOY_TEST_IMAGE_STATUS: missingImage ? "1" : "0",
@@ -59,7 +73,10 @@ esac
       },
       encoding: "utf8",
     });
-    return { ...result, calls: readFileSync(log, "utf8").trim().split("\n"), root };
+    const liveColour = existsSync(join(root, ".live-colour"))
+      ? readFileSync(join(root, ".live-colour"), "utf8")
+      : null;
+    return { ...result, calls: readFileSync(log, "utf8").trim().split("\n"), root, liveColour };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -463,4 +480,25 @@ test("adds the local backup mount only when .env.host sets LOCAL_BACKUP_PATH", (
     assert.equal(without.status, 0, without.stderr);
     assert.ok(!without.calls.some((call) => call.includes("docker-compose.local-backup.yml")));
   }
+});
+
+test("the app is swapped blue/green behind the proxy, after migrations (#1477)", () => {
+  const run = deployment();
+  assert.equal(run.status, 0, run.stderr);
+  for (const call of run.calls.filter((c) => c.includes("-f docker-compose.yml"))) {
+    assert.ok(
+      call.includes(
+        "-f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.prod.yml",
+      ),
+      call,
+    );
+  }
+  const pull = run.calls.find((call) => call.includes(" pull "));
+  assert.match(pull, / pull app-blue app-green proxy migrate /);
+  const migrate = run.calls.findIndex((call) => call.includes("run --rm --use-aliases migrate"));
+  const start = run.calls.findIndex((call) => call.includes("up -d proxy app-blue"));
+  const probe = run.calls.findIndex((call) => call.includes("exec -T app-blue node -e"));
+  assert.ok(migrate >= 0 && migrate < start && start < probe, run.calls.join("\n"));
+  assert.ok(run.calls.at(-1).includes("up -d --remove-orphans"));
+  assert.equal(run.liveColour, "blue\n");
 });

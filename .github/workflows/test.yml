@@ -210,7 +210,7 @@ jobs:
           # Node reports paths relative to this job's app working directory.
           sed -i 's#^SF:scripts/#SF:my-collection-search/scripts/#' coverage/storybook.lcov
 
-      - name: Test optional production player deployment with coverage
+      - name: Test production deployment (players, blue/green swap) with coverage
         run: |
           node --test --experimental-test-coverage \
             --test-coverage-include=scripts/render-player-env.mjs \
@@ -218,7 +218,8 @@ jobs:
             --test-reporter=spec --test-reporter=lcov \
             --test-reporter-destination=stdout \
             --test-reporter-destination=coverage/player-deploy.lcov \
-            scripts/deploy-prod.test.mjs scripts/render-player-env.test.mjs scripts/render-player-web-env.test.mjs
+            scripts/deploy-prod.test.mjs scripts/render-player-env.test.mjs scripts/render-player-web-env.test.mjs \
+            ../scripts/colour-swap.test.mjs
           sed -i 's#^SF:scripts/#SF:my-collection-search/scripts/#' coverage/player-deploy.lcov
 
       - name: Test dev dependency installation with coverage

@@ -1,11 +1,12 @@
 # Simple, single-machine override for a fresh self-hosted installation.
 # Usage:
-#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build -d
+#   docker compose -f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.local.yml up --build -d
+# Needs docker-compose.bluegreen.yml: the port is the proxy's, which forwards to
+# the live app colour.
 services:
-  app:
+  proxy:
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
-    restart: unless-stopped
 
   essentia:
     restart: unless-stopped
