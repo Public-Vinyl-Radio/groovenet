@@ -31,6 +31,13 @@ export interface GroovenetConfig {
    */
   now_playing_target?: string;
   /**
+   * Shell command that starts a set worker on the stack, run by
+   * `groovenet sets derive --start-worker` (#1481). It must exit when the
+   * queue is empty, e.g. `docker compose --profile sets run --rm
+   * fingerprint-set-worker` or `ssh host 'cd /opt/stack && ./run-set-worker.sh'`.
+   */
+  sets_worker_command?: string;
+  /**
    * Overrides for the player TUI's keys: action id to a list of keys, e.g.
    * `{ "transport.next": ["n", "ctrl+right"] }`. Validated by the CLI, which
    * reports bad entries rather than failing, so it is typed loosely here.

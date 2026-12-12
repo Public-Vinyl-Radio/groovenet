@@ -184,6 +184,14 @@ compose-dev-reset: check-compose mount-music
   APP_PORT=${APP_PORT:-3000} {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.worktree.yml {{platform_override}} down --remove-orphans
   APP_PORT=${APP_PORT:-3000} {{buildkit_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.worktree.yml {{platform_override}} up --build --force-recreate --remove-orphans
 
+# Run the set-derivation worker once against this stack; exits when its queue is empty (#1481).
+sets-worker:
+  bash --noprofile --norc -c 'source ./scripts/worktree/lib.sh && compose_exec --profile sets run --rm fingerprint-set-worker'
+
+# The same on the prod host over SSH. Not a deploy: no pull, no migration, no swap.
+sets-worker-prod:
+  ssh {{prod_host}} "cd {{prod_stack_dir}} && ./my-collection-search/scripts/run-set-worker.sh"
+
 worktree-up *args:
   ./scripts/worktree/setup.sh {{args}}
 

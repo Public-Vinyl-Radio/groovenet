@@ -389,12 +389,16 @@ services:
 
   # Same image, second process: derives tracklists from whole set recordings
   # (#282). Its own heartbeat key, or each worker would vouch for the other.
+  # On demand (#1481): its own `sets` profile, outside `fingerprint` and `all`,
+  # and it exits when the queue is empty. Run it with `just sets-worker`.
   fingerprint-set-worker:
-    profiles: [fingerprint, all]
+    profiles: [sets]
+    restart: "no"
     extends: fingerprint-service
     mem_limit: ${FINGERPRINT_SET_MEM_LIMIT:-768m}
     environment:
       FINGERPRINT_QUEUES: fingerprint_set_queue
+      FINGERPRINT_EXIT_WHEN_IDLE: "1"
       FINGERPRINT_HEARTBEAT_KEY: fingerprint:heartbeat:set
       SENTRY_SERVICE: fingerprint-set-worker
     volumes:

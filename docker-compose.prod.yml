@@ -84,7 +84,7 @@ services:
   fingerprint-set-worker:
     image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/fingerprint-service:${IMAGE_TAG:-latest}
     container_name: groovenet_fingerprint_set_worker
-    restart: unless-stopped
+    restart: "no"
 
   gamdl-wrapper:
     container_name: groovenet_gamdl_wrapper

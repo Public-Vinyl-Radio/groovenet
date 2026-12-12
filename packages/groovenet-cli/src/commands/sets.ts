@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { Command } from "commander";
@@ -57,6 +58,8 @@ export interface DeriveOptions extends PlanOptions {
   step?: number;
   force?: boolean;
   wait?: boolean;
+  /** Run `sets_worker_command` alongside the wait (#1481). */
+  startWorker?: boolean;
   pollInterval?: number;
   json?: boolean;
 }
@@ -241,22 +244,65 @@ export async function hashFile(file: string, onProgress?: (read: number) => void
   return hash.digest("hex");
 }
 
+/** A started worker: resolves with its exit code and anything it wrote to stderr. */
+export type WorkerRun = Promise<{ code: number; stderr: string }>;
+export type WorkerSpawner = (command: string) => WorkerRun;
+
+/** Run the configured command in a shell; its output is held back so it cannot tear the progress line. */
+export const spawnWorker: WorkerSpawner = (command) =>
+  new Promise((resolve) => {
+    const child = spawn(command, { shell: true, stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+    child.on("error", (err) => resolve({ code: 1, stderr: err.message }));
+    child.on("close", (code) => resolve({ code: code ?? 1, stderr }));
+  });
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 const TERMINAL = new Set(["processed", "failed"]);
 
+/** How long a derivation may sit `queued` before we say nothing has picked it up. */
+export const WORKER_HINT_AFTER_MS = 30_000;
+
+/** The hint printed once when no set worker has claimed the run (#1481). */
+export const WORKER_HINT =
+  "No set worker has picked this up yet — the worker runs on demand. Start one with " +
+  "`docker compose --profile sets run --rm fingerprint-set-worker` on the stack " +
+  "(`just sets-worker` / `just sets-worker-prod` in the repo), or re-run with " +
+  "--start-worker after `groovenet config set sets_worker_command '<command>'`. " +
+  "The job is safe in the queue and will be processed when a worker starts.";
+
 /** Poll until the run is processed or failed. */
 export async function waitForDerivation(
   client: Pick<SetsClient, "getSetDerivation">,
   id: string,
-  opts: { pollIntervalMs: number; onProgress?: (derivation: SetDerivation) => void },
+  opts: {
+    pollIntervalMs: number;
+    onProgress?: (derivation: SetDerivation) => void;
+    /** Called once if the run is still `queued` after `hintAfterMs`. */
+    onStalled?: () => void;
+    hintAfterMs?: number;
+    now?: () => number;
+  },
 ): Promise<void> {
+  const now = opts.now ?? Date.now;
+  const started = now();
+  let hinted = false;
   for (;;) {
     const { derivation } = await client.getSetDerivation(id);
     opts.onProgress?.(derivation);
     if (TERMINAL.has(derivation.status)) return;
+    if (
+      !hinted &&
+      derivation.status === "queued" &&
+      now() - started >= (opts.hintAfterMs ?? WORKER_HINT_AFTER_MS)
+    ) {
+      hinted = true;
+      opts.onStalled?.();
+    }
     await sleep(opts.pollIntervalMs);
   }
 }
@@ -279,8 +325,18 @@ export async function runDerive(
   io: SetsIO = consoleIO,
   /** Run on the derivation once it is shown — how `--review` continues. */
   then?: (derivationId: string) => Promise<number>,
+  /** Where `--start-worker` runs its command; injected so tests spawn nothing. */
+  worker: { command?: string; spawn: WorkerSpawner } = { spawn: spawnWorker },
 ): Promise<number> {
   const query = planQuery(opts);
+  if (opts.startWorker) {
+    if (!worker.command) {
+      throw new Error(
+        "--start-worker needs a command: groovenet config set sets_worker_command '<command>'",
+      );
+    }
+    if (opts.wait === false) throw new Error("--start-worker needs the wait; drop --no-wait");
+  }
   const size = fs.statSync(file).size;
   const filename = path.basename(file);
   const quiet = Boolean(opts.json);
@@ -333,12 +389,30 @@ export async function runDerive(
     return 0;
   }
 
+  let started: WorkerRun | undefined;
+  if (opts.startWorker && worker.command) {
+    say(chalk.gray("  starting a set worker"));
+    started = worker.spawn(worker.command);
+  }
+
   await waitForDerivation(client, derivation.id, {
     pollIntervalMs: opts.pollInterval ?? 2000,
     onProgress: (d) => rewrite(`  matching   ${d.status}…`),
+    onStalled: () => {
+      rewrite("");
+      say(chalk.yellow(WORKER_HINT));
+    },
   });
   rewrite("");
   say("");
+
+  if (started) {
+    // The worker exits on its own once the queue is empty; wait so it is not orphaned.
+    const { code, stderr } = await started;
+    if (code !== 0) {
+      io.log(chalk.yellow(`Set worker exited ${code}${stderr.trim() ? `: ${stderr.trim()}` : ""}`));
+    }
+  }
 
   const view = await client.getSetDerivation(derivation.id, query);
   if (quiet) io.write(JSON.stringify(view, null, 2) + "\n");
@@ -392,6 +466,10 @@ export function addSetsCommands(program: Command): void {
     .option("--step <seconds>", "Step between windows (default 15)", intOption)
     .option("--force", "Start a fresh run even if an equivalent one exists")
     .option("--review", "Then accept or skip each difference and correct the playlist")
+    .option(
+      "--start-worker",
+      "Start a set worker with the sets_worker_command config setting while waiting",
+    )
     .option("--no-wait", "Start the run and exit without waiting")
     .option("--poll-interval <ms>", "How often to poll while matching", intOption, 2000)
     .option("--json", "Output as JSON")
@@ -407,6 +485,7 @@ export function addSetsCommands(program: Command): void {
           opts.review
             ? (id) => runReview(client as unknown as ReviewClient, id, opts, readlineAsk())
             : undefined,
+          { command: loadConfig().sets_worker_command, spawn: spawnWorker },
         );
       } catch (err: unknown) {
         printError(err instanceof Error ? err.message : String(err));

@@ -17,7 +17,8 @@ type ConfigKey =
   | "owntone_password"
   | "owntone_library"
   | "owntone_output"
-  | "now_playing_target";
+  | "now_playing_target"
+  | "sets_worker_command";
 
 const VALID_KEYS: ConfigKey[] = [
   "api_base",
@@ -34,6 +35,7 @@ const VALID_KEYS: ConfigKey[] = [
   "owntone_library",
   "owntone_output",
   "now_playing_target",
+  "sets_worker_command",
 ];
 
 export function addConfigCommands(program: Command): void {

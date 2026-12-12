@@ -36,6 +36,8 @@ import {
   runDerive,
   runShow,
   waitForDerivation,
+  WORKER_HINT,
+  spawnWorker,
   type SetsClient,
   type SetsIO,
 } from "./sets.js";
@@ -404,6 +406,45 @@ describe("waitForDerivation()", () => {
 
     expect(seen).toEqual(["queued", "processing", "processed"]);
   });
+
+  it("hints once when the run is still queued after the threshold, and keeps polling", async () => {
+    const getSetDerivation = vi
+      .fn()
+      .mockResolvedValueOnce(view({ derivation: derivation({ status: "queued" }) }))
+      .mockResolvedValueOnce(view({ derivation: derivation({ status: "queued" }) }))
+      .mockResolvedValueOnce(view({ derivation: derivation({ status: "queued" }) }))
+      .mockResolvedValueOnce(view());
+    let t = 0;
+    const onStalled = vi.fn();
+
+    await waitForDerivation({ getSetDerivation }, "d1", {
+      pollIntervalMs: 0,
+      hintAfterMs: 30_000,
+      now: () => (t += 20_000),
+      onStalled,
+    });
+
+    expect(onStalled).toHaveBeenCalledTimes(1);
+    expect(getSetDerivation).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not hint for a run a worker has claimed", async () => {
+    const getSetDerivation = vi
+      .fn()
+      .mockResolvedValueOnce(view({ derivation: derivation({ status: "processing" }) }))
+      .mockResolvedValueOnce(view());
+    const onStalled = vi.fn();
+    await waitForDerivation({ getSetDerivation }, "d1", {
+      pollIntervalMs: 0,
+      hintAfterMs: 0,
+      onStalled,
+    });
+    expect(onStalled).not.toHaveBeenCalled();
+  });
+
+  it("names the command to start a worker", () => {
+    expect(WORKER_HINT).toContain("--start-worker");
+  });
 });
 
 function client(overrides: Partial<Record<keyof SetsClient, ReturnType<typeof vi.fn>>> = {}) {
@@ -471,6 +512,114 @@ describe("runDerive()", () => {
     expect(io.raw.some((t) => t.includes("uploading"))).toBe(true);
     expect(io.raw.some((t) => t.includes("hashing"))).toBe(true);
     expect(io.raw.some((t) => t.includes("matching   processed…"))).toBe(true);
+  });
+
+  it("tells the user to start a worker when the run stays queued, and keeps waiting", async () => {
+    let t = 0;
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => (t += 20_000));
+    const c = client({
+      getSetDerivation: vi
+        .fn()
+        .mockResolvedValueOnce(view({ derivation: derivation({ status: "queued" }) }))
+        .mockResolvedValueOnce(view({ derivation: derivation({ status: "queued" }) }))
+        .mockResolvedValue(view()),
+    });
+    const io = capture();
+
+    const code = await runDerive(c as unknown as SetsClient, file, { pollInterval: 0 }, io);
+    spy.mockRestore();
+
+    expect(code).toBe(0);
+    expect(io.lines.map(plain).some((l) => l.includes("just sets-worker"))).toBe(true);
+  });
+
+  describe("--start-worker", () => {
+    it("runs the configured command while waiting, and waits for it to exit", async () => {
+      const spawn = vi.fn().mockResolvedValue({ code: 0, stderr: "" });
+      const io = capture();
+      const code = await runDerive(
+        client() as unknown as SetsClient,
+        file,
+        { startWorker: true, pollInterval: 0 },
+        io,
+        undefined,
+        { command: "run-worker", spawn },
+      );
+      expect(code).toBe(0);
+      expect(spawn).toHaveBeenCalledWith("run-worker");
+      expect(io.lines).toContain("  starting a set worker");
+    });
+
+    it("reports a worker that failed, and still shows the result", async () => {
+      const spawn = vi.fn().mockResolvedValue({ code: 3, stderr: "no docker\n" });
+      const io = capture();
+      await runDerive(
+        client() as unknown as SetsClient,
+        file,
+        { startWorker: true, pollInterval: 0 },
+        io,
+        undefined,
+        { command: "run-worker", spawn },
+      );
+      expect(io.lines.map(plain)).toContain("Set worker exited 3: no docker");
+    });
+
+    it("reports a worker that failed without any output", async () => {
+      const spawn = vi.fn().mockResolvedValue({ code: 2, stderr: "" });
+      const io = capture();
+      await runDerive(
+        client() as unknown as SetsClient,
+        file,
+        { startWorker: true, pollInterval: 0 },
+        io,
+        undefined,
+        { command: "run-worker", spawn },
+      );
+      expect(io.lines.map(plain)).toContain("Set worker exited 2");
+    });
+
+    it("refuses before uploading when no command is configured", async () => {
+      const c = client();
+      await expect(
+        runDerive(c as unknown as SetsClient, file, { startWorker: true }, capture(), undefined, {
+          spawn: vi.fn(),
+        }),
+      ).rejects.toThrow("sets_worker_command");
+      expect(c.uploadSetRecording).not.toHaveBeenCalled();
+    });
+
+    it("refuses with --no-wait", async () => {
+      await expect(
+        runDerive(
+          client() as unknown as SetsClient,
+          file,
+          { startWorker: true, wait: false },
+          capture(),
+          undefined,
+          { command: "x", spawn: vi.fn() },
+        ),
+      ).rejects.toThrow("--no-wait");
+    });
+
+    it("does not start anything without the flag", async () => {
+      const spawn = vi.fn();
+      await runDerive(
+        client() as unknown as SetsClient,
+        file,
+        { pollInterval: 0 },
+        capture(),
+        undefined,
+        { command: "x", spawn },
+      );
+      expect(spawn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("spawnWorker()", () => {
+    it("resolves with the exit code and stderr", async () => {
+      expect(await spawnWorker("echo oops >&2; exit 4")).toEqual({ code: 4, stderr: "oops\n" });
+      expect((await spawnWorker("true")).code).toBe(0);
+    });
   });
 
   it("polls on the default interval when none is given", async () => {

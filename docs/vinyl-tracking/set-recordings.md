@@ -13,7 +13,7 @@ This works from the command line. There is no screen for it in the web app yet.
 
 - A recording of the set as a single audio file, up to 2 GiB by default (`SET_RECORDING_MAX_BYTES`).
 - A built [reference index](/docs/vinyl-tracking/fingerprint-index/). The recording is matched against the same index as live listening, so a record that isn't in it can't be found.
-- The stack's `fingerprint-set-worker`, which is part of the standard Compose stack. It reads recordings from its own volume, `set_recordings`, so a long decode never delays a live listening window. Point `SET_RECORDINGS_MOUNT` in `.env` at a folder to keep recordings somewhere of your choosing.
+- The stack's `fingerprint-set-worker`. It runs on demand, in its own `sets` Compose profile: start it with `just sets-worker` (or `docker compose --profile sets run --rm fingerprint-set-worker`) once a derivation is queued, and it exits when the queue is empty. It reads recordings from its own volume, `set_recordings`, so a long decode never delays a live listening window. Point `SET_RECORDINGS_MOUNT` in `.env` at a folder to keep recordings somewhere of your choosing.
 - The [CLI configured](/docs/cli/) against your server.
 
 ## Derive a tracklist

@@ -117,7 +117,9 @@ set (#282). A job on `fingerprint_set_queue` names a file on the
 image, streams it through ffmpeg into Chromaprint, matches every 15 s window
 against the same index and posts the per-window matches back. The app groups
 them into plays and diffs against the planned playlist. A separate worker so a
-multi-minute decode never delays a live window.
+multi-minute decode never delays a live window. It runs on demand (#1481): its
+own `sets` profile, exits when the queue is empty; `just sets-worker` /
+`just sets-worker-prod`.
 
 ## Working on this repo
 
@@ -139,8 +141,8 @@ the worktree env file: use `just worktree-up --profile fingerprint` (repeat or
 comma-separate profiles), `just worktree-services add downloads`,
 `just worktree-services remove downloads`, and `just worktree-services list`.
 Before testing, agents should add the profile their issue needs: `downloads`
-for downloads and analysis, `fingerprint` for play tracking, ingest, set
-derivation and fingerprint indexing, and `optimize` for playlist ordering.
+for downloads and analysis, `fingerprint` for play tracking, ingest and fingerprint indexing, `sets` for set
+derivation, and `optimize` for playlist ordering.
 Other work needs no extra services. `analysis` runs Essentia alone; `all` runs
 every optional service except the owner-built wrapper. `lossless` is a separate
 opt-in for Wrapper v2 1.0.0: build it locally first, then add `downloads,lossless`.

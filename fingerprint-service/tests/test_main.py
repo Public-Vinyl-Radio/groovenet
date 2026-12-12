@@ -466,6 +466,16 @@ class TestRunOnce:
 
         assert [r["status"] for r in reported] == ["processed"]
 
+    def test_reports_whether_a_job_was_handled(
+        self, fake_redis, job, wav_file, matcher, decoded, reported, monkeypatch
+    ):
+        monkeypatch.setattr(service_main, "BRPOP_TIMEOUT", 0.01)
+        wav_file()
+        fake_redis.lpush(service_main.QUEUE_KEY, json.dumps(job()))
+
+        assert run_once(matcher) is True
+        assert run_once(matcher) is False
+
 
 class TestHeartbeatWhileBusy:
     """A long job must not read as a dead worker (#282)."""
@@ -978,6 +988,39 @@ class TestMain:
         service_main.main()
 
         assert sleeps == [5, 1], "connection errors back off longer than other failures"
+
+    def test_exits_once_the_queues_are_drained_when_asked(self, monkeypatch):
+        monkeypatch.setattr(service_main, "verify_redis", lambda: True)
+        monkeypatch.setattr(service_main, "EXIT_WHEN_IDLE", True)
+        handled = iter([True, True, False])
+        calls = []
+
+        def drain(matcher):
+            calls.append(1)
+            return next(handled)
+
+        monkeypatch.setattr(service_main, "run_once", drain)
+        service_main.main()
+
+        assert len(calls) == 3, "keeps going while there is work, stops at the first empty pass"
+
+    def test_keeps_waiting_when_idle_exit_is_off(self, monkeypatch):
+        monkeypatch.setattr(service_main, "verify_redis", lambda: True)
+        monkeypatch.setattr(service_main, "EXIT_WHEN_IDLE", False)
+        outcomes = iter([False, False, KeyboardInterrupt()])
+        calls = []
+
+        def idle(matcher):
+            calls.append(1)
+            result = next(outcomes)
+            if isinstance(result, BaseException):
+                raise result
+            return result
+
+        monkeypatch.setattr(service_main, "run_once", idle)
+        service_main.main()
+
+        assert len(calls) == 3
 
     def test_refuses_to_start_with_an_unknown_matcher(self, monkeypatch):
         monkeypatch.setattr(service_main, "verify_redis", lambda: True)

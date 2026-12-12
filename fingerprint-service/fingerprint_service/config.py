@@ -51,6 +51,10 @@ def resolve_queues(raw: str | None = None) -> tuple[str, ...]:
 
 QUEUES = resolve_queues()
 
+# Drain the queues and exit 0 once they are empty, instead of blocking forever.
+# For the set worker, which runs on demand (#1481): `docker compose run --rm`.
+EXIT_WHEN_IDLE = os.getenv("FINGERPRINT_EXIT_WHEN_IDLE", "").strip().lower() in ("1", "true", "yes", "on")
+
 BRPOP_TIMEOUT = int(os.getenv("FINGERPRINT_BRPOP_TIMEOUT", "5"))
 
 # redis-py 8 applies a 5s socket read timeout by default. Left alone that is

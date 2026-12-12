@@ -82,6 +82,16 @@ forever while reporting healthy.
 | `fingerprint-service`    | `fingerprint_queue,fingerprint_index_queue` (the default) | `fingerprint:heartbeat`     |
 | `fingerprint-set-worker` | `fingerprint_set_queue`                                   | `fingerprint:heartbeat:set` |
 
+**`fingerprint-set-worker` runs on demand (#1481).** Sets are derived about
+once a month, so it lives in its own `sets` compose profile, outside
+`fingerprint` and `all`, with `restart: "no"` and `FINGERPRINT_EXIT_WHEN_IDLE=1`:
+it drains `fingerprint_set_queue` and exits 0 on the first empty pass (at most
+one `FINGERPRINT_BRPOP_TIMEOUT` after the last job). Start it with
+`just sets-worker` (this stack) or `just sets-worker-prod` (prod host, over SSH;
+not a deploy). The heartbeat is refreshed from a thread while a set decodes, so
+a long job never reads as a dead worker. `deploy-prod.sh` removes the old
+always-on `groovenet_fingerprint_set_worker` container.
+
 **Priority is ours, not the env's.** Whatever order the variable lists, the
 queues are popped live → index → set. `index,live` would otherwise starve live
 windows behind a library pass.

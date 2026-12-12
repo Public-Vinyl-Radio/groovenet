@@ -12,7 +12,7 @@ groovenet config set api_base https://groovenet.home.arpa/api
 groovenet config show
 ```
 
-Keys: `api_base`, `api_key`, `player_api_key`, `default_friend_id`, `username`, `ca_cert` (PEM CA bundle path; `GROOVENET_CA_CERT` overrides it; `config set` stores it absolute and refuses an unreadable file; the removed `insecure_tls` makes `loadConfig` throw), `player_artwork`, `player_log_plays`, `player_backend`, `owntone_url`, `owntone_library`, `owntone_output`, `owntone_password`, `now_playing_target` (`local` or a player ID; read by `groovenet-now-playing`), `player_keymap` (an object, edited in the file; see Keymap).
+Keys: `api_base`, `api_key`, `player_api_key`, `default_friend_id`, `username`, `ca_cert` (PEM CA bundle path; `GROOVENET_CA_CERT` overrides it; `config set` stores it absolute and refuses an unreadable file; the removed `insecure_tls` makes `loadConfig` throw), `player_artwork`, `player_log_plays`, `player_backend`, `owntone_url`, `owntone_library`, `owntone_output`, `owntone_password`, `now_playing_target` (`local` or a player ID; read by `groovenet-now-playing`), `sets_worker_command` (shell command for `sets derive --start-worker`), `player_keymap` (an object, edited in the file; see Keymap).
 
 Remote controls use `player --remote <id>` as an initial target; `o` switches at runtime; the separate `PLAYER_API_KEY` environment
 variable overrides `player_api_key`. Local playback remains the default. See the
@@ -490,6 +490,16 @@ the file stream straight to axios with `maxRedirects: 0`. With redirects on,
 axios writes through follow-redirects, which keeps a copy of the whole body to
 replay — measured on a 253 MB recording at +234 MB of memory, against +78 MB
 without.
+
+**The set worker runs on demand (#1481).** If the run is still `queued` after
+~30 s, `--wait` prints how to start one and keeps polling. `--start-worker` does
+it for you: it runs the `sets_worker_command` config setting (a shell command
+that exits when the queue is empty, e.g. `docker compose --profile sets run
+--rm fingerprint-set-worker` or an `ssh host ...` wrapper) while waiting, then
+waits for it to exit. Opt-in only: without the flag nothing is spawned, and the
+CLI knows nothing about Docker. It refuses before uploading when the setting is
+unset, and with `--no-wait`. The worker's output is held back and shown only if
+it exits non-zero.
 
 Exit code is 1 if the derivation failed.
 
