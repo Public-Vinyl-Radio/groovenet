@@ -24,11 +24,11 @@ export function getOpenAI(): OpenAI {
   _openai ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
   return _openai;
 }
-const PRIMARY_MODEL = process.env.OPENAI_TRACK_METADATA_MODEL || "gpt-5-mini";
-const FALLBACK_MODEL = process.env.OPENAI_TRACK_METADATA_FALLBACK_MODEL || "gpt-4.1-mini";
+const PRIMARY_MODEL = process.env.OPENAI_TRACK_METADATA_MODEL || "gpt-6-luna";
+const FALLBACK_MODEL = process.env.OPENAI_TRACK_METADATA_FALLBACK_MODEL || "gpt-6.1-terra";
 const SEARCH_MODEL = process.env.OPENAI_TRACK_METADATA_SEARCH_MODEL || PRIMARY_MODEL;
 /**
- * Reasoning effort for reasoning models (gpt-5, o-series). Their reasoning
+ * Reasoning effort for reasoning models (gpt-5 and later, o-series). Their reasoning
  * tokens count against `max_output_tokens`: at the default effort gpt-5-mini
  * spent a 300-token budget on reasoning and searches and returned no answer,
  * so every per-track call silently fell back to the fallback model (#1390).
@@ -40,7 +40,7 @@ export const TRACK_OUTPUT_TOKENS = 2000;
 
 /** Whether a model takes the `reasoning` parameter; others reject it with a 400. */
 export function isReasoningModel(model: string): boolean {
-  return /^(gpt-5|o\d)/.test(model);
+  return /^(gpt-([5-9]|\d{2,})|o\d)/.test(model);
 }
 export const HARD_GUARDRAILS = `
 Non-negotiable rules:

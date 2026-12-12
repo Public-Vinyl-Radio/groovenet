@@ -12,10 +12,13 @@ import type {
  * come back as proposals for a person to review. Nothing here writes.
  */
 
-export const RECONCILIATION_MODEL = process.env.OPENAI_GENRE_RECONCILIATION_MODEL || "gpt-5-mini";
+export const RECONCILIATION_MODEL = process.env.OPENAI_GENRE_RECONCILIATION_MODEL || "gpt-6-luna";
+export const RECONCILIATION_FALLBACK_MODEL =
+  process.env.OPENAI_GENRE_RECONCILIATION_FALLBACK_MODEL || "gpt-6.1-terra";
 export const RECONCILIATION_BATCH_SIZE = 40;
 
-// USD per million tokens. Defaults are gpt-5-mini's list prices; set both when
+// USD per million tokens. Defaults are the previous gpt-5-mini list prices, not gpt-6-luna's: set both to the
+// model's real prices; set both when
 // switching model, or the logged cost is wrong (the calls themselves are not).
 const INPUT_USD_PER_MTOK = Number(process.env.GENRE_RECONCILIATION_INPUT_USD_PER_MTOK || 0.25);
 const OUTPUT_USD_PER_MTOK = Number(process.env.GENRE_RECONCILIATION_OUTPUT_USD_PER_MTOK || 2);
@@ -209,15 +212,34 @@ export async function mapValuesWithAi(
   taxonomy: TaxonomyEntry[],
   newGenreMinTracks: number,
 ): Promise<{ drafts: ProposalDraft[]; usage: AiUsage }> {
-  const response = await getOpenAI().responses.create({
-    model: RECONCILIATION_MODEL,
+  const request = (model: string) => ({
+    model,
     input: [
-      { role: "system", content: buildSystemPrompt(taxonomy, newGenreMinTracks) },
-      { role: "user", content: buildUserPrompt(batch, newGenreMinTracks) },
+      { role: "system" as const, content: buildSystemPrompt(taxonomy, newGenreMinTracks) },
+      { role: "user" as const, content: buildUserPrompt(batch, newGenreMinTracks) },
     ],
     text: { format: buildMappingSchema(taxonomy.map((g) => g.name)) },
     max_output_tokens: 16_000,
   });
+  let response;
+  try {
+    response = await getOpenAI().responses.create(request(RECONCILIATION_MODEL));
+  } catch (error) {
+    // The API rejecting the model (shut down, unknown, bad request) moves to the
+    // fallback once; anything else, such as a network error, is the caller's.
+    const status = (error as { status?: number }).status;
+    if (
+      !RECONCILIATION_FALLBACK_MODEL ||
+      RECONCILIATION_FALLBACK_MODEL === RECONCILIATION_MODEL ||
+      (status !== 400 && status !== 404)
+    ) {
+      throw error;
+    }
+    console.warn(
+      `[genre-reconciliation] model '${RECONCILIATION_MODEL}' failed (${status}), retrying with '${RECONCILIATION_FALLBACK_MODEL}'`,
+    );
+    response = await getOpenAI().responses.create(request(RECONCILIATION_FALLBACK_MODEL));
+  }
 
   const input = response.usage?.input_tokens ?? 0;
   const output = response.usage?.output_tokens ?? 0;
