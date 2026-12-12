@@ -53,9 +53,9 @@
     "string-width": "8.3.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "@types/react": "19.3.0",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "19.3.3",
+    "@vitest/coverage-v8": "^5.1.2",
     "ink-testing-library": "4.0.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.1"
