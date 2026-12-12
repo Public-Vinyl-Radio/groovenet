@@ -6,6 +6,8 @@ import platform
 import requests
 from gamdl.api import WrapperApi
 
+WRAPPER_VERSION = "1.0.0"
+
 
 class WrapperNotReady(RuntimeError):
     pass
@@ -42,6 +44,10 @@ def wrapper_info(url: str) -> str:
     try:
         info = request_wrapper("GET", url, "/info").json()
         WrapperApi.validate_info(info)
+        # gamdl accepts any 1.x since 4.1.2; this worker is built and tested
+        # against exactly 1.0.0, so it pins the version itself.
+        if info["version"] != WRAPPER_VERSION:
+            raise ValueError("unsupported wrapper version")
         architecture = info["architecture"]
         expected = {"x86_64": "x86_64", "aarch64": "arm64-v8a", "arm64": "arm64-v8a"}.get(platform.machine())
         if architecture != expected:
