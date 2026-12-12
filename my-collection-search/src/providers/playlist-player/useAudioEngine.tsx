@@ -15,6 +15,9 @@ type UseAudioEngineArgs = {
   onPlaybackError: () => void;
 };
 
+const MAX_STREAM_RETRIES = 2;
+const STREAM_RETRY_BASE_MS = 1000;
+
 function toAudioFilename(localAudioUrl: string | null | undefined): string {
   const raw = (localAudioUrl ?? "").trim();
   if (!raw) return "";
@@ -39,6 +42,16 @@ export function useAudioEngine({
   const pendingSeekRef = useRef<number | null>(null);
   const lastTrackIdRef = useRef<string | null>(null);
   const playRequestedRef = useRef(false);
+  const streamRetriesRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearStreamRetry = useCallback(() => {
+    if (retryTimerRef.current !== null) clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = null;
+    streamRetriesRef.current = 0;
+  }, []);
+
+  useEffect(() => clearStreamRetry, [clearStreamRetry]);
 
   const failPlayback = useCallback(
     (decodeError: boolean) => {
@@ -52,10 +65,11 @@ export function useAudioEngine({
       );
       playRequestedRef.current = false;
       pendingSeekRef.current = null;
+      clearStreamRetry();
       audio.pause();
       onPlaybackError();
     },
-    [audioRef, currentTrackIndex, playlistRef, onPlaybackError],
+    [audioRef, currentTrackIndex, playlistRef, onPlaybackError, clearStreamRetry],
   );
 
   const tryPlay = useCallback(() => {
@@ -99,6 +113,7 @@ export function useAudioEngine({
     const track = currentTrackIndex !== null ? pl[currentTrackIndex] : null;
 
     if (!track) {
+      clearStreamRetry();
       setPlaybackError(null);
       playRequestedRef.current = false;
       audio.pause();
@@ -109,6 +124,7 @@ export function useAudioEngine({
     }
 
     if (lastTrackIdRef.current !== track.track_id) {
+      clearStreamRetry();
       setPlaybackError(null);
       const filename = toAudioFilename(track.local_audio_url);
       audio.src = `/api/audio?filename=${encodeURIComponent(filename)}`;
@@ -125,7 +141,7 @@ export function useAudioEngine({
       playRequestedRef.current = false;
       audio.pause();
     }
-  }, [audioRef, currentTrackIndex, isPlaying, plVersion, playlistRef, tryPlay]);
+  }, [audioRef, clearStreamRetry, currentTrackIndex, isPlaying, plVersion, playlistRef, tryPlay]);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -155,10 +171,33 @@ export function useAudioEngine({
         tryPlay();
       }
     };
+    const onPlaying = () => {
+      streamRetriesRef.current = 0;
+    };
     const onError = () => {
       const code = audio.error?.code ?? "unknown";
       const msg = audio.error?.message ?? "Unknown media error";
       console.error(`[Player] media error code=${code}: ${msg}`);
+      // MEDIA_ERR_NETWORK: the connection dropped mid-stream (deploy, proxy
+      // restart, network loss). Reload the same URL and seek back; the
+      // element issues a Range request. Decode errors fail immediately.
+      if (code === 2 && audio.src && streamRetriesRef.current < MAX_STREAM_RETRIES) {
+        const attempt = streamRetriesRef.current++;
+        const position = pendingSeekRef.current ?? (audio.currentTime || 0);
+        const source = audio.src;
+        if (retryTimerRef.current !== null) clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = setTimeout(
+          () => {
+            retryTimerRef.current = null;
+            if (audio.src !== source) return;
+            pendingSeekRef.current = position;
+            audio.load();
+            if (playRequestedRef.current) tryPlay();
+          },
+          STREAM_RETRY_BASE_MS * 2 ** attempt,
+        );
+        return;
+      }
       failPlayback(code === 3 || code === 4);
     };
     audio.addEventListener("timeupdate", onTimeUpdate);
@@ -166,12 +205,14 @@ export function useAudioEngine({
     audio.addEventListener("durationchange", onDurationChange);
     audio.addEventListener("canplay", onCanPlay);
     audio.addEventListener("error", onError);
+    audio.addEventListener("playing", onPlaying);
     return () => {
       audio.removeEventListener("timeupdate", onTimeUpdate);
       audio.removeEventListener("loadedmetadata", onLoadedMetadata);
       audio.removeEventListener("durationchange", onDurationChange);
       audio.removeEventListener("canplay", onCanPlay);
       audio.removeEventListener("error", onError);
+      audio.removeEventListener("playing", onPlaying);
     };
   }, [audioRef, currentTrackIndex, plVersion, tryPlay, failPlayback]);
 

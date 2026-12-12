@@ -47,7 +47,7 @@ it.each([null, "aac"])("uses a generic message for codec %s", (codec) => {
   expect(f.result.current.playbackError).toContain("couldn't play this audio file");
 });
 
-it.each([1, 2, undefined])("does not blame ALAC for media error %s", (code) => {
+it.each([1, undefined])("does not blame ALAC for media error %s", (code) => {
   const f = setup();
   Object.defineProperty(f.audio, "error", { value: code ? { code } : null });
   act(() => f.audio.dispatchEvent(new Event("error")));
@@ -127,4 +127,76 @@ it("uses a generic decode error without a selected track", () => {
   Object.defineProperty(f.audio, "error", { value: { code: 3 } });
   act(() => f.audio.dispatchEvent(new Event("error")));
   expect(f.result.current.playbackError).toContain("couldn't play");
+});
+
+function networkError(audio: HTMLAudioElement, currentTime = 0) {
+  Object.defineProperty(audio, "error", { value: { code: 2 }, configurable: true });
+  Object.defineProperty(audio, "currentTime", {
+    value: currentTime,
+    configurable: true,
+    writable: true,
+  });
+  act(() => audio.dispatchEvent(new Event("error")));
+}
+
+it("retries a dropped stream from its position with backoff, then gives up", () => {
+  vi.useFakeTimers();
+  try {
+    const f = setup("flac");
+    vi.mocked(f.audio.load).mockClear();
+    networkError(f.audio, 42);
+    expect(f.result.current.playbackError).toBeNull();
+    expect(f.onPlaybackError).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(f.audio.load).toHaveBeenCalledOnce();
+    expect(f.result.current.pendingSeekRef.current).toBe(42);
+    networkError(f.audio, 0);
+    act(() => vi.advanceTimersByTime(1999));
+    expect(f.audio.load).toHaveBeenCalledOnce();
+    act(() => vi.advanceTimersByTime(1));
+    expect(f.audio.load).toHaveBeenCalledTimes(2);
+    expect(f.result.current.pendingSeekRef.current).toBe(42);
+    networkError(f.audio, 0);
+    expect(f.result.current.playbackError).toContain("couldn't play");
+    expect(f.onPlaybackError).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("resets retries once playing, and drops a pending retry on a track change", () => {
+  vi.useFakeTimers();
+  try {
+    const f = setup("flac");
+    vi.mocked(f.audio.load).mockClear();
+    networkError(f.audio, 5);
+    networkError(f.audio, 5);
+    act(() => f.audio.dispatchEvent(new Event("playing")));
+    networkError(f.audio, 5);
+    networkError(f.audio, 5);
+    expect(f.onPlaybackError).not.toHaveBeenCalled();
+    f.args.playlistRef.current = [
+      { ...sampleTrack, track_id: "next", audio_codec: "flac", local_audio_url: "next.flac" },
+    ];
+    f.rerender({ ...f.args, plVersion: 1 });
+    vi.mocked(f.audio.load).mockClear();
+    act(() => vi.advanceTimersByTime(5000));
+    expect(f.audio.load).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("skips a retry that fires after the source changed", () => {
+  vi.useFakeTimers();
+  try {
+    const f = setup("flac");
+    vi.mocked(f.audio.load).mockClear();
+    networkError(f.audio, 5);
+    f.audio.src = "/other.flac";
+    act(() => vi.advanceTimersByTime(1000));
+    expect(f.audio.load).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
