@@ -37,7 +37,7 @@ const run = {
   id,
   status: "running",
   options: { ai: true, new_genre_min_tracks: 5, limit: null, refresh: false },
-  model: "gpt-5-mini",
+  model: "gpt-6-luna",
   distinct_values: 0,
   exact_matches: 0,
   kept: 0,

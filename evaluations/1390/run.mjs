@@ -19,6 +19,7 @@ const { values } = parseArgs({
     "friend-id": { type: "string" },
     albums: { type: "string", default: new URL("albums.json", import.meta.url).pathname },
     out: { type: "string", default: new URL("results.json", import.meta.url).pathname },
+    "album-only": { type: "boolean", default: false },
     "price-input": { type: "string" },
     "price-output": { type: "string" },
     "price-search": { type: "string" },
@@ -55,7 +56,7 @@ for (const releaseId of releaseIds) {
   let perTrackUsage = emptyUsage();
   const perTrack = {};
   const startTrack = performance.now();
-  for (const track of tracks) {
+  for (const track of values["album-only"] ? [] : tracks) {
     try {
       const out = await call("/api/providers/openai/track-metadata", {
         method: "POST",

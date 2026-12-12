@@ -326,4 +326,25 @@ describe("mapValuesWithAi", () => {
       usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
     });
   });
+
+  it("retries once on the fallback model when the API rejects the primary", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    create
+      .mockRejectedValueOnce(Object.assign(new Error("model shut down"), { status: 404 }))
+      .mockResolvedValueOnce({
+        status: "completed",
+        usage: { input_tokens: 10, output_tokens: 2 },
+        output_text: JSON.stringify({ results: [mapping({ value: "asdf", action: "drop" })] }),
+      });
+    const result = await mapValuesWithAi(batch, taxonomy, 5);
+    expect(result.drafts).toHaveLength(1);
+    expect(create.mock.calls.map(([req]) => req.model)).toEqual(["gpt-6-luna", "gpt-6.1-terra"]);
+    warn.mockRestore();
+  });
+
+  it("does not fall back on other errors", async () => {
+    create.mockRejectedValueOnce(Object.assign(new Error("overloaded"), { status: 500 }));
+    await expect(mapValuesWithAi(batch, taxonomy, 5)).rejects.toThrow("overloaded");
+    expect(create).toHaveBeenCalledTimes(1);
+  });
 });
