@@ -39,7 +39,16 @@ services:
           - webapp
     restart: unless-stopped
 
+  # Fixed names for every service a prod deploy starts, so `docker ps` reads as
+  # one groovenet stack. The Compose project stays `dj-playlist` on purpose:
+  # renaming it would rename the network and every project-scoped volume (see
+  # groovenet#538). `docker compose run` ignores container_name, so the
+  # deploy's one-off migrate run is still named after the project.
+  volume-perms:
+    container_name: groovenet_volume_perms
+
   migrate:
+    container_name: groovenet_migrate
     # Must not share the app image tag. `docker compose run --build migrate`
     # builds the `migrator` target, and reusing the app tag clobbers the
     # runner image with a stage that falls back to the base Node CMD.
@@ -70,6 +79,9 @@ services:
     image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/fingerprint-service:${IMAGE_TAG:-latest}
     container_name: groovenet_fingerprint_set_worker
     restart: unless-stopped
+
+  gamdl-wrapper:
+    container_name: groovenet_gamdl_wrapper
 
   download-worker:
     image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/download-worker:${IMAGE_TAG:-latest}
