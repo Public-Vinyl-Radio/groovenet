@@ -12,6 +12,7 @@ services:
 
   player-worker:
     profiles: [players]
+    container_name: groovenet_player_worker
     build:
       context: .
       dockerfile: packages/groovenet-player/server/Dockerfile
@@ -36,6 +37,7 @@ services:
 
   player-clock:
     profiles: [players]
+    container_name: groovenet_player_clock
     build: { context: packages/groovenet-player/owntone }
     image: groovenet-owntone:server
     network_mode: host
@@ -50,6 +52,7 @@ services:
 
   player-engine-a:
     profiles: [players]
+    container_name: groovenet_player_engine_a
     image: groovenet-owntone:server
     network_mode: host
     restart: unless-stopped
@@ -70,6 +73,7 @@ services:
 
   player-engine-b:
     profiles: [players]
+    container_name: groovenet_player_engine_b
     image: groovenet-owntone:server
     network_mode: host
     restart: unless-stopped
@@ -90,6 +94,7 @@ services:
 
   player-engine-c:
     profiles: [players]
+    container_name: groovenet_player_engine_c
     image: groovenet-owntone:server
     network_mode: host
     restart: unless-stopped
