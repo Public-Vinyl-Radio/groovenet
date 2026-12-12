@@ -62,7 +62,7 @@ Without the script, the same install by hand:
 
 ```bash
 cp .env.example .env   # set POSTGRES_PASSWORD, DISCOGS_USER_TOKEN and DISCOGS_USERNAME
-export COMPOSE_FILE=docker-compose.yml:docker-compose.images.yml:docker-compose.local.yml
+export COMPOSE_FILE=docker-compose.yml:docker-compose.bluegreen.yml:docker-compose.images.yml:docker-compose.local.yml
 docker compose up -d
 ```
 

@@ -102,15 +102,28 @@ bundle_dir="$tmp/bundle"
 "$root/scripts/install/build-bundle.sh" v9.8.7 "$bundle_dir" >/dev/null
 tarball="$bundle_dir/groovenet-compose-v9.8.7.tar.gz"
 members="$(tar -tzf "$tarball" | sort | tr '\n' ' ')"
-assert_eq "bundle holds exactly the five files" ".env.example bundle.env docker-compose.images.yml docker-compose.local.yml docker-compose.yml " "$members"
+assert_eq "bundle holds exactly the seven files" ".env.example bundle.env colour-swap.sh docker-compose.bluegreen.yml docker-compose.images.yml docker-compose.local.yml docker-compose.yml " "$members"
 x="$tmp/x"
 mkdir "$x"
 tar -xzf "$tarball" -C "$x"
 assert_eq "bundle.env names the version" "GROOVENET_VERSION=v9.8.7" "$(grep '^GROOVENET_VERSION=' "$x/bundle.env")"
-assert_eq "images overlay is pinned" 7 "$(grep -c '\${IMAGE_TAG:-v9.8.7}' "$x/docker-compose.images.yml")"
+assert_eq "images overlay is pinned" 9 "$(grep -c '\${IMAGE_TAG:-v9.8.7}' "$x/docker-compose.images.yml")"
 assert_eq "no unpinned latest remains" 0 "$(grep -c 'IMAGE_TAG:-latest' "$x/docker-compose.images.yml")"
 assert_eq "docker-compose.yml is the repo's own" "" "$(diff "$root/docker-compose.yml" "$x/docker-compose.yml")"
 assert_eq ".env.example is the repo's own" "" "$(diff "$root/.env.example" "$x/.env.example")"
+assert_eq "the blue/green overlay is the repo's own" "" "$(diff "$root/docker-compose.bluegreen.yml" "$x/docker-compose.bluegreen.yml")"
+assert_eq "colour-swap.sh is the repo's own" "" "$(diff "$root/scripts/colour-swap.sh" "$x/colour-swap.sh")"
+# A tag from before blue/green (#1477) still bundles, without the pair.
+old_src="$tmp/old-src"
+mkdir -p "$old_src"
+cp "$root/docker-compose.yml" "$root/docker-compose.images.yml" "$root/docker-compose.local.yml" "$root/.env.example" "$old_src/"
+"$root/scripts/install/build-bundle.sh" v9.8.6 "$tmp/old-bundle" "$old_src" >/dev/null
+assert_eq "a pre-blue/green tag bundles the five files" ".env.example bundle.env docker-compose.images.yml docker-compose.local.yml docker-compose.yml " "$(tar -tzf "$tmp/old-bundle/groovenet-compose-v9.8.6.tar.gz" | sort | tr '\n' ' ')"
+assert_eq "the installer accepts a pre-blue/green bundle" ok "$(sh_run "(check_bundle_members '$tmp/old-bundle/groovenet-compose-v9.8.6.tar.gz') >/dev/null 2>&1 && echo ok || echo bad")"
+mkdir -p "$tmp/half-src/scripts"
+cp "$old_src"/* "$old_src"/.env.example "$tmp/half-src/"
+cp "$root/scripts/colour-swap.sh" "$tmp/half-src/scripts/"
+assert_eq "build-bundle refuses half of the blue/green pair" bad "$("$root/scripts/install/build-bundle.sh" v9.8.6 "$tmp/n" "$tmp/half-src" >/dev/null 2>&1 && echo ok || echo bad)"
 "$root/scripts/install/build-bundle.sh" v9.8.7 "$tmp/bundle2" >/dev/null
 assert_eq "the archive is reproducible" "" "$(diff "$tarball" "$tmp/bundle2/groovenet-compose-v9.8.7.tar.gz")"
 assert_eq "the .sha256 file matches the archive" "$(cut -d' ' -f1 "$tarball.sha256")" "$(sh_run "sha256_of '$tarball'")"
@@ -265,6 +278,33 @@ serve_out=$(ts_run '' || true)
 assert_eq "Serve failure does not wait for a prompt" yes "$(printf '%s' "$serve_out" | grep -q 'Tailscale Serve failed' && echo yes || echo no)"
 assert_eq "inactive UFW is warned about" yes "$(printf 'Status: inactive\n' >"$FAKE_STATE/ufw"; PATH="$fake/bin:$PATH" sh_run 'as_root() { "$@"; }; check_host_firewall' | grep -q 'UFW is inactive' && echo yes || echo no)"
 assert_eq "no Tailscale prints tunnel even without SSH_CONNECTION" yes "$(SSH_CONNECTION='' summary | grep -q 'ssh -L 3000:localhost:3000 user@host' && echo yes || echo no)"
+
+# --- blue/green (#1477): files, compose list and how the stack starts ----------
+assert_eq "a full install copies the blue/green pair" yes "$([[ -f "$ts_dir/docker-compose.bluegreen.yml" && -f "$ts_dir/colour-swap.sh" ]] && echo yes || echo no)"
+assert_eq "COMPOSE_FILE loads the blue/green overlay" \
+  "docker-compose.yml:docker-compose.bluegreen.yml:docker-compose.images.yml:docker-compose.local.yml" \
+  "$(sh_run "env_get '$ts_dir/.env' COMPOSE_FILE")"
+bg_dir="$tmp/bluegreen"
+mkdir -p "$bg_dir"
+assert_eq "no overlay on disk: the old compose list" "docker-compose.yml:docker-compose.images.yml:docker-compose.local.yml" \
+  "$(sh_run "DIR='$bg_dir'; compose_file_list")"
+touch "$bg_dir/docker-compose.bluegreen.yml"
+assert_eq "overlay on disk: it follows the base file" "docker-compose.yml:docker-compose.bluegreen.yml:docker-compose.images.yml:docker-compose.local.yml" \
+  "$(sh_run "DIR='$bg_dir'; compose_file_list")"
+# The swap script is a stub here: its own tests are scripts/colour-swap.test.mjs.
+printf '#!/bin/sh\necho "swap $*"\n[ ! -f "$(dirname "$0")/fail" ] || exit 1\n' >"$bg_dir/colour-swap.sh"
+start() { sh_run "DIR='$bg_dir'; USE_SUDO=${3:-0}; FRESH=$1; CHANGED=$2; dc() { echo \"dc \$*\"; }; start_stack"; }
+assert_eq "a fresh install is a plain up" "dc up -d --quiet-pull --remove-orphans" "$(start 1 1)"
+assert_eq "a rerun that changed nothing is a plain up" "dc up -d --quiet-pull --remove-orphans" "$(start 0 0)"
+echo green >"$bg_dir/.live-colour"
+assert_eq "a plain up keeps blue stopped while green is live" "dc up -d --quiet-pull --remove-orphans --scale app-blue=0" "$(start 0 0)"
+assert_eq "an upgrade swaps colours" "swap --state $bg_dir/.live-colour --up-args --quiet-pull -- docker compose" "$(start 0 1)"
+assert_eq "an upgrade under sudo swaps with sudo docker" "swap --state $bg_dir/.live-colour --up-args --quiet-pull -- sudo docker compose" "$(start 0 1 1)"
+touch "$bg_dir/fail"
+swap_out=$(start 0 1 || true)
+assert_eq "a failed swap says the old version still runs" yes "$([[ "$swap_out" == *"previous version is still running"* ]] && echo yes || echo no)"
+rm -f "$bg_dir/colour-swap.sh"
+assert_eq "an upgrade from a bundle without the pair is a plain up" "dc up -d --quiet-pull --remove-orphans --scale app-blue=0" "$(start 0 1)"
 
 # --- Discogs credential check (#1326): stubbed curl, fake tokens only ----------
 dg="$tmp/discogs"

@@ -53,7 +53,7 @@ do not reuse a key for a running node, and leave an already configured Serve tar
 alone. After the first successful join, upgrades remember tailnet mode without a
 key. Do not delete tailscaled's state to upgrade.
 
-The bundle's `docker-compose.local.yml` publishes only `127.0.0.1:${APP_PORT:-3000}`;
+The bundle's `docker-compose.local.yml` publishes only `127.0.0.1:${APP_PORT:-3000}` (the proxy's port);
 Tailscale Serve proxies that loopback port. The installer checks UFW and warns about
 allow/limit rules outside `tailscale0`, including rules that might cover app ports
 through ranges or profiles. Review and remove public app-port allowances yourself.
@@ -140,11 +140,13 @@ cd groovenet
 cp .env.example .env
 # Edit .env: at minimum, set POSTGRES_PASSWORD and your Discogs values.
 
-export COMPOSE_FILE=docker-compose.yml:docker-compose.images.yml:docker-compose.local.yml
+export COMPOSE_FILE=docker-compose.yml:docker-compose.bluegreen.yml:docker-compose.images.yml:docker-compose.local.yml
 docker compose up -d
 ```
 
-To build from source instead of using published images, run `docker compose -f docker-compose.yml -f docker-compose.local.yml up --build -d`.
+To build from source instead of using published images, run `docker compose -f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.local.yml up --build -d`.
+
+The app runs behind a small proxy (`docker-compose.bluegreen.yml`) as two copies, blue and green, so the installer can upgrade without downtime: it starts the new version beside the old one and switches once it is healthy. A plain `docker compose up -d` runs blue only.
 
 Open [http://localhost:3000](http://localhost:3000), then [import your Discogs collection](/docs/getting-started/discogs/). The stack stores its database, audio, exports, backups, and cookies in Docker volumes.
 

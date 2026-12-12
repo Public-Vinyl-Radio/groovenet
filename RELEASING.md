@@ -136,8 +136,11 @@ Images are published to GHCR; deploy is always a local pull on the box (nothing
 in CI touches your homelab). The convenient path:
 
 ```bash
-just deploy v1.2.0        # pulls ghcr images for that tag, migrates, and restarts
+just deploy v1.2.0        # pulls ghcr images for that tag, migrates, and swaps the app
 ```
+
+The app is swapped without downtime (see "Zero-downtime deploys" below): open
+audio streams and requests keep working through a deploy.
 
 When using the 1Password-backed `.env.tpl`, export these optional overrides in
 the shell running the command. They also apply to `just compose-*`,
@@ -210,13 +213,90 @@ Or manually on the box:
 # pin the release you want
 echo "IMAGE_TAG=v1.2.0" >> .env
 
-docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm migrate
+files="-f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.prod.yml"
+docker compose -p dj-playlist $files pull
+docker compose -p dj-playlist $files run --rm migrate
+sh scripts/colour-swap.sh --state .live-colour -- docker compose -p dj-playlist $files
 ```
 
 Rollback = `just deploy v1.1.0` (the previous tag). Images are immutable, so
-rollback is exact.
+rollback is exact, and it is a colour swap like any deploy.
+
+### Zero-downtime deploys (#1477)
+
+The app runs as two colours of the same service, `app-blue` and `app-green`
+(`groovenet_webapp_blue`, `groovenet_webapp_green`), behind `proxy`
+(`groovenet_proxy`, Caddy, plain HTTP on :3000), all defined in
+`docker-compose.bluegreen.yml`. Only one colour runs between deploys. `proxy`
+holds the app's old network names (`app`, `myapp`, `webapp`), so the workers,
+the player worker and essentia reach it at `http://app:3000` as before.
+
+`deploy-prod.sh` pulls, migrates, then runs `scripts/colour-swap.sh`:
+
+1. Start the idle colour (the one not in `.live-colour`, or not running).
+2. Wait for its `/api/health` (`APP_HEALTH_TIMEOUT`, 180 s). If it never passes,
+   the deploy fails, the new colour is stopped and the old one keeps serving.
+3. Stop the old colour. Next stops accepting connections on SIGTERM and finishes
+   the responses it has open, for up to `APP_DRAIN_SECONDS` (300 s, the colours'
+   `stop_grace_period`; set it in `.env.host`). The proxy sends every new
+   request to the new colour, and retries one that hits the stopping colour.
+4. `up -d --remove-orphans` for everything else, and record the live colour in
+   `.live-colour` (host state, git-ignored).
+
+A deploy can therefore wait up to `APP_DRAIN_SECONDS` while someone is
+streaming a long track. A change to the proxy itself (its image or the
+Caddyfile inline in `docker-compose.bluegreen.yml`) recreates `proxy`: a gap of
+about a second, on that deploy only.
+
+**Migrations must work with the previous release.** For a moment the old
+colour runs against the new schema, and a rollback runs the previous release
+against it for good. So expand, then contract: add columns, tables and indexes
+in one release; stop reading a column in the next; drop it in a later one.
+Never rename or drop something the running release still uses, or tighten a
+constraint it would violate, in the same release that stops using it.
+
+Background timers run in both colours while they overlap. Each is safe to run
+twice (database claims, leases, unique keys or idempotent passes, see
+`my-collection-search/src/instrumentation.ts`); a draining colour starts no new
+scheduled backup. A new timer has to be safe the same way.
+
+#### One-time host change
+
+The first deploy with this change migrates from the single `groovenet_webapp`:
+blue starts and passes its health check, `proxy` starts beside the old
+container (both answer to `myapp` for that moment), then `groovenet_webapp`
+drains and is removed. There is no gap, and the host's Caddy keeps working
+unchanged, because `myapp` now resolves to the proxy.
+
+Afterwards, point the host's Caddy at the proxy by its own name, so the
+config says what it reaches:
+
+```diff
+-reverse_proxy myapp:3000
++reverse_proxy groovenet_proxy:3000
+```
+
+then `caddy reload` (or restart the Caddy container). TLS, hostnames and the
+worktree wildcard stay in the host Caddyfile. The proxy keeps the client's
+`X-Forwarded-For` and `X-Forwarded-Proto` from it (private addresses are
+trusted), so rate limiting and HSTS see the real client; `TRUSTED_PROXY_HOPS`
+stays 1.
+
+#### Rolling back
+
+- A bad release: `just deploy <previous tag>`. It swaps back like any deploy.
+- The proxy itself misbehaving: point the host's Caddy straight at the live
+  colour (`reverse_proxy groovenet_webapp_blue:3000`, or `_green`, per
+  `.live-colour`) and reload it.
+- Back to a release from before this change: its `deploy-prod.sh` recreates
+  the single `groovenet_webapp` and removes `proxy` and the colours as orphans.
+  That is one short gap, as every deploy had before, and the host's
+  `myapp:3000` must be back in the Caddyfile.
+
+To check: `docker ps` shows `groovenet_proxy` and one of
+`groovenet_webapp_blue` / `groovenet_webapp_green`, matching `.live-colour`.
+`just bluegreen-test` runs the swap on published images in a throwaway project:
+an open download survives two swaps and no request through the proxy fails.
 
 ### Upgrading to the non-root images (#1074)
 

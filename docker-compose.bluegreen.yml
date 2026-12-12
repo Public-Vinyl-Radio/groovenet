@@ -1,0 +1,134 @@
+# Blue/green app behind an in-stack proxy (#1477): zero-downtime deploys.
+# Usage (production and the installer load it; dev and worktree stacks don't):
+#   docker compose -f docker-compose.yml -f docker-compose.bluegreen.yml [-f ...] up -d
+#
+# `proxy` (Caddy, plain HTTP on :3000) takes over the app's network names
+# (`app`, `myapp`, `webapp`), so every caller that reaches the app as
+# http://app:3000 now reaches the proxy, unchanged. It forwards to `app-blue`
+# and `app-green`, two copies of the base `app` service, and only to a colour
+# that passes /api/health. scripts/colour-swap.sh starts the idle colour, waits
+# until it is healthy, then stops the live one; the app finishes its open
+# responses on SIGTERM, for up to APP_DRAIN_SECONDS, while new requests go to
+# the new colour.
+#
+# A plain `up -d` runs app-blue only: app-green is profile-gated and is started
+# by naming it, which colour-swap.sh does.
+#
+# TLS and hostnames stay outside: on a server, the host's reverse proxy points
+# at proxy:3000 (or the old myapp:3000, which now resolves to the proxy).
+
+# Same hardening block as docker-compose.yml (anchors don't cross files).
+x-hardening: &hardening
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  # The single app of docker-compose.yml, kept only so the first swap can find
+  # and retire a container made before this file existed. Nothing enables it.
+  app:
+    profiles: [legacy-app]
+
+  app-blue:
+    extends:
+      file: docker-compose.yml
+      service: app
+    # How long a stopping colour gets to finish open responses (an audio
+    # stream) before it is killed. A deploy waits at most this long.
+    stop_grace_period: ${APP_DRAIN_SECONDS:-300}s
+    restart: unless-stopped
+
+  app-green:
+    extends:
+      file: docker-compose.yml
+      service: app
+    profiles: [app-green]
+    stop_grace_period: ${APP_DRAIN_SECONDS:-300}s
+    restart: unless-stopped
+
+  proxy:
+    <<: *hardening
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # Not root: :3000 needs no capability. Caddy's autosave and storage go to
+    # tmpfs (there is no TLS here, so nothing in them outlives the container).
+    user: "1001:1001"
+    mem_limit: ${PROXY_MEM_LIMIT:-128m}
+    environment:
+      XDG_CONFIG_HOME: /tmp/caddy-config
+      XDG_DATA_HOME: /tmp/caddy-data
+      # Upstreams and the health path live here, versioned with the services
+      # and scripts/colour-swap.sh.
+      PROXY_CADDYFILE: |
+        {
+          admin localhost:2019
+          auto_https off
+          persist_config off
+          # The stopped colour fails every health check, logged at INFO.
+          log default {
+            level WARN
+          }
+          servers {
+            # The host's reverse proxy (and Tailscale serve) talk to this one
+            # over a private address: keep their X-Forwarded-* headers.
+            trusted_proxies static private_ranges
+            trusted_proxies_strict
+          }
+        }
+
+        :3000 {
+          # The proxy's own liveness, independent of the app.
+          handle /.proxy/health {
+            respond "ok" 200
+          }
+
+          handle {
+            reverse_proxy app-blue:3000 app-green:3000 {
+              # One colour at a time: every request goes to the first healthy
+              # colour, so the two copies never share a client's requests.
+              lb_policy first
+              # A request that lands on a colour that has stopped listening is
+              # retried on the other one for up to 30s.
+              lb_try_duration 30s
+              lb_try_interval 250ms
+
+              health_uri /api/health
+              health_interval 2s
+              health_timeout 2s
+              health_fails 1
+              health_passes 1
+              fail_duration 10s
+
+              # Audio streams: pass bytes on as they arrive.
+              flush_interval -1
+
+              # The app takes the client address from the last X-Forwarded-For
+              # entry (TRUSTED_PROXY_HOPS=1); send exactly one, the real client.
+              header_up X-Forwarded-For {client_ip}
+            }
+          }
+        }
+    tmpfs:
+      - /tmp:size=16m,uid=1001,gid=1001
+    # The Caddyfile is PROXY_CADDYFILE, above: compose can't mount inline
+    # config content into a read-only service, and a value here is part of the
+    # service's definition, so changing it recreates `proxy` on the next deploy
+    # (a gap of about a second: change it rarely). Written to tmpfs at start.
+    command:
+      - sh
+      - -c
+      - printf '%s' "$$PROXY_CADDYFILE" >/tmp/Caddyfile && caddy fmt --overwrite /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile --adapter caddyfile
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/.proxy/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      default:
+        aliases:
+          - app
+          - myapp
+          - webapp

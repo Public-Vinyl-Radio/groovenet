@@ -247,3 +247,9 @@ test("top-level app markdown skips the server-code jobs but still formats and li
   assert.equal(classify(["my-collection-search/Dockerfile"]).migrate, true);
   assert.equal(classify(["my-collection-search/package.json"]).redis, true);
 });
+
+test("the colour swap script and its tests run the web job (#1477)", () => {
+  for (const file of ["scripts/colour-swap.sh", "scripts/colour-swap.test.mjs"]) {
+    assert.deepEqual(enabled([file]), ["ci_image", "web"], file);
+  }
+});

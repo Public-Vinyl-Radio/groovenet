@@ -12,6 +12,7 @@ const fixture = mkdtempSync(join(tmpdir(), "groovenet-storybook-compose-"));
 after(() => rmSync(fixture, { recursive: true, force: true }));
 for (const file of [
   "docker-compose.yml",
+  "docker-compose.bluegreen.yml",
   "docker-compose.prod.yml",
   "docker-compose.local.yml",
   "docker-compose.dev.yml",
@@ -24,7 +25,13 @@ for (const file of [
 // Provide an empty fixture instead of requiring or reading the checkout's .env.
 writeFileSync(join(fixture, ".env"), "");
 
+// Production and the local install run the app as blue/green colours behind a
+// proxy (#1477): check app-blue there, the plain app elsewhere.
 function compose(overrides, environment = {}) {
+  const blueGreen = overrides.some(
+    (file) => file === "docker-compose.prod.yml" || file === "docker-compose.local.yml",
+  );
+  const files = blueGreen ? ["docker-compose.bluegreen.yml", ...overrides] : overrides;
   return JSON.parse(
     execFileSync(
       "docker",
@@ -34,7 +41,7 @@ function compose(overrides, environment = {}) {
         "/dev/null",
         "-f",
         "docker-compose.yml",
-        ...overrides.flatMap((file) => ["-f", file]),
+        ...files.flatMap((file) => ["-f", file]),
         "config",
         "--no-env-resolution",
         "--format",
@@ -62,7 +69,7 @@ function compose(overrides, environment = {}) {
         stdio: ["ignore", "pipe", "pipe"],
       },
     ),
-  ).services.app;
+  ).services[blueGreen ? "app-blue" : "app"];
 }
 
 for (const overrides of [

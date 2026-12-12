@@ -26,7 +26,7 @@ check_health() {
   ok "/api/health answers"
 }
 
-# check_services "app db redis": exactly these run, and migrate and volume-perms exited 0.
+# check_services "app-blue db proxy redis": exactly these run, and migrate and volume-perms exited 0.
 check_services() {
   local expected="$1"
   step "Only the expected services run"

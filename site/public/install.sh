@@ -15,7 +15,8 @@
 #   2. downloads the release's compose bundle and verifies its checksum
 #   3. writes DIR/.env (mode 600, random database password) on a first run, or
 #      leaves it alone on a rerun apart from the image tag
-#   4. docker compose up -d (migrations run first), waits for /api/health
+#   4. docker compose up -d (migrations run first), waits for /api/health; an
+#      upgrade swaps the app's blue/green colours instead, so it never goes down
 #   5. optionally runs the first Discogs import, then prints the URL
 #
 # Everything is inside main(), called on the last line, so a download cut short
@@ -28,9 +29,12 @@ REPO_URL="https://github.com/$REPO"
 DEFAULT_PROJECT="groovenet"
 MARKER_NAME=".groovenet-install"
 # The only members a bundle may contain. Anything else is refused.
-BUNDLE_FILES=".env.example bundle.env docker-compose.images.yml docker-compose.local.yml docker-compose.yml"
+BUNDLE_FILES=".env.example bundle.env colour-swap.sh docker-compose.bluegreen.yml docker-compose.images.yml docker-compose.local.yml docker-compose.yml"
+# Members every bundle has. The blue/green files (#1477) are optional: releases
+# before them have none, and this script must still install those.
+BUNDLE_REQUIRED=".env.example bundle.env docker-compose.images.yml docker-compose.local.yml docker-compose.yml"
 # Services pinned to amd64 on ARM hosts (the images are amd64 only).
-GROOVENET_SERVICES="app migrate essentia ga-service fingerprint-service fingerprint-set-worker download-worker"
+GROOVENET_SERVICES="app app-blue app-green migrate essentia ga-service fingerprint-service fingerprint-set-worker download-worker"
 
 # --- Output --------------------------------------------------------------------
 
@@ -532,7 +536,7 @@ check_bundle_members() {
   for _m in $_members; do
     case " $BUNDLE_FILES " in *" $_m "*) ;; *) die "the bundle contains an unexpected file ($_m); refusing to unpack it" ;; esac
   done
-  for _f in $BUNDLE_FILES; do
+  for _f in $BUNDLE_REQUIRED; do
     case " $(printf '%s' "$_members" | tr '\n' ' ') " in *" $_f "*) ;; *) die "the bundle is missing $_f" ;; esac
   done
 }
@@ -596,7 +600,9 @@ env_fill() {
 }
 
 compose_file_list() {
-  _list=docker-compose.yml:docker-compose.images.yml:docker-compose.local.yml
+  _list=docker-compose.yml
+  [ -f "$DIR/docker-compose.bluegreen.yml" ] && _list=$_list:docker-compose.bluegreen.yml
+  _list=$_list:docker-compose.images.yml:docker-compose.local.yml
   [ -f "$DIR/docker-compose.platform.yml" ] && _list=$_list:docker-compose.platform.yml
   printf '%s' "$_list"
 }
@@ -780,6 +786,15 @@ install_files() {
     cp "$BUNDLE_DIR/$_f" "$DIR/$_f.new"
     mv "$DIR/$_f.new" "$DIR/$_f"
   done
+  # Blue/green (#1477): both files or neither, as the bundle has them.
+  for _f in docker-compose.bluegreen.yml colour-swap.sh; do
+    if [ -f "$BUNDLE_DIR/docker-compose.bluegreen.yml" ] && [ -f "$BUNDLE_DIR/colour-swap.sh" ]; then
+      cp "$BUNDLE_DIR/$_f" "$DIR/$_f.new"
+      mv "$DIR/$_f.new" "$DIR/$_f"
+    else
+      rm -f "$DIR/$_f"
+    fi
+  done
   write_platform_override
   _fafter=$(cat "$DIR"/docker-compose*.yml 2>/dev/null | cksum)
   [ "$_fbefore" = "$_fafter" ] || CHANGED=1
@@ -957,6 +972,30 @@ check_downgrade() {
 
 dc() { ( cd "$DIR" && docker_ compose "$@" ); }
 
+# Start the stack. An upgrade of a blue/green install (#1477) swaps the app's
+# colours with the bundle's colour-swap.sh: the new version starts beside the
+# old one, which keeps serving until the new one is healthy and then finishes
+# its open responses. The first upgrade from an install without the proxy has
+# one gap of about a second, while the proxy takes over the port. A fresh
+# install, or a rerun that changed nothing, is a plain `up`.
+start_stack() {
+  if [ "$FRESH" = 0 ] && [ "$CHANGED" = 1 ] && [ -f "$DIR/colour-swap.sh" ]; then
+    _docker=docker
+    [ "$USE_SUDO" = 1 ] && _docker="sudo docker"
+    # shellcheck disable=SC2086 # _docker is one or two words on purpose
+    ( cd "$DIR" && sh ./colour-swap.sh --state "$DIR/.live-colour" --up-args --quiet-pull -- $_docker compose ) \
+      || die "the upgrade did not complete; the previous version is still running. See: cd $DIR && docker compose logs"
+    return 0
+  fi
+  # app-blue is the colour a plain `up` starts; keep it stopped while green is live.
+  _scale=
+  if [ -f "$DIR/.live-colour" ] && [ "$(cat "$DIR/.live-colour")" = green ]; then
+    _scale="--scale app-blue=0"
+  fi
+  # shellcheck disable=SC2086 # _scale is empty or two words
+  dc up -d --quiet-pull --remove-orphans $_scale || die "docker compose up failed. See: cd $DIR && docker compose logs"
+}
+
 wait_for_health() {
   _url=http://127.0.0.1:$APP_PORT_FINAL
   info "Waiting for $_url/api/health"
@@ -964,7 +1003,7 @@ wait_for_health() {
   until curl -fsS --max-time 5 "$_url/api/health" >/dev/null 2>&1; do
     if [ "$(date +%s)" -ge "$_deadline" ]; then
       say "The app did not become healthy in time. Recent logs:" >&2
-      dc logs --tail 40 migrate app >&2 || true
+      dc logs --tail 40 migrate app-blue app-green >&2 2>/dev/null || dc logs --tail 40 migrate app >&2 || true
       die "the app is not healthy. Inspect with: cd $DIR && docker compose logs"
     fi
     sleep 3
@@ -1068,7 +1107,7 @@ main() {
   prepare_tailscale
   serve_tailscale
   info "Starting Groovenet (database migrations run first)"
-  dc up -d --quiet-pull --remove-orphans || die "docker compose up failed. See: cd $DIR && docker compose logs"
+  start_stack
   wait_for_health
   run_import
   print_summary

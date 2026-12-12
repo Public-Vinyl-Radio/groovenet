@@ -3,6 +3,12 @@ import * as Sentry from "@sentry/nextjs";
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     await import("../sentry.server.config");
+    // Zero-downtime deploys (#1477): two app colours run side by side for a
+    // moment, and the old one drains on SIGTERM. Every timer below is safe to
+    // run in both (database claims, leases, unique keys or idempotent passes);
+    // long jobs also skip starting while this process drains.
+    const { watchForShutdown } = await import("@/server/services/drainState");
+    watchForShutdown();
     const { startBackupScheduler } = await import("@/server/services/backupRunnerService");
     startBackupScheduler();
 

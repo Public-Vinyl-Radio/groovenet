@@ -27,7 +27,13 @@ there rather than expanding this file.
 
 ```
                     ┌──────────────────────────┐
+                    │  proxy (Caddy) :3000     │
+                    │  `app`/`myapp` aliases   │
+                    └────────────┬─────────────┘
+                                 ▼
+                    ┌──────────────────────────┐
                     │  Next.js app  :3000      │
+                    │  app-blue / app-green    │
                     │  UI + REST API           │
                     └───┬───────┬──────┬───────┘
                         │       │      │
@@ -59,6 +65,12 @@ similarity is pgvector — there is no separate search service.
 
 `docker-compose.yml` defines: `app`, `migrate`, `db`, `essentia`, `ga-service`,
 `redis`, `download-worker`, `fingerprint-service`, `fingerprint-set-worker`.
+Production and the installer add `docker-compose.bluegreen.yml` (#1477): `app`
+runs as `app-blue` and `app-green` behind `proxy`, which takes over the `app`,
+`myapp` and `webapp` names, and `scripts/colour-swap.sh` swaps the colours on
+every deploy without dropping open responses. Dev and worktree stacks keep the
+single `app`; `just bluegreen-test` exercises the swap. See "Zero-downtime
+deploys" in `RELEASING.md`.
 
 ## Data flow
 
@@ -207,6 +219,12 @@ is failing.
   release-please reads it — so the title matters more than the branch.
 - **Postgres is the source of truth.** Schema changes need a migration in
   `my-collection-search/migrations/`; verify with `just migrate-test`.
+- **Migrations stay compatible with the previous release** (#1477). A deploy
+  runs the old app colour against the new schema for a moment, and a rollback
+  runs it for good. Expand, then contract: add in one release, stop using in the
+  next, drop in a later one; never rename or drop what the running release
+  reads. Background timers in `instrumentation.ts` run in both colours while
+  they overlap, so each must be safe to run twice.
 - **Track types live in `my-collection-search/src/types/track.ts`.** Other
   packages still copy those types; migrated API contracts such as live sets
   live in `packages/groovenet-contracts/` and are imported by each consumer.
@@ -218,7 +236,7 @@ is failing.
   `just spin-sessions-test`, `just play-detections-test`,
   `just record-care-test`, `just embedding-versions-test`, `just artist-open-data-test`, `just backfill-test`,
   `just ranking-profiles-test`, `just discogs-imports-test`, `just track-ratings-test`, `just playlist-owners-test`,
-  `just album-facts-test`, `just album-years-test`, `just album-extracted-facts-test`, `just album-market-test`, `just album-bandcamp-test`, `just album-promotions-test`, `just wantlist-write-test`, `just discogs-explore-test`, `just explorations-test`, `just explore-results-test`). Use them when bumping
+  `just album-facts-test`, `just album-years-test`, `just album-extracted-facts-test`, `just album-market-test`, `just album-bandcamp-test`, `just album-promotions-test`, `just wantlist-write-test`, `just discogs-explore-test`, `just explorations-test`, `just explore-results-test`, `just bluegreen-test`). Use them when bumping
   dependencies, and when the SQL is something a mocked driver would accept but a
   real one would not.
 - **New env vars** go in the repo-root `.env.example`, which is the file

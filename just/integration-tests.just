@@ -638,3 +638,9 @@ album-extracted-facts-test:
   export DATABASE_URL="postgres://djplaylist:test@localhost:$port/djplaylist"
   {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
   {{mise_exec}} npm run test:album-extracted-facts --prefix {{app_dir}}
+
+# Pulls the published images for TAG (default: newest release) into a throwaway
+# Compose project and removes it afterwards (#1477).
+# Blue/green swap: a download through the proxy survives two swaps, no request fails.
+bluegreen-test tag="":
+  RUN_BLUEGREEN_TESTS=1 ./scripts/bluegreen-swap-test.sh {{tag}}

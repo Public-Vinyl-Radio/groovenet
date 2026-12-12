@@ -1186,6 +1186,14 @@ than one process:
 All of the above tick every 60s and decide internally whether it is time to
 act, so each interval is configurable without restarting a timer.
 
+**Two processes run them at once during a deploy (#1477).** The new app colour
+starts while the old one drains, so every timer must be safe to run twice: a
+database claim or lease (`FOR UPDATE SKIP LOCKED`), a unique key (automatic
+spins), a lock file on a shared volume (backups) or an idempotent pass. On
+SIGTERM, `drainState.ts` marks the process as draining; a long job checks
+`isDraining()` before it starts (the backup scheduler does) and leaves it to the
+new colour.
+
 The sweeper's rules live in `selectForDeletion`, which is pure and takes the
 directory listing plus the matching `audio_ingests` rows. The one that matters:
 a file whose record is `received` or `processing` is never deleted, whatever the

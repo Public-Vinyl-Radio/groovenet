@@ -147,7 +147,7 @@ ok "no placeholder secrets, nothing secret printed"
 # shellcheck disable=SC1091
 source "$repo_root/scripts/lib/clean-install-checks.sh"
 check_health
-check_services "app db redis"
+check_services "app-blue db proxy redis"
 check_migrations
 if [[ -n "$import_token" ]]; then
   check_imported_data
@@ -158,7 +158,7 @@ fi
 # --- Rerun: a no-op -----------------------------------------------------------
 snapshot() {
   local s
-  for s in app db redis; do
+  for s in app-blue proxy db redis; do
     docker inspect -f '{{.Name}} {{.Id}} {{.State.StartedAt}}' "$(compose ps -q "$s")"
   done
   cksum <"$dir/.env"

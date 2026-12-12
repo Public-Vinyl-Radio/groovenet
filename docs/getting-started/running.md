@@ -28,21 +28,21 @@ local fallback.
 
 ```bash
 # Follow service logs
-docker compose -f docker-compose.yml -f docker-compose.local.yml logs -f
+docker compose -f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.local.yml logs -f
 
 # Stop the stack; your data remains in Docker volumes
-docker compose -f docker-compose.yml -f docker-compose.local.yml down
+docker compose -f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.local.yml down
 
 # Update source, rebuild, and restart (migrations run automatically)
 git pull
-docker compose -f docker-compose.yml -f docker-compose.local.yml up --build -d
+docker compose -f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.local.yml up --build -d
 ```
 
-The local override binds the app to `127.0.0.1:3000`. Set `APP_PORT=3001` in `.env` to use another port. Put GrooveNet behind your own reverse proxy to make it available on a network or public domain.
+The local override binds the app's proxy to `127.0.0.1:3000`. Set `APP_PORT=3001` in `.env` to use another port. Put GrooveNet behind your own reverse proxy to make it available on a network or public domain.
 
 ## Development and production
 
-The install above uses `docker-compose.local.yml`: a source build, a loopback HTTP port and restart policies. It does not use hot reload.
+The install above uses `docker-compose.bluegreen.yml` and `docker-compose.local.yml`: a source build behind the in-stack proxy, a loopback HTTP port and restart policies. It does not use hot reload.
 
 For the hot-reload stack, install [mise](https://mise.jdx.dev/) and [just](https://github.com/casey/just), then run from the repo root:
 

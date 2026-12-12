@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { backupPolicyService } from "@/server/services/backupPolicyService";
 import { backupStatusService } from "@/server/services/backupStatusService";
 import { createBackup } from "@/server/services/databaseBackupService";
+import { isDraining } from "@/server/services/drainState";
 import {
   checkLocalBackupMount,
   localBackupDir,
@@ -86,7 +87,21 @@ function acquireBackupRunLock(): (() => void) | null {
   }
   fs.closeSync(fd);
 
+  // The lock lives on a shared volume, so a process that exits mid-backup (a
+  // deploy stopping the old app colour, #1477) must not leave it behind: every
+  // later backup would be skipped as "already running". `exit` handlers run on
+  // Next's graceful shutdown; a SIGKILL still leaks it.
+  const releaseOnExit = () => {
+    try {
+      fs.unlinkSync(lockPath);
+    } catch {
+      // Already gone, or the volume is: nothing more to do while exiting.
+    }
+  };
+  process.once("exit", releaseOnExit);
+
   return () => {
+    process.off("exit", releaseOnExit);
     try {
       fs.unlinkSync(lockPath);
     } catch (error) {
@@ -443,6 +458,8 @@ export async function runAllBackups(
 }
 
 async function scheduledTick(): Promise<void> {
+  // A draining colour leaves the scheduled run to the new one, which ticks too.
+  if (isDraining()) return;
   const g = globalThis as GlobalWithBackup;
   const now = new Date();
   const minuteKey = now.toISOString().slice(0, 16);

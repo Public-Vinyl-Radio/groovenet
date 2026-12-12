@@ -1,14 +1,18 @@
-# Opt-in Debian server playback. Apply alongside docker-compose.yml and the
-# usual prod/dev override. Nothing here starts with a plain compose up.
+# Opt-in Debian server playback. Apply alongside docker-compose.yml,
+# docker-compose.bluegreen.yml and the prod override. Nothing here starts with a plain compose up.
+# The app's player settings, for both colours of docker-compose.bluegreen.yml.
+x-player-app:
+  &player-app # Separate operator-managed browser credentials survive .env.players rendering.
+  env_file:
+    - path: .env.player-web
+      required: false
+  environment:
+    PLAYER_API_KEY: ${PLAYER_API_KEY:-}
+    PLAYER_WORKER_URL: http://player-worker:13700
+
 services:
-  app:
-    # Separate operator-managed browser credentials survive .env.players rendering.
-    env_file:
-      - path: .env.player-web
-        required: false
-    environment:
-      PLAYER_API_KEY: ${PLAYER_API_KEY:-}
-      PLAYER_WORKER_URL: http://player-worker:13700
+  app-blue: *player-app
+  app-green: *player-app
 
   player-worker:
     profiles: [players]

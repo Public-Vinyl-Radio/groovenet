@@ -14,7 +14,9 @@
 #   groovenet-compose-VERSION.tar.gz.sha256  `sha256sum`-format checksum
 #
 # The bundle holds, flat:
-#   docker-compose.yml, docker-compose.images.yml, docker-compose.local.yml
+#   docker-compose.yml, docker-compose.bluegreen.yml, docker-compose.images.yml,
+#   docker-compose.local.yml
+#   colour-swap.sh       the blue/green swap an upgrade runs (#1477)
 #   .env.example
 #   bundle.env           GROOVENET_VERSION=VERSION
 #
@@ -46,11 +48,22 @@ files=(.env.example bundle.env docker-compose.images.yml docker-compose.local.ym
 for f in docker-compose.yml docker-compose.images.yml docker-compose.local.yml .env.example; do
   [[ -f "$src_dir/$f" ]] || die "$src_dir/$f not found"
 done
+# Blue/green (#1477) ships as a pair; a tag from before it has neither.
+bluegreen=false
+if [[ -f "$src_dir/docker-compose.bluegreen.yml" || -f "$src_dir/scripts/colour-swap.sh" ]]; then
+  [[ -f "$src_dir/docker-compose.bluegreen.yml" && -f "$src_dir/scripts/colour-swap.sh" ]] \
+    || die "$src_dir has only one of docker-compose.bluegreen.yml and scripts/colour-swap.sh"
+  bluegreen=true
+  files=(.env.example bundle.env colour-swap.sh docker-compose.bluegreen.yml docker-compose.images.yml docker-compose.local.yml docker-compose.yml)
+fi
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
 cp "$src_dir/docker-compose.yml" "$src_dir/docker-compose.local.yml" "$src_dir/.env.example" "$stage/"
+if [[ "$bluegreen" == true ]]; then
+  cp "$src_dir/docker-compose.bluegreen.yml" "$src_dir/scripts/colour-swap.sh" "$stage/"
+fi
 
 # Pin the image tag default. Every `${IMAGE_TAG:-latest}` must be rewritten and
 # none may survive; a changed overlay that no longer matches fails loudly here

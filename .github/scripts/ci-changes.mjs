@@ -140,6 +140,8 @@ export function classify(files, { full = false, mainPush = false } = {}) {
     }
     if (file.startsWith("docker-compose") || file === ".env.example")
       enable("web", "migrate", "redis");
+    // The blue/green swap (#1477) is tested beside deploy-prod.sh, in the web job.
+    if (/^scripts\/colour-swap(\.sh|\.test\.mjs)$/.test(file)) enable("web");
   }
   // Releases and deploy-rc require a complete set of sha-<commit> images.
   if (mainPush) result.force_all = true;

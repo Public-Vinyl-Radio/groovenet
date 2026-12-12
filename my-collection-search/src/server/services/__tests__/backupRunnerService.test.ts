@@ -31,6 +31,7 @@ vi.mock("@/server/services/backupTargets", async (importOriginal) => ({
 }));
 
 import { runAllBackups, runBackupNow, startBackupScheduler } from "../backupRunnerService";
+import { markDraining, resetDrainState } from "../drainState";
 
 let tmpDir: string;
 
@@ -381,6 +382,40 @@ describe("runBackupNow() concurrency", () => {
   });
 });
 
+describe("the run lock across processes (#1477)", () => {
+  it("is removed if the process exits mid-backup, and the exit hook goes with the run", async () => {
+    const lock = path.join(tmpDir, "status", ".backup-run.lock");
+    let finish!: () => void;
+    const before = process.listeners("exit");
+    mockCreateBackup.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => {
+            const dir = path.join(tmpDir, "dumps");
+            fs.mkdirSync(dir, { recursive: true });
+            const file = path.join(dir, "pg-backup-restic-x.dump");
+            fs.writeFileSync(file, "dump");
+            resolve({ filename: path.basename(file), path: file });
+          };
+        }),
+    );
+    const run = runBackupNow("manual");
+    await vi.waitFor(() => expect(fs.existsSync(lock)).toBe(true));
+    const added = process.listeners("exit").filter((listener) => !before.includes(listener));
+    expect(added).toHaveLength(1);
+
+    // What Node runs when Next's SIGTERM handler calls process.exit().
+    (added[0] as () => void)();
+    expect(fs.existsSync(lock)).toBe(false);
+    // A second call (the lock already gone) is harmless.
+    (added[0] as () => void)();
+
+    finish();
+    expect(await run).toMatchObject({ status: "success" });
+    expect(process.listeners("exit")).toEqual(before);
+  });
+});
+
 describe("startBackupScheduler()", () => {
   const g = globalThis as Record<string, unknown>;
   beforeEach(() => {
@@ -433,6 +468,19 @@ describe("startBackupScheduler()", () => {
     mockGetPolicy.mockReturnValue({ ...policy, enabled: false, schedule_cron: "* * * * *" });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(mockExecFile).not.toHaveBeenCalled();
+  });
+
+  it("starts no scheduled backup while the process drains (#1477)", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    markDraining();
+    try {
+      startBackupScheduler();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(mockGetPolicy).not.toHaveBeenCalled();
+      expect(mockExecFile).not.toHaveBeenCalled();
+    } finally {
+      resetDrainState();
+    }
   });
 
   it("runs the local disk first when one is configured", async () => {
