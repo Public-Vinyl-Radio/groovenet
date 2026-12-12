@@ -36,6 +36,7 @@ import {
   runDerive,
   runShow,
   waitForDerivation,
+  WORKER_HINT,
   type SetsClient,
   type SetsIO,
 } from "./sets.js";
@@ -404,6 +405,45 @@ describe("waitForDerivation()", () => {
 
     expect(seen).toEqual(["queued", "processing", "processed"]);
   });
+
+  it("hints once when the run is still queued after the threshold, and keeps polling", async () => {
+    const getSetDerivation = vi
+      .fn()
+      .mockResolvedValueOnce(view({ derivation: derivation({ status: "queued" }) }))
+      .mockResolvedValueOnce(view({ derivation: derivation({ status: "queued" }) }))
+      .mockResolvedValueOnce(view({ derivation: derivation({ status: "queued" }) }))
+      .mockResolvedValueOnce(view());
+    let t = 0;
+    const onStalled = vi.fn();
+
+    await waitForDerivation({ getSetDerivation }, "d1", {
+      pollIntervalMs: 0,
+      hintAfterMs: 30_000,
+      now: () => (t += 20_000),
+      onStalled,
+    });
+
+    expect(onStalled).toHaveBeenCalledTimes(1);
+    expect(getSetDerivation).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not hint for a run a worker has claimed", async () => {
+    const getSetDerivation = vi
+      .fn()
+      .mockResolvedValueOnce(view({ derivation: derivation({ status: "processing" }) }))
+      .mockResolvedValueOnce(view());
+    const onStalled = vi.fn();
+    await waitForDerivation({ getSetDerivation }, "d1", {
+      pollIntervalMs: 0,
+      hintAfterMs: 0,
+      onStalled,
+    });
+    expect(onStalled).not.toHaveBeenCalled();
+  });
+
+  it("names the command to start a worker", () => {
+    expect(WORKER_HINT).toContain("just sets-worker");
+  });
 });
 
 function client(overrides: Partial<Record<keyof SetsClient, ReturnType<typeof vi.fn>>> = {}) {
@@ -471,6 +511,25 @@ describe("runDerive()", () => {
     expect(io.raw.some((t) => t.includes("uploading"))).toBe(true);
     expect(io.raw.some((t) => t.includes("hashing"))).toBe(true);
     expect(io.raw.some((t) => t.includes("matching   processed…"))).toBe(true);
+  });
+
+  it("tells the user to start a worker when the run stays queued, and keeps waiting", async () => {
+    let t = 0;
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => (t += 20_000));
+    const c = client({
+      getSetDerivation: vi
+        .fn()
+        .mockResolvedValueOnce(view({ derivation: derivation({ status: "queued" }) }))
+        .mockResolvedValueOnce(view({ derivation: derivation({ status: "queued" }) }))
+        .mockResolvedValue(view()),
+    });
+    const io = capture();
+
+    const code = await runDerive(c as unknown as SetsClient, file, { pollInterval: 0 }, io);
+    spy.mockRestore();
+
+    expect(code).toBe(0);
+    expect(io.lines.map(plain).some((l) => l.includes("just sets-worker"))).toBe(true);
   });
 
   it("polls on the default interval when none is given", async () => {

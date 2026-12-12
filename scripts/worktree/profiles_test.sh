@@ -16,7 +16,8 @@ if [[ " $* " == *" config --services "* ]]; then
   case ",${COMPOSE_PROFILES:-}," in *,downloads,*|*,analysis,*|*,all,*) echo essentia ;; esac
   case ",${COMPOSE_PROFILES:-}," in *,downloads,*|*,all,*) echo download-worker ;; esac
   case ",${COMPOSE_PROFILES:-}," in *,lossless,*) echo gamdl-wrapper ;; esac
-  case ",${COMPOSE_PROFILES:-}," in *,fingerprint,*|*,all,*) printf 'fingerprint-service\nfingerprint-set-worker\n' ;; esac
+  case ",${COMPOSE_PROFILES:-}," in *,fingerprint,*|*,all,*) echo fingerprint-service ;; esac
+  case ",${COMPOSE_PROFILES:-}," in *,sets,*) echo fingerprint-set-worker ;; esac
 fi
 exit 0
 STUB

@@ -247,16 +247,43 @@ function sleep(ms: number): Promise<void> {
 
 const TERMINAL = new Set(["processed", "failed"]);
 
+/** How long a derivation may sit `queued` before we say nothing has picked it up. */
+export const WORKER_HINT_AFTER_MS = 30_000;
+
+/** The hint printed once when no set worker has claimed the run (#1481). */
+export const WORKER_HINT =
+  "No set worker has picked this up yet — the worker runs on demand. Start one with " +
+  "`just sets-worker` (local stack) or `just sets-worker-prod` (production). " +
+  "The job is safe in the queue and will be processed when a worker starts.";
+
 /** Poll until the run is processed or failed. */
 export async function waitForDerivation(
   client: Pick<SetsClient, "getSetDerivation">,
   id: string,
-  opts: { pollIntervalMs: number; onProgress?: (derivation: SetDerivation) => void },
+  opts: {
+    pollIntervalMs: number;
+    onProgress?: (derivation: SetDerivation) => void;
+    /** Called once if the run is still `queued` after `hintAfterMs`. */
+    onStalled?: () => void;
+    hintAfterMs?: number;
+    now?: () => number;
+  },
 ): Promise<void> {
+  const now = opts.now ?? Date.now;
+  const started = now();
+  let hinted = false;
   for (;;) {
     const { derivation } = await client.getSetDerivation(id);
     opts.onProgress?.(derivation);
     if (TERMINAL.has(derivation.status)) return;
+    if (
+      !hinted &&
+      derivation.status === "queued" &&
+      now() - started >= (opts.hintAfterMs ?? WORKER_HINT_AFTER_MS)
+    ) {
+      hinted = true;
+      opts.onStalled?.();
+    }
     await sleep(opts.pollIntervalMs);
   }
 }
@@ -336,6 +363,10 @@ export async function runDerive(
   await waitForDerivation(client, derivation.id, {
     pollIntervalMs: opts.pollInterval ?? 2000,
     onProgress: (d) => rewrite(`  matching   ${d.status}…`),
+    onStalled: () => {
+      rewrite("");
+      say(chalk.yellow(WORKER_HINT));
+    },
   });
   rewrite("");
   say("");

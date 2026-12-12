@@ -21,6 +21,7 @@ from .config import (
     AUDIO_INGEST_DIR,
     BRPOP_TIMEOUT,
     ENGINE_KEY,
+    EXIT_WHEN_IDLE,
     HEARTBEAT_INTERVAL,
     HEARTBEAT_KEY,
     HEARTBEAT_TTL,
@@ -479,13 +480,16 @@ def _failed_set(job, matcher: FingerprintMatcher, error: str) -> SetResult:
     return build_set_result(job, matcher, window_seconds=window_seconds, step_seconds=step_seconds, error=error)
 
 
-def run_once(matcher: FingerprintMatcher) -> None:
+def run_once(matcher: FingerprintMatcher) -> bool:
     """One pass of the loop: heartbeat, wait for work, handle it.
 
     Every configured queue in one blocking pop, in priority order. Redis
     returns the earliest non-empty key in argument order, so a chunk captured
     mid-run is served before the next reference track rather than behind the
     rest of the library.
+
+    Returns whether a job was handled, so an on-demand worker knows when it
+    has drained its queues.
     """
     write_heartbeat()
     publish_engine(matcher)
@@ -505,6 +509,8 @@ def run_once(matcher: FingerprintMatcher) -> None:
         }
         with heartbeat_while_busy():
             handlers[_key_name(source_key)](job_json, matcher)
+        return True
+    return False
 
 
 def _key_name(key: str | bytes) -> str:
@@ -533,7 +539,10 @@ def main() -> None:
 
     while True:
         try:
-            run_once(matcher)
+            handled = run_once(matcher)
+            if EXIT_WHEN_IDLE and not handled:
+                logger.info("Queues empty; exiting (FINGERPRINT_EXIT_WHEN_IDLE)")
+                break
         except redis.ConnectionError as e:
             logger.error(f"Redis connection error: {e}")
             time.sleep(5)

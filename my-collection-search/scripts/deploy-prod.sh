@@ -205,6 +205,12 @@ echo "==> Running migrations"
 IMAGE_TAG="${TAG}" "${COMPOSE_CMD[@]}" -p "${PROJECT_NAME}" "${COMPOSE_FILES[@]}" run --rm --use-aliases migrate
 verify_latest_migration_applied
 
+# fingerprint-set-worker runs on demand now (#1481). Leaving the profiles does
+# not stop a container that is already running, so retire the old always-on one
+# (`docker rm -f` on a missing container is a no-op). On-demand runs get an
+# auto-generated name, so this never touches one.
+docker rm -f groovenet_fingerprint_set_worker >/dev/null 2>&1 || true
+
 # Zero-downtime swap: start the idle colour, wait until it is healthy, drain
 # and stop the live one, then bring up the rest. A colour that never gets
 # healthy fails the deploy here and leaves the old one serving.
