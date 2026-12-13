@@ -28,7 +28,10 @@
     "https://en.wikipedia.org/wiki/Jesper_Dahlbäck",
     "https://www.last.fm/music/Jesper+Dahlb%C3%A4ck"
   ],
-  "namevariations": ["Persuader", "The Presuader"],
+  "namevariations": [
+    "Persuader",
+    "The Presuader"
+  ],
   "aliases": [
     {
       "id": 239,

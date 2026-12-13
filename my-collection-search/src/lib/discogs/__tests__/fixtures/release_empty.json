@@ -26,7 +26,12 @@
     {
       "name": "Vinyl",
       "qty": "1",
-      "descriptions": ["7\"", "33 ⅓ RPM", "EP", "Promo"]
+      "descriptions": [
+        "7\"",
+        "33 ⅓ RPM",
+        "EP",
+        "Promo"
+      ]
     }
   ],
   "companies": [],
