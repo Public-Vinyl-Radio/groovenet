@@ -4,28 +4,19 @@ import SwiftUI
 
 private struct CardModifier: ViewModifier {
     var radius: CGFloat = Theme.Radius.card
-    var shadow: CGFloat = Theme.Stroke.cardShadow
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
             .clipShape(shape)
-            .background(Theme.surface, in: shape)
-            .overlay(shape.strokeBorder(Theme.outline, lineWidth: Theme.Stroke.outline))
-            .background(
-                shape
-                    .fill(Theme.shadow)
-                    .offset(x: shadow, y: shadow)
-            )
-            .padding(.trailing, shadow)
-            .padding(.bottom, shadow)
+            .background(Theme.card, in: shape)
     }
 }
 
 extension View {
-    /// 2px ink outline and a hard 6px offset shadow, radius 16.
-    func gnCard(radius: CGFloat = Theme.Radius.card, shadow: CGFloat = Theme.Stroke.cardShadow) -> some View {
-        modifier(CardModifier(radius: radius, shadow: shadow))
+    /// A filled grouped-background surface, radius 16: no outline, no shadow.
+    func gnCard(radius: CGFloat = Theme.Radius.card) -> some View {
+        modifier(CardModifier(radius: radius))
     }
 
     /// Ground background for a screen, hiding the grouped-list backdrop.
@@ -38,11 +29,14 @@ extension View {
             .font(.gn(.body))
     }
 
-    /// Row styling for lists: ground background, ink separators.
+    /// Starts the row's separator at the cover's leading edge instead of the text.
+    func gnCoverSeparator() -> some View {
+        alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+
+    /// Row styling for lists: ground background, the system hairline separator.
     func gnRow() -> some View {
-        self
-            .listRowBackground(Theme.ground)
-            .listRowSeparatorTint(Theme.border)
+        self.listRowBackground(Theme.ground)
     }
 }
 
@@ -71,7 +65,7 @@ struct GNCover: View {
             }
         }
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Theme.outline, lineWidth: Theme.Stroke.outline))
+        .overlay(shape.strokeBorder(Theme.separator, lineWidth: Theme.Stroke.hairline))
     }
 }
 
@@ -81,39 +75,36 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
         return self
             .clipShape(shape)
-            .overlay(shape.strokeBorder(Theme.outline, lineWidth: Theme.Stroke.outline))
+            .overlay(shape.strokeBorder(Theme.separator, lineWidth: Theme.Stroke.hairline))
     }
 }
 
 // MARK: Section label
 
-/// Ink-filled mono label with a 2px rule and an optional "All ›".
+/// An iOS-style section header: title-case semibold, with a trailing "See All" and chevron.
 struct GNSectionLabel: View {
     let title: String
     var allAction: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(title.uppercased())
-                .font(.gnMono(.caption, weight: .semibold))
-                .foregroundStyle(Theme.ground)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Theme.ink)
-            Rectangle()
-                .fill(Theme.outline)
-                .frame(height: Theme.Stroke.outline)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.gn(.title3, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
             if let allAction {
                 Button(action: allAction) {
-                    Text("All ›")
-                        .font(.gnMono(.caption))
+                    HStack(spacing: 3) {
+                        Text("See All")
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    }
+                    .font(.gn(.subheadline))
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.muted)
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -125,23 +116,14 @@ private struct GNButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-        let pressed = configuration.isPressed
         configuration.label
             .font(.gnMono(.subheadline, weight: .semibold))
             .foregroundStyle(primary ? Theme.accentContrast : Theme.ink)
             .padding(.horizontal, 16)
             .padding(.vertical, 11)
-            .background(primary ? Theme.accent : Theme.ground, in: shape)
-            .overlay(shape.strokeBorder(Theme.outline, lineWidth: Theme.Stroke.outline))
-            .background(
-                shape
-                    .fill(Theme.shadow)
-                    .offset(x: pressed ? 0 : Theme.Stroke.buttonShadow, y: pressed ? 0 : Theme.Stroke.buttonShadow)
-            )
-            .offset(x: pressed ? Theme.Stroke.buttonShadow : 0, y: pressed ? Theme.Stroke.buttonShadow : 0)
-            .padding(.trailing, Theme.Stroke.buttonShadow)
-            .padding(.bottom, Theme.Stroke.buttonShadow)
-            .opacity(isEnabled ? 1 : 0.4)
+            .background(primary ? Theme.accent : Theme.accentSubtle, in: shape)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
     }
 }
 
@@ -150,7 +132,7 @@ extension ButtonStyle where Self == GNPrimaryButtonStyle {
 }
 
 extension ButtonStyle where Self == GNCompactButtonStyle {
-    /// A small outlined button for a row action.
+    /// A small tinted button for a row action.
     static var gnCompact: GNCompactButtonStyle { GNCompactButtonStyle() }
 }
 
@@ -170,7 +152,7 @@ struct GNSecondaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Outlined, radius 14, no shadow: for an action that sits in a row.
+/// Tinted, radius 14, no outline: for an action that sits in a row.
 struct GNCompactButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -181,8 +163,7 @@ struct GNCompactButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(configuration.isPressed ? Theme.accentSubtle : Theme.ground, in: shape)
-            .overlay(shape.strokeBorder(Theme.outline, lineWidth: Theme.Stroke.outline))
+            .background(configuration.isPressed ? Theme.accentMuted : Theme.accentSubtle, in: shape)
             .opacity(isEnabled ? 1 : 0.4)
     }
 }
@@ -237,6 +218,5 @@ struct GNAvatar: View {
             .foregroundStyle(Theme.accentContrast)
             .frame(width: 32, height: 32)
             .background(Theme.accent, in: Circle())
-            .overlay(Circle().strokeBorder(Theme.outline, lineWidth: Theme.Stroke.outline))
     }
 }

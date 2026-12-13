@@ -46,28 +46,35 @@ struct MainTabView: View {
     @State private var tabBarHeight: CGFloat = 49
     @State private var showSettings = false
     @State private var selectedTab = Tab.home
+    /// Fonts are read where they are built, so a change rebuilds the tab content.
+    @AppStorage(Theme.FontChoice.storageKey) private var fontChoice = Theme.FontChoice.system.rawValue
 
     private enum Tab { case home, playlists, albums, tracks, search }
 
     var body: some View {
         TabView(selection: $selectedTab) {
             HomeView()
+                .id(fontChoice)
                 .tabItem { tabIcon("Home", systemImage: "house") }
                 .tag(Tab.home)
 
             PlaylistsView()
+                .id(fontChoice)
                 .tabItem { tabIcon("Playlists", systemImage: "music.note.list") }
                 .tag(Tab.playlists)
 
             AlbumsView()
+                .id(fontChoice)
                 .tabItem { tabIcon("Albums", systemImage: "opticaldisc") }
                 .tag(Tab.albums)
 
             TracksView()
+                .id(fontChoice)
                 .tabItem { tabIcon("Tracks", systemImage: "music.note") }
                 .tag(Tab.tracks)
 
             SearchView()
+                .id(fontChoice)
                 .tabItem { tabIcon("Search", systemImage: "magnifyingglass") }
                 .tag(Tab.search)
         }

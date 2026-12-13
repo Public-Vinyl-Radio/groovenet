@@ -152,7 +152,7 @@ struct PlaylistsView: View {
 
     private var emptyDescription: String {
         if !searchText.isEmpty { return "Try a different search term." }
-        if filter == .downloaded { return "Turn on Available offline for a playlist to keep it on this device." }
+        if filter == .downloaded { return "Download a playlist for offline to keep it on this device." }
         return listingUnavailable ? "Couldn’t load playlists from the server." : "No playlists were returned by the server."
     }
 
@@ -172,21 +172,24 @@ struct PlaylistsView: View {
                             .foregroundStyle(Theme.ink)
                             .multilineTextAlignment(.leading)
 
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Label("\(row.trackCount) tracks", systemImage: "music.note")
+                                .labelStyle(TightLabelStyle())
                             if let duration = row.playlist.flatMap(playlistDuration(for:)) {
                                 Label(duration, systemImage: "clock")
+                                    .labelStyle(TightLabelStyle())
                             }
                             if let createdAt = row.playlist?.createdAt {
                                 Label(formatDate(createdAt), systemImage: "calendar")
+                                    .labelStyle(TightLabelStyle())
+                            }
+                            if row.saved != nil {
+                                Image(systemName: "arrow.down.circle.fill")
+                                    .accessibilityLabel("Downloaded")
                             }
                         }
                         .font(.gn(.caption))
                         .foregroundStyle(Theme.muted)
-
-                        if row.saved != nil {
-                            GNTag(text: "Offline", status: .success, systemImage: "arrow.down.circle.fill")
-                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -195,23 +198,36 @@ struct PlaylistsView: View {
             }
             .buttonStyle(.plain)
 
-            Toggle("Available offline", isOn: offlineBinding(for: row))
-                .labelsHidden()
-                .tint(Theme.accent)
-                .disabled(togglingPlaylistIDs.contains(row.id) || (row.saved == nil && (row.playlist == nil || offlinePlaylists.isBusy)))
-                .accessibilityLabel("Available offline")
+            Menu {
+                offlineActions(for: row)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("More")
         }
         .padding(.vertical, 4)
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .contextMenu { offlineActions(for: row) }
+        .swipeActions(edge: .trailing) {
+            offlineActions(for: row).tint(row.saved == nil ? Theme.accent : .red)
+        }
     }
 
-    private func offlineBinding(for row: PlaylistRow) -> Binding<Bool> {
-        Binding(
-            get: { row.saved != nil },
-            set: { enabled in
-                Task { await setOffline(enabled, for: row) }
+    /// Download or remove the offline copy: the one action, in every place it is offered.
+    @ViewBuilder private func offlineActions(for row: PlaylistRow) -> some View {
+        if row.saved == nil {
+            Button("Download for offline", systemImage: "arrow.down.circle") {
+                Task { await setOffline(true, for: row) }
             }
-        )
+            .disabled(togglingPlaylistIDs.contains(row.id) || row.playlist == nil || offlinePlaylists.isBusy)
+        } else {
+            Button("Remove download", systemImage: "trash", role: .destructive) {
+                Task { await setOffline(false, for: row) }
+            }
+            .disabled(togglingPlaylistIDs.contains(row.id))
+        }
     }
 
     private func setOffline(_ enabled: Bool, for row: PlaylistRow) async {
@@ -320,6 +336,16 @@ struct PlaylistsView: View {
         return "\(minutes)m"
     }
 
+}
+
+/// A label with a small gap between its icon and text, for a metadata row.
+private struct TightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon
+            configuration.title
+        }
+    }
 }
 
 enum PlaylistFilter: String, CaseIterable, Identifiable {

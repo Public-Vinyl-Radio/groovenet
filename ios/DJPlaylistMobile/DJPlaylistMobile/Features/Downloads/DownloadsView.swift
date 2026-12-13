@@ -449,7 +449,7 @@ struct TracksView: View {
             }
         }
         .padding(.vertical, 4)
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .gnCoverSeparator()
         .contextMenu {
             Button("Play", systemImage: "play.fill") {
                 togglePlayback(for: track)

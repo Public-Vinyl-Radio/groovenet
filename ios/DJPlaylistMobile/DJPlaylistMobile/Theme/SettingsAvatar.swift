@@ -37,7 +37,9 @@ private struct SettingsAvatarModifier: ViewModifier {
     @EnvironmentObject private var appState: AppState
 
     func body(content: Content) -> some View {
-        content.toolbar {
+        content
+            .toolbarTitleDisplayMode(.inlineLarge)
+            .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: openSettings) {
                     GNAvatar(initial: appState.defaultFriendName ?? "G")
@@ -49,6 +51,6 @@ private struct SettingsAvatarModifier: ViewModifier {
 }
 
 extension View {
-    /// The avatar in the nav bar that opens Settings.
+    /// The avatar in the nav bar that opens Settings, on the same row as the large title.
     func settingsAvatar() -> some View { modifier(SettingsAvatarModifier()) }
 }

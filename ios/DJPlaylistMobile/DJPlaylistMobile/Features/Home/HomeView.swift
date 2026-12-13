@@ -1,5 +1,6 @@
 import GroovenetAPI
 import SwiftUI
+import UIKit
 
 /// Home: the library at a glance. Every section loads and fails on its own.
 struct HomeView: View {
@@ -43,6 +44,7 @@ private struct HomeContent: View {
     @Environment(\.openAlbums) private var openAlbums
     @StateObject private var model: HomeModel
     private let friendID: Int
+    private static let margin: CGFloat = 16
 
     init(client: APIClient, friendID: Int) {
         self.friendID = friendID
@@ -68,7 +70,8 @@ private struct HomeContent: View {
                     playlists
                 }
             }
-            .padding()
+            .padding(.vertical)
+            .padding(.horizontal, Self.margin)
         }
         .refreshable { await model.load() }
         .task { await model.load() }
@@ -91,8 +94,9 @@ private struct HomeContent: View {
                     HomeNotice(text: "Nothing new in the last \(home.newArrivals.windowDays) days.")
                         .padding(0)
                 } else {
+                    // Bleeds to the screen edges; the first card still lines up with the margin.
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: 14) {
+                        LazyHStack(alignment: .top, spacing: 14) {
                             ForEach(home.newArrivals.items) { item in
                                 NavigationLink(value: album(for: item)) {
                                     ArrivalTile(item: item, coverURL: album(for: item).coverArtURL(relativeTo: appState.normalizedServerURL))
@@ -100,9 +104,11 @@ private struct HomeContent: View {
                                 .buttonStyle(.plain)
                             }
                         }
-                        .padding(.trailing, 6)
-                        .padding(.bottom, 6)
+                        .scrollTargetLayout()
                     }
+                    .contentMargins(.horizontal, Self.margin, for: .scrollContent)
+                    .scrollTargetBehavior(.viewAligned)
+                    .padding(.horizontal, -Self.margin)
                 }
             }
         }
@@ -162,7 +168,7 @@ private struct HomeContent: View {
                     VStack(spacing: 0) {
                         let saved = offlinePlaylists.savedPlaylists(serverURL: appState.normalizedServerURL)
                         ForEach(Array(home.playlists.recent.enumerated()), id: \.element.id) { index, playlist in
-                            if index > 0 { Rectangle().fill(Theme.outline).frame(height: Theme.Stroke.outline) }
+                            if index > 0 { Divider().padding(.leading, 12) }
                             NavigationLink(value: Playlist(id: playlist.id, name: playlist.name, createdAt: playlist.createdAt)) {
                                 PlaylistRowView(playlist: playlist, isOffline: saved.contains { $0.id == playlist.id })
                             }
@@ -188,9 +194,6 @@ private struct ArrivalTile: View {
                 .frame(width: 144, height: 144)
                 .overlay { ArrivalCover(url: coverURL) }
                 .clipped()
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(Theme.outline).frame(height: Theme.Stroke.outline)
-                }
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .font(.gn(.footnote, weight: .semibold))
@@ -214,7 +217,7 @@ private struct ArrivalTile: View {
             .padding(8)
         }
         .frame(width: 148, alignment: .leading)
-        .gnCard(radius: Theme.Radius.button, shadow: 4)
+        .gnCard(radius: Theme.Radius.button)
         .accessibilityElement(children: .combine)
     }
 }
@@ -241,19 +244,18 @@ private struct MonthStats: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(title)
-                .font(.gnMono(.caption, weight: .semibold))
-                .tracking(1)
+                .font(.gn(.footnote, weight: .semibold))
                 .foregroundStyle(Theme.ground)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 12)
-                .background(Theme.ink)
+                .background { Rectangle().fill(Theme.ink) } // flat bottom edge: only the card clip rounds the top corners
                 .accessibilityAddTraits(.isHeader)
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
                     stat("Spins", "\(Int(stats.spins.value))")
                     stat("Hours", HomeFormat.hours(stats.hours.value, knownShare: stats.hoursKnownShare)).overlay(alignment: .leading) { rule(vertical: true) }
                 }
-                Rectangle().fill(Theme.outline).frame(height: Theme.Stroke.outline)
+                Divider()
                 GridRow {
                     stat("Records pulled", "\(Int(stats.recordsPulled.value))")
                     stat("New to rotation", "\(Int(stats.newToRotation.value))").overlay(alignment: .leading) { rule(vertical: true) }
@@ -265,7 +267,7 @@ private struct MonthStats: View {
     }
 
     private func rule(vertical: Bool) -> some View {
-        Rectangle().fill(Theme.outline).frame(width: Theme.Stroke.outline)
+        Rectangle().fill(Theme.separator).frame(width: 1 / UIScreen.main.scale)
     }
 
     private func stat(_ label: String, _ value: String) -> some View {

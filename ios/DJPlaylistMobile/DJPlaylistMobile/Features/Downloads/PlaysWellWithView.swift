@@ -7,6 +7,8 @@ struct PlaysWellWithList: View {
     @ObservedObject var model: PlaysWellWithModel
     let serverURL: URL?
     let playNext: (Track) -> Void
+    let play: (Track) -> Void
+    let addToPlaylist: (Track) -> Void
 
     var body: some View {
         switch model.state {
@@ -20,7 +22,7 @@ struct PlaysWellWithList: View {
             } else {
                 VStack(spacing: 14) {
                     ForEach(tracks) { suggestion in
-                        PlaysWellWithRow(track: suggestion, serverURL: serverURL, playNext: playNext)
+                        PlaysWellWithRow(track: suggestion, serverURL: serverURL, playNext: playNext, play: play, addToPlaylist: addToPlaylist)
                     }
                 }
             }
@@ -32,6 +34,9 @@ private struct PlaysWellWithRow: View {
     let track: Track
     let serverURL: URL?
     let playNext: (Track) -> Void
+    let play: (Track) -> Void
+    let addToPlaylist: (Track) -> Void
+    @State private var showTrack = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -59,10 +64,22 @@ private struct PlaysWellWithRow: View {
             }
             .buttonStyle(.plain)
 
-            Button("Play next") { playNext(track) }
-                .buttonStyle(.gnCompact)
-                .disabled(!track.isPlayable)
+            Menu {
+                Button("Play", systemImage: "play.fill") { play(track) }
+                    .disabled(!track.isPlayable)
+                Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { playNext(track) }
+                    .disabled(!track.isPlayable)
+                Button("Add to Playlist", systemImage: "text.badge.plus") { addToPlaylist(track) }
+                Button("View Track", systemImage: "music.note") { showTrack = true }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("More")
         }
+        .navigationDestination(isPresented: $showTrack) { TrackDetailView(track: track) }
     }
 }
 
