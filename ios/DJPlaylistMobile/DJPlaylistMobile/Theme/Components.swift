@@ -29,6 +29,11 @@ extension View {
             .font(.gn(.body))
     }
 
+    /// Starts the row's separator at the cover's leading edge instead of the text.
+    func gnCoverSeparator() -> some View {
+        alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+
     /// Row styling for lists: ground background, the system hairline separator.
     func gnRow() -> some View {
         self.listRowBackground(Theme.ground)

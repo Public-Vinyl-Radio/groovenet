@@ -69,7 +69,7 @@ struct BasicTracksView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.vertical, 4)
-
+                .gnCoverSeparator()
             }
             .overlay {
                 if isLoading && tracks.isEmpty {
