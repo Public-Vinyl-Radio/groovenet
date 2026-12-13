@@ -159,7 +159,6 @@ struct AlbumDetailView: View {
             }
         }
         .sensoryFeedback(.success, trigger: spinSaveFeedbackToken)
-        .miniPlayerSpacer()
     }
 
     private var albumMeta: String {

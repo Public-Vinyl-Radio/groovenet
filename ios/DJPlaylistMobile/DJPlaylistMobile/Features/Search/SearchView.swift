@@ -91,7 +91,6 @@ struct SearchView: View {
             } message: {
                 Text(errorMessage ?? "Unknown error")
             }
-            .miniPlayerSpacer()
         }
     }
 

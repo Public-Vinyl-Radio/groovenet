@@ -20,7 +20,6 @@ struct HomeView: View {
             .background(Theme.ground)
             .navigationTitle("Home")
             .settingsAvatar()
-            .miniPlayerSpacer()
         }
     }
 }
