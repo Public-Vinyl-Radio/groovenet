@@ -60,6 +60,38 @@ export const orphanScanStartResponseSchema = z.object({
   running: z.literal(true),
 });
 
+/** `POST /api/tracks/apple-upgrade` (#1053). */
+export const appleUpgradeTrackBodySchema = z.object({
+  track_id: z.string().min(1),
+  friend_id: z.number().int().positive(),
+});
+
+export const appleUpgradeTrackResponseSchema = z.object({ job_id: z.string() });
+
+/** `GET /api/system/storage/apple-upgrade`: tracks whose YouTube or SoundCloud file has an Apple Music link. */
+export const appleUpgradeCandidatesResponseSchema = z.object({
+  candidates: z.number().int().nonnegative(),
+  /** Of those, how many already have an upgrade queued or running. */
+  in_progress: z.number().int().nonnegative(),
+});
+
+/** `POST /api/system/storage/apple-upgrade`: `limit` is the most jobs this request may queue (the count the owner confirmed). */
+export const appleUpgradeBulkBodySchema = z.object({
+  limit: z.number().int().min(1).max(10000),
+});
+
+export const appleUpgradeBulkResponseSchema = z.object({
+  queued: z.number().int().nonnegative(),
+  skipped_in_progress: z.number().int().nonnegative(),
+  job_ids: z.array(z.string()),
+});
+
+export type AppleUpgradeTrackBody = z.infer<typeof appleUpgradeTrackBodySchema>;
+export type AppleUpgradeTrackResponse = z.infer<typeof appleUpgradeTrackResponseSchema>;
+export type AppleUpgradeCandidatesResponse = z.infer<typeof appleUpgradeCandidatesResponseSchema>;
+export type AppleUpgradeBulkBody = z.infer<typeof appleUpgradeBulkBodySchema>;
+export type AppleUpgradeBulkResponse = z.infer<typeof appleUpgradeBulkResponseSchema>;
+
 export type OrphanFile = z.infer<typeof orphanFileSchema>;
 export type MissingFileTrack = z.infer<typeof missingFileTrackSchema>;
 export type OrphanScanSummary = z.infer<typeof orphanScanSummarySchema>;
@@ -74,4 +106,9 @@ export type OrphanScanStartResponse = z.infer<typeof orphanScanStartResponseSche
 export const storageJsonSchemas = {
   OrphansResponse: z.toJSONSchema(orphansResponseSchema),
   OrphanScanStartResponse: z.toJSONSchema(orphanScanStartResponseSchema),
+  AppleUpgradeTrackBody: z.toJSONSchema(appleUpgradeTrackBodySchema),
+  AppleUpgradeTrackResponse: z.toJSONSchema(appleUpgradeTrackResponseSchema),
+  AppleUpgradeCandidatesResponse: z.toJSONSchema(appleUpgradeCandidatesResponseSchema),
+  AppleUpgradeBulkBody: z.toJSONSchema(appleUpgradeBulkBodySchema),
+  AppleUpgradeBulkResponse: z.toJSONSchema(appleUpgradeBulkResponseSchema),
 } as const;

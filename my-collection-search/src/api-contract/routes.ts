@@ -1,3 +1,10 @@
+import {
+  appleUpgradeBulkBodySchema,
+  appleUpgradeBulkResponseSchema,
+  appleUpgradeCandidatesResponseSchema,
+  appleUpgradeTrackBodySchema,
+  appleUpgradeTrackResponseSchema,
+} from "./appleUpgrade";
 import { integrationContracts } from "./integrations";
 import { profileContracts } from "./profiles";
 import { artistReviewContracts } from "./artistReview";
@@ -3161,6 +3168,89 @@ const backupContracts: ApiContractRoute[] = [
           description: "Server error",
           content: { "application/json": { schema: errorResponseSchemaObject } },
         },
+      },
+    },
+  },
+  {
+    operationId: "queueAppleUpgrade",
+    method: "post",
+    path: "/api/tracks/apple-upgrade",
+    summary: "Queue the Apple Music version of a track's YouTube or SoundCloud file",
+    tags: ["Tracks"],
+    bodySchema: appleUpgradeTrackBodySchema,
+    successSchema: appleUpgradeTrackResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: componentRef("AppleUpgradeTrackBody"),
+            example: { track_id: "123456", friend_id: 1 },
+          },
+        },
+      },
+      responses: {
+        "202": {
+          description: "Upgrade job queued",
+          content: { "application/json": { schema: componentRef("AppleUpgradeTrackResponse") } },
+        },
+        "400": jsonError("Invalid payload"),
+        "404": jsonError("Track not found"),
+        "409": jsonError(
+          "Not a YouTube or SoundCloud file with an Apple Music link, or already queued",
+        ),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "getAppleUpgradeCandidates",
+    method: "get",
+    path: "/api/system/storage/apple-upgrade",
+    summary: "Count YouTube and SoundCloud files that have an Apple Music link",
+    tags: ["System"],
+    successSchema: appleUpgradeCandidatesResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      responses: {
+        "200": {
+          description: "Upgrade candidates",
+          content: {
+            "application/json": { schema: componentRef("AppleUpgradeCandidatesResponse") },
+          },
+        },
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "queueAppleUpgrades",
+    method: "post",
+    path: "/api/system/storage/apple-upgrade",
+    summary: "Queue Apple Music upgrades for up to `limit` files",
+    tags: ["System"],
+    bodySchema: appleUpgradeBulkBodySchema,
+    successSchema: appleUpgradeBulkResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: componentRef("AppleUpgradeBulkBody"),
+            example: { limit: 25 },
+          },
+        },
+      },
+      responses: {
+        "202": {
+          description:
+            "Jobs queued, at most `limit`; tracks with an upgrade already running are skipped",
+          content: { "application/json": { schema: componentRef("AppleUpgradeBulkResponse") } },
+        },
+        "400": jsonError("Invalid payload"),
+        "500": jsonError("Server error"),
       },
     },
   },

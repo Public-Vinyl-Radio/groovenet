@@ -9,6 +9,10 @@ const api = vi.hoisted(() => ({
   fetchStorageInfo: vi.fn(() => new Promise(() => {})),
 }));
 vi.mock("@/services/internalApi/system", () => api);
+vi.mock("@/services/internalApi/appleUpgrade", () => ({
+  fetchAppleUpgradeCandidates: () => new Promise(() => {}),
+  queueAppleUpgrades: vi.fn(),
+}));
 import SystemStorage, { formatBytes } from "./SystemStorage";
 
 const page = (items: unknown[], total = items.length) => ({

@@ -7,6 +7,7 @@ import redis
 
 from .config import BRPOP_TIMEOUT, HEARTBEAT_KEY, HEARTBEAT_TTL, WRAPPER_CHECK_INTERVAL, logger, redis_conn
 from .jobs.analyze import analyze_local_audio
+from .jobs.apple_upgrade import upgrade_to_apple
 from .jobs.cover_art import extract_embedded_cover_art, extract_embedded_cover_art_album
 from .jobs.download import download_audio, has_download_urls
 from .jobs.duration import fix_duration
@@ -21,6 +22,8 @@ JobHandler = Callable[[JobData], JobResult]
 #: Explicit job types, keyed by the aliases the queue may use. Anything not
 #: listed here falls through to :func:`select_handler`'s content-based routing.
 JOB_HANDLERS: dict[str, JobHandler] = {
+    "apple-upgrade": upgrade_to_apple,
+    "apple_upgrade": upgrade_to_apple,
     "fix-duration": fix_duration,
     "fix_duration": fix_duration,
     "analyze-local": analyze_local_audio,

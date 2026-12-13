@@ -498,3 +498,45 @@ describe("getJobLogs()", () => {
     ]);
   });
 });
+
+describe("createAppleUpgradeJob()", () => {
+  it("queues an apple-upgrade payload with only the Apple URL and the file to replace", async () => {
+    settingsRepo.findGamdlSettingsByFriendId.mockResolvedValue({ audio_quality: "lossless" });
+    const id = await makeService().createAppleUpgradeJob({
+      track_id: "t1",
+      friend_id: 1,
+      apple_music_url: "https://music.apple.com/x",
+      local_audio_url: "t1.opus",
+      release_id: "r1",
+    });
+    expect(id).toBe("test-job-id");
+    expect(mockPipeline.hset).toHaveBeenCalledWith(
+      "job:test-job-id",
+      expect.objectContaining({
+        name: "apple-upgrade",
+        job_type: "apple-upgrade",
+        status: "queued",
+      }),
+    );
+    const payload = JSON.parse(mockRedis.lpush.mock.calls[0][1]);
+    expect(mockRedis.lpush.mock.calls[0][0]).toBe("download_queue");
+    expect(payload).toMatchObject({
+      job_type: "apple-upgrade",
+      apple_music_url: "https://music.apple.com/x",
+      local_audio_url: "t1.opus",
+      quality: "lossless",
+    });
+    expect(payload.youtube_url).toBeUndefined();
+    expect(payload.soundcloud_url).toBeUndefined();
+  });
+
+  it("works without a release id", async () => {
+    await makeService().createAppleUpgradeJob({
+      track_id: "t1",
+      friend_id: 1,
+      apple_music_url: "u",
+      local_audio_url: "f",
+    });
+    expect(JSON.parse(mockRedis.lpush.mock.calls[0][1]).release_id).toBeNull();
+  });
+});

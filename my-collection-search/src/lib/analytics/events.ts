@@ -47,6 +47,12 @@ export type AnalyticsEvents = {
     has_youtube: boolean;
     has_soundcloud: boolean;
   };
+  // #1053: IDs and counts only. `bulk` jobs come from System › Storage.
+  apple_upgrade_queued: ServerSource & {
+    track_id: string | null;
+    track_count: number;
+    bulk: boolean;
+  };
   track_added_to_playlist: {
     track_id: string;
     playlist_id?: number;

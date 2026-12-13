@@ -22,6 +22,7 @@ worker/
   jobs/
     download.py      gamdl + yt-dlp, the bulk of the logic
     analyze.py       analyse an already-local file
+    apple_upgrade.py swap a YouTube/SoundCloud file for its Apple version (#1053)
     cover_art.py     extract embedded art (track); the album job asks the app
                      to match it against the Discogs cover (#494)
     duration.py      fix a wrong duration
@@ -129,6 +130,17 @@ at startup and every `WRAPPER_CHECK_INTERVAL` (120 s) from `run_once`, and
 (`signed_in`, `signed_out`, `unreachable`). The app reads it for the System page and
 `GET /api/health/wrapper`. An install with no wrapper never writes the key, so nothing
 shows. Keep the key in step with `wrapperSessionService.ts`.
+
+## Apple upgrade (#1053)
+
+`apple-upgrade` jobs carry only `apple_music_url` and the `local_audio_url` being
+replaced. `upgrade_to_apple` downloads into a scratch directory of its own,
+probes the result (`probe_audio_file`), publishes it as `<track_id>-apple.<ext>`
+beside the old file, and only then PATCHes the track (`local_audio_url`,
+`audio_source: apple_music`). The old file is deleted after the app accepted the
+swap; a failure before that removes what the job wrote and leaves the track
+untouched, with the error on the job ("The existing file was kept."). A new
+`analyze-local` job is queued for the new file. Tests use a fake download only.
 
 ## Talking to the app
 

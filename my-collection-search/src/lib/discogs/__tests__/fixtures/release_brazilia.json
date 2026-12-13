@@ -27,10 +27,7 @@
     {
       "name": "Vinyl",
       "qty": "1",
-      "descriptions": [
-        "LP",
-        "Album"
-      ],
+      "descriptions": ["LP", "Album"],
       "text": "Pickneyville Pressing"
     }
   ],
