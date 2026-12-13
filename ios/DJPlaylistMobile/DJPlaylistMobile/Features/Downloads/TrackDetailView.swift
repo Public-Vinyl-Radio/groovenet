@@ -220,7 +220,7 @@ struct TrackDetailView: View {
         HStack(spacing: 0) {
             ForEach(Array(TrackPage.strip(for: displayTrack).enumerated()), id: \.offset) { index, cell in
                 if index > 0 {
-                    Rectangle().fill(Theme.border).frame(width: 1)
+                    Rectangle().fill(Theme.separator).frame(width: 1)
                 }
                 VStack(spacing: 4) {
                     Text(cell.label.uppercased())
@@ -308,7 +308,8 @@ struct TrackDetailView: View {
                 } else if relatedPlaylists.isEmpty {
                     SectionNote(text: "This track is not in any playlists.").padding()
                 } else {
-                    ForEach(relatedPlaylists) { playlist in
+                    ForEach(Array(relatedPlaylists.enumerated()), id: \.element.id) { index, playlist in
+                        if index > 0 { Divider() }
                         relatedPlaylistRow(for: playlist)
                     }
                 }
@@ -636,6 +637,7 @@ struct TrackDetailView: View {
     @ViewBuilder
     private func linkRow(_ title: String, value: String?, systemImage: String) -> some View {
         if let url = externalURL(from: value) {
+            Divider()
             Link(destination: url) {
                 HStack {
                     Label(title, systemImage: systemImage)
@@ -644,7 +646,6 @@ struct TrackDetailView: View {
                         .foregroundStyle(Theme.muted)
                 }
                 .padding()
-                .overlay(alignment: .top) { Rectangle().fill(Theme.border).frame(height: 1) }
             }
         }
     }
@@ -692,7 +693,6 @@ struct TrackDetailView: View {
                 Spacer()
             }
             .padding()
-            .overlay(alignment: .top) { Rectangle().fill(Theme.border).frame(height: 1) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -327,7 +327,7 @@ struct AlbumDetailView: View {
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
                 if divider {
-                    Rectangle().fill(Theme.border).frame(height: 1)
+                    Divider()
                 }
             }
         }
