@@ -27,6 +27,8 @@ struct TrackDetailView: View {
     @State private var isLoadingSimilar = false
     @State private var similarError: String?
     @State private var showAddToPlaylist = false
+    /// The track the add-to-playlist sheet is for; the open track when nil.
+    @State private var addTarget: Track?
     @State private var allPlaylists: [Playlist] = []
     @State private var isLoadingAllPlaylists = false
     @State private var addToPlaylistError: String?
@@ -267,6 +269,7 @@ struct TrackDetailView: View {
                 .disabled(!displayTrack.isPlayable)
 
                 Button {
+                    addTarget = nil
                     showAddToPlaylist = true
                 } label: {
                     Label("Add to playlist", systemImage: "text.badge.plus")
@@ -290,7 +293,13 @@ struct TrackDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             GNSectionLabel(title: "Plays well with")
             if let playsWell {
-                PlaysWellWithList(model: playsWell, serverURL: appState.normalizedServerURL, playNext: playNext)
+                PlaysWellWithList(
+                    model: playsWell,
+                    serverURL: appState.normalizedServerURL,
+                    playNext: playNext,
+                    play: playSuggestion,
+                    addToPlaylist: { addTarget = $0; showAddToPlaylist = true }
+                )
             } else if displayTrack.friendID == nil {
                 SectionNote(text: "No suggestions yet.")
             } else {
@@ -359,6 +368,20 @@ struct TrackDetailView: View {
     }
 
     /// Reuses the app's one queue action: the track joins the queue, and starts it when nothing is playing.
+    private func playSuggestion(_ track: Track) {
+        guard let serverURL = appState.normalizedServerURL else {
+            errorMessage = "Server URL is not configured."
+            return
+        }
+        Task {
+            do {
+                try await audioPlayer.togglePlayback(for: track, serverURL: serverURL)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     private func playNext(_ track: Track) {
         guard let serverURL = appState.normalizedServerURL else {
             errorMessage = "Server URL is not configured."
@@ -562,7 +585,7 @@ struct TrackDetailView: View {
 
                         Spacer()
 
-                        if relatedPlaylists.contains(where: { $0.id == playlist.id }) {
+                        if addTarget == nil, relatedPlaylists.contains(where: { $0.id == playlist.id }) {
                             Image(systemName: "checkmark")
                                 .foregroundStyle(Theme.Status.success.foreground)
                         }
@@ -618,17 +641,18 @@ struct TrackDetailView: View {
     }
 
     private func addTrack(to playlist: Playlist) async {
-        guard let service, let friendID = displayTrack.friendID else { return }
+        let target = addTarget ?? displayTrack
+        guard let service, let friendID = target.friendID else { return }
 
         do {
             try await service.addTrackToPlaylist(
                 playlistID: playlist.id,
-                trackID: displayTrack.trackID,
+                trackID: target.trackID,
                 friendID: friendID
             )
             addedToPlaylistName = playlist.name
             showAddToPlaylist = false
-            await loadRelatedPlaylists()
+            if addTarget == nil { await loadRelatedPlaylists() }
         } catch {
             addToPlaylistError = error.localizedDescription
         }
