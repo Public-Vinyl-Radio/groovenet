@@ -1,5 +1,14 @@
 {
-  "pagination": { "per_page": 3, "pages": 66, "page": 1, "urls": { "last": "https://api.discogs.com/database/search?style=Afrobeat&type=master&per_page=3&page=66", "next": "https://api.discogs.com/database/search?style=Afrobeat&type=master&per_page=3&page=2" }, "items": 198 },
+  "pagination": {
+    "per_page": 3,
+    "pages": 66,
+    "page": 1,
+    "urls": {
+      "last": "https://api.discogs.com/database/search?style=Afrobeat&type=master&per_page=3&page=66",
+      "next": "https://api.discogs.com/database/search?style=Afrobeat&type=master&per_page=3&page=2"
+    },
+    "items": 198
+  },
   "results": [
     {
       "style": ["Afrobeat"],

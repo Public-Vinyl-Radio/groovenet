@@ -10,6 +10,7 @@ import {
 } from "@/services/internalApi/system";
 import SystemRow from "./SystemRow";
 import StorageOverview from "./StorageOverview";
+import AppleUpgradeRow from "./AppleUpgradeRow";
 
 const PREVIEW = 5;
 const ALL = 500;
@@ -73,6 +74,7 @@ export default function SystemStorage() {
         STORAGE
       </SectionLabel>
       <StorageOverview />
+      <AppleUpgradeRow />
       <SystemRow
         label="Orphans"
         help="Audio files no track points at, and tracks pointing at missing files. Listing only: nothing is deleted."

@@ -8,7 +8,12 @@ export interface DownloadJobData {
   friend_id: number;
   release_id?: string | null;
   job_type?:
-    "download" | "fix-duration" | "extract-cover-art" | "extract-cover-art-album" | "analyze-local";
+    | "download"
+    | "apple-upgrade"
+    | "fix-duration"
+    | "extract-cover-art"
+    | "extract-cover-art-album"
+    | "analyze-local";
   apple_music_url?: string;
   youtube_url?: string;
   soundcloud_url?: string;
@@ -210,6 +215,48 @@ export class RedisJobService {
     await this.redis.lpush("download_queue", JSON.stringify(jobData));
 
     console.log(`Created download job ${job_id} for track ${data.track_id}`);
+    return job_id;
+  }
+
+  /**
+   * Replace a YouTube or SoundCloud file with the track's Apple Music version
+   * (#1053). Carries only the Apple URL and the file being replaced: the worker
+   * keeps that file until the new one has downloaded and probed cleanly.
+   */
+  async createAppleUpgradeJob(data: {
+    track_id: string;
+    friend_id: number;
+    apple_music_url: string;
+    local_audio_url: string;
+    release_id?: string | null;
+  }): Promise<string> {
+    const job_id = uuidv4();
+    const gamdlSettings = await this.getGamdlSettings(data.friend_id);
+    const jobData: DownloadJobData = {
+      ...gamdlSettings,
+      job_id,
+      job_type: "apple-upgrade",
+      track_id: data.track_id,
+      friend_id: data.friend_id,
+      apple_music_url: data.apple_music_url,
+      local_audio_url: data.local_audio_url,
+      release_id: data.release_id ?? null,
+    };
+    const now = Date.now();
+    await this.persistJobMetadata(job_id, {
+      job_id,
+      status: "queued",
+      progress: 0,
+      created_at: now,
+      updated_at: now,
+      track_id: data.track_id,
+      friend_id: data.friend_id,
+      name: "apple-upgrade",
+      job_type: "apple-upgrade",
+      release_id: data.release_id || "",
+    });
+    await this.redis.lpush("download_queue", JSON.stringify(jobData));
+    console.log(`Created Apple upgrade job ${job_id} for track ${data.track_id}`);
     return job_id;
   }
 

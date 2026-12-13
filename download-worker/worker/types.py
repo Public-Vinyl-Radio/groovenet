@@ -2,6 +2,8 @@ from typing import Any, Literal, TypedDict
 
 JobType = Literal[
     "download",
+    "apple-upgrade",
+    "apple_upgrade",
     "fix-duration",
     "fix_duration",
     "analyze-local",
@@ -55,6 +57,8 @@ class JobResult(TypedDict, total=False):
     friend_id: int
     release_id: str
     local_audio_url: str
+    previous_audio_url: str
+    old_file_removed: bool
     audio_file_album_art_url: str
     duration_seconds: int
     analysis: dict[str, Any]

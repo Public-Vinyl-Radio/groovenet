@@ -44,7 +44,15 @@
       "position": "1",
       "type_": "track",
       "extraartists": [
-        { "join": "", "name": "Dominik Kraus", "anv": "", "tracks": "", "role": "Written-By", "resource_url": "https://api.discogs.com/artists/1042", "id": 1042 }
+        {
+          "join": "",
+          "name": "Dominik Kraus",
+          "anv": "",
+          "tracks": "",
+          "role": "Written-By",
+          "resource_url": "https://api.discogs.com/artists/1042",
+          "id": 1042
+        }
       ],
       "title": "Alien Groove"
     },

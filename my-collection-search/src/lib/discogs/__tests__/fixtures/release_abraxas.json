@@ -27,11 +27,7 @@
     {
       "name": "Vinyl",
       "qty": "1",
-      "descriptions": [
-        "LP",
-        "Album",
-        "Stereo"
-      ],
+      "descriptions": ["LP", "Album", "Stereo"],
       "text": "Santa Maria Pressing"
     }
   ],

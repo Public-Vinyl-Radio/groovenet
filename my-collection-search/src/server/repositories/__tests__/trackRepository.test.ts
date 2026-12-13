@@ -1011,6 +1011,26 @@ describe("listAudioBackfillCandidates()", () => {
   });
 });
 
+describe("listAppleUpgradeCandidates()", () => {
+  beforeEach(() => dbQuery.mockReset());
+
+  it("selects YouTube/SoundCloud files that have an Apple Music link, optionally for one track", async () => {
+    dbQuery.mockResolvedValue({ rows: [{ track_id: "t1" }] });
+    const repo = makeRepo();
+    expect(await repo.listAppleUpgradeCandidates({ track_id: "t1", friend_id: 3 })).toEqual([
+      { track_id: "t1" },
+    ]);
+    const [sql, params] = dbQuery.mock.calls[0];
+    expect(sql).toContain("audio_source IN ('youtube', 'soundcloud')");
+    expect(sql).toContain("apple_music_url");
+    expect(sql).toContain("deleted_at IS NULL");
+    expect(params).toEqual(["t1", 3]);
+
+    await repo.listAppleUpgradeCandidates();
+    expect(dbQuery).toHaveBeenLastCalledWith(expect.any(String), [null, null]);
+  });
+});
+
 describe("TrackRepository.getStorageStats", () => {
   it("aggregates counts and sizes as numbers", async () => {
     dbQuery

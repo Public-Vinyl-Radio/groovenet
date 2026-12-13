@@ -6,6 +6,7 @@ import { Box, Button, Drawer, Flex, Link, Popover, Portal, Text } from "@chakra-
 import { FiFile } from "react-icons/fi";
 import { MetaTag, SourceTag, StatusTag } from "@/components/ui/RoleTags";
 import type { Track } from "@/types/track";
+import AppleUpgradePrompt from "./AppleUpgradePrompt";
 import { alternateFormats, fileInfo, fileSources } from "./audioQuality";
 
 export function FileInfoDetails({
@@ -96,6 +97,7 @@ export function FileInfoDetails({
           {error}
         </Text>
       )}
+      <AppleUpgradePrompt track={track} />
       {!fullPath && (
         <Link asChild mt={3} minH="44px">
           <NextLink

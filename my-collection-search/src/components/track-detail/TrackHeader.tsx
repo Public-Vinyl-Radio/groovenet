@@ -16,6 +16,7 @@ import { trackPositionFact } from "@/lib/albumTrackPosition";
 import { camelotDotColor, camelotOf, parseBpm } from "@/lib/mixCompat";
 import { formatSeconds, getTrackDurationSeconds } from "@/lib/trackUtils";
 import FileInfo from "@/components/player/FileInfo";
+import AppleUpgradeNotice from "@/components/track-detail/AppleUpgradeNotice";
 import type { Track } from "@/types/track";
 import { displayYear } from "@/lib/albumYear";
 
@@ -419,6 +420,7 @@ export default function TrackHeader({
               onOpenChange={onFileInfoOpenChange}
             />
           )}
+          <AppleUpgradeNotice track={track} />
           <Box mt={1}>
             <TrackHeaderRating track={track} mobile={isMobile} />
             <OtherRatings track={track} />

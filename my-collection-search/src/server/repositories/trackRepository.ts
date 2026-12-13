@@ -14,6 +14,14 @@ import {
   trackGenresSelectSql,
 } from "@/server/repositories/trackGenreRepository";
 
+export type AppleUpgradeCandidate = {
+  track_id: string;
+  friend_id: number;
+  release_id: string | null;
+  apple_music_url: string;
+  local_audio_url: string;
+};
+
 export type TrackLocalAudioRow = Pick<Track, "track_id" | "friend_id" | "local_audio_url">;
 
 export type TrackKeyConfidenceBackfillRow = Pick<
@@ -227,6 +235,29 @@ export class TrackRepository {
         size_bytes: Number(r.size),
       })),
     };
+  }
+
+  /**
+   * Tracks whose file came from YouTube or SoundCloud and that also have an
+   * Apple Music link (#1053): the ones that can be upgraded. `track_id` null
+   * means every library.
+   */
+  async listAppleUpgradeCandidates(
+    where: { track_id?: string; friend_id?: number } = {},
+  ): Promise<AppleUpgradeCandidate[]> {
+    const { rows } = await dbQuery<AppleUpgradeCandidate>(
+      `SELECT track_id, friend_id, release_id, apple_music_url, local_audio_url
+         FROM tracks
+        WHERE deleted_at IS NULL
+          AND audio_source IN ('youtube', 'soundcloud')
+          AND local_audio_url IS NOT NULL AND local_audio_url <> ''
+          AND apple_music_url IS NOT NULL AND btrim(apple_music_url) <> ''
+          AND ($1::text IS NULL OR track_id = $1)
+          AND ($2::int IS NULL OR friend_id = $2)
+        ORDER BY friend_id, track_id`,
+      [where.track_id ?? null, where.friend_id ?? null],
+    );
+    return rows;
   }
 
   /** Live tracks with a local file, for the audio-metadata backfill (#1049). */

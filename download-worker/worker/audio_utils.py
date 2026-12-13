@@ -131,6 +131,40 @@ def get_duration_seconds(
     return int(round(duration))
 
 
+def probe_audio_file(file_path: str) -> dict:
+    """ffprobe a file and require a readable audio stream with a positive duration.
+
+    Returns ``{"codec": str, "duration": float}`` and raises otherwise, so a
+    truncated or non-audio download is never swapped in for a good file (#1053).
+    """
+    if not os.path.isfile(file_path) or os.path.getsize(file_path) == 0:
+        raise Exception("Downloaded file is missing or empty")
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-select_streams",
+        "a:0",
+        "-show_entries",
+        "stream=codec_name:format=duration",
+        "-of",
+        "json",
+        file_path,
+    ]
+    result = run_subprocess(cmd, timeout=30)
+    if result.returncode != 0:
+        raise Exception(f"ffprobe failed: {result.stderr.strip()}")
+    try:
+        data = json.loads(result.stdout or "{}")
+        codec = data["streams"][0]["codec_name"]
+        duration = float(data["format"]["duration"])
+    except (KeyError, IndexError, TypeError, ValueError) as e:
+        raise Exception(f"Downloaded file has no readable audio stream: {e}")
+    if duration <= 0:
+        raise Exception("Downloaded file has no audio duration")
+    return {"codec": codec, "duration": duration}
+
+
 def get_embedded_art_stream_index(
     file_path: str,
     log_sink: list[str] | None = None,

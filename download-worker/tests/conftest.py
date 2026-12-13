@@ -23,6 +23,7 @@ def reported_outcomes(monkeypatch):
     """Stop download jobs calling the app when they end; tests can assert on it."""
     mock = MagicMock()
     monkeypatch.setattr("worker.jobs.download.report_job_outcome", mock)
+    monkeypatch.setattr("worker.jobs.apple_upgrade.report_job_outcome", mock)
     return mock
 
 
