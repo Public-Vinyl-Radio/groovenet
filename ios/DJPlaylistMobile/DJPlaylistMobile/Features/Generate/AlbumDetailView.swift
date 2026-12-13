@@ -285,7 +285,8 @@ struct AlbumDetailView: View {
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             .padding(.horizontal, 12)
-            .background(Theme.accentSubtle)
+            // An explicit Rectangle: a bare colour background can take a rounded container shape.
+            .background { Rectangle().fill(Theme.accentSubtle) }
     }
 
     @ViewBuilder

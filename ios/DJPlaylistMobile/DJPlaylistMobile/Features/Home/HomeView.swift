@@ -248,7 +248,7 @@ private struct MonthStats: View {
                 .foregroundStyle(Theme.ground)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 12)
-                .background(Theme.ink) // flat bottom edge: the card clip rounds only the top corners
+                .background { Rectangle().fill(Theme.ink) } // flat bottom edge: only the card clip rounds the top corners
                 .accessibilityAddTraits(.isHeader)
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
