@@ -76,7 +76,11 @@ esac
     const liveColour = existsSync(join(root, ".live-colour"))
       ? readFileSync(join(root, ".live-colour"), "utf8")
       : null;
-    return { ...result, calls: readFileSync(log, "utf8").trim().split("\n"), root, liveColour };
+    const dockerCalls = readFileSync(log, "utf8").trim().split("\n");
+    // Assertions about env files and profiles are about compose calls; plain
+    // docker calls (the #1481 set-worker cleanup) carry neither.
+    const calls = dockerCalls.filter((call) => call.startsWith("compose "));
+    return { ...result, calls, dockerCalls, root, liveColour };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -234,7 +238,7 @@ test("lossless with the wrapper image present deploys and checks the default ima
   const run = deployment({ hostEnv: "COMPOSE_PROFILES=all,lossless\n" });
   assert.equal(run.status, 0, run.stderr);
   assert.ok(
-    run.calls.some((call) => call.startsWith("image inspect wrapper-v2:1.0.0-local-amd64")),
+    run.dockerCalls.some((call) => call.startsWith("image inspect wrapper-v2:1.0.0-local-amd64")),
   );
 });
 
@@ -259,20 +263,28 @@ for (const [name, options, image] of [
     const run = deployment({ ...options, missingImage: true });
     assert.equal(run.status, 1);
     assert.match(run.stdout, new RegExp(`wrapper image ${image} is not on this host`));
-    assert.equal(run.calls.length, 1, run.calls.join("\n"));
-    assert.ok(run.calls[0].startsWith(`image inspect ${image}`));
+    assert.equal(run.dockerCalls.length, 1, run.dockerCalls.join("\n"));
+    assert.ok(run.dockerCalls[0].startsWith(`image inspect ${image}`));
   });
 
 test("a missing wrapper image does not matter without the lossless profile", () => {
   const run = deployment({ hostEnv: "COMPOSE_PROFILES=all\n", missingImage: true });
   assert.equal(run.status, 0, run.stderr);
-  assert.ok(run.calls.every((call) => !call.startsWith("image inspect")));
+  assert.ok(run.dockerCalls.every((call) => !call.startsWith("image inspect")));
 });
 
 test("an image build failure stops deployment before touching running services", () => {
   const run = deployment({ players: true, failBuild: true });
   assert.equal(run.status, 1);
   assert.ok(!run.calls.some((call) => call.includes(" up ") || call.includes(" run ")));
+});
+
+test("retires the old always-on set worker container (#1481)", () => {
+  const run = deployment();
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(
+    run.dockerCalls.some((call) => call.startsWith("rm -f groovenet_fingerprint_set_worker")),
+  );
 });
 
 test("player-only settings can augment a deployment without a base env file", () => {

@@ -35,6 +35,7 @@ struct AirPlayRoutePickerView: UIViewRepresentable {
 }
 
 struct MiniPlayerView: View {
+    @AppStorage(Theme.FontChoice.storageKey) private var fontChoice = Theme.FontChoice.system.rawValue
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var audioPlayer: AudioPlayerService
     @EnvironmentObject private var progress: PlaybackProgress

@@ -7,38 +7,19 @@ struct SettingsView: View {
     @State private var friends: [Friend] = []
     @State private var isLoadingFriends = false
 
+    @AppStorage(Theme.FontChoice.storageKey) private var fontChoice = Theme.FontChoice.system.rawValue
+
+    static let aboutLinks: [(title: String, url: URL)] = [
+        ("Website", URL(string: "https://groovenet.publicvinylradio.com")!),
+        ("Source on GitHub", URL(string: "https://github.com/Public-Vinyl-Radio/groovenet")!),
+    ]
+
     private let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
     private let bundleIdentifier = Bundle.main.bundleIdentifier
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    HStack {
-                        Spacer()
-                        Image("AppLogo")
-                            .renderingMode(.template)
-                            .resizable()
-                            .foregroundStyle(Theme.ink)
-                            .scaledToFit()
-                            .frame(height: 120)
-                        Spacer()
-                    }
-                    .listRowBackground(Color.clear)
-                }
-
-                Section("App") {
-                    LabeledContent("Build", value: buildNumber ?? "Unknown")
-                    LabeledContent {
-                        Text(bundleIdentifier ?? "Unknown")
-                            .font(.gnMono(.footnote))
-                            .textSelection(.enabled)
-                    } label: {
-                        Text("Bundle ID")
-                    }
-                }
-                    .listRowBackground(Theme.surface)
-
                 Section("Server") {
                     Text(appState.serverURLString.isEmpty ? "Not configured" : appState.serverURLString)
                         .font(.gn(.footnote))
@@ -73,11 +54,48 @@ struct SettingsView: View {
                     .listRowBackground(Theme.surface)
 
                 Section {
+                    Picker("Font", selection: $fontChoice) {
+                        ForEach(Theme.FontChoice.allCases) { choice in
+                            Text(choice.label).tag(choice.rawValue)
+                        }
+                    }
+                } header: {
+                    Text("Appearance")
+                } footer: {
+                    Text("System uses SF Pro, with SF Mono for positions, BPM and times.")
+                }
+                    .listRowBackground(Theme.surface)
+
+                Section {
                     Toggle("Autoplay", isOn: $appState.autoplayEnabled)
                 } header: {
                     Text("Playback")
                 } footer: {
                     Text("When the queue runs out, automatically fetch similar tracks to keep the music going.")
+                }
+                    .listRowBackground(Theme.surface)
+
+                Section("About") {
+                    ForEach(Self.aboutLinks, id: \.title) { link in
+                        Link(destination: link.url) {
+                            HStack {
+                                Text(link.title)
+                                Spacer()
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Theme.muted)
+                            }
+                        }
+                        .foregroundStyle(Theme.ink)
+                    }
+                    LabeledContent("Build", value: buildNumber ?? "Unknown")
+                    LabeledContent {
+                        Text(bundleIdentifier ?? "Unknown")
+                            .font(.gnMono(.footnote))
+                            .textSelection(.enabled)
+                    } label: {
+                        Text("Bundle ID")
+                    }
                 }
                     .listRowBackground(Theme.surface)
             }

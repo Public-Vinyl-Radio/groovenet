@@ -110,6 +110,11 @@ struct AlbumDetailView: View {
                             playAlbum()
                         }
                         .disabled(!tracks.contains(where: \.isPlayable))
+
+                        Button("Shuffle", systemImage: "shuffle") {
+                            playAlbum(shuffled: true)
+                        }
+                        .disabled(!tracks.contains(where: \.isPlayable))
                     }
 
                     if webAppAlbumURL != nil {
@@ -170,12 +175,6 @@ struct AlbumDetailView: View {
             HStack(alignment: .bottom, spacing: 16) {
                 GNCover(url: displayAlbum.coverArtURL(relativeTo: appState.normalizedServerURL), size: .large)
                     .frame(width: 156, height: 156)
-                    .background(
-                        RoundedRectangle(cornerRadius: Theme.Radius.coverLarge, style: .continuous)
-                            .fill(Theme.shadow)
-                            .offset(x: Theme.Stroke.cardShadow, y: Theme.Stroke.cardShadow)
-                    )
-                    .padding(.trailing, Theme.Stroke.cardShadow)
 
                 VStack(alignment: .leading, spacing: 2) {
                     if let identifier = displayAlbum.physicalIdentifier?.nonEmpty {
@@ -211,18 +210,6 @@ struct AlbumDetailView: View {
                     }
                 }
             }
-
-            HStack(spacing: 12) {
-                Button { playAlbum() } label: {
-                    Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.gnPrimary)
-                Button { playAlbum(shuffled: true) } label: {
-                    Text("Shuffle").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.gnSecondary)
-            }
-            .disabled(!tracks.contains(where: \.isPlayable))
 
             if displayAlbum.label != nil || displayAlbum.condition?.nonEmpty != nil || displayAlbum.purchasePrice != nil || displayAlbum.albumNotes?.nonEmpty != nil {
                 VStack(alignment: .leading, spacing: 4) {
@@ -292,17 +279,14 @@ struct AlbumDetailView: View {
     }
 
     private func sideHeader(_ side: AlbumSide<Track>, first: Bool) -> some View {
-        Text(side.label.uppercased())
-            .font(.gnMono(.caption2, weight: .semibold))
-            .tracking(1)
-            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+        // A grouped-list header row: flat, no rounded bottom corners.
+        Text(side.label)
+            .font(.gn(.footnote, weight: .semibold))
+            .foregroundStyle(Theme.muted)
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             .padding(.horizontal, 12)
-            .background(Theme.accentSubtle)
-            .overlay(alignment: .top) {
-                if !first {
-                    Rectangle().fill(Theme.outline).frame(height: Theme.Stroke.outline)
-                }
-            }
+            // An explicit Rectangle: a bare colour background can take a rounded container shape.
+            .background { Rectangle().fill(Theme.accentSubtle) }
     }
 
     @ViewBuilder
@@ -343,7 +327,7 @@ struct AlbumDetailView: View {
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
                 if divider {
-                    Rectangle().fill(Theme.border).frame(height: 1)
+                    Divider()
                 }
             }
         }

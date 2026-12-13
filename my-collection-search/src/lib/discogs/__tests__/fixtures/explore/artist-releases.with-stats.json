@@ -1,11 +1,5 @@
 {
-  "pagination": {
-    "page": 1,
-    "pages": 7,
-    "per_page": 3,
-    "items": 19,
-    "urls": { "next": "https://api.discogs.com/artists/30724/releases?sort=year&per_page=3&page=2" }
-  },
+  "pagination": { "page": 1, "pages": 7, "per_page": 3, "items": 19, "urls": { "next": "https://api.discogs.com/artists/30724/releases?sort=year&per_page=3&page=2" } },
   "releases": [
     {
       "id": 23541,

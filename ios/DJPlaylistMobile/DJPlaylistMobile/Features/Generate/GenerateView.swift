@@ -54,7 +54,7 @@ struct AlbumsView: View {
                             Spacer(minLength: 0)
                         }
                         .padding(.vertical, 4)
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                        .gnCoverSeparator()
                     }
                     .gnRow()
                     .onAppear {
