@@ -27,6 +27,10 @@ enum Theme {
     static let muted = Pair(light: 0x404040, dark: 0xBFBFBF).color
     static let border = Pair(light: 0x666666, dark: 0x8C8C8C).color
     static let shadow = Pair(light: 0x000000, dark: 0x6B6B6B).color
+    /// The system hairline colour, for cover outlines.
+    static let separator = Color(UIColor.separator)
+    /// The grouped-background fill of a card, softer than `ground`.
+    static let card = Pair(light: 0xF2F2F7, dark: 0x1C1C1E).color
 
     // Accent family
     static let accent = Pair(light: 0x000000, dark: 0xFFFFFF).color
@@ -63,11 +67,33 @@ enum Theme {
 
     enum Stroke {
         static let outline: CGFloat = 2
-        static let cardShadow: CGFloat = 6
-        static let buttonShadow: CGFloat = 3
+        /// The thin outline on covers.
+        static let hairline: CGFloat = 0.5
     }
 
     // MARK: Fonts
+
+    /// The app font, chosen in Settings › Appearance.
+    enum FontChoice: String, CaseIterable, Identifiable {
+        case system, rounded, plex
+
+        static let storageKey = "gnFontChoice"
+
+        var id: String { rawValue }
+
+        var label: String {
+            switch self {
+            case .system: "System"
+            case .rounded: "System Rounded"
+            case .plex: "IBM Plex"
+            }
+        }
+
+        /// The choice saved in `UserDefaults`, System when unset or unknown.
+        static func stored(in defaults: UserDefaults = .standard) -> FontChoice {
+            defaults.string(forKey: storageKey).flatMap(FontChoice.init(rawValue:)) ?? .system
+        }
+    }
 
     enum Family {
         case sans, mono
@@ -103,9 +129,17 @@ enum Theme {
     static func font(
         _ style: Font.TextStyle,
         weight: Font.Weight = .regular,
-        family: Family = .sans
+        family: Family = .sans,
+        choice: FontChoice = .stored()
     ) -> Font {
-        .custom(family.postScriptName(weight: weight), size: baseSize(of: style), relativeTo: style)
+        switch choice {
+        case .plex:
+            return .custom(family.postScriptName(weight: weight), size: baseSize(of: style), relativeTo: style)
+        case .system:
+            return .system(style, design: family == .mono ? .monospaced : .default, weight: weight)
+        case .rounded:
+            return .system(style, design: family == .mono ? .monospaced : .rounded, weight: weight)
+        }
     }
 
     /// Registers the bundled IBM Plex files. Call once at launch.
@@ -130,7 +164,7 @@ extension UIColor {
 }
 
 extension Font {
-    /// Plex Sans for text, Plex Mono for labels, both scaling with Dynamic Type.
+    /// Body text in the chosen font; both scale with Dynamic Type.
     static func gn(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
         Theme.font(style, weight: weight)
     }

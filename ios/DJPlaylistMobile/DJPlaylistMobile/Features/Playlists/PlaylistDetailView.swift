@@ -64,22 +64,16 @@ struct PlaylistDetailView: View {
             } else {
                 List {
                     Section {
-                        playlistHeader
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
-                    }
-
-                    Section {
                         ForEach(tracks) { track in
                             trackRow(for: track)
                                 .gnRow()
                         }
                         .onMove(perform: moveTracks)
                     } header: {
-                        GNSectionLabel(title: "Set order")
+                        Text(playlistMeta)
+                            .font(.gnMono(.caption2, weight: .regular))
+                            .foregroundStyle(Theme.muted)
                             .textCase(nil)
-                            .padding(.vertical, 4)
                     }
                 }
                 .listStyle(.plain)
@@ -100,9 +94,15 @@ struct PlaylistDetailView: View {
                 EditButton()
 
                 Menu {
-                    Button("Play Playlist", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                    Button("Play", systemImage: "play.fill") {
                         playPlaylist()
                     }
+                    .disabled(tracks.isEmpty)
+
+                    Button("Shuffle", systemImage: "shuffle") {
+                        playPlaylist(shuffled: true)
+                    }
+                    .disabled(tracks.isEmpty)
 
                     if savedPlaylist != nil {
                         Button("Open Offline Copy", systemImage: "arrow.down.circle.fill") {
@@ -543,30 +543,6 @@ struct PlaylistDetailView: View {
         func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
     }
 
-    private var playlistHeader: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(playlist.name)
-                    .font(.gn(.title, weight: .semibold))
-                    .lineLimit(3)
-                Text(playlistMeta)
-                    .font(.gnMono(.caption2, weight: .regular))
-                    .foregroundStyle(Theme.muted)
-            }
-            HStack(spacing: 12) {
-                Button { playPlaylist() } label: {
-                    Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.gnPrimary)
-                Button { playPlaylist(shuffled: true) } label: {
-                    Text("Shuffle").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.gnSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private var playlistMeta: String {
         var parts = [tracks.count == 1 ? "1 TRACK" : "\(tracks.count) TRACKS"]
         if let duration = totalDuration { parts.append(duration.uppercased()) }
@@ -614,7 +590,6 @@ struct PlaylistDetailView: View {
 
         }
         .padding(.vertical, 2)
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .contextMenu {
             Button("Play", systemImage: "play.fill") {
                 togglePlayback(for: track)

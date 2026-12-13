@@ -69,7 +69,7 @@ struct BasicTracksView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.vertical, 4)
-                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+
             }
             .overlay {
                 if isLoading && tracks.isEmpty {
