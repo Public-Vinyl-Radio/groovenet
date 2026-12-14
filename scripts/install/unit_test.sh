@@ -306,6 +306,20 @@ assert_eq "a failed swap says the old version still runs" yes "$([[ "$swap_out" 
 rm -f "$bg_dir/colour-swap.sh"
 assert_eq "an upgrade from a bundle without the pair is a plain up" "dc up -d --quiet-pull --remove-orphans --scale app-blue=0" "$(start 0 1)"
 
+# --- collation check (#1480): a fake dc answers the version query --------------
+col_dir="$tmp/collation"
+mkdir -p "$col_dir"
+printf 'POSTGRES_USER=gn\nPOSTGRES_DB=gndb\n' >"$col_dir/.env"
+collation() { sh_run "DIR='$col_dir'; FRESH=$1; dc() { printf '%s\n' \"\$*\" >>'$col_dir/calls'; printf '%s' '$2'; }; check_collation"; }
+assert_eq "a fresh install checks nothing" "" "$(collation 1 '2.36 -> 2.41')"
+assert_eq "matching versions say nothing" "" "$(collation 0 '')"
+assert_eq "the check asks the db container as the configured user" yes "$([[ "$(cat "$col_dir/calls")" == "exec -T db psql -U gn -d gndb -tAc SELECT datcollversion"* ]] && echo yes || echo no)"
+col_out=$(collation 0 '2.36 -> 2.41')
+assert_eq "a mismatch is warned about with the versions" yes "$([[ "$col_out" == *"(2.36 -> 2.41)"* ]] && echo yes || echo no)"
+assert_eq "a mismatch prints the reindex command for this user and database" yes "$([[ "$col_out" == *"-U gn -d gndb -c 'REINDEX DATABASE CONCURRENTLY gndb' -c 'ALTER DATABASE gndb REFRESH COLLATION VERSION'"* ]] && echo yes || echo no)"
+: >"$col_dir/.env"
+assert_eq "defaults to djplaylist without a user setting" yes "$([[ "$(collation 0 '2.36 -> 2.41')" == *"-U djplaylist -d djplaylist -c 'REINDEX DATABASE CONCURRENTLY djplaylist'"* ]] && echo yes || echo no)"
+
 # --- Discogs credential check (#1326): stubbed curl, fake tokens only ----------
 dg="$tmp/discogs"
 mkdir -p "$dg/bin" "$dg/state" "$dg/dir"

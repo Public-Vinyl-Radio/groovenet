@@ -23,6 +23,7 @@ function deployment({
   hostEnv,
   missingImage = false,
   shellEnv = {},
+  collation = "",
 } = {}) {
   const root = mkdtempSync(join(tmpdir(), "groovenet-prod-"));
   try {
@@ -55,6 +56,7 @@ case "$*" in
   *"image inspect"*) exit "$DEPLOY_TEST_IMAGE_STATUS" ;;
   *"build player-clock player-worker"*) exit "$DEPLOY_TEST_BUILD_STATUS" ;;
   *"SELECT EXISTS"*) echo t ;;
+  *"datcollversion"*) printf '%s\\n' "$DEPLOY_TEST_COLLATION" ;;
 esac
 `,
       { mode: 0o755 },
@@ -67,6 +69,7 @@ esac
         COLOUR_SWAP_SLEEP: "true",
         DEPLOY_TEST_LOG: log,
         DEPLOY_TEST_BUILD_STATUS: failBuild ? "1" : "0",
+        DEPLOY_TEST_COLLATION: collation,
         DEPLOY_TEST_IMAGE_STATUS: missingImage ? "1" : "0",
         ...shellEnv,
         ...(shellProfiles === undefined ? {} : { COMPOSE_PROFILES: shellProfiles }),
@@ -513,4 +516,18 @@ test("the app is swapped blue/green behind the proxy, after migrations (#1477)",
   assert.ok(migrate >= 0 && migrate < start && start < probe, run.calls.join("\n"));
   assert.ok(run.calls.at(-1).includes("up -d --remove-orphans"));
   assert.equal(run.liveColour, "blue\n");
+});
+
+test("a collation mismatch is warned about with the fix, and the deploy goes on (#1480)", () => {
+  const run = deployment({ base: true, collation: "2.36 -> 2.41" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /collation version \(2\.36 -> 2\.41\)/);
+  assert.match(run.stdout, /just db-refresh-collation/);
+  assert.match(run.stdout, /Deployment complete/);
+});
+
+test("matching collation versions add no warning (#1480)", () => {
+  const run = deployment({ base: true });
+  assert.equal(run.status, 0, run.stderr);
+  assert.doesNotMatch(run.stdout, /collation/);
 });

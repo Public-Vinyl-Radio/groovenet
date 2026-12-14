@@ -298,6 +298,26 @@ To check: `docker ps` shows `groovenet_proxy` and one of
 `just bluegreen-test` runs the swap on published images in a throwaway project:
 an open download survives two swaps and no request through the proxy fails.
 
+### Collation version mismatch (#1480)
+
+A db image whose Debian release changes glibc (the `pgvector/pgvector:pg15`
+digest bump in #1465 went from glibc 2.36 to 2.41) leaves existing databases
+logging `database "..." has a collation version mismatch`. It is more than
+noise: text btree indexes may be in the wrong order until rebuilt. `deploy-prod.sh`
+and the installer detect it after migrations and print the fix instead of
+running it, because the rebuild blocks writes per table. At a quiet time,
+pause downloads and imports, then:
+
+```bash
+just db-refresh-collation   # REINDEX DATABASE CONCURRENTLY, then REFRESH COLLATION VERSION
+```
+
+Installer installs run the same two statements by hand, as the installer prints
+them. Afterwards the warning is gone from `docker logs groovenet_db`. Refresh
+the worktree seed (`just worktree-seed-prod`) so new worktrees do not inherit
+the old version. A db digest bump that changes the Debian release deserves the
+same care: check the PR for it before merging.
+
 ### Upgrading to the non-root images (#1074)
 
 Every image now runs as a non-root user: uid/gid 1001 for the app and the four

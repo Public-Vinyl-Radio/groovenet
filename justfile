@@ -650,6 +650,20 @@ release:
 migrate-up: check-compose
   {{op_env}} {{compose_cmd}} -f docker-compose.yml run --rm migrate
 
+# After a db image change that moves glibc (#1480), rebuild the text indexes and
+# record the new collation version. Pause downloads and imports first: each
+# table's writes block while its indexes rebuild. Needs the stack's db running.
+db-refresh-collation: check-compose
+  #!/usr/bin/env bash
+  set -euo pipefail
+  user="${POSTGRES_USER:-djplaylist}"; db="${POSTGRES_DB:-djplaylist}"
+  psql() { {{op_env}} {{compose_cmd}} -f docker-compose.yml exec -T db psql -v ON_ERROR_STOP=1 -U "$user" "$@"; }
+  psql -d "$db" -c "REINDEX DATABASE CONCURRENTLY $db"
+  for d in "$db" postgres template1; do
+    psql -d "$db" -c "ALTER DATABASE $d REFRESH COLLATION VERSION"
+  done
+  echo "Collation refreshed. Check: docker compose logs db | grep -c 'collation version mismatch'"
+
 migrate-down: check-compose
   {{op_env}} {{compose_cmd}} -f docker-compose.yml run --rm migrate npx node-pg-migrate down
 
