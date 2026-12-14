@@ -7,7 +7,7 @@ struct SettingsView: View {
     @State private var friends: [Friend] = []
     @State private var isLoadingFriends = false
 
-    @AppStorage(Theme.FontChoice.storageKey) private var fontChoice = Theme.FontChoice.system.rawValue
+    @AppStorage(Theme.FontChoice.storageKey, store: SharedSettings.defaults) private var fontChoice = Theme.FontChoice.system.rawValue
 
     static let aboutLinks: [(title: String, url: URL)] = [
         ("Website", URL(string: "https://groovenet.publicvinylradio.com")!),

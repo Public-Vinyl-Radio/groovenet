@@ -84,3 +84,18 @@ before server setup finishes is held and opened once the tabs appear.
 - Replace `UserDefaults` URL storage with stronger config handling.
 - Add `AVPlayer` playback + offline queue.
 - Generate typed client from your OpenAPI document.
+
+## Widgets (#1507)
+
+`GroovenetWidgets/` is a WidgetKit extension with one `Widget` per kind in a
+`WidgetBundle`; the Spins widget is the first. `Shared/` is compiled into both the
+app and the extension.
+
+- **Settings** (server URL, default library, font choice) live in the App Group
+  suite `group.groovenet.DJPlaylist-Mobile` (`SharedSettings`). The old
+  `UserDefaults.standard` keys are copied over once at launch. Enable the App Groups
+  capability for both targets when signing with your own team.
+- **Refresh** every 30 minutes; the app also calls `WidgetReload.spins()` after a
+  digital spin is logged, a spin is deleted, the server or library changes, and on
+  foreground. The last good result is cached, so a failed read shows it with its time.
+- Tapping the widget opens `groovenet://spins`.

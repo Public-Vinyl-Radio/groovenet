@@ -160,6 +160,7 @@ final class SpinsModel: ObservableObject {
             deleteError = error.localizedDescription
             return false
         }
+        WidgetReload.spins()
         await load()
         return true
     }

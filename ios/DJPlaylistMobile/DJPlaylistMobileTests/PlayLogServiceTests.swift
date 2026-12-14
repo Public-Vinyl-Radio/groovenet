@@ -101,9 +101,9 @@ final class PlayLogServiceTests: XCTestCase {
 final class PlayLogServiceDefaultsTests: XCTestCase {
     func testTheDefaultServiceReadsTheConfiguredServer() async {
         let key = AppState.serverURLKey
-        let saved = UserDefaults.standard.string(forKey: key)
-        defer { UserDefaults.standard.set(saved, forKey: key) }
-        UserDefaults.standard.set("", forKey: key)
+        let saved = SharedSettings.defaults.string(forKey: key)
+        defer { SharedSettings.defaults.set(saved, forKey: key) }
+        SharedSettings.defaults.set("", forKey: key)
         // With no server configured nothing is sent, so this touches no network.
         let result = await PlayLogService().flush()
         XCTAssertNil(result)

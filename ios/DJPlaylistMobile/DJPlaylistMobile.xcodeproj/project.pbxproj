@@ -7,10 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FE430000000000000000000D /* GroovenetWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FE4300000000000000000001 /* GroovenetWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		FE4300000000000000000011 /* GroovenetAPI in Frameworks */ = {isa = PBXBuildFile; productRef = FE4300000000000000000010 /* GroovenetAPI */; };
 		FE4250000000000000000003 /* GroovenetAPI in Frameworks */ = {isa = PBXBuildFile; productRef = FE4250000000000000000001 /* GroovenetAPI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		FE4300000000000000000001 /* GroovenetWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GroovenetWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		716B3CD52FAAAE03004DBA15 /* DJPlaylistMobile.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = DJPlaylistMobile.xcodeproj; sourceTree = "<group>"; };
 		716B3D212FAAB06F004DBA15 /* DJPlaylistMobile.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = DJPlaylistMobile.xcodeproj; sourceTree = "<group>"; };
 		71A0FCCC2FAA429D00481B1B /* DJPlaylistMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "DJPlaylistMobile.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -18,7 +21,38 @@
 		FE4280000000000000000001 /* DJPlaylistMobileTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DJPlaylistMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXContainerItemProxy section */
+		FE430000000000000000000E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 71A0FCC42FAA429D00481B1B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FE4300000000000000000002;
+			remoteInfo = GroovenetWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		FE430000000000000000000C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				FE430000000000000000000D /* GroovenetWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		FE4300000000000000000005 /* Exceptions for GroovenetWidgets */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = FE4300000000000000000002 /* GroovenetWidgets */;
+		};
 		71A0FCE02FAA429D00481B1B /* Exceptions for DJPlaylistMobile */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -29,6 +63,19 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		FE4300000000000000000003 /* GroovenetWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				FE4300000000000000000005 /* Exceptions for GroovenetWidgets */,
+			);
+			path = GroovenetWidgets;
+			sourceTree = "<group>";
+		};
+		FE4300000000000000000004 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		71A0FCCE2FAA429D00481B1B /* DJPlaylistMobile */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -53,6 +100,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FE4300000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FE4300000000000000000011 /* GroovenetAPI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -74,6 +129,8 @@
 			isa = PBXGroup;
 			children = (
 				71A0FCCE2FAA429D00481B1B /* DJPlaylistMobile */,
+				FE4300000000000000000004 /* Shared */,
+				FE4300000000000000000003 /* GroovenetWidgets */,
 				FE4280000000000000000002 /* DJPlaylistMobileTests */,
 				71A0FCCD2FAA429D00481B1B /* Products */,
 			);
@@ -83,6 +140,7 @@
 			isa = PBXGroup;
 			children = (
 				71A0FCCC2FAA429D00481B1B /* DJPlaylistMobile.app */,
+				FE4300000000000000000001 /* GroovenetWidgets.appex */,
 				FE4280000000000000000001 /* DJPlaylistMobileTests.xctest */,
 			);
 			name = Products;
@@ -105,13 +163,16 @@
 				71A0FCC82FAA429D00481B1B /* Sources */,
 				71A0FCC92FAA429D00481B1B /* Frameworks */,
 				71A0FCCA2FAA429D00481B1B /* Resources */,
+				FE430000000000000000000C /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				FE430000000000000000000F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				71A0FCCE2FAA429D00481B1B /* DJPlaylistMobile */,
+				FE4300000000000000000004 /* Shared */,
 			);
 			name = "DJPlaylistMobile";
 			packageProductDependencies = (
@@ -120,6 +181,30 @@
 			productName = "DJPlaylistMobile";
 			productReference = 71A0FCCC2FAA429D00481B1B /* DJPlaylistMobile.app */;
 			productType = "com.apple.product-type.application";
+		};
+		FE4300000000000000000002 /* GroovenetWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FE4300000000000000000009 /* Build configuration list for PBXNativeTarget "GroovenetWidgets" */;
+			buildPhases = (
+				FE4300000000000000000006 /* Sources */,
+				FE4300000000000000000007 /* Frameworks */,
+				FE4300000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				FE4300000000000000000003 /* GroovenetWidgets */,
+				FE4300000000000000000004 /* Shared */,
+			);
+			name = GroovenetWidgets;
+			packageProductDependencies = (
+				FE4300000000000000000010 /* GroovenetAPI */,
+			);
+			productName = GroovenetWidgets;
+			productReference = FE4300000000000000000001 /* GroovenetWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		FE4280000000000000000003 /* DJPlaylistMobileTests */ = {
 			isa = PBXNativeTarget;
@@ -151,6 +236,9 @@
 				LastUpgradeCheck = 2640;
 				TargetAttributes = {
 					71A0FCCB2FAA429D00481B1B = {
+						CreatedOnToolsVersion = 26.4.1;
+					};
+					FE4300000000000000000002 = {
 						CreatedOnToolsVersion = 26.4.1;
 					};
 				};
@@ -187,12 +275,20 @@
 			projectRoot = "";
 			targets = (
 				71A0FCCB2FAA429D00481B1B /* DJPlaylistMobile */,
+				FE4300000000000000000002 /* GroovenetWidgets */,
 				FE4280000000000000000003 /* DJPlaylistMobileTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		FE4300000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		71A0FCCA2FAA429D00481B1B /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -203,6 +299,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		FE4300000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		71A0FCC82FAA429D00481B1B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -220,6 +323,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		FE430000000000000000000F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = FE4300000000000000000002 /* GroovenetWidgets */;
+			targetProxy = FE430000000000000000000E /* PBXContainerItemProxy */;
+		};
 		FE4280000000000000000005 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 71A0FCCB2FAA429D00481B1B /* DJPlaylistMobile */;
@@ -234,6 +342,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		FE4300000000000000000010 /* GroovenetAPI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GroovenetAPI;
+		};
 		FE4250000000000000000001 /* GroovenetAPI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GroovenetAPI;
@@ -241,6 +353,64 @@
 /* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
+		FE430000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Entitlements/GroovenetWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = Z6CGX5268V;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = GroovenetWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "GrooveNet Widgets";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.Widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FE430000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Entitlements/GroovenetWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = Z6CGX5268V;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = GroovenetWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "GrooveNet Widgets";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.Widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		71A0FCD52FAA429E00481B1B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -367,6 +537,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Entitlements/DJPlaylistMobile.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = Z6CGX5268V;
@@ -401,6 +572,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Entitlements/DJPlaylistMobile.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = Z6CGX5268V;
@@ -461,6 +633,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		FE4300000000000000000009 /* Build configuration list for PBXNativeTarget "GroovenetWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FE430000000000000000000A /* Debug */,
+				FE430000000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		71A0FCC72FAA429D00481B1B /* Build configuration list for PBXProject "DJPlaylistMobile" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

@@ -27,7 +27,7 @@ struct MainTabView: View {
     @EnvironmentObject private var router: DeepLinkRouter
     @Namespace private var nowPlayingNamespace
     /// Fonts are read where they are built, so a change rebuilds the tab content.
-    @AppStorage(Theme.FontChoice.storageKey) private var fontChoice = Theme.FontChoice.system.rawValue
+    @AppStorage(Theme.FontChoice.storageKey, store: SharedSettings.defaults) private var fontChoice = Theme.FontChoice.system.rawValue
 
     var body: some View {
         TabView(selection: $router.selectedTab) {

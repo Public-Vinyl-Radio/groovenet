@@ -16,6 +16,7 @@ struct DJPlaylistMobileApp: App {
     @StateObject private var offlinePlaylists = OfflinePlaylistStore.shared
 
     init() {
+        SharedSettings.migrateLegacyDefaults()
         Theme.registerFonts()
         PlayLogService.shared.startMonitoringConnectivity()
     }
@@ -35,6 +36,7 @@ struct DJPlaylistMobileApp: App {
                     if phase == .active { Task { await PlayLogService.shared.flush() } }
                     if phase == .active, needsForegroundRefresh {
                         needsForegroundRefresh = false
+                        WidgetReload.spins()
                         OfflineAudioSession.shared.reconnect()
                         Task { await offlinePlaylists.refreshPinnedPlaylists(serverURL: appState.normalizedServerURL) }
                     }

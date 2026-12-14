@@ -77,7 +77,7 @@ enum Theme {
     enum FontChoice: String, CaseIterable, Identifiable {
         case system, rounded, plex
 
-        static let storageKey = "gnFontChoice"
+        static let storageKey = SharedSettings.fontChoiceKey
 
         var id: String { rawValue }
 
@@ -89,8 +89,10 @@ enum Theme {
             }
         }
 
-        /// The choice saved in `UserDefaults`, System when unset or unknown.
-        static func stored(in defaults: UserDefaults = .standard) -> FontChoice {
+        /// The choice saved in the shared defaults, System when unset or unknown.
+        /// The widgets read the same choice; IBM Plex falls back to the system font
+        /// there, as the extension does not bundle the font files.
+        static func stored(in defaults: UserDefaults = SharedSettings.defaults) -> FontChoice {
             defaults.string(forKey: storageKey).flatMap(FontChoice.init(rawValue:)) ?? .system
         }
     }

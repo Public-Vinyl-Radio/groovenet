@@ -47,32 +47,7 @@ struct Album: Decodable, Identifiable, Hashable {
 
     func coverArtURL(relativeTo serverURL: URL?) -> URL? {
         guard let coverURLString = coverURLString?.nonEmpty else { return nil }
-        return Self.normalizedArtworkURL(from: coverURLString, relativeTo: serverURL)
-    }
-
-    private static func normalizedArtworkURL(from rawURLString: String, relativeTo serverURL: URL?) -> URL? {
-        let trimmed = rawURLString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-
-        if let serverURL,
-           var components = URLComponents(string: trimmed) {
-            if components.scheme == nil, components.host == nil {
-                return URL(string: trimmed, relativeTo: serverURL)?.absoluteURL
-            }
-
-            if let host = components.host?.lowercased(), Self.isLocalArtworkHost(host) {
-                components.scheme = serverURL.scheme
-                components.host = serverURL.host
-                components.port = serverURL.port
-                return components.url
-            }
-        }
-
-        return URL(string: trimmed)
-    }
-
-    private static func isLocalArtworkHost(_ host: String) -> Bool {
-        host == "localhost" || host == "127.0.0.1" || host.hasSuffix(".local")
+        return ArtworkURL.normalized(from: coverURLString, relativeTo: serverURL)
     }
 
     enum CodingKeys: String, CodingKey {
