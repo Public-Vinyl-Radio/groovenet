@@ -43,10 +43,12 @@ private struct HomeContent: View {
     @Environment(\.openAlbums) private var openAlbums
     @StateObject private var model: HomeModel
     private let friendID: Int
+    private let client: APIClient
     private static let margin: CGFloat = 16
 
     init(client: APIClient, friendID: Int) {
         self.friendID = friendID
+        self.client = client
         _model = StateObject(wrappedValue: HomeModel(client: client, friendID: friendID))
     }
 
@@ -76,6 +78,7 @@ private struct HomeContent: View {
         .task { await model.load() }
         .navigationDestination(for: Album.self) { AlbumDetailView(album: $0) }
         .navigationDestination(for: Playlist.self) { PlaylistDetailView(playlist: $0) }
+        .navigationDestination(for: SpinsRoute.self) { SpinsView(client: client, friendID: friendID, month: $0.month) }
     }
 
     // MARK: New arrivals
@@ -136,7 +139,21 @@ private struct HomeContent: View {
 
     @ViewBuilder private var monthCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // The app has no recap screen, so the header carries no link.
+            NavigationLink(value: SpinsRoute()) {
+                HStack(spacing: 3) {
+                    Text("This month")
+                        .font(.gn(.title3, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.muted)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHint("Opens Spins")
             Group {
                 switch model.month {
                 case .loading:

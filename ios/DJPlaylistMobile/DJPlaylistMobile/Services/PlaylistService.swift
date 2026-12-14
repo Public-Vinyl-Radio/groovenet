@@ -45,26 +45,34 @@ struct PlaylistService {
         return try await fetch(path: path)
     }
 
-    func fetchAlbumPlayableStructure(releaseID: String, friendID: Int) async throws -> AlbumPlayableStructureResponse {
-        let encodedReleaseID = releaseID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? releaseID
-        let path = "/api/albums/\(encodedReleaseID)/playable-structure?friend_id=\(friendID)"
-        return try await fetch(path: path)
+    /// One page of the listening log, newest first; `cursor` is the previous page's `next_cursor`.
+    func fetchSpinPage(
+        friendID: Int, from: String, to: String, medium: String? = nil, cursor: String? = nil, limit: Int = 50
+    ) async throws -> SpinPage {
+        var components = URLComponents()
+        var items = [
+            URLQueryItem(name: "friend_id", value: String(friendID)),
+            URLQueryItem(name: "from", value: from),
+            URLQueryItem(name: "to", value: to),
+            URLQueryItem(name: "limit", value: String(limit)),
+        ]
+        if let medium { items.append(URLQueryItem(name: "medium", value: medium)) }
+        if let cursor { items.append(URLQueryItem(name: "cursor", value: cursor)) }
+        components.queryItems = items
+        return try await fetch(path: "/api/spins?" + (components.percentEncodedQuery ?? ""))
     }
 
-    func createSpin(request: SpinCreateRequest) async throws -> SpinCreateResponse {
-        let body = try JSONEncoder().encode(request)
-        let data = try await client.rawRequest(path: "/api/spins", method: "POST", body: body)
-        if data.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return SpinCreateResponse(spin: nil)
-        }
-        return (try? JSONDecoder().decode(SpinCreateResponse.self, from: data)) ?? SpinCreateResponse(spin: nil)
+    func fetchSpinTrackStats(friendID: Int, trackID: String) async throws -> SpinTrackStats {
+        var components = URLComponents()
+        components.queryItems = [
+            URLQueryItem(name: "friend_id", value: String(friendID)),
+            URLQueryItem(name: "track_id", value: trackID),
+        ]
+        return try await fetch(path: "/api/spins/track-stats?" + (components.percentEncodedQuery ?? ""))
     }
 
-    func fetchSpins(friendID: Int, releaseID: String, limit: Int = 20, offset: Int = 0) async throws -> [SpinListItem] {
-        let encodedReleaseID = releaseID.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? releaseID
-        let path = "/api/spins?friend_id=\(friendID)&release_id=\(encodedReleaseID)&limit=\(limit)&offset=\(offset)"
-        let response: SpinListResponse = try await fetch(path: path)
-        return response.items
+    func fetchSpinRecap(friendID: Int, month: String) async throws -> SpinRecap {
+        try await client.fetchSpinRecap(friendID: friendID, month: month)
     }
 
     func deleteSpin(id: Int, friendID: Int) async throws {

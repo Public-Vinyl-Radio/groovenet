@@ -85,6 +85,29 @@ final class HomeTests: XCTestCase {
         XCTAssertEqual(stats.hoursKnownShare, 0.8)
     }
 
+    func testFetchSpinRecapDecodesSplitAndGenreMix() async throws {
+        let client = makeClient { request in
+            XCTAssertEqual(request.url?.query, "friend_id=7&month=2026-10")
+            return (200, """
+                {"stats":{"spins":{"value":42,"previous":30},"hours":{"value":12.5,"previous":9},
+                 "records_pulled":{"value":22,"previous":20},"new_to_rotation":{"value":3,"previous":0},
+                 "hours_known_share":1,"hours_known_spins":42},
+                 "split":{"vinyl":12,"digital":30},
+                 "genre_mix":{"current":[{"genre_id":null,"name":"Latin","spins":20,"share":0.5},
+                  {"genre_id":"g1","name":"Rock","spins":20,"share":0.5}],"previous":[]}}
+                """)
+        }
+
+        let recap = try await client.fetchSpinRecap(friendID: 7, month: "2026-10")
+
+        XCTAssertEqual(recap.stats.spins.value, 42)
+        XCTAssertEqual(recap.split, SpinRecap.Split(vinyl: 12, digital: 30))
+        XCTAssertEqual(recap.genres.map(\.name), ["Latin", "Rock"])
+        XCTAssertNil(recap.genres[0].genreID)
+        XCTAssertEqual(recap.genres[1].genreID, "g1")
+        XCTAssertEqual(recap.genres[1].share, 0.5)
+    }
+
     func testPlaylistInitKeepsFields() {
         let playlist = Playlist(id: 3, name: "Closing")
         XCTAssertEqual(playlist.id, 3)

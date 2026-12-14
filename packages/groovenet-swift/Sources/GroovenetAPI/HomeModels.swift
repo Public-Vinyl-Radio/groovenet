@@ -103,6 +103,52 @@ public struct SpinRecapStats: Decodable, Equatable, Sendable {
     }
 }
 
+/// `GET /api/spins/recap` as the Spins screen's recap card reads it: the four stats,
+/// the vinyl/digital split and the month's genre mix.
+public struct SpinRecap: Decodable, Equatable, Sendable {
+    public struct Split: Decodable, Equatable, Sendable {
+        public let vinyl: Int
+        public let digital: Int
+
+        public init(vinyl: Int, digital: Int) {
+            self.vinyl = vinyl
+            self.digital = digital
+        }
+    }
+
+    public struct Genre: Decodable, Equatable, Sendable {
+        public let genreID: String?
+        public let name: String
+        public let spins: Double
+        public let share: Double
+
+        enum CodingKeys: String, CodingKey {
+            case genreID = "genre_id"
+            case name, spins, share
+        }
+    }
+
+    public let stats: SpinRecapStats
+    public let split: Split
+    public let genres: [Genre]
+
+    enum CodingKeys: String, CodingKey {
+        case stats, split
+        case genreMix = "genre_mix"
+    }
+
+    private struct GenreMix: Decodable {
+        let current: [Genre]
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        stats = try container.decode(SpinRecapStats.self, forKey: .stats)
+        split = try container.decode(Split.self, forKey: .split)
+        genres = try container.decode(GenreMix.self, forKey: .genreMix).current
+    }
+}
+
 struct SpinRecapResponse: Decodable {
     let stats: SpinRecapStats
 }
