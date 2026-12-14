@@ -181,7 +181,6 @@ struct PlaylistDetailView: View {
         } message: {
             Text("This will permanently delete \"\(playlist.name)\".")
         }
-        .miniPlayerSpacer()
     }
 
     private func loadTracks() async {

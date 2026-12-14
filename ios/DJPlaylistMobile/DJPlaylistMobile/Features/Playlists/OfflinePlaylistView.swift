@@ -33,7 +33,6 @@ struct OfflinePlaylistView: View {
         .onChange(of: audioPlayer.errorMessage) { _, message in
             if let message { errorMessage = message }
         }
-        .miniPlayerSpacer()
     }
 
     private func contents(of playlist: SavedPlaylist) -> some View {

@@ -148,7 +148,6 @@ struct TrackDetailView: View {
             SafariView(url: page.url)
                 .ignoresSafeArea()
         }
-        .miniPlayerSpacer()
     }
 
     // MARK: Sections

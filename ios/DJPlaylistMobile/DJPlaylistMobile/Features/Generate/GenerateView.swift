@@ -137,7 +137,6 @@ struct AlbumsView: View {
             } message: {
                 Text(errorMessage ?? "Unknown error")
             }
-            .miniPlayerSpacer()
         }
     }
 

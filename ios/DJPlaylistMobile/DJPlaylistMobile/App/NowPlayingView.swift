@@ -1,5 +1,6 @@
 import GroovenetAPI
 import SwiftUI
+import UIKit
 
 struct NowPlayingView: View {
     @AppStorage(Theme.FontChoice.storageKey) private var fontChoice = Theme.FontChoice.system.rawValue
@@ -7,6 +8,9 @@ struct NowPlayingView: View {
     @EnvironmentObject private var audioPlayer: AudioPlayerService
     @EnvironmentObject private var progress: PlaybackProgress
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var backdrop: UIImage?
     @State private var showQueue = false
     @State private var queueNavigationPath = NavigationPath()
     @State private var isScrubbing = false
@@ -15,18 +19,67 @@ struct NowPlayingView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Spacer()
+            Spacer(minLength: 12)
             artwork
-            Spacer()
+            Spacer(minLength: 12)
             trackInfo
             progressBar
             controls
             bottomBar
         }
         .padding()
-        .background(Theme.ground)
+        .foregroundStyle(.white)
+        .background { background }
+        .preferredColorScheme(.dark)
+        .task(id: audioPlayer.currentTrack?.id) { await loadBackdrop() }
         .sheet(isPresented: $showQueue, onDismiss: { queueNavigationPath = NavigationPath() }) {
             queueSheet
+        }
+    }
+
+    /// Blurred, darkened cover that cross-fades on track change. Falls back to
+    /// a neutral gradient, and to a flat fill under Reduce Transparency.
+    private var background: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(white: 0.22), Color(white: 0.06)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            if !reduceTransparency, let backdrop {
+                Image(uiImage: backdrop)
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: 60)
+                    .scaleEffect(1.4)
+                    .id(audioPlayer.currentTrack?.id)
+                    .transition(.opacity)
+                Color.black.opacity(0.45)
+            }
+        }
+        .ignoresSafeArea()
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: backdrop)
+    }
+
+    private func loadBackdrop() async {
+        guard let url = audioPlayer.currentTrack?.albumArtURL(relativeTo: appState.normalizedServerURL) else {
+            backdrop = nil
+            return
+        }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            if !Task.isCancelled { backdrop = UIImage(data: data) }
+        } catch {
+            if !Task.isCancelled { backdrop = nil }
+        }
+    }
+
+    @ViewBuilder
+    private func glassCapsule<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if reduceTransparency {
+            content().background(Color.white.opacity(0.18), in: Capsule())
+        } else {
+            content().glassEffect(.regular, in: Capsule())
         }
     }
 
@@ -36,29 +89,35 @@ struct NowPlayingView: View {
                 .font(.gn(.subheadline, weight: .semibold))
 
             HStack {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.down")
-                        .font(.gn(.title3))
-                        .frame(width: 36, height: 36)
+                glassCapsule {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.gn(.title3))
+                            .frame(width: 44, height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close Now Playing")
                 }
-                .buttonStyle(.plain)
 
                 Spacer()
 
-                HStack(spacing: 8) {
-                    AirPlayRoutePickerView()
-                        .frame(width: 36, height: 36)
+                glassCapsule {
+                    HStack(spacing: 0) {
+                        AirPlayRoutePickerView(tint: .white)
+                            .frame(width: 44, height: 36)
 
-                    Button {
-                        showQueue = true
-                    } label: {
-                        Image(systemName: "list.bullet")
-                            .font(.gn(.title3))
-                            .frame(width: 36, height: 36)
+                        Button {
+                            showQueue = true
+                        } label: {
+                            Image(systemName: "list.bullet")
+                                .font(.gn(.title3))
+                                .frame(width: 44, height: 36)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Queue")
                     }
-                    .buttonStyle(.plain)
                 }
             }
         }
@@ -66,7 +125,9 @@ struct NowPlayingView: View {
 
     private var artwork: some View {
         GNCover(url: audioPlayer.currentTrack?.albumArtURL(relativeTo: appState.normalizedServerURL), size: .large)
-            .frame(maxWidth: 320, maxHeight: 320)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
+            .frame(maxWidth: 360, maxHeight: 360)
             .aspectRatio(1, contentMode: .fit)
     }
 
@@ -79,14 +140,14 @@ struct NowPlayingView: View {
 
             Text(audioPlayer.currentTrack?.displayArtist ?? "")
                 .font(.gn(.subheadline))
-                .foregroundStyle(Theme.muted)
+                .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
 
             if let albumName = audioPlayer.currentTrack?.albumName,
                !albumName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(albumName)
                     .font(.gn(.caption))
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(1)
             }
         }
@@ -103,18 +164,12 @@ struct NowPlayingView: View {
 
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Theme.surface)
+                        .fill(.white.opacity(0.25))
                         .frame(height: isScrubbing ? 6 : 4)
 
                     Capsule()
-                        .fill(Theme.accent)
+                        .fill(.white)
                         .frame(width: geo.size.width * progressFraction, height: isScrubbing ? 6 : 4)
-
-                    Circle()
-                        .fill(Theme.accent)
-                        .frame(width: isScrubbing ? 18 : 12, height: isScrubbing ? 18 : 12)
-                        .offset(x: max(0, (geo.size.width * progressFraction) - (isScrubbing ? 9 : 6)))
-                        .opacity(duration > 0 ? 1 : 0)
                 }
                 .frame(height: 28)
                 .contentShape(Rectangle())
@@ -129,21 +184,24 @@ struct NowPlayingView: View {
                             isScrubbing = false
                         }
                 )
-                .animation(.easeOut(duration: 0.12), value: isScrubbing)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isScrubbing)
+                .accessibilityElement()
+                .accessibilityLabel("Playback position")
+                .accessibilityValue("\(formatTime(displayElapsedTime)) of \(formatTime(duration))")
             }
             .frame(height: 28)
 
             HStack {
                 Text(formatTime(displayElapsedTime))
                     .font(.gn(.caption2))
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(.white.opacity(0.65))
                     .monospacedDigit()
 
                 Spacer()
 
                 Text(formatTime(progress.totalDuration))
                     .font(.gn(.caption2))
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(.white.opacity(0.65))
                     .monospacedDigit()
             }
         }
@@ -151,15 +209,16 @@ struct NowPlayingView: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 40) {
+        HStack(spacing: 48) {
             Button {
                 audioPlayer.skipToPrevious()
             } label: {
                 Image(systemName: "backward.fill")
-                    .font(.gn(.title2))
-                    .frame(width: 44, height: 44)
+                    .font(.system(size: 28))
+                    .frame(width: 52, height: 52)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Previous")
 
             Button {
                 if audioPlayer.isPlaying {
@@ -168,43 +227,48 @@ struct NowPlayingView: View {
                     audioPlayer.resume()
                 }
             } label: {
-                Image(systemName: audioPlayer.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                    .font(.system(size: 56))
+                Image(systemName: audioPlayer.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 44))
+                    .frame(width: 64, height: 64)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(audioPlayer.isPlaying ? "Pause" : "Play")
 
             Button {
                 audioPlayer.skipToNext()
             } label: {
                 Image(systemName: "forward.fill")
-                    .font(.gn(.title2))
-                    .frame(width: 44, height: 44)
+                    .font(.system(size: 28))
+                    .frame(width: 52, height: 52)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(audioPlayer.hasNext ? Theme.ink : Theme.border)
+            .opacity(audioPlayer.hasNext ? 1 : 0.35)
             .disabled(!audioPlayer.hasNext)
+            .accessibilityLabel("Next")
         }
-        .padding(.bottom, 24)
+        .padding(.bottom, 20)
     }
 
     private var bottomBar: some View {
         HStack {
             if let bpm = audioPlayer.currentTrack?.bpm {
-                Text("\(String(format: "%.0f", bpm)) BPM")
-                    .font(.gn(.caption))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Theme.surface)
-                    .clipShape(Capsule())
+                glassCapsule {
+                    Text("\(String(format: "%.0f", bpm)) BPM")
+                        .font(.gn(.caption))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                }
             }
 
             Spacer()
 
             if audioPlayer.queueTracks.count > 1 {
-                Text("\(audioPlayer.currentQueueIndex + 1) of \(audioPlayer.queueTracks.count)")
-                    .font(.gn(.caption))
-                    .foregroundStyle(Theme.muted)
+                glassCapsule {
+                    Text("\(audioPlayer.currentQueueIndex + 1) of \(audioPlayer.queueTracks.count)")
+                        .font(.gn(.caption))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                }
             }
         }
     }
@@ -248,7 +312,7 @@ struct NowPlayingView: View {
                                 .foregroundStyle(Theme.muted)
                         }
                     }
-                    .listRowBackground(index == audioPlayer.currentQueueIndex ? Theme.accentSubtle : Theme.ground)
+                    .listRowBackground(index == audioPlayer.currentQueueIndex ? Theme.accentSubtle : Color.clear)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         audioPlayer.skipToIndex(index)
@@ -279,6 +343,8 @@ struct NowPlayingView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(.ultraThinMaterial)
             .navigationTitle("Queue")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Track.self) { track in

@@ -1,40 +1,21 @@
 import GroovenetAPI
 import SwiftUI
-import UIKit
 
-private struct TabBarHeightReader: UIViewControllerRepresentable {
-    @Binding var height: CGFloat
+/// Hosts the mini player in the tab bar's bottom accessory. `isEnabled:` needs
+/// iOS 26.1; on 26.0 the accessory is simply left empty when nothing plays.
+private struct MiniPlayerAccessory: ViewModifier {
+    let isEnabled: Bool
+    let namespace: Namespace.ID
+    let onOpen: () -> Void
 
-    func makeUIViewController(context: Context) -> UIViewController {
-        TabBarHeightReaderController(height: $height)
-    }
-
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
-
-    private final class TabBarHeightReaderController: UIViewController {
-        @Binding private var height: CGFloat
-
-        init(height: Binding<CGFloat>) {
-            _height = height
-            super.init(nibName: nil, bundle: nil)
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) {
-            fatalError("init(coder:) has not been implemented")
-        }
-
-        override func viewDidLayoutSubviews() {
-            super.viewDidLayoutSubviews()
-
-            guard let tabBarHeight = tabBarController?.tabBar.frame.height,
-                  tabBarHeight > 0,
-                  abs(height - tabBarHeight) > 0.5 else {
-                return
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: isEnabled) {
+                MiniPlayerView(namespace: namespace, onOpen: onOpen)
             }
-
-            DispatchQueue.main.async {
-                self.height = tabBarHeight
+        } else {
+            content.tabViewBottomAccessory {
+                if isEnabled { MiniPlayerView(namespace: namespace, onOpen: onOpen) }
             }
         }
     }
@@ -43,7 +24,8 @@ private struct TabBarHeightReader: UIViewControllerRepresentable {
 struct MainTabView: View {
     @EnvironmentObject private var audioPlayer: AudioPlayerService
     @EnvironmentObject private var appState: AppState
-    @State private var tabBarHeight: CGFloat = 49
+    @State private var showNowPlaying = false
+    @Namespace private var nowPlayingNamespace
     @State private var showSettings = false
     @State private var selectedTab = Tab.home
     /// Fonts are read where they are built, so a change rebuilds the tab content.
@@ -86,13 +68,18 @@ struct MainTabView: View {
             SettingsView()
                 .environmentObject(appState)
         }
-        .background(TabBarHeightReader(height: $tabBarHeight).frame(width: 0, height: 0))
-        .overlay(alignment: .bottom) {
-            if audioPlayer.currentTrack != nil {
-                MiniPlayerView()
-                    .padding(.bottom, tabBarHeight + 8)
-                    .ignoresSafeArea(.keyboard, edges: .bottom)
-            }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .modifier(MiniPlayerAccessory(
+            isEnabled: audioPlayer.currentTrack != nil,
+            namespace: nowPlayingNamespace,
+            onOpen: { showNowPlaying = true }
+        ))
+        .fullScreenCover(isPresented: $showNowPlaying) {
+            NowPlayingView()
+                .navigationTransition(.zoom(sourceID: "nowPlaying", in: nowPlayingNamespace))
+        }
+        .onChange(of: audioPlayer.currentTrack == nil) { _, isEmpty in
+            if isEmpty { showNowPlaying = false }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onChange(of: audioPlayer.autoplayTriggerTrack) { _, seed in

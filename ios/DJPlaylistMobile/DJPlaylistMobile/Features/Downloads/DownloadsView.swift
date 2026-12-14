@@ -125,7 +125,6 @@ struct TracksView: View {
             .sheet(isPresented: $showAddToPlaylist) {
                 addToPlaylistSheet
             }
-            .miniPlayerSpacer()
         }
     }
 
