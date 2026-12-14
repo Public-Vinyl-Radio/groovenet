@@ -5,9 +5,10 @@ import UIKit
 /// Home: the library at a glance. Every section loads and fails on its own.
 struct HomeView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var router: DeepLinkRouter
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: router.binding(for: .home)) {
             Group {
                 if let client = appState.normalizedServerURL.map({ APIClient(serverURL: $0) }),
                    let friendID = appState.defaultFriendID {
@@ -20,6 +21,7 @@ struct HomeView: View {
             .background(Theme.ground)
             .navigationTitle("Home")
             .settingsAvatar()
+            .linkedDestinations()
         }
     }
 }
@@ -78,7 +80,7 @@ private struct HomeContent: View {
         .task { await model.load() }
         .navigationDestination(for: Album.self) { AlbumDetailView(album: $0) }
         .navigationDestination(for: Playlist.self) { PlaylistDetailView(playlist: $0) }
-        .navigationDestination(for: SpinsRoute.self) { SpinsView(client: client, friendID: friendID, month: $0.month) }
+        .navigationDestination(for: SpinsRoute.self) { SpinsView(client: client, friendID: $0.friendID ?? friendID, month: $0.month) }
     }
 
     // MARK: New arrivals

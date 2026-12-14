@@ -41,6 +41,38 @@ progress. Lock the phone during transfer, reopen the app, and check that the
 saved copy shows progress or completion. Once complete, enable airplane mode,
 reopen the saved copy, and play its tracks in order.
 
+## Deep links
+
+The app opens a screen from a `groovenet://` link. Paths mirror the web app's
+routes, so a web URL becomes an app link by swapping the scheme. A link to a
+server URL the app is configured for (`http(s)://<server>/albums/…`) works too.
+`friend_id` is optional and defaults to the app's current library. Unknown
+paths and bad ids are ignored and the app opens where it was.
+
+| Link                                 | Opens                                                                      |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| `groovenet://` or `groovenet://home` | Home tab                                                                   |
+| `groovenet://spins?month=2026-10`    | Spins screen, pushed on Home; `month` (`YYYY-MM`) and `friend_id` optional |
+| `groovenet://albums`                 | Albums tab                                                                 |
+| `groovenet://albums/{releaseId}`     | Album detail, pushed on the Albums tab                                     |
+| `groovenet://tracks`                 | Tracks tab                                                                 |
+| `groovenet://tracks/{trackId}`       | Track detail, pushed on the Tracks tab                                     |
+| `groovenet://playlists`              | Playlists tab                                                              |
+| `groovenet://playlists/{id}`         | Playlist detail, pushed on the Playlists tab                               |
+| `groovenet://search?q=cumbia`        | Search tab with the query filled in                                        |
+| `groovenet://now-playing`            | Now Playing; Home if nothing is playing                                    |
+| `groovenet://settings`               | Settings sheet                                                             |
+
+Try one on a booted simulator, from a cold launch or the background:
+
+```sh
+xcrun simctl openurl booted "groovenet://albums/123?friend_id=1"
+```
+
+`DeepLink.parse` (`Core/DeepLink.swift`) is the pure parser; `DeepLinkRouter`
+owns the selected tab and each tab's navigation stack. A link that arrives
+before server setup finishes is held and opened once the tabs appear.
+
 ## Runtime notes
 
 - First launch goes to Server Setup.

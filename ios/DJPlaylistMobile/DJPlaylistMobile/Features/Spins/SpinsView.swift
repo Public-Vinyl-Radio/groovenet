@@ -4,6 +4,8 @@ import SwiftUI
 /// Where Home's "This month ›" and the `groovenet://spins` link (#1506) lead.
 struct SpinsRoute: Hashable {
     var month: String?
+    /// nil is the app's current library.
+    var friendID: Int?
 }
 
 /// The Spins screen (#1505): the phone web's `/spins`, in the iOS-native style.

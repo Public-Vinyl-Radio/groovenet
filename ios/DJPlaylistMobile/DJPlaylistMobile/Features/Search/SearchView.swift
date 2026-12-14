@@ -4,16 +4,21 @@ import SwiftUI
 /// Search across albums and tracks.
 struct SearchView: View {
     @EnvironmentObject private var appState: AppState
-    @State private var searchText = ""
+    @EnvironmentObject private var router: DeepLinkRouter
     @State private var albums: [Album] = []
     @State private var tracks: [Track] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
 
+    private var searchText: String {
+        get { router.searchText }
+        nonmutating set { router.searchText = newValue }
+    }
+
     private var query: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: router.binding(for: .search)) {
             List {
                 if !albums.isEmpty {
                     Section {
@@ -83,7 +88,8 @@ struct SearchView: View {
             .navigationTitle("Search")
             .navigationDestination(for: Album.self) { AlbumDetailView(album: $0) }
             .navigationDestination(for: Track.self) { TrackDetailView(track: $0) }
-            .searchable(text: $searchText, prompt: "Albums and tracks")
+            .linkedDestinations()
+            .searchable(text: $router.searchText, prompt: "Albums and tracks")
             .settingsAvatar()
             .task(id: query) { await search() }
             .alert("Error", isPresented: .constant(errorMessage != nil)) {
