@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AlbumsView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var router: DeepLinkRouter
     @State private var albums: [Album] = []
     @State private var friends: [Friend] = []
     @State private var selectedFriendID: Int?
@@ -29,7 +30,7 @@ struct AlbumsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: router.binding(for: .albums)) {
             List {
                 ForEach(albums) { album in
                     NavigationLink(value: album) {
@@ -76,6 +77,7 @@ struct AlbumsView: View {
             .navigationDestination(for: Album.self) { album in
                 AlbumDetailView(album: album)
             }
+            .linkedDestinations()
             .overlay {
                 if isLoading && albums.isEmpty {
                     ProgressView("Loading albums...")

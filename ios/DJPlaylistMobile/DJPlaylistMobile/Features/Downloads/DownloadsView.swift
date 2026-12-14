@@ -4,6 +4,7 @@ import SwiftUI
 struct TracksView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var audioPlayer: AudioPlayerService
+    @EnvironmentObject private var router: DeepLinkRouter
     @StateObject private var downloadService = DownloadService()
 
     @State private var friends: [Friend] = []
@@ -40,7 +41,7 @@ struct TracksView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: router.binding(for: .tracks)) {
             List(tracks) { track in
                 trackRow(for: track)
                     .gnRow()
@@ -50,6 +51,7 @@ struct TracksView: View {
             .navigationDestination(for: Track.self) { track in
                 TrackDetailView(track: track)
             }
+            .linkedDestinations()
             .overlay {
                 if isLoading && tracks.isEmpty {
                     ProgressView("Loading tracks...")

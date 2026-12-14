@@ -24,47 +24,43 @@ private struct MiniPlayerAccessory: ViewModifier {
 struct MainTabView: View {
     @EnvironmentObject private var audioPlayer: AudioPlayerService
     @EnvironmentObject private var appState: AppState
-    @State private var showNowPlaying = false
+    @EnvironmentObject private var router: DeepLinkRouter
     @Namespace private var nowPlayingNamespace
-    @State private var showSettings = false
-    @State private var selectedTab = Tab.home
     /// Fonts are read where they are built, so a change rebuilds the tab content.
     @AppStorage(Theme.FontChoice.storageKey) private var fontChoice = Theme.FontChoice.system.rawValue
 
-    private enum Tab { case home, playlists, albums, tracks, search }
-
     var body: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: $router.selectedTab) {
             HomeView()
                 .id(fontChoice)
                 .tabItem { tabIcon("Home", systemImage: "house") }
-                .tag(Tab.home)
+                .tag(AppTab.home)
 
             PlaylistsView()
                 .id(fontChoice)
                 .tabItem { tabIcon("Playlists", systemImage: "music.note.list") }
-                .tag(Tab.playlists)
+                .tag(AppTab.playlists)
 
             AlbumsView()
                 .id(fontChoice)
                 .tabItem { tabIcon("Albums", systemImage: "opticaldisc") }
-                .tag(Tab.albums)
+                .tag(AppTab.albums)
 
             TracksView()
                 .id(fontChoice)
                 .tabItem { tabIcon("Tracks", systemImage: "music.note") }
-                .tag(Tab.tracks)
+                .tag(AppTab.tracks)
 
             SearchView()
                 .id(fontChoice)
                 .tabItem { tabIcon("Search", systemImage: "magnifyingglass") }
-                .tag(Tab.search)
+                .tag(AppTab.search)
         }
         .tint(Theme.accent)
-        .environment(\.openSettings) { showSettings = true }
-        .environment(\.openPlaylists) { selectedTab = .playlists }
-        .environment(\.openAlbums) { selectedTab = .albums }
-        .sheet(isPresented: $showSettings) {
+        .environment(\.openSettings) { router.showSettings = true }
+        .environment(\.openPlaylists) { router.selectedTab = .playlists }
+        .environment(\.openAlbums) { router.selectedTab = .albums }
+        .sheet(isPresented: $router.showSettings) {
             SettingsView()
                 .environmentObject(appState)
         }
@@ -72,14 +68,18 @@ struct MainTabView: View {
         .modifier(MiniPlayerAccessory(
             isEnabled: audioPlayer.currentTrack != nil,
             namespace: nowPlayingNamespace,
-            onOpen: { showNowPlaying = true }
+            onOpen: { router.showNowPlaying = true }
         ))
-        .fullScreenCover(isPresented: $showNowPlaying) {
+        .fullScreenCover(isPresented: $router.showNowPlaying) {
             NowPlayingView()
                 .navigationTransition(.zoom(sourceID: "nowPlaying", in: nowPlayingNamespace))
         }
         .onChange(of: audioPlayer.currentTrack == nil) { _, isEmpty in
-            if isEmpty { showNowPlaying = false }
+            if isEmpty { router.showNowPlaying = false }
+        }
+        .onChange(of: router.pending, initial: true) { _, link in
+            guard link != nil else { return }
+            router.flushPending(hasPlayback: audioPlayer.currentTrack != nil)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onChange(of: audioPlayer.autoplayTriggerTrack) { _, seed in

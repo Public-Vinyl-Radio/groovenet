@@ -6,8 +6,7 @@ struct PlaylistsView: View {
     @EnvironmentObject private var offlinePlaylists: OfflinePlaylistStore
     @State private var listingUnavailable = false
     @State private var playlists: [Playlist] = []
-    @State private var selectedPlaylist: Playlist?
-    @State private var selectedSavedPlaylist: SavedPlaylist?
+    @EnvironmentObject private var router: DeepLinkRouter
     @State private var filter: PlaylistFilter = .all
     @State private var togglingPlaylistIDs: Set<Int> = []
     @State private var searchText = ""
@@ -40,7 +39,7 @@ struct PlaylistsView: View {
 
     var body: some View {
         let rows = rows
-        NavigationStack {
+        NavigationStack(path: $router.playlistsPath) {
             List {
                 Section {
                     Picker("Show", selection: $filter) {
@@ -126,14 +125,16 @@ struct PlaylistsView: View {
             .task {
                 await loadPlaylists()
             }
-            .navigationDestination(item: $selectedPlaylist) { playlist in
+            .navigationDestination(for: Playlist.self) { playlist in
                 PlaylistDetailView(playlist: playlist)
             }
-            .navigationDestination(item: $selectedSavedPlaylist) { saved in
+            .navigationDestination(for: SavedPlaylist.self) { saved in
                 OfflinePlaylistView(playlist: saved)
             }
-            .onChange(of: selectedPlaylist) { _, newValue in
-                guard newValue == nil else { return }
+            .linkedDestinations()
+            .onChange(of: router.playlistsPath.count) { old, new in
+                // Back at the list: pick up renames and deletions made in the detail.
+                guard new < old else { return }
                 Task { await loadPlaylists() }
             }
             .alert("Error", isPresented: .constant(errorMessage != nil)) {
@@ -159,9 +160,9 @@ struct PlaylistsView: View {
         HStack(alignment: .center, spacing: 12) {
             Button {
                 if let playlist = row.playlist, !row.serverUnavailable {
-                    selectedPlaylist = playlist
+                    router.playlistsPath.append(playlist)
                 } else if let saved = row.saved {
-                    selectedSavedPlaylist = saved
+                    router.playlistsPath.append(saved)
                 }
             } label: {
                 HStack(alignment: .top, spacing: 12) {
@@ -284,14 +285,14 @@ struct PlaylistsView: View {
         do {
             let created = try await service.createPlaylist(name: name)
             await loadPlaylists()
-            selectedPlaylist = created
+            router.playlistsPath.append(created)
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     private func loadTracks(for playlist: Playlist) async {
-        selectedPlaylist = playlist
+        router.playlistsPath.append(playlist)
     }
 
     private func formatDate(_ dateString: String) -> String {

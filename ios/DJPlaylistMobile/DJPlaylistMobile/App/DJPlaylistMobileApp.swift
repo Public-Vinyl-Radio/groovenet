@@ -5,6 +5,7 @@ import UIKit
 struct DJPlaylistMobileApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var appState = AppState()
+    @StateObject private var router = DeepLinkRouter()
     @StateObject private var audioPlayer = AudioPlayerService(
         onPlaybackFilesChanged: { OfflinePlaylistStore.shared.playbackQueueChanged($0) },
         onPlay: { PlayLogService.shared.record($0) }
@@ -23,6 +24,7 @@ struct DJPlaylistMobileApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(appState)
+                .environmentObject(router)
                 .environmentObject(offlinePlaylists)
                 .environmentObject(audioPlayer)
                 .environmentObject(audioPlayer.progress)
