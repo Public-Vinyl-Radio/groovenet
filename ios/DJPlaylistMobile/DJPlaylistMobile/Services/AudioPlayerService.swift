@@ -3,7 +3,6 @@ import AVFoundation
 import Combine
 import Foundation
 import MediaPlayer
-import UIKit
 
 enum AudioPlayerError: LocalizedError {
     case missingAudioURL
@@ -20,13 +19,6 @@ enum AudioPlayerError: LocalizedError {
             return message
         }
     }
-}
-
-private struct QueueEntry: Identifiable {
-    let track: Track
-    let playbackURL: URL
-
-    var id: String { track.id }
 }
 
 @MainActor
@@ -79,26 +71,20 @@ final class AudioPlayerService: ObservableObject {
     private let onPlay: (ListenedPlay) -> Void
     /// Counts listening per queue entry with the shared play rule (#1434).
     private var listeningTracker = ListeningTracker()
-    private var queueEntries: [QueueEntry] = []
-    private var currentIndex = 0
+    private var queue = PlaybackQueue()
     private var playbackEndedObserver: NSObjectProtocol?
     private var playbackFailedObserver: NSObjectProtocol?
     private var playerItemStatusObservation: NSKeyValueObservation?
     private var currentItemObservation: NSKeyValueObservation?
     private var timeControlStatusObservation: NSKeyValueObservation?
     private var timeObserverToken: Any?
-    private var artworkLoadTask: Task<Void, Never>?
-    private var cachedArtwork: MPMediaItemArtwork?
-    private var cachedArtworkTrackID: String?
-    private var pendingTracks: [Track] = []
+    private let nowPlaying = NowPlayingController()
+    private let streamRetry = StreamRetryController()
     private var pendingServerURL: URL?
     private var preparationTask: Task<Void, Never>?
     private var isPlayingOffline = false
-    private let lookAheadCount = 3
     private var interruptionObserver: NSObjectProtocol?
     private var wasPlayingBeforeInterruption = false
-    private var streamRetryCount = 0
-    private var streamRetryTask: Task<Void, Never>?
 
     init(
         onPlaybackFilesChanged: @escaping (Set<URL>) -> Void = { _ in },
@@ -107,6 +93,7 @@ final class AudioPlayerService: ObservableObject {
         self.onPlaybackFilesChanged = onPlaybackFilesChanged
         self.onPlay = onPlay
         configurePlayerObservers()
+        nowPlaying.onArtworkLoaded = { [weak self] in self?.refreshNowPlayingInfo() }
         configureRemoteCommands()
         configureInterruptionHandling()
     }
@@ -114,7 +101,7 @@ final class AudioPlayerService: ObservableObject {
     func togglePlayback(for track: Track, serverURL: URL) async throws {
         errorMessage = nil
 
-        if currentTrackID == track.id, !queueEntries.isEmpty {
+        if currentTrackID == track.id, !queue.isEmpty {
             if isPlaying {
                 pause()
             } else {
@@ -141,11 +128,10 @@ final class AudioPlayerService: ObservableObject {
         preparationTask?.cancel()
         preparationTask = nil
         isPlayingOffline = false
-        pendingTracks = Array(tracks[startIndex...])
+        queue.setPending(Array(tracks[startIndex...]))
         pendingServerURL = serverURL
 
-        let initialBatch = Array(pendingTracks.prefix(lookAheadCount))
-        pendingTracks.removeFirst(min(lookAheadCount, pendingTracks.count))
+        let initialBatch = queue.takePendingBatch()
 
         let preparedEntries = try await prepareQueueEntries(for: initialBatch, serverURL: serverURL)
         guard !preparedEntries.isEmpty else {
@@ -170,30 +156,23 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func clearQueue() {
-        streamRetryTask?.cancel()
-        streamRetryTask = nil
-        streamRetryCount = 0
+        streamRetry.cancel()
         preparationTask?.cancel()
         preparationTask = nil
         isPlayingOffline = false
         player.pause()
         player.removeAllItems()
-        queueEntries = []
+        queue.reset()
         queuedTrackIDs = []
-        pendingTracks = []
         pendingServerURL = nil
         currentTrackID = nil
         currentTrack = nil
-        currentIndex = 0
         errorMessage = nil
         isPlaying = false
         autoplayTriggerTrack = nil
         progress.reset()
         listeningTracker = ListeningTracker()
-        artworkLoadTask?.cancel()
-        cachedArtwork = nil
-        cachedArtworkTrackID = nil
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        nowPlaying.clear()
     }
 
     func playQueuedPlaylist(_ tracks: [Track], serverURL: URL) async throws {
@@ -212,12 +191,11 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func replaceQueue(with entries: [QueueEntry], startAt startIndex: Int) {
-        queueEntries = entries
-        queuedTrackIDs = entries.map(\.track.id)
-        currentIndex = startIndex
+        queue.replace(with: entries, startAt: startIndex)
+        queuedTrackIDs = queue.entryIDs
 
         player.removeAllItems()
-        for entry in entries[startIndex...] {
+        for entry in queue.remainingEntries {
             player.insert(AVPlayerItem(url: entry.playbackURL), after: nil)
         }
 
@@ -228,7 +206,7 @@ final class AudioPlayerService: ObservableObject {
 
     private func reportPlaybackFiles() {
         // Previous tracks can still be replayed while the queue is active.
-        onPlaybackFilesChanged(Set(queueEntries.map(\.playbackURL).filter(\.isFileURL)))
+        onPlaybackFilesChanged(Set(queue.entries.map(\.playbackURL).filter(\.isFileURL)))
     }
 
     private func prepareQueueEntries(for tracks: [Track], serverURL: URL) async throws -> [QueueEntry] {
@@ -261,7 +239,7 @@ final class AudioPlayerService: ObservableObject {
         timeControlStatusObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
             MainActor.assumeIsolated {
                 self?.isPlaying = player.timeControlStatus == .playing
-                if player.timeControlStatus == .playing { self?.streamRetryCount = 0 }
+                if player.timeControlStatus == .playing { self?.streamRetry.resetAttempts() }
                 self?.refreshNowPlayingInfo()
             }
         }
@@ -298,8 +276,8 @@ final class AudioPlayerService: ObservableObject {
                     let dur = item.duration.seconds
                     if dur.isFinite {
                         self.progress.totalDuration = dur
-                    } else if let track = self.queueEntries[safe: self.currentIndex]?.track {
-                        self.progress.totalDuration = self.playbackDurationSeconds(for: track) ?? 0
+                    } else if let track = self.queue.current?.track {
+                        self.progress.totalDuration = track.playbackDurationSeconds ?? 0
                     }
                 }
                 self.trackListening(at: self.progress.elapsedTime)
@@ -311,7 +289,7 @@ final class AudioPlayerService: ObservableObject {
     /// Feeds the play rule. This app only plays on the phone (it never drives
     /// a server player), so every local play is the phone's to log.
     private func trackListening(at position: Double) {
-        let track = queueEntries[safe: currentIndex]?.track
+        let track = queue.current?.track
         let duration = progress.totalDuration > 0 ? progress.totalDuration : nil
         if let play = listeningTracker.update(
             track: track.map(ListenedTrack.init),
@@ -324,51 +302,15 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func configureRemoteCommands() {
-        let commandCenter = MPRemoteCommandCenter.shared()
-
-        commandCenter.playCommand.removeTarget(nil)
-        commandCenter.pauseCommand.removeTarget(nil)
-        commandCenter.nextTrackCommand.removeTarget(nil)
-        commandCenter.previousTrackCommand.removeTarget(nil)
-        commandCenter.changePlaybackPositionCommand.removeTarget(nil)
-
-        commandCenter.playCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.player.play()
-                self?.updatePlaybackState()
-                self?.refreshNowPlayingInfo()
-            }
-            return .success
-        }
-
-        commandCenter.pauseCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.pause()
-            }
-            return .success
-        }
-
-        commandCenter.nextTrackCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated {
-                return self?.skipToNextTrack() ?? .commandFailed
-            }
-        }
-
-        commandCenter.previousTrackCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated {
-                return self?.skipToPreviousTrack() ?? .commandFailed
-            }
-        }
-
-        commandCenter.changePlaybackPositionCommand.addTarget { [weak self] event in
-            guard let event = event as? MPChangePlaybackPositionCommandEvent else {
-                return .commandFailed
-            }
-            MainActor.assumeIsolated {
-                self?.seek(to: event.positionTime)
-            }
-            return .success
-        }
+        nowPlaying.configureRemoteCommands(
+            NowPlayingController.Handlers(
+                play: { [weak self] in self?.resume() },
+                pause: { [weak self] in self?.pause() },
+                next: { [weak self] in self?.skipToNextTrack() ?? .commandFailed },
+                previous: { [weak self] in self?.skipToPreviousTrack() ?? .commandFailed },
+                seek: { [weak self] seconds in self?.seek(to: seconds) }
+            )
+        )
     }
 
     func skipToNext() {
@@ -380,33 +322,34 @@ final class AudioPlayerService: ObservableObject {
     }
 
     func skipToIndex(_ index: Int) {
-        guard index >= 0, index < queueEntries.count, index != currentIndex else { return }
-        currentIndex = index
-        let remainingEntries = Array(queueEntries[currentIndex...])
-        player.removeAllItems()
-        for entry in remainingEntries {
-            player.insert(AVPlayerItem(url: entry.playbackURL), after: nil)
-        }
-        currentTrackID = queueEntries[currentIndex].track.id
-        currentTrack = queueEntries[currentIndex].track
+        guard queue.jump(to: index) else { return }
+        reloadPlayerItemsFromCurrent()
         player.play()
         updatePlaybackState()
         refreshNowPlayingInfo()
         prepareMoreIfNeeded()
     }
 
+    private func reloadPlayerItemsFromCurrent() {
+        player.removeAllItems()
+        for entry in queue.remainingEntries {
+            player.insert(AVPlayerItem(url: entry.playbackURL), after: nil)
+        }
+        currentTrackID = queue.current?.track.id
+        currentTrack = queue.current?.track
+    }
+
     private func skipToNextTrack() -> MPRemoteCommandHandlerStatus {
-        if currentIndex + 1 < queueEntries.count {
-            currentIndex += 1
+        if queue.advance() {
             player.advanceToNextItem()
-            currentTrackID = queueEntries[currentIndex].track.id
-            currentTrack = queueEntries[currentIndex].track
+            currentTrackID = queue.current?.track.id
+            currentTrack = queue.current?.track
             player.play()
             updatePlaybackState()
             refreshNowPlayingInfo()
             prepareMoreIfNeeded()
             return .success
-        } else if !pendingTracks.isEmpty {
+        } else if !queue.pending.isEmpty {
             prepareMoreIfNeeded()
             return .success
         }
@@ -414,28 +357,15 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func skipToPreviousTrack() -> MPRemoteCommandHandlerStatus {
-        guard !queueEntries.isEmpty else { return .commandFailed }
+        guard !queue.isEmpty else { return .commandFailed }
 
-        if player.currentTime().seconds > 3 {
+        if player.currentTime().seconds > 3 || !queue.stepBack() {
             player.seek(to: .zero)
             refreshNowPlayingInfo()
             return .success
         }
 
-        guard currentIndex > 0 else {
-            player.seek(to: .zero)
-            refreshNowPlayingInfo()
-            return .success
-        }
-
-        currentIndex -= 1
-        let remainingEntries = Array(queueEntries[currentIndex...])
-        player.removeAllItems()
-        for entry in remainingEntries {
-            player.insert(AVPlayerItem(url: entry.playbackURL), after: nil)
-        }
-        currentTrackID = queueEntries[currentIndex].track.id
-        currentTrack = queueEntries[currentIndex].track
+        reloadPlayerItemsFromCurrent()
         player.play()
         updatePlaybackState()
         refreshNowPlayingInfo()
@@ -444,7 +374,7 @@ final class AudioPlayerService: ObservableObject {
 
     private func synchronizeCurrentTrack(with item: AVPlayerItem?) {
         guard item != nil else {
-            if queueEntries.isEmpty {
+            if queue.isEmpty {
                 currentTrackID = nil
                 currentTrack = nil
             }
@@ -452,8 +382,7 @@ final class AudioPlayerService: ObservableObject {
             return
         }
 
-        guard queueEntries.indices.contains(currentIndex) else { return }
-        let expected = queueEntries[currentIndex].track
+        guard let expected = queue.current?.track else { return }
         if currentTrackID != expected.id {
             currentTrackID = expected.id
             currentTrack = expected
@@ -462,15 +391,14 @@ final class AudioPlayerService: ObservableObject {
     }
 
     private func handlePlaybackEnded() {
-        if currentIndex + 1 < queueEntries.count {
-            currentIndex += 1
-            currentTrackID = queueEntries[currentIndex].track.id
-            currentTrack = queueEntries[currentIndex].track
+        if queue.advance() {
+            currentTrackID = queue.current?.track.id
+            currentTrack = queue.current?.track
             updatePlaybackState()
             refreshNowPlayingInfo()
             prepareMoreIfNeeded()
-        } else if !pendingTracks.isEmpty {
-            currentIndex += 1
+        } else if !queue.pending.isEmpty {
+            queue.advancePastPrepared()
             prepareMoreIfNeeded()
         } else {
             let seedTrack = isPlayingOffline ? nil : currentTrack
@@ -489,15 +417,14 @@ final class AudioPlayerService: ObservableObject {
         autoplayTriggerTrack = nil
         guard !tracks.isEmpty else { return }
 
-        if currentTrack == nil, queueEntries.isEmpty {
+        if currentTrack == nil, queue.isEmpty {
             Task {
                 try? await play(tracks: tracks, startingAt: 0, serverURL: serverURL)
             }
         } else {
-            let queuedIDs = Set(queuedTrackIDs + pendingTracks.map(\.id))
-            let newTracks = tracks.filter { !queuedIDs.contains($0.id) }
+            let newTracks = queue.newTracks(from: tracks)
             guard !newTracks.isEmpty else { return }
-            pendingTracks.append(contentsOf: newTracks)
+            queue.appendPending(newTracks)
             pendingServerURL = serverURL
             prepareMoreIfNeeded()
         }
@@ -505,28 +432,26 @@ final class AudioPlayerService: ObservableObject {
 
     private func prepareMoreIfNeeded() {
         guard !isPlayingOffline else { return }
-        let itemsAhead = queueEntries.count - currentIndex - 1
-        guard itemsAhead < lookAheadCount else { return }
+        guard queue.needsMoreEntries else { return }
 
-        guard !pendingTracks.isEmpty else {
-            if itemsAhead <= 1, autoplayTriggerTrack == nil, let seed = currentTrack {
+        guard !queue.pending.isEmpty else {
+            if queue.itemsAhead <= 1, autoplayTriggerTrack == nil, let seed = currentTrack {
                 autoplayTriggerTrack = seed
             }
             return
         }
 
         guard preparationTask == nil, let serverURL = pendingServerURL else { return }
-        let batch = Array(pendingTracks.prefix(lookAheadCount))
-        pendingTracks.removeFirst(min(lookAheadCount, pendingTracks.count))
+        let batch = queue.takePendingBatch()
 
         preparationTask = Task {
             guard !Task.isCancelled else { return }
             let entries = (try? await prepareQueueEntries(for: batch, serverURL: serverURL)) ?? []
             guard !Task.isCancelled else { return }
             defer { if !Task.isCancelled { preparationTask = nil } }
+            queue.append(entries)
+            queuedTrackIDs = queue.entryIDs
             for entry in entries {
-                queueEntries.append(entry)
-                queuedTrackIDs.append(entry.track.id)
                 player.insert(AVPlayerItem(url: entry.playbackURL), after: nil)
             }
             if currentTrackID == nil, let first = entries.first {
@@ -571,103 +496,41 @@ final class AudioPlayerService: ObservableObject {
     /// AVPlayer then issues a Range request. Returns false when the failure
     /// is not a network one or the retries are spent.
     private func retryDroppedStream(after error: Error?) -> Bool {
-        guard queueEntries.indices.contains(currentIndex) else { return false }
-        let entry = queueEntries[currentIndex]
-        guard StreamRetryPolicy.isRetryable(error, url: entry.playbackURL),
-              streamRetryCount < StreamRetryPolicy.maxAttempts else { return false }
-        // The status observer and the failed-to-end notification both fire.
-        if streamRetryTask != nil { return true }
-
+        guard let entry = queue.current else { return false }
         let position = progress.elapsedTime
-        let delay = StreamRetryPolicy.delay(forAttempt: streamRetryCount)
-        streamRetryCount += 1
-        player.pause()
-        streamRetryTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-            guard !Task.isCancelled, let self else { return }
-            self.streamRetryTask = nil
-            guard self.queueEntries.indices.contains(self.currentIndex),
-                  self.queueEntries[self.currentIndex].id == entry.id else { return }
-            self.player.removeAllItems()
-            for queued in self.queueEntries[self.currentIndex...] {
-                self.player.insert(AVPlayerItem(url: queued.playbackURL), after: nil)
+        return streamRetry.retry(
+            after: error,
+            url: entry.playbackURL,
+            pause: { player.pause() },
+            resume: { [weak self] in
+                guard let self, self.queue.current?.id == entry.id else { return }
+                self.player.removeAllItems()
+                for queued in self.queue.remainingEntries {
+                    self.player.insert(AVPlayerItem(url: queued.playbackURL), after: nil)
+                }
+                let target = CMTime(seconds: position, preferredTimescale: 600)
+                await self.player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+                self.player.play()
+                self.updatePlaybackState()
+                self.refreshNowPlayingInfo()
             }
-            let target = CMTime(seconds: position, preferredTimescale: 600)
-            await self.player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
-            self.player.play()
-            self.updatePlaybackState()
-            self.refreshNowPlayingInfo()
-        }
-        return true
+        )
     }
 
     private func refreshNowPlayingInfo() {
-        guard queueEntries.indices.contains(currentIndex) else {
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-            return
-        }
-
-        let entry = queueEntries[currentIndex]
-        var info: [String: Any] = [
-            MPMediaItemPropertyTitle: entry.track.displayTitle,
-            MPMediaItemPropertyArtist: entry.track.displayArtist,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
-            MPNowPlayingInfoPropertyPlaybackQueueIndex: currentIndex,
-            MPNowPlayingInfoPropertyPlaybackQueueCount: queueEntries.count,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: player.currentTime().seconds
-        ]
-
-        if let duration = playbackDurationSeconds(for: entry.track) {
-            info[MPMediaItemPropertyPlaybackDuration] = duration
-        }
-
-        if let artwork = cachedArtwork, cachedArtworkTrackID == entry.track.id {
-            info[MPMediaItemPropertyArtwork] = artwork
-        }
-
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
-
-        if !isPlayingOffline, cachedArtworkTrackID != entry.track.id {
-            artworkLoadTask?.cancel()
-            cachedArtwork = nil
-            cachedArtworkTrackID = entry.track.id
-            let trackID = entry.track.id
-            if let albumArtURL = entry.track.albumArtURL(relativeTo: pendingServerURL) {
-                artworkLoadTask = Task { [weak self] in
-                    guard let self else { return }
-                    if let artwork = await self.loadArtwork(from: albumArtURL) {
-                        guard self.cachedArtworkTrackID == trackID else { return }
-                        self.cachedArtwork = artwork
-                        self.refreshNowPlayingInfo()
-                    }
-                }
+        nowPlaying.refresh(
+            queue.current.map { entry in
+                NowPlayingController.Snapshot(
+                    entry: entry,
+                    index: queue.currentIndex,
+                    count: queue.entries.count,
+                    isPlaying: isPlaying,
+                    elapsed: player.currentTime().seconds,
+                    artworkURL: isPlayingOffline ? nil : entry.track.albumArtURL(relativeTo: pendingServerURL),
+                    loadsArtwork: !isPlayingOffline
+                )
             }
-        }
-    }
-
-    private func loadArtwork(from url: URL) async -> MPMediaItemArtwork? {
-        do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            guard let image = UIImage(data: data) else { return nil }
-            return MPMediaItemArtwork(boundsSize: image.size) { _ in image }
-        } catch {
-            return nil
-        }
-    }
-
-    private func playbackDurationSeconds(for track: Track) -> Double? {
-        if let seconds = track.durationSeconds, seconds > 0 {
-            return seconds
-        }
-        guard let duration = track.displayDuration else { return nil }
-        let components = duration.split(separator: ":").map { Int($0) ?? 0 }
-        if components.count == 2 {
-            return Double((components[0] * 60) + components[1])
-        }
-        if components.count == 3 {
-            return Double((components[0] * 3600) + (components[1] * 60) + components[2])
-        }
-        return nil
+        )
     }
 
     private func streamURL(for track: Track, serverURL: URL) -> URL? {
@@ -713,15 +576,15 @@ final class AudioPlayerService: ObservableObject {
     }
 
     var hasNext: Bool {
-        currentIndex + 1 < queueEntries.count || !pendingTracks.isEmpty
+        queue.hasNext
     }
 
     var queueTracks: [Track] {
-        queueEntries.map(\.track) + pendingTracks
+        queue.allTracks
     }
 
     var currentQueueIndex: Int {
-        currentIndex
+        queue.currentIndex
     }
 
     func resume() {
@@ -731,22 +594,15 @@ final class AudioPlayerService: ObservableObject {
     }
 
     func removeFromQueue(at index: Int) {
-        guard index > currentIndex else { return }
-
-        if index < queueEntries.count {
-            let itemOffset = index - currentIndex
-            let items = player.items()
-            if itemOffset < items.count {
-                player.remove(items[itemOffset])
-            }
-            queueEntries.remove(at: index)
-            queuedTrackIDs = queueEntries.map(\.track.id)
-            reportPlaybackFiles()
-        } else {
-            let pendingIndex = index - queueEntries.count
-            guard pendingTracks.indices.contains(pendingIndex) else { return }
-            pendingTracks.remove(at: pendingIndex)
+        let (removed, itemOffset) = queue.remove(at: index)
+        guard removed else { return }
+        guard let itemOffset else { return }
+        let items = player.items()
+        if itemOffset < items.count {
+            player.remove(items[itemOffset])
         }
+        queuedTrackIDs = queue.entryIDs
+        reportPlaybackFiles()
     }
 
     func seek(to seconds: Double) {
@@ -814,11 +670,5 @@ final class AudioPlayerService: ObservableObject {
         if let timeObserverToken {
             player.removeTimeObserver(timeObserverToken)
         }
-    }
-}
-
-private extension Array {
-    subscript(safe index: Index) -> Element? {
-        indices.contains(index) ? self[index] : nil
     }
 }
