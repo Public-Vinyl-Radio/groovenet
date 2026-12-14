@@ -7,6 +7,7 @@ import {
   type LostOutput,
   type ServerPlayer,
   type ServerPlayerErrorState,
+  type ServerQueueEntry,
   type ServerPlayerCommand,
   type ServerPlayerCommandResult,
   type ServerPlayerDevice,
@@ -24,6 +25,7 @@ import {
   type PlaybackBackend,
 } from "../types.js";
 import { ServerPlayerError, type PlayerStore, type ServerPlay } from "./store.js";
+import type { Track } from "@groovenet/client";
 
 export interface PlayerEngine {
   libraryRoot: string;
@@ -206,11 +208,17 @@ export class ServerPlayerManager extends EventEmitter {
     return result;
   }
 
-  async initialize(): Promise<void> {
-    // Restore checkpoints without replaying audio. Reconcile only durable identities.
+  /**
+   * Restore checkpoints without replaying audio. Reconcile only durable
+   * identities. After a planned handoff (`adopt`) a player whose engine still
+   * holds its recorded session keeps playing: the new worker adopts that state
+   * instead of resetting it (#1513). After a fault the engine is stopped.
+   */
+  async initialize({ adopt = false }: { adopt?: boolean } = {}): Promise<void> {
     for (const saved of await this.store.list()) {
       const player = clone(saved);
       this.players.set(player.id, player);
+      if (adopt && (await this.adoptPlayer(player, saved.revision))) continue;
       if (player.state.engine_session) {
         const backend = this.engine(player).create(player.state.desired_output ?? undefined);
         this.configureRecovery(player, backend);
@@ -228,6 +236,65 @@ export class ServerPlayerManager extends EventEmitter {
       // A restored loss is still reported and watched, but never retried.
       this.syncLoss(restored);
     }
+  }
+
+  /** True when the player's engine still plays what the last worker left, now watched from here. */
+  private async adoptPlayer(player: ServerPlayer, revision: number): Promise<boolean> {
+    const { state } = player;
+    const entry = state.queue.find((candidate) => candidate.id === state.current_entry_id);
+    if (
+      !entry ||
+      !state.engine_session ||
+      !player.assigned_output ||
+      (state.status !== "playing" && state.status !== "paused")
+    )
+      return false;
+    const backend = this.engine(player).create(state.desired_output ?? undefined);
+    if (!backend.adopt) return false;
+    this.configureRecovery(player, backend);
+    let adoption;
+    try {
+      adoption = await backend.adopt();
+    } catch {
+      return false;
+    }
+    if (adoption.outcome === "lost") return false;
+    const track = await this.store.resolve(entry).catch(() => null);
+    const runtime = this.wire(player, backend, entry, track);
+    if (adoption.outcome === "owned") {
+      state.status = adoption.paused ? "paused" : "playing";
+      state.position = adoption.position;
+      state.duration = adoption.duration;
+      state.checkpoint = false;
+      state.error = null;
+    }
+    const saved = await this.store.save(player, revision);
+    this.players.set(saved.id, saved);
+    // The track ended in the gap: advance exactly as if it ended just now.
+    if (adoption.outcome === "ended") this.ended(saved.id, runtime);
+    return true;
+  }
+
+  /**
+   * Planned handoff (#1513): stop watching every engine and save each player
+   * as it is, without stopping playback. Engines keep playing; the next worker
+   * adopts them. A player with no live runtime is saved like shutdown does.
+   */
+  async handoff(): Promise<void> {
+    this.stopping = true;
+    for (const loss of this.losses.values()) clearTimeout(loss.timer);
+    await this.serial(async () => {
+      for (const player of this.list()) {
+        const runtime = this.runtimes.get(player.id);
+        if (!runtime?.backend.detach) {
+          await this.stop(player, true);
+        } else {
+          this.runtimes.delete(player.id);
+          await runtime.backend.detach();
+        }
+        await this.save(player);
+      }
+    });
   }
 
   engineIds(): string[] {
@@ -609,6 +676,65 @@ export class ServerPlayerManager extends EventEmitter {
     this.available();
     const backend = engine.create(output);
     this.configureRecovery(player, backend);
+    this.wire(player, backend, entry, track);
+    try {
+      if (engineTakeover) {
+        if (!backend.takeOver)
+          throw new ServerPlayerError(
+            "ENGINE_INCOMPATIBLE",
+            "Engine does not support takeover",
+            400,
+          );
+        await backend.takeOver();
+      }
+      await backend.load(source);
+      if (position > 0) await backend.seek(position);
+      await backend.setVolume(player.state.volume);
+      player.state.status = "playing";
+      await this.save(player);
+    } catch (error) {
+      player = this.get(player.id);
+      player.state.status = "error";
+      player.state.error = this.playbackError(player, error);
+      try {
+        await this.detach(player);
+      } catch {
+        /* don't transfer an uncertain claim */
+      }
+      await this.save(player);
+      throw error;
+    }
+  }
+
+  /** The track ended: advance the queue, or finish it. */
+  private ended(id: string, runtime: Runtime): void {
+    this.enqueueEvent(id, runtime, async (current) => {
+      const index = current.state.queue.findIndex(
+        (entry) => entry.id === current.state.current_entry_id,
+      );
+      const next = current.state.queue[index + 1];
+      if (next) {
+        current.state.current_entry_id = next.id;
+        current.state.position = 0;
+        current.state.duration = null;
+        current.state.status = "loading";
+        const advanced = await this.save(current);
+        await this.play(advanced, next.id, { allow_unknown: true, takeover: false }, false);
+      } else {
+        await this.stop(current);
+        current.state.status = "ended";
+        await this.save(current);
+      }
+    });
+  }
+
+  /** Registers a backend as the player's live runtime and routes its events. */
+  private wire(
+    player: ServerPlayer,
+    backend: PlaybackBackend,
+    entry: ServerQueueEntry,
+    track: Track | null,
+  ): Runtime {
     const runtime = { backend, generation: ++this.generation };
     this.runtimes.set(player.id, runtime);
     backend.on("position", (position, duration) =>
@@ -670,26 +796,7 @@ export class ServerPlayerManager extends EventEmitter {
         }
       }),
     );
-    backend.on("ended", () =>
-      this.enqueueEvent(player.id, runtime, async (current) => {
-        const index = current.state.queue.findIndex(
-          (entry) => entry.id === current.state.current_entry_id,
-        );
-        const next = current.state.queue[index + 1];
-        if (next) {
-          current.state.current_entry_id = next.id;
-          current.state.position = 0;
-          current.state.duration = null;
-          current.state.status = "loading";
-          const advanced = await this.save(current);
-          await this.play(advanced, next.id, { allow_unknown: true, takeover: false }, false);
-        } else {
-          await this.stop(current);
-          current.state.status = "ended";
-          await this.save(current);
-        }
-      }),
-    );
+    backend.on("ended", () => this.ended(player.id, runtime));
     backend.on("error", (error) =>
       this.enqueueEvent(player.id, runtime, async (current) => {
         // Only audio that was actually going may come back on its own.
@@ -708,33 +815,7 @@ export class ServerPlayerManager extends EventEmitter {
           loss.retryRevision = saved.revision;
       }),
     );
-    try {
-      if (engineTakeover) {
-        if (!backend.takeOver)
-          throw new ServerPlayerError(
-            "ENGINE_INCOMPATIBLE",
-            "Engine does not support takeover",
-            400,
-          );
-        await backend.takeOver();
-      }
-      await backend.load(source);
-      if (position > 0) await backend.seek(position);
-      await backend.setVolume(player.state.volume);
-      player.state.status = "playing";
-      await this.save(player);
-    } catch (error) {
-      player = this.get(player.id);
-      player.state.status = "error";
-      player.state.error = this.playbackError(player, error);
-      try {
-        await this.detach(player);
-      } catch {
-        /* don't transfer an uncertain claim */
-      }
-      await this.save(player);
-      throw error;
-    }
+    return runtime;
   }
 
   private playbackError(player: ServerPlayer, error: unknown): ServerPlayerErrorState {

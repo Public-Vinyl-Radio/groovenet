@@ -70,6 +70,9 @@ class MemoryStore implements PlayerStore {
   rows = new Map<string, ServerPlayer>();
   queuePlay = vi.fn(async () => {});
   pendingPlays = vi.fn(async () => []);
+  handoffRequested = vi.fn(async () => false);
+  markHandedOff = vi.fn(async () => {});
+  takeHandoff = vi.fn(async () => false);
   markPlayLogged = vi.fn(async () => {});
   list = vi.fn(async () => structuredClone([...this.rows.values()]));
   create = vi.fn(

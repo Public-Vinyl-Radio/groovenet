@@ -21,6 +21,7 @@ case "$*" in
     svc=$(printf '%s' "$*" | sed 's/.* -q //')
     case ",$FAKE_RUNNING," in *",$svc,"*) echo "id-$svc" ;; esac
     ;;
+  *" config --services"*) [ "$FAKE_SERVICES" != fail ] || exit 1; printf '%s\\n' $FAKE_SERVICES ;;
   *"exec -T proxy "*) [ "$FAKE_PROXY_DOWN" != 1 ] || exit 1 ;;
   *"exec -T app-"*)
     n=$(cat "$FAKE_DIR/probes" 2>/dev/null || echo 0)
@@ -244,4 +245,25 @@ test("usage errors exit 2", () => {
   });
   assert.equal(unknown.status, 2);
   assert.match(unknown.stderr, /unknown option --colour/);
+});
+
+test("--skip names every other service, so the skipped one is not recreated (#1513)", () => {
+  const run = swap({
+    running: ["app-blue"],
+    recorded: "blue",
+    args: ["--skip", "player-worker"],
+    env: { FAKE_SERVICES: "db app-blue app-green proxy player-worker player-engine-a" },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(
+    actions(run).at(-1),
+    "compose -p t up -d --remove-orphans --scale app-blue=0 db proxy player-engine-a",
+  );
+});
+
+test("--skip without a service list falls back to a plain up, with a warning", () => {
+  const run = swap({ args: ["--skip", "player-worker"], env: { FAKE_SERVICES: "fail" } });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(actions(run).at(-1), "compose -p t up -d --remove-orphans");
+  assert.match(run.stdout, /WARNING: could not list services; not skipping player-worker/);
 });

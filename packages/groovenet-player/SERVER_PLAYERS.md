@@ -411,6 +411,36 @@ every 30 seconds and after a worker restart. An API conflict for an already
 logged digital play completes the delivery. The worker must be able to reach
 `POST /api/spins` at `PLAYER_APP_URL`.
 
+### Handing off between workers
+
+A deploy that rebuilds the worker does not have to stop the speakers (#1513).
+`deploy-prod.sh` writes a `requested` row to `player_worker_handoff` just before
+it recreates the worker. On SIGTERM the worker reads it and, only then:
+
+1. `manager.handoff()` detaches each backend (`detach()`: stop polling, send the
+   engine nothing, keep `engine_session`) and saves every player as it is:
+   `playing`, assigned output and session intact.
+2. It marks the row `handed_off`, releases the lease and exits.
+
+The next worker deletes the row on start (`takeHandoff()`); a row that is not
+`handed_off`, or is older than 15 minutes, is ignored. Only then does
+`initialize({ adopt: true })` try to adopt each `playing` or `paused` player.
+`adopt()` reads the engine (never writes) and the recorded session decides:
+
+- **owned**: the engine still plays that exact item (instance, sequence, queue
+  version, item). Position, duration and play/pause come from OwnTone; polling
+  resumes and the next track advances on end as usual.
+- **ended**: the item reached its EOF between the workers. The queue advances
+  (or ends) exactly as an `ended` event would have.
+- **lost**: anything else. The player is reset to a stopped checkpoint, as after
+  any restart, and the engine is cleaned up if the session is verifiably ours.
+
+A fault (`failStop`: lost lease, engine fault, listen error), an unplanned
+SIGTERM or a failed handoff goes through `manager.shutdown()` and stops the
+players; the marker is never set, so the next worker resets rather than adopts.
+Play logging restarts its listen timer for the adopted track. Duplicate
+deliveries are harmless: entries are keyed and an already-logged play is a 409.
+
 An abrupt crash can leave an old engine playing; stop that engine explicitly
 before issuing new playback if its ownership cannot be established. Do not use
 the dedicated engines from other controller apps.

@@ -143,7 +143,9 @@ export async function runPlayerWorker(
   let shutdownPromise: Promise<void> | undefined;
   let heartbeat: NodeJS.Timeout | undefined;
   let playRetry: NodeJS.Timeout | undefined;
-  function shutdown(): Promise<void> {
+  // A deploy-driven stop (SIGTERM, with a handoff requested) leaves the engines
+  // playing for the next worker; a fault, or a stop nobody planned, stops them.
+  function shutdown(planned = false): Promise<void> {
     if (shutdownPromise) return shutdownPromise;
     stopping = true;
     clearInterval(heartbeat);
@@ -154,7 +156,20 @@ export async function runPlayerWorker(
     server.closeAllConnections();
     shutdownPromise = (async () => {
       try {
-        await manager.shutdown();
+        let handedOff = false;
+        if (planned) {
+          try {
+            handedOff = await store.handoffRequested();
+            if (handedOff) {
+              await manager.handoff();
+              await store.markHandedOff();
+              console.log("Player worker handed its engines over without stopping playback");
+            }
+          } catch {
+            handedOff = false;
+          }
+        }
+        if (!handedOff) await manager.shutdown();
       } finally {
         manager.off("fault", failStop);
         manager.off("player-error", logPlayerError);
@@ -165,20 +180,23 @@ export async function runPlayerWorker(
     return shutdownPromise;
   }
   const stop = () => {
-    void shutdown().catch(() => {
+    void shutdown(true).catch(() => {
       process.exitCode = 1;
     });
   };
   const failStop = () => {
     process.exitCode = 1;
-    stop();
+    void shutdown().catch(() => {});
   };
   try {
     await store.acquire(failStop);
     manager.on("fault", failStop);
     manager.on("player-error", logPlayerError);
     manager.on("player-recovery", logRecovery);
-    await manager.initialize();
+    // Only a completed, planned handoff may be adopted; after anything else
+    // the engines are stopped, as before.
+    const adopt = await store.takeHandoff().catch(() => false);
+    await manager.initialize({ adopt });
     if (stopping) throw new Error("Player worker lost its lease during initialization");
     let checking = false;
     heartbeat = setInterval(() => {

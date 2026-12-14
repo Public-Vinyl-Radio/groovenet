@@ -24,6 +24,10 @@ function deployment({
   missingImage = false,
   shellEnv = {},
   collation = "",
+  worker = "",
+  built = "",
+  hash = "",
+  handoffStatus = 0,
 } = {}) {
   const root = mkdtempSync(join(tmpdir(), "groovenet-prod-"));
   try {
@@ -53,6 +57,12 @@ function deployment({
       `#!/bin/sh
 printf '%s [profiles=%s]\\n' "$*" "$COMPOSE_PROFILES" >> "$DEPLOY_TEST_LOG"
 case "$*" in
+  *"image inspect --format"*) echo "$DEPLOY_TEST_BUILT" ;;
+  *"inspect --format {{.State.Running}} {{.Image}}"*) echo "$DEPLOY_TEST_WORKER" ;;
+  *"inspect --format {{.State.Running}}"*) echo "$DEPLOY_TEST_WORKER" | cut -d' ' -f1 ;;
+  *"config --hash"*) echo "player-worker $DEPLOY_TEST_HASH" ;;
+  *" config --services"*) printf '%s\\n' $DEPLOY_TEST_SERVICES ;;
+  *"player_worker_handoff"*) exit "$DEPLOY_TEST_HANDOFF_STATUS" ;;
   *"image inspect"*) exit "$DEPLOY_TEST_IMAGE_STATUS" ;;
   *"build player-clock player-worker"*) exit "$DEPLOY_TEST_BUILD_STATUS" ;;
   *"SELECT EXISTS"*) echo t ;;
@@ -70,6 +80,11 @@ esac
         DEPLOY_TEST_LOG: log,
         DEPLOY_TEST_BUILD_STATUS: failBuild ? "1" : "0",
         DEPLOY_TEST_COLLATION: collation,
+        DEPLOY_TEST_WORKER: worker,
+        DEPLOY_TEST_BUILT: built,
+        DEPLOY_TEST_HASH: hash,
+        DEPLOY_TEST_HANDOFF_STATUS: String(handoffStatus),
+        DEPLOY_TEST_SERVICES: "db app-blue app-green proxy player-worker player-engine-a",
         DEPLOY_TEST_IMAGE_STATUS: missingImage ? "1" : "0",
         ...shellEnv,
         ...(shellProfiles === undefined ? {} : { COMPOSE_PROFILES: shellProfiles }),
@@ -530,4 +545,70 @@ test("matching collation versions add no warning (#1480)", () => {
   const run = deployment({ base: true });
   assert.equal(run.status, 0, run.stderr);
   assert.doesNotMatch(run.stdout, /collation/);
+});
+
+const handoffCalls = (run) => run.calls.filter((call) => call.includes("player_worker_handoff"));
+
+test("an unchanged player worker is left running and handed nothing (#1513)", () => {
+  const run = deployment({
+    players: true,
+    worker: "true sha256:img cfg1",
+    built: "sha256:img",
+    hash: "cfg1",
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /Player worker unchanged/);
+  assert.equal(handoffCalls(run).length, 0);
+  // Every other service is named, so compose cannot recreate the worker.
+  assert.match(
+    run.calls.at(-1),
+    /up -d --remove-orphans --scale app-blue=0|up -d --remove-orphans/,
+  );
+  assert.ok(!run.calls.at(-1).includes("player-worker"), run.calls.at(-1));
+  assert.ok(run.calls.at(-1).includes("player-engine-a"), run.calls.at(-1));
+});
+
+for (const [name, options] of [
+  ["its image changed", { worker: "true sha256:old cfg1", built: "sha256:new", hash: "cfg1" }],
+  ["its config changed", { worker: "true sha256:img cfg0", built: "sha256:img", hash: "cfg1" }],
+]) {
+  test(`a player worker whose ${name} is recreated after a handoff request (#1513)`, () => {
+    const run = deployment({ players: true, ...options });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /Player worker changed; asking it to hand its engines over/);
+    const [request] = handoffCalls(run);
+    assert.match(request, /exec -T db psql .*'requested'/);
+    const swap = run.calls.findIndex((call) => call.includes("up -d proxy app-blue"));
+    assert.ok(run.calls.indexOf(request) < swap, "requested before the stack is recreated");
+    assert.ok(run.calls.indexOf(request) > run.calls.findIndex((c) => c.includes("run --rm")));
+    assert.equal(run.calls.at(-1).includes("--skip"), false);
+    assert.ok(!run.calls.at(-1).includes("player-engine-a"), run.calls.at(-1));
+  });
+}
+
+test("a stopped or missing player worker is simply started: no handoff to request (#1513)", () => {
+  const run = deployment({ players: true, worker: "", built: "sha256:img", hash: "cfg1" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(handoffCalls(run).length, 0);
+  assert.doesNotMatch(run.stdout, /Player worker (un)?changed/);
+});
+
+test("a failed handoff request warns and the deploy goes on (#1513)", () => {
+  const run = deployment({
+    players: true,
+    worker: "true sha256:old cfg1",
+    built: "sha256:new",
+    hash: "cfg1",
+    handoffStatus: 1,
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /WARNING: could not request a player handoff/);
+  assert.match(run.stdout, /Deployment complete/);
+});
+
+test("without server players the player worker is never looked at (#1513)", () => {
+  const run = deployment({ worker: "true sha256:img cfg1", built: "sha256:img", hash: "cfg1" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.doesNotMatch(run.stdout, /Player worker/);
+  assert.equal(run.dockerCalls.filter((call) => call.startsWith("inspect")).length, 0);
 });

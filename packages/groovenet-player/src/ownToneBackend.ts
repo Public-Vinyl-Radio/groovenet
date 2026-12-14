@@ -2,7 +2,7 @@ import type { EngineSession } from "@groovenet/contracts";
 import { EventEmitter } from "node:events";
 import { fileURLToPath } from "node:url";
 import { posix } from "node:path";
-import type { AudioDevice, PlaybackBackend, PlaybackSource } from "./types.js";
+import type { Adoption, AudioDevice, PlaybackBackend, PlaybackSource } from "./types.js";
 import { PlayerError } from "./types.js";
 
 export interface OwnToneBackendOptions {
@@ -382,6 +382,61 @@ export class OwnToneBackend extends EventEmitter implements PlaybackBackend {
       this.closing = undefined;
     });
     return closing;
+  }
+
+  /**
+   * Planned handoff (#1513): stop polling and refuse further commands, but send
+   * nothing to the engine and keep the persisted session, so the next worker
+   * can adopt a track that keeps playing.
+   */
+  detach(): Promise<void> {
+    return this.lane(async () => {
+      this.cancelPoll();
+      this.closed = true;
+    });
+  }
+
+  /**
+   * Reattach to the session recorded by configureSessionRecovery. Reads only:
+   * a session still playing is polled from here on, one that reached its end
+   * in the gap between workers is reported as `ended`, and anything else is
+   * `lost`, left for close() to clean up.
+   */
+  adopt(): Promise<Adoption> {
+    return this.serial(async () => {
+      const session = this.session;
+      if (!session) return { outcome: "lost" };
+      const status = await this.status();
+      const queue = await this.queue();
+      this.recoveryPending = false;
+      if (this.owns(status, queue)) {
+        this.selected = true;
+        this.uncertain = false;
+        this.schedulePoll();
+        return {
+          outcome: "owned",
+          paused: status.state === "pause",
+          position: Math.max(0, status.item_progress_ms) / 1000,
+          duration: status.item_length_ms > 0 ? status.item_length_ms / 1000 : null,
+        };
+      }
+      if (
+        this.terminalForSession(status) &&
+        status.groovenet_terminal.reason === "eof" &&
+        status.state === "stop" &&
+        (queue.items.length === 0 ||
+          (queue.version === session.queueVersion &&
+            queue.items.length === 1 &&
+            queue.items[0]!.id === session.itemId))
+      ) {
+        this.finishedSession = session;
+        this.session = null;
+        return { outcome: "ended" };
+      }
+      this.rememberFailure(status, queue);
+      this.session = null;
+      return { outcome: "lost" };
+    });
   }
 
   private async request<T = unknown>(path: string, method = "GET", body?: unknown): Promise<T> {

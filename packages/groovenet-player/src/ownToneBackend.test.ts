@@ -784,3 +784,107 @@ describe("OwnToneBackend", () => {
     expect(f.outputs[0]!.selected).toBe(false);
   });
 });
+
+describe("OwnToneBackend handoff between workers (#1513)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** A track playing under worker one; worker two is a fresh backend on the same engine. */
+  async function handedOff(pause = false) {
+    const f = fixture();
+    let identity: EngineSession | null = null;
+    const persist = vi.fn(async (value: EngineSession | null) => {
+      identity = value;
+    });
+    f.backend.configureSessionRecovery(null, persist, "engine-a");
+    await f.backend.load(source);
+    if (pause) await f.backend.pause(true);
+    f.status.item_progress_ms = 4200;
+    const writes = f.requests.length;
+    await f.backend.detach();
+    const successor = new OwnToneBackend({
+      apiUrl: "http://engine/api",
+      outputId: "speaker/1",
+      pollIntervalMs: 500,
+      fetch: f.fetch,
+    });
+    const events = { position: vi.fn(), ended: vi.fn(), error: vi.fn() };
+    successor.on("position", events.position).on("ended", events.ended).on("error", events.error);
+    successor.configureSessionRecovery(identity, persist, "engine-a");
+    return { ...f, persist, successor, events, writes };
+  }
+
+  it("detaches without sending the engine anything or clearing the session", async () => {
+    const f = await handedOff();
+    expect(f.requests.slice(f.writes)).toEqual([]);
+    expect(f.status.state).toBe("play");
+    expect(f.persist).not.toHaveBeenCalledWith(null);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(f.requests.slice(f.writes)).toEqual([]);
+    await expect(f.backend.pause(true)).rejects.toMatchObject({ code: "ENGINE_UNAVAILABLE" });
+  });
+
+  it("adopts a playing session, reporting its position and polling from there", async () => {
+    const f = await handedOff();
+    await expect(f.successor.adopt()).resolves.toEqual({
+      outcome: "owned",
+      paused: false,
+      position: 4.2,
+      duration: 10,
+    });
+    expect(f.requests.slice(f.writes).every((r) => r.method === "GET")).toBe(true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(f.events.position).toHaveBeenCalledWith(4.2, 10);
+    // It carries on to the end of the track like a session it loaded itself.
+    f.eof();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(f.events.ended).toHaveBeenCalledOnce();
+    await f.successor.close();
+  });
+
+  it("adopts a paused session without resuming it", async () => {
+    const f = await handedOff(true);
+    await expect(f.successor.adopt()).resolves.toMatchObject({ outcome: "owned", paused: true });
+    expect(f.status.state).toBe("pause");
+    await f.successor.close();
+  });
+
+  it("reports an unknown length as null", async () => {
+    const f = await handedOff();
+    f.status.item_length_ms = 0;
+    await expect(f.successor.adopt()).resolves.toMatchObject({ outcome: "owned", duration: null });
+    await f.successor.close();
+  });
+
+  it("reports a track that ended during the gap, and can then close cleanly", async () => {
+    const f = await handedOff();
+    f.eof();
+    await expect(f.successor.adopt()).resolves.toEqual({ outcome: "ended" });
+    expect(f.events.ended).not.toHaveBeenCalled();
+    await f.successor.close();
+    expect(f.status.state).toBe("stop");
+  });
+
+  it.each([
+    ["replaced item", (f: Awaited<ReturnType<typeof handedOff>>) => f.replace()],
+    [
+      "engine restarted",
+      (f: Awaited<ReturnType<typeof handedOff>>) => (f.terminal.instance = "b".repeat(32)),
+    ],
+    [
+      "stopped without end of file",
+      (f: Awaited<ReturnType<typeof handedOff>>) => (f.status.state = "stop"),
+    ],
+    ["failed output", (f: Awaited<ReturnType<typeof handedOff>>) => f.fail("output_lost", "stop")],
+  ])("reports a lost session: %s", async (_name, change) => {
+    const f = await handedOff();
+    change(f);
+    await expect(f.successor.adopt()).resolves.toEqual({ outcome: "lost" });
+    await f.successor.close();
+  });
+
+  it("reports a lost session when there is nothing recorded to adopt", async () => {
+    const f = fixture();
+    await expect(f.backend.adopt()).resolves.toEqual({ outcome: "lost" });
+  });
+});

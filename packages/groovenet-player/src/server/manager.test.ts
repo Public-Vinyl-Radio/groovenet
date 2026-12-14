@@ -6,7 +6,7 @@ import type {
   ServerPlayerState,
   SpeakerObservation,
 } from "@groovenet/contracts";
-import type { PlaybackBackend, PlaybackSource } from "../types.js";
+import type { Adoption, PlaybackBackend, PlaybackSource } from "../types.js";
 import type { Track } from "@groovenet/client";
 import { ServerPlayerManager, unknownSpeaker } from "./manager.js";
 import { ServerPlayerError, type PlayerStore, type ServerPlay } from "./store.js";
@@ -40,6 +40,8 @@ class FakeBackend extends EventEmitter implements PlaybackBackend {
     void _id;
   });
   close = vi.fn(async () => {});
+  detach = vi.fn(async () => {});
+  adopt = vi.fn<NonNullable<PlaybackBackend["adopt"]>>(async () => ({ outcome: "lost" }));
 }
 class MemoryStore implements PlayerStore {
   rows = new Map<string, ServerPlayer>();
@@ -63,6 +65,9 @@ class MemoryStore implements PlayerStore {
   pendingPlays = vi.fn(async () =>
     [...this.plays.values()].filter((row) => !row.logged).map((row) => row.play),
   );
+  handoffRequested = vi.fn(async () => false);
+  markHandedOff = vi.fn(async () => {});
+  takeHandoff = vi.fn(async () => false);
   markPlayLogged = vi.fn(async (entryId: string) => {
     this.plays.get(entryId)!.logged = true;
   });
@@ -1802,5 +1807,180 @@ describe("atomic session.join", () => {
     ).rejects.toMatchObject({ code: "NO_AUDIO" });
     expect(f.manager.get("a")).toEqual(before);
     await f.manager.shutdown();
+  });
+});
+
+describe("planned handoff between workers (#1513)", () => {
+  const identity = {
+    engine_id: "a",
+    itemId: 10,
+    queueVersion: 2,
+    instance: "a".repeat(32),
+    sequence: 0,
+  };
+  /** Player "a" playing its first entry, with a durable engine session. */
+  async function playing() {
+    const f = await fixture();
+    await f.prepare("a");
+    f.create.mockImplementationOnce(() => {
+      const backend = new FakeBackend();
+      f.backends.push(backend);
+      backend.load.mockImplementation(async () => {
+        await backend.configureSessionRecovery.mock.calls[0]![1](identity);
+      });
+      return backend;
+    });
+    await f.command("a", { type: "play", allow_unknown: true });
+    return f;
+  }
+  /** A second worker over the same store, whose engine adopts as `adoption`. */
+  function successor(f: Awaited<ReturnType<typeof playing>>, adoption: Adoption | Error) {
+    const backends: FakeBackend[] = [];
+    const create = vi.fn(() => {
+      const backend = new FakeBackend();
+      if (backends.length === 0) {
+        if (adoption instanceof Error) backend.adopt.mockRejectedValue(adoption);
+        else backend.adopt.mockResolvedValue(adoption);
+      }
+      backends.push(backend);
+      return backend;
+    });
+    const manager = new ServerPlayerManager(f.store, { a: { libraryRoot: "/media", create } });
+    return { manager, backends, create };
+  }
+
+  it("hands off without closing or stopping the engine, and keeps playing state saved", async () => {
+    const f = await playing();
+    const backend = f.backends[0]!;
+    await f.manager.handoff();
+    expect(backend.detach).toHaveBeenCalledOnce();
+    expect(backend.close).not.toHaveBeenCalled();
+    expect(backend.pause).not.toHaveBeenCalled();
+    const saved = f.store.rows.get("a")!;
+    expect(saved.state).toMatchObject({ status: "playing", engine_session: identity });
+    expect(saved.assigned_output).toBe("speaker-a");
+    // Events after the handoff are ignored: the next worker owns the engine.
+    backend.emit("ended");
+    await f.settle();
+    expect(f.store.rows.get("a")!.state.current_entry_id).toBe(saved.state.current_entry_id);
+  });
+
+  it("saves players that have no running engine during a handoff", async () => {
+    const f = await fixture();
+    await f.prepare("a");
+    await f.manager.handoff();
+    expect(f.store.rows.get("a")!.state.status).toBe("stopped");
+  });
+
+  it("stops a player whose backend cannot detach", async () => {
+    const f = await playing();
+    Object.assign(f.backends[0]!, { detach: undefined });
+    await f.manager.handoff();
+    expect(f.backends[0]!.close).toHaveBeenCalledOnce();
+    expect(f.store.rows.get("a")!.state.status).toBe("paused");
+  });
+
+  it("adopts a playing engine instead of resetting it, then advances on its end", async () => {
+    const f = await playing();
+    const first = f.manager.get("a").state.current_entry_id;
+    await f.manager.handoff();
+    const next = successor(f, { outcome: "owned", paused: false, position: 42, duration: 200 });
+    await next.manager.initialize({ adopt: true });
+    const adopted = next.backends[0]!;
+    expect(adopted.close).not.toHaveBeenCalled();
+    expect(adopted.load).not.toHaveBeenCalled();
+    expect(adopted.configureSessionRecovery).toHaveBeenCalledWith(
+      identity,
+      expect.any(Function),
+      "a",
+    );
+    expect(next.manager.get("a")).toMatchObject({
+      assigned_output: "speaker-a",
+      state: { status: "playing", position: 42, duration: 200, current_entry_id: first },
+    });
+    expect(f.store.rows.get("a")!.state.position).toBe(42);
+    adopted.emit("position", 50, 200);
+    await f.settle();
+    expect(next.manager.get("a").state.position).toBe(50);
+    adopted.emit("ended");
+    await f.settle();
+    expect(next.manager.get("a").state.current_entry_id).not.toBe(first);
+    expect(next.create).toHaveBeenCalledTimes(2);
+    expect(next.backends[1]!.load).toHaveBeenCalledOnce();
+  });
+
+  it("adopts a paused engine as paused", async () => {
+    const f = await playing();
+    await f.manager.handoff();
+    const next = successor(f, { outcome: "owned", paused: true, position: 7, duration: null });
+    await next.manager.initialize({ adopt: true });
+    expect(next.manager.get("a").state).toMatchObject({ status: "paused", position: 7 });
+  });
+
+  it("advances the queue when the track ended during the gap between workers", async () => {
+    const f = await playing();
+    const first = f.manager.get("a").state.current_entry_id;
+    await f.manager.handoff();
+    const next = successor(f, { outcome: "ended" });
+    await next.manager.initialize({ adopt: true });
+    await f.settle();
+    expect(next.manager.get("a").state.current_entry_id).not.toBe(first);
+    expect(next.backends[1]!.load).toHaveBeenCalledOnce();
+    expect(next.manager.get("a").state.status).toBe("playing");
+  });
+
+  it("finishes the queue when its last track ended during the gap", async () => {
+    const f = await playing();
+    await f.manager.handoff();
+    const row = f.store.rows.get("a")!;
+    row.state.queue = row.state.queue.slice(0, 1);
+    const next = successor(f, { outcome: "ended" });
+    await next.manager.initialize({ adopt: true });
+    await f.settle();
+    expect(next.manager.get("a").state.status).toBe("ended");
+  });
+
+  it.each([
+    ["the engine no longer holds the session", { outcome: "lost" } as Adoption],
+    ["the engine cannot be read", new PlayerError("ENGINE_UNAVAILABLE", "offline")],
+  ])("resets the player as before when %s", async (_name, adoption) => {
+    const f = await playing();
+    await f.manager.handoff();
+    const next = successor(f, adoption);
+    await next.manager.initialize({ adopt: true });
+    expect(next.backends.length).toBe(2);
+    expect(next.backends[1]!.close).toHaveBeenCalledOnce();
+    expect(next.manager.get("a")).toMatchObject({
+      assigned_output: null,
+      state: { status: "stopped", checkpoint: true },
+    });
+  });
+
+  it("never adopts after a fault: the engine is stopped as before", async () => {
+    const f = await playing();
+    await f.manager.shutdown();
+    const next = successor(f, { outcome: "owned", paused: false, position: 1, duration: 2 });
+    await next.manager.initialize({ adopt: false });
+    expect(next.backends[0]!.adopt).not.toHaveBeenCalled();
+    expect(next.backends[0]!.close).toHaveBeenCalledOnce();
+  });
+
+  it("does not adopt players that were not playing, or engines that cannot adopt", async () => {
+    const f = await playing();
+    await f.manager.handoff();
+    f.store.rows.get("a")!.state.status = "stopped";
+    const stopped = successor(f, { outcome: "owned", paused: false, position: 1, duration: 2 });
+    await stopped.manager.initialize({ adopt: true });
+    expect(stopped.backends[0]!.adopt).not.toHaveBeenCalled();
+    const g = await playing();
+    await g.manager.handoff();
+    const plain = new FakeBackend();
+    Object.assign(plain, { adopt: undefined });
+    const manager = new ServerPlayerManager(g.store, {
+      a: { libraryRoot: "/media", create: () => plain },
+    });
+    await manager.initialize({ adopt: true });
+    expect(plain.close).toHaveBeenCalledOnce();
+    expect(manager.get("a").state.status).toBe("stopped");
   });
 });

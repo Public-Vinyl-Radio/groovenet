@@ -1,7 +1,7 @@
 #!/bin/sh
 # Blue/green app swap behind the in-stack proxy (#1477).
 #
-#   colour-swap.sh [--state FILE] [--up-args "ARGS"] -- COMPOSE_COMMAND...
+#   colour-swap.sh [--state FILE] [--up-args "ARGS"] [--skip SERVICE]... -- COMPOSE_COMMAND...
 #
 # COMPOSE_COMMAND is the whole compose invocation, files and project included,
 # e.g. `docker compose -p dj-playlist -f docker-compose.yml -f
@@ -22,7 +22,9 @@
 #      APP_DRAIN_SECONDS (the colours' stop_grace_period); the proxy sends new
 #      requests to the target meanwhile.
 #   5. Runs `up -d --remove-orphans` for the rest of the stack, and records the
-#      target in --state so the next swap picks the other colour.
+#      target in --state so the next swap picks the other colour. Each --skip
+#      service is left out of that `up`, so compose neither recreates nor
+#      restarts it.
 #
 # First run on a stack from before the proxy: the old `app` container is still
 # serving. It is retired like an old colour, after the target is healthy. Where
@@ -40,6 +42,7 @@ set -eu
 
 STATE_FILE=""
 UP_ARGS=""
+SKIP=""
 while [ $# -gt 0 ]; do
   case $1 in
     --state)
@@ -48,6 +51,10 @@ while [ $# -gt 0 ]; do
       ;;
     --up-args)
       UP_ARGS=$2
+      shift 2
+      ;;
+    --skip)
+      SKIP="$SKIP $2"
       shift 2
       ;;
     --)
@@ -61,7 +68,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ $# -gt 0 ] || {
-  echo "usage: colour-swap.sh [--state FILE] [--up-args ARGS] -- COMPOSE_COMMAND..." >&2
+  echo "usage: colour-swap.sh [--state FILE] [--up-args ARGS] [--skip SERVICE]... -- COMPOSE_COMMAND..." >&2
   exit 2
 }
 
@@ -193,9 +200,26 @@ fi
 # so it is scaled to zero while green is live.
 scale=""
 [ "$target" = green ] && scale="--scale app-blue=0"
+# --skip leaves a service exactly as it is (the player worker, #1513): compose
+# has no per-service "do not recreate", so name every other service instead.
+# The app colours are handled above and never named here.
+services=""
+if [ -n "$SKIP" ]; then
+  all=$(dc config --services 2>/dev/null) || all=""
+  if [ -n "$all" ]; then
+    for svc in $all; do
+      case " $SKIP app-blue app-green " in
+        *" $svc "*) ;;
+        *) services="$services $svc" ;;
+      esac
+    done
+  else
+    log "WARNING: could not list services; not skipping${SKIP}"
+  fi
+fi
 log "Starting the rest of the stack"
-# shellcheck disable=SC2086 # UP_ARGS and scale are word lists on purpose
-dc up -d --remove-orphans $scale $UP_ARGS
+# shellcheck disable=SC2086 # UP_ARGS, scale and services are word lists on purpose
+dc up -d --remove-orphans $scale $UP_ARGS $services
 
 if [ -n "$STATE_FILE" ]; then
   printf '%s\n' "$target" >"$STATE_FILE"
