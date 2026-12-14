@@ -16,8 +16,16 @@ targets:
           - Info.plist
           - README.md
           - project.yml
+      - path: ../Shared
     dependencies:
       - package: GroovenetAPI
+      - target: GroovenetWidgets
+        embed: true
+    entitlements:
+      path: ../Entitlements/DJPlaylistMobile.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.groovenet.DJPlaylist-Mobile
     settings:
       base:
         CURRENT_PROJECT_VERSION: 2
@@ -25,3 +33,30 @@ targets:
         SWIFT_VERSION: 5.0
     info:
       path: Info.plist
+  GroovenetWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: ../GroovenetWidgets
+        excludes:
+          - Info.plist
+      - path: ../Shared
+    dependencies:
+      - package: GroovenetAPI
+    entitlements:
+      path: ../Entitlements/GroovenetWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.groovenet.DJPlaylist-Mobile
+    settings:
+      base:
+        CURRENT_PROJECT_VERSION: 2
+        PRODUCT_BUNDLE_IDENTIFIER: com.saeg.djplaylistmobile.widgets
+        SWIFT_VERSION: 5.0
+    info:
+      path: ../GroovenetWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: GrooveNet Widgets
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

@@ -5,42 +5,48 @@ import Foundation
 final class AppState: ObservableObject {
     @Published var serverURLString: String {
         didSet {
-            UserDefaults.standard.set(serverURLString, forKey: Self.serverURLKey)
+            defaults.set(serverURLString, forKey: Self.serverURLKey)
+            WidgetReload.spins()
         }
     }
 
     @Published var defaultFriendID: Int? {
         didSet {
             if let defaultFriendID {
-                UserDefaults.standard.set(defaultFriendID, forKey: Self.defaultFriendIDKey)
+                defaults.set(defaultFriendID, forKey: Self.defaultFriendIDKey)
             } else {
-                UserDefaults.standard.removeObject(forKey: Self.defaultFriendIDKey)
+                defaults.removeObject(forKey: Self.defaultFriendIDKey)
             }
+            WidgetReload.spins()
         }
     }
 
     /// The default library's username, kept so the avatar can show an initial.
     @Published var defaultFriendName: String? {
-        didSet { UserDefaults.standard.set(defaultFriendName, forKey: Self.defaultFriendNameKey) }
+        didSet { defaults.set(defaultFriendName, forKey: Self.defaultFriendNameKey) }
     }
 
     @Published var autoplayEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(autoplayEnabled, forKey: Self.autoplayEnabledKey)
+            defaults.set(autoplayEnabled, forKey: Self.autoplayEnabledKey)
         }
     }
 
-    static let serverURLKey = "mobile.serverURL"
-    static let defaultFriendIDKey = "mobile.defaultFriendID"
-    static let defaultFriendNameKey = "mobile.defaultFriendName"
-    static let autoplayEnabledKey = "mobile.autoplayEnabled"
+    static let serverURLKey = SharedSettings.serverURLKey
+    static let defaultFriendIDKey = SharedSettings.defaultFriendIDKey
+    static let defaultFriendNameKey = SharedSettings.defaultFriendNameKey
+    static let autoplayEnabledKey = SharedSettings.autoplayEnabledKey
 
-    init() {
-        serverURLString = UserDefaults.standard.string(forKey: Self.serverURLKey) ?? ""
-        let storedFriendID = UserDefaults.standard.integer(forKey: Self.defaultFriendIDKey)
-        defaultFriendID = storedFriendID != 0 ? storedFriendID : nil
-        defaultFriendName = UserDefaults.standard.string(forKey: Self.defaultFriendNameKey)
-        autoplayEnabled = UserDefaults.standard.bool(forKey: Self.autoplayEnabledKey)
+    /// The App Group suite, so the widgets read the same server and library (#1507).
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults? = nil) {
+        let defaults = defaults ?? SharedSettings.defaults
+        self.defaults = defaults
+        serverURLString = defaults.string(forKey: Self.serverURLKey) ?? ""
+        defaultFriendID = SharedSettings.defaultFriendID(in: defaults)
+        defaultFriendName = defaults.string(forKey: Self.defaultFriendNameKey)
+        autoplayEnabled = defaults.bool(forKey: Self.autoplayEnabledKey)
     }
 
     var hasValidServerURL: Bool {
@@ -56,22 +62,6 @@ final class AppState: ObservableObject {
     }
 
     static func normalizeServerURL(_ raw: String) -> URL? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-
-        let candidate: String
-        if trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://") {
-            candidate = trimmed
-        } else {
-            candidate = "http://\(trimmed)"
-        }
-
-        guard let url = URL(string: candidate) else { return nil }
-        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
-            return nil
-        }
-        guard url.host != nil else { return nil }
-
-        return url
+        SharedSettings.normalizeServerURL(raw)
     }
 }

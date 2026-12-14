@@ -31,7 +31,7 @@ final class PlayLogService {
     ) {
         self.queue = queue ?? PendingPlayQueue(fileURL: Self.defaultFileURL)
         self.serverURL = serverURL ?? {
-            AppState.normalizeServerURL(UserDefaults.standard.string(forKey: AppState.serverURLKey) ?? "")
+            SharedSettings.serverURL()
         }
         self.makeSender = makeSender ?? { url in
             let client = APIClient(serverURL: url)
@@ -67,7 +67,10 @@ final class PlayLogService {
     @discardableResult
     func flush() async -> PendingPlayQueue.FlushResult? {
         guard let url = serverURL() else { return nil }
-        return await queue.flush(using: makeSender(url))
+        let result = await queue.flush(using: makeSender(url))
+        // A newly logged digital spin changes the Spins widget.
+        if result.sent > 0 { WidgetReload.spins() }
+        return result
     }
 
     /// Flushes whenever the network becomes available again.
