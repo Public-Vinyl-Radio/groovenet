@@ -996,6 +996,22 @@ start_stack() {
   dc up -d --quiet-pull --remove-orphans $_scale || die "docker compose up failed. See: cd $DIR && docker compose logs"
 }
 
+# A database made under an older glibc than the db image now ships can hold
+# text indexes in the wrong order (#1480). The rebuild blocks writes per table,
+# so an upgrade only says what to run, and the app keeps working meanwhile.
+check_collation() {
+  [ "$FRESH" = 0 ] || return 0
+  _user=$(env_get "$DIR/.env" POSTGRES_USER)
+  _db=$(env_get "$DIR/.env" POSTGRES_DB)
+  _user=${_user:-djplaylist}
+  _db=${_db:-djplaylist}
+  _versions=$(dc exec -T db psql -U "$_user" -d "$_db" -tAc "SELECT datcollversion || ' -> ' || pg_database_collation_actual_version(oid) FROM pg_database WHERE datname = current_database() AND datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid)" 2>/dev/null | tr -d '\r') || return 0
+  [ -n "$_versions" ] || return 0
+  warn "database $_db was built under another collation version ($_versions); its text indexes may be out of order."
+  say "To fix it at a quiet time (this blocks writes to each table while it rebuilds), run:"
+  say "  cd $DIR && docker compose exec -T db psql -U $_user -d $_db -c 'REINDEX DATABASE CONCURRENTLY $_db' -c 'ALTER DATABASE $_db REFRESH COLLATION VERSION'"
+}
+
 wait_for_health() {
   _url=http://127.0.0.1:$APP_PORT_FINAL
   info "Waiting for $_url/api/health"
@@ -1109,6 +1125,7 @@ main() {
   info "Starting Groovenet (database migrations run first)"
   start_stack
   wait_for_health
+  check_collation
   run_import
   print_summary
 }

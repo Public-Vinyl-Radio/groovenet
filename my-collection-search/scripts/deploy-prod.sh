@@ -121,6 +121,22 @@ verify_latest_migration_applied() {
   fi
 }
 
+# A database made under an older glibc than the one the db image now ships has
+# btree indexes that may sit in the wrong order (#1480). Say so with the exact
+# fix instead of reindexing mid-deploy: the rebuild blocks writes per table.
+warn_collation_mismatch() {
+  local versions
+  versions="$(IMAGE_TAG="${TAG}" "${COMPOSE_CMD[@]}" -p "${PROJECT_NAME}" "${COMPOSE_FILES[@]}" exec -T db \
+    psql -U "${PGUSER}" -d "${PGDB}" -tAc \
+    "SELECT datcollversion || ' -> ' || pg_database_collation_actual_version(oid) FROM pg_database WHERE datname = current_database() AND datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid)" 2>/dev/null |
+    tr -d '\r' || true)"
+  if [[ -n "${versions}" ]]; then
+    echo "WARNING: database ${PGDB} was built under another collation version (${versions})."
+    echo "         Its text indexes may be out of order. At a quiet time, pause downloads and imports, then run:"
+    echo "           just db-refresh-collation"
+  fi
+}
+
 check_disk_space() {
   local avail_kb required_kb
   avail_kb="$(df -Pk "${PROJECT_DIR}" | awk 'NR==2 {print $4}')"
@@ -204,6 +220,7 @@ wait_for_db_ready
 echo "==> Running migrations"
 IMAGE_TAG="${TAG}" "${COMPOSE_CMD[@]}" -p "${PROJECT_NAME}" "${COMPOSE_FILES[@]}" run --rm --use-aliases migrate
 verify_latest_migration_applied
+warn_collation_mismatch
 
 # fingerprint-set-worker runs on demand now (#1481). Leaving the profiles does
 # not stop a container that is already running, so retire the old always-on one
