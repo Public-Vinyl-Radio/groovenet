@@ -13,4 +13,9 @@ public extension APIClient {
         )
         return response.stats
     }
+
+    /// A month's full recap for the Spins screen: stats, vinyl/digital split and genre mix.
+    func fetchSpinRecap(friendID: Int, month: String) async throws -> SpinRecap {
+        try await request(path: "/api/spins/recap?friend_id=\(friendID)&month=\(month)")
+    }
 }
