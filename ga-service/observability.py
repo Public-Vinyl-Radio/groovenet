@@ -32,8 +32,8 @@ def init_sentry() -> bool:
         release=release,
         default_integrations=False,
         integrations=[],
-        send_default_pii=False,
-        include_local_variables=False,
+        # No user identity or stack-frame locals (sentry-sdk 3 options).
+        data_collection={"user_info": False, "stack_frame_variables": False},
         max_breadcrumbs=0,
         before_send=_scrub_event,
     )
