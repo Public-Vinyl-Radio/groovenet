@@ -137,6 +137,30 @@ warn_collation_mismatch() {
   fi
 }
 
+dc() { IMAGE_TAG="${TAG}" "${COMPOSE_CMD[@]}" -p "${PROJECT_NAME}" "${COMPOSE_FILES[@]}" "$@"; }
+
+# True when the running player worker already is what this deploy would start:
+# the same image and the same compose config hash, which is what compose itself
+# compares. Any doubt answers false, and the worker is recreated as before.
+player_worker_unchanged() {
+  local running built target
+  running="$(docker inspect --format '{{.State.Running}} {{.Image}} {{index .Config.Labels "com.docker.compose.config-hash"}}' groovenet_player_worker 2>/dev/null)" || return 1
+  built="$(docker image inspect --format '{{.Id}}' "${PROJECT_NAME}-player-worker" 2>/dev/null)" || return 1
+  target="$(dc config --hash player-worker 2>/dev/null | awk '{print $2}')" || return 1
+  [[ -n "${built}" && -n "${target}" && "${running}" == "true ${built} ${target}" ]]
+}
+
+# Ask the running worker to leave the engines playing when it is stopped for
+# the recreate (#1513). It reads this on SIGTERM; a worker from before this
+# change ignores it and stops playback, as then. Not fatal: without it the
+# worker stops the engines, as before.
+request_player_handoff() {
+  if ! dc exec -T db psql -U "${PGUSER}" -d "${PGDB}" -tAc \
+    "INSERT INTO player_worker_handoff (id, phase, updated_at) VALUES (1, 'requested', now()) ON CONFLICT (id) DO UPDATE SET phase = 'requested', updated_at = now()" >/dev/null; then
+    echo "WARNING: could not request a player handoff; the worker will stop playback when it is recreated."
+  fi
+}
+
 check_disk_space() {
   local avail_kb required_kb
   avail_kb="$(df -Pk "${PROJECT_DIR}" | awk 'NR==2 {print $4}')"
@@ -228,11 +252,24 @@ warn_collation_mismatch
 # auto-generated name, so this never touches one.
 docker rm -f groovenet_fingerprint_set_worker >/dev/null 2>&1 || true
 
+# The player worker is recreated only when its image or config changed. When it
+# is, it hands the engines over rather than stopping them (#1513).
+SWAP_ARGS=()
+if [[ "${SERVER_PLAYERS_ENABLED}" == true ]]; then
+  if player_worker_unchanged; then
+    echo "==> Player worker unchanged; leaving it running"
+    SWAP_ARGS=(--skip player-worker)
+  elif [[ "$(docker inspect --format '{{.State.Running}}' groovenet_player_worker 2>/dev/null || true)" == true ]]; then
+    echo "==> Player worker changed; asking it to hand its engines over"
+    request_player_handoff
+  fi
+fi
+
 # Zero-downtime swap: start the idle colour, wait until it is healthy, drain
 # and stop the live one, then bring up the rest. A colour that never gets
 # healthy fails the deploy here and leaves the old one serving.
 echo "==> Swapping app colours and starting services"
-IMAGE_TAG="${TAG}" sh "${PROJECT_DIR}/scripts/colour-swap.sh" --state "${LIVE_COLOUR_FILE}" -- \
+IMAGE_TAG="${TAG}" sh "${PROJECT_DIR}/scripts/colour-swap.sh" --state "${LIVE_COLOUR_FILE}" ${SWAP_ARGS[@]+"${SWAP_ARGS[@]}"} -- \
   "${COMPOSE_CMD[@]}" -p "${PROJECT_NAME}" "${COMPOSE_FILES[@]}"
 
 echo "==> Deployment complete"

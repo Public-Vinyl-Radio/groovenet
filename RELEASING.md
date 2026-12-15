@@ -260,6 +260,40 @@ twice (database claims, leases, unique keys or idempotent passes, see
 `my-collection-search/src/instrumentation.ts`); a draining colour starts no new
 scheduled backup. A new timer has to be safe the same way.
 
+#### The player worker (#1513)
+
+The player worker (`groovenet_player_worker`) holds a Postgres advisory lease, so
+only one runs at a time and it cannot be swapped like the app. Its image copies
+`packages/groovenet-player` and the client, so a player change rebuilds it. A
+deploy on a host with `.env.players` therefore does two things:
+
+1. **Skips it when nothing changed.** After the build, `deploy-prod.sh` compares
+   the running container's image and compose config hash with what this deploy
+   would start. Equal means `==> Player worker unchanged`: the final `up -d`
+   names every other service (`colour-swap.sh --skip player-worker`), so the
+   worker, and the speakers, are not touched. Any doubt recreates it.
+2. **Hands it over when it changed.** The script writes a `requested` row to
+   `player_worker_handoff` (psql in the `db` container) just before the swap.
+   When compose stops the old worker with SIGTERM, it finds the row and, instead
+   of stopping every player, saves each queue, entry and position, detaches
+   from the OwnTone engines without sending them anything, marks the row
+   `handed_off`, releases the lease and exits. OwnTone keeps playing. The new
+   worker takes the lease, deletes the row, and adopts each engine whose
+   recorded session is still the one playing, taking the position and play/pause
+   state from OwnTone. A track that ended in the gap advances the queue as if it
+   ended just then. See "Handing off between workers" in
+   `packages/groovenet-player/SERVER_PLAYERS.md`.
+
+A fault, a SIGTERM with no request (a manual `docker stop`), a request older
+than 15 minutes, or a handoff that failed all stop playback, as before. The
+first deploy that ships this still stops playback once: the running worker is
+the old one and does not read the row.
+
+To check on the house players during a deploy that rebuilds the worker: start a
+track, deploy, and watch `docker logs groovenet_player_worker`. The old worker
+logs `Player worker handed its engines over without stopping playback`; the
+audio should not stop, and the player should show the same entry playing.
+
 #### One-time host change
 
 The first deploy with this change migrates from the single `groovenet_webapp`:

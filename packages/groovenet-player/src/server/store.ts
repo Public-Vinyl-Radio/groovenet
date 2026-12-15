@@ -35,7 +35,16 @@ export interface PlayerStore {
   queuePlay(play: ServerPlay): Promise<void>;
   pendingPlays(): Promise<ServerPlay[]>;
   markPlayLogged(entryId: string): Promise<void>;
+  /** A deploy asked this worker to hand its engines over rather than stop them (#1513). */
+  handoffRequested(): Promise<boolean>;
+  /** The engines were left playing; the next worker may adopt them. */
+  markHandedOff(): Promise<void>;
+  /** True once, for the first worker to start after a completed handoff. */
+  takeHandoff(): Promise<boolean>;
 }
+
+/** A request or hand-off older than this is a leftover, not a deploy in progress. */
+const HANDOFF_TTL = "15 minutes";
 
 /** Only the elected worker writes this table; every command also uses CAS. */
 export class PostgresPlayerStore implements PlayerStore {
@@ -199,6 +208,27 @@ export class PostgresPlayerStore implements PlayerStore {
       "UPDATE server_player_plays SET logged_at=now() WHERE entry_id=$1 AND logged_at IS NULL",
       [entryId],
     );
+  }
+
+  async handoffRequested(): Promise<boolean> {
+    const result = await this.pool.query(
+      `SELECT 1 FROM player_worker_handoff WHERE phase='requested' AND updated_at > now() - interval '${HANDOFF_TTL}'`,
+    );
+    return result.rows.length > 0;
+  }
+
+  async markHandedOff(): Promise<void> {
+    await this.pool.query(
+      "UPDATE player_worker_handoff SET phase='handed_off', updated_at=now() WHERE id=1",
+    );
+  }
+
+  async takeHandoff(): Promise<boolean> {
+    const result = await this.pool.query(
+      `DELETE FROM player_worker_handoff WHERE id=1
+       RETURNING phase='handed_off' AND updated_at > now() - interval '${HANDOFF_TTL}' AS fresh`,
+    );
+    return result.rows[0]?.fresh === true;
   }
 
   private mapError(error: unknown): unknown {

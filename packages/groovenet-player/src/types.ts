@@ -35,6 +35,14 @@ export interface PlaybackBackendEvents {
   error: (error: PlayerError) => void;
 }
 
+/** What a new worker finds on an engine its predecessor was playing (#1513). */
+export type Adoption =
+  | { outcome: "owned"; paused: boolean; position: number; duration: number | null }
+  /** The adopted item reached its end while no worker was watching. */
+  | { outcome: "ended" }
+  /** The engine no longer holds the recorded session. */
+  | { outcome: "lost" };
+
 export interface PlaybackBackend {
   on<E extends keyof PlaybackBackendEvents>(event: E, listener: PlaybackBackendEvents[E]): this;
   off<E extends keyof PlaybackBackendEvents>(event: E, listener: PlaybackBackendEvents[E]): this;
@@ -55,6 +63,10 @@ export interface PlaybackBackend {
   /** Explicitly authorized foreign-engine takeover; never used by normal play. */
   takeOver?(): Promise<void>;
   close(): Promise<void>;
+  /** Stop watching without touching the engine, so its playback carries on (#1513). */
+  detach?(): Promise<void>;
+  /** Take over the engine session recorded by `configureSessionRecovery` if it is still playing. */
+  adopt?(): Promise<Adoption>;
 }
 
 export type PlayerErrorCode =

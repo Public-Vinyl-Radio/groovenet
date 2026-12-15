@@ -20,10 +20,14 @@ function fixture() {
     }),
     release: vi.fn(async () => {}),
     heartbeat: vi.fn(async () => {}),
+    handoffRequested: vi.fn(async () => false),
+    markHandedOff: vi.fn(async () => {}),
+    takeHandoff: vi.fn(async () => false),
   };
   const manager = Object.assign(new EventEmitter(), {
     initialize: vi.fn(async () => {}),
     shutdown: vi.fn(async () => {}),
+    handoff: vi.fn(async () => {}),
     retryPlays: vi.fn(async () => {}),
   });
   const server = Object.assign(new EventEmitter(), {
@@ -117,6 +121,68 @@ describe("player worker lifecycle", () => {
     await runPlayerWorker(env, next.dependencies);
     next.signals.emit("SIGTERM");
     await vi.waitFor(() => expect(next.store.release).toHaveBeenCalledOnce());
+  });
+  describe("planned handoff (#1513)", () => {
+    async function terminated(setup: (f: ReturnType<typeof fixture>) => void = () => {}) {
+      const f = fixture();
+      setup(f);
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      await runPlayerWorker(env, f.dependencies);
+      f.signals.emit("SIGTERM");
+      await vi.waitFor(() => expect(f.store.release).toHaveBeenCalledOnce());
+      return f;
+    }
+    it("hands the engines over on SIGTERM when a deploy asked, releasing the lease without stopping", async () => {
+      const f = await terminated((x) => x.store.handoffRequested.mockResolvedValue(true));
+      expect(f.manager.handoff).toHaveBeenCalledOnce();
+      expect(f.manager.shutdown).not.toHaveBeenCalled();
+      expect(f.store.markHandedOff).toHaveBeenCalledOnce();
+      expect(f.manager.handoff.mock.invocationCallOrder[0]).toBeLessThan(
+        f.store.markHandedOff.mock.invocationCallOrder[0]!,
+      );
+      expect(f.store.markHandedOff.mock.invocationCallOrder[0]).toBeLessThan(
+        f.store.release.mock.invocationCallOrder[0]!,
+      );
+    });
+    it("stops playback on SIGTERM when no handoff was requested", async () => {
+      const f = await terminated();
+      expect(f.manager.handoff).not.toHaveBeenCalled();
+      expect(f.manager.shutdown).toHaveBeenCalledOnce();
+      expect(f.store.markHandedOff).not.toHaveBeenCalled();
+    });
+    it("stops playback when the handoff request cannot be read or the handoff fails", async () => {
+      const unreadable = await terminated((x) =>
+        x.store.handoffRequested.mockRejectedValue(new Error("db")),
+      );
+      expect(unreadable.manager.handoff).not.toHaveBeenCalled();
+      expect(unreadable.manager.shutdown).toHaveBeenCalledOnce();
+      const failed = await terminated((x) => {
+        x.store.handoffRequested.mockResolvedValue(true);
+        x.manager.handoff.mockRejectedValue(new Error("engine"));
+      });
+      expect(failed.manager.shutdown).toHaveBeenCalledOnce();
+      expect(failed.store.markHandedOff).not.toHaveBeenCalled();
+    });
+    it("stops playback on a fault even when a handoff was requested", async () => {
+      const f = fixture();
+      f.store.handoffRequested.mockResolvedValue(true);
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      await runPlayerWorker(env, f.dependencies);
+      f.manager.emit("fault", new Error("boom"));
+      await vi.waitFor(() => expect(f.store.release).toHaveBeenCalledOnce());
+      expect(f.manager.handoff).not.toHaveBeenCalled();
+      expect(f.manager.shutdown).toHaveBeenCalledOnce();
+    });
+    it("adopts engines only after a completed handoff", async () => {
+      const f = fixture();
+      f.store.takeHandoff.mockResolvedValue(true);
+      await runPlayerWorker(env, f.dependencies);
+      expect(f.manager.initialize).toHaveBeenCalledWith({ adopt: true });
+      const g = fixture();
+      g.store.takeHandoff.mockRejectedValue(new Error("db"));
+      await runPlayerWorker(env, g.dependencies);
+      expect(g.manager.initialize).toHaveBeenCalledWith({ adopt: false });
+    });
   });
   it("does not start accepting commands if the lease is lost during restoration", async () => {
     const f = fixture();

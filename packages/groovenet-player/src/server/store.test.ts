@@ -165,3 +165,33 @@ describe("Postgres player persistence", () => {
     },
   );
 });
+
+describe("handoff marker (#1513)", () => {
+  it("reports a fresh request, and nothing once it is stale or absent", async () => {
+    const f = fixture();
+    f.query.mockResolvedValueOnce({ rows: [{ "?column?": 1 }] });
+    expect(await f.store.handoffRequested()).toBe(true);
+    expect(f.query).toHaveBeenLastCalledWith(
+      expect.stringMatching(/phase='requested' AND updated_at > now\(\) - interval '15 minutes'/),
+    );
+    f.query.mockResolvedValueOnce({ rows: [] });
+    expect(await f.store.handoffRequested()).toBe(false);
+  });
+
+  it("records that the engines were left playing", async () => {
+    const f = fixture();
+    await f.store.markHandedOff();
+    expect(f.query).toHaveBeenLastCalledWith(expect.stringContaining("phase='handed_off'"));
+  });
+
+  it.each([
+    [[{ fresh: true }], true],
+    [[{ fresh: false }], false],
+    [[], false],
+  ])("takes the marker once: %j -> %s", async (rows, expected) => {
+    const f = fixture();
+    f.query.mockResolvedValueOnce({ rows });
+    expect(await f.store.takeHandoff()).toBe(expected);
+    expect(f.query).toHaveBeenLastCalledWith(expect.stringContaining("DELETE FROM"));
+  });
+});
