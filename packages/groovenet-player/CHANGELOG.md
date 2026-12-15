@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.6](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-player-v0.2.5...groovenet-player-v0.2.6) (2026-12-15)
+
+
+### Features
+
+* **player:** hand off player-worker across a deploy without stopping AirPlay ([#1514](https://github.com/Public-Vinyl-Radio/groovenet/issues/1514)) ([cdfc7a7](https://github.com/Public-Vinyl-Radio/groovenet/commit/cdfc7a76035bec583bfecc055bff5469de9ddf16))
+* **spins:** log browser and iOS plays as digital spins ([#1461](https://github.com/Public-Vinyl-Radio/groovenet/issues/1461)) ([5c74068](https://github.com/Public-Vinyl-Radio/groovenet/commit/5c74068fc38804e1e82344d4aa6d29513f1344b5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/client bumped from ^4.5.0 to ^4.6.0
+    * @groovenet/contracts bumped from 1.16.0 to 1.17.0
+
 ## [0.2.5](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-player-v0.2.4...groovenet-player-v0.2.5) (2026-12-11)
 
 

@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.4.6](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.5...v0.4.6) (2026-12-15)
+
+
+### Features
+
+* **deploy:** zero-downtime app deploys behind an in-stack proxy ([#1479](https://github.com/Public-Vinyl-Radio/groovenet/issues/1479)) ([f12b1a6](https://github.com/Public-Vinyl-Radio/groovenet/commit/f12b1a6ca071ca58d50f2e6e0fe7abbaa58ff3e5))
+* **fingerprint:** run the set worker on demand instead of always-on ([#1486](https://github.com/Public-Vinyl-Radio/groovenet/issues/1486)) ([7f4d720](https://github.com/Public-Vinyl-Radio/groovenet/commit/7f4d72079a04d0b8925791e31f52ef1288084cd1))
+* **ios:** deep links for every screen (groovenet://) ([#1509](https://github.com/Public-Vinyl-Radio/groovenet/issues/1509)) ([70e8298](https://github.com/Public-Vinyl-Radio/groovenet/commit/70e8298d31b0e419f657ce28e1b3957e59c17a1d))
+* **ios:** glass mini player and Apple Music-style Now Playing ([#1504](https://github.com/Public-Vinyl-Radio/groovenet/issues/1504)) ([f2edc98](https://github.com/Public-Vinyl-Radio/groovenet/commit/f2edc980dccc3b54ba86717817f5e7e84334db8e))
+* **ios:** iOS-native theme pass — headers, no hard shadows, dividers, font setting ([#1503](https://github.com/Public-Vinyl-Radio/groovenet/issues/1503)) ([a855826](https://github.com/Public-Vinyl-Radio/groovenet/commit/a8558262f671beca892ebb8f2ffecbd742eb25cc))
+* **ios:** Spins screen matching phone web; remove manual spin logging ([#1508](https://github.com/Public-Vinyl-Radio/groovenet/issues/1508)) ([a8ff37a](https://github.com/Public-Vinyl-Radio/groovenet/commit/a8ff37acde79aab22c6ce697c37b00ab72e5fe86))
+* **ios:** widget extension with a Spins widget ([#1510](https://github.com/Public-Vinyl-Radio/groovenet/issues/1510)) ([4f4bad0](https://github.com/Public-Vinyl-Radio/groovenet/commit/4f4bad00d0fe09cbda5c0b316e86a334556f9e5b))
+* **player:** hand off player-worker across a deploy without stopping AirPlay ([#1514](https://github.com/Public-Vinyl-Radio/groovenet/issues/1514)) ([cdfc7a7](https://github.com/Public-Vinyl-Radio/groovenet/commit/cdfc7a76035bec583bfecc055bff5469de9ddf16))
+* **spins:** log browser and iOS plays as digital spins ([#1461](https://github.com/Public-Vinyl-Radio/groovenet/issues/1461)) ([5c74068](https://github.com/Public-Vinyl-Radio/groovenet/commit/5c74068fc38804e1e82344d4aa6d29513f1344b5))
+* **tracks:** get the Apple Music version of a YouTube or SoundCloud file ([#1487](https://github.com/Public-Vinyl-Radio/groovenet/issues/1487)) ([00959b4](https://github.com/Public-Vinyl-Radio/groovenet/commit/00959b46f528dcd9e1214617472efef3f7037266))
+
+
+### Bug Fixes
+
+* **ai:** move off shut-down gpt-5-mini and gpt-4.1-mini ([#1483](https://github.com/Public-Vinyl-Radio/groovenet/issues/1483)) ([aa1a4df](https://github.com/Public-Vinyl-Radio/groovenet/commit/aa1a4df286a115c0775108aed07555c4973404fb))
+* **ci:** restore reformatted test fixtures and fix deploy-prod tests ([#1497](https://github.com/Public-Vinyl-Radio/groovenet/issues/1497)) ([2848a4c](https://github.com/Public-Vinyl-Radio/groovenet/commit/2848a4cef6cb938bbf1e53bbec7805b9932d4ffa))
+* **db:** detect a stale collation version on deploy and add db-refresh-collation ([#1512](https://github.com/Public-Vinyl-Radio/groovenet/issues/1512)) ([e3c7e9d](https://github.com/Public-Vinyl-Radio/groovenet/commit/e3c7e9db2e7c900e8ab9c6c252d40f7645b99725))
+* **player:** resume a stream from its position after a dropped connection ([#1484](https://github.com/Public-Vinyl-Radio/groovenet/issues/1484)) ([34ec28c](https://github.com/Public-Vinyl-Radio/groovenet/commit/34ec28ce070809d5d434783bb0a0ca0e194b0f5f))
+
 ## [0.4.5](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.4...v0.4.5) (2026-12-11)
 
 
