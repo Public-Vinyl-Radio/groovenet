@@ -28,8 +28,7 @@ def test_init_sentry_uses_exception_only_configuration(monkeypatch):
     assert options["release"] == "0.3.2"
     assert options["default_integrations"] is False
     assert options["integrations"] == []
-    assert options["send_default_pii"] is False
-    assert options["include_local_variables"] is False
+    assert options["data_collection"] == {"user_info": False, "stack_frame_variables": False}
     assert callable(options["before_send"])
     assert "traces_sample_rate" not in options
     event = {
@@ -99,3 +98,36 @@ def test_http_middleware_reports_unhandled_exception(monkeypatch):
         asyncio.run(ga_service.capture_unhandled_exceptions(object(), call_next))
     assert raised.value is error
     capture.assert_called_once_with(error)
+
+
+def test_init_sentry_with_the_real_sdk_sends_no_locals(monkeypatch):
+    # The other tests mock sentry_sdk, so they cannot catch an option the
+    # installed SDK no longer accepts (sentry-sdk 3 removed two). This one
+    # initialises the real client and inspects the envelope it would send.
+    import sentry_sdk
+
+    monkeypatch.setenv("SENTRY_DSN", "https://public@example.invalid/1")
+    monkeypatch.delenv("SENTRY_RELEASE", raising=False)
+    sent = []
+    try:
+        assert observability.init_sentry() is True
+        sentry_sdk.get_client().transport.capture_envelope = sent.append
+
+        def fail():
+            # Built at runtime: source context lines are sent, values are not.
+            secret_token = "-".join(["do", "not", "send", "me"])
+            raise RuntimeError(secret_token)
+
+        try:
+            fail()
+        except RuntimeError as error:
+            sentry_sdk.capture_exception(error)
+        sentry_sdk.flush()
+    finally:
+        sentry_sdk.get_client().close()
+        sentry_sdk.init()
+
+    assert len(sent) == 1
+    body = b"".join(item.payload.get_bytes() for item in sent[0].items)
+    assert b"do-not-send-me" not in body
+    assert b'"vars"' not in body
