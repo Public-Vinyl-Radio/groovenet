@@ -261,3 +261,26 @@ describe("discogsOp", () => {
     expect(discogsOp(`${base}/database/search`)).toBe("other");
   });
 });
+
+describe("sink registry across bundles (#1532)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shares sinks between two copies of the module", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.resetModules();
+    const a = await import("../outbound");
+    vi.resetModules();
+    const b = await import("../outbound");
+    expect(a).not.toBe(b);
+    const seen: TelemetryEvent[] = [];
+    const remove = a.addTelemetrySink((e) => seen.push(e));
+    await b.outboundFetch(
+      { provider: "youtube", op: "search.list" },
+      "https://www.googleapis.com/youtube/v3/search",
+      undefined,
+      vi.fn().mockResolvedValue(new Response("{}", { status: 200 })),
+    );
+    expect(seen).toHaveLength(1);
+    remove();
+  });
+});

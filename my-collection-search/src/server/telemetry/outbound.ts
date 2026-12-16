@@ -47,10 +47,22 @@ export interface AiUsageEvent {
 export type TelemetryEvent = OutboundEvent | AiUsageEvent;
 export type TelemetrySink = (event: TelemetryEvent) => void;
 
-const sinks = new Set<TelemetrySink>();
+/**
+ * Next.js bundles `instrumentation.ts` and the route handlers separately, so a
+ * module-level Set would be a different, empty Set in each (#1532). The
+ * registry lives on `globalThis` so every bundle in the process shares one.
+ */
+const SINKS_KEY = Symbol.for("groovenet.telemetry.sinks");
+type GlobalWithSinks = typeof globalThis & { [SINKS_KEY]?: Set<TelemetrySink> };
+
+function sinkRegistry(): Set<TelemetrySink> {
+  const g = globalThis as GlobalWithSinks;
+  return (g[SINKS_KEY] ??= new Set<TelemetrySink>());
+}
 
 /** Add a sink (e.g. the Postgres counter buffer). Returns a function that removes it. */
 export function addTelemetrySink(sink: TelemetrySink): () => void {
+  const sinks = sinkRegistry();
   sinks.add(sink);
   return () => sinks.delete(sink);
 }
@@ -61,7 +73,7 @@ function emit(event: TelemetryEvent): void {
   } catch {
     // A log line that cannot be written is not worth failing a request.
   }
-  for (const sink of sinks) {
+  for (const sink of sinkRegistry()) {
     try {
       sink(event);
     } catch {

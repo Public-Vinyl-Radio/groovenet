@@ -28,7 +28,11 @@ const COMPACT_EVERY_MS = 6 * 3_600_000;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
-const buffer = new Map<string, UsageCounters>();
+// Shared across Next's separate bundles (instrumentation vs route handlers), or
+// counts recorded in one would never be flushed by the other's timer (#1532).
+const BUFFER_KEY = Symbol.for("groovenet.usage.buffer");
+type GlobalWithBuffer = typeof globalThis & { [BUFFER_KEY]?: Map<string, UsageCounters> };
+const buffer = ((globalThis as GlobalWithBuffer)[BUFFER_KEY] ??= new Map<string, UsageCounters>());
 
 function keyOf(c: Pick<UsageCounters, "hour" | "provider" | "op" | "source" | "outcome">) {
   return [c.hour.getTime(), c.provider, c.op, c.source, c.outcome].join("\u0000");
