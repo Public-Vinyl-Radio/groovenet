@@ -248,6 +248,11 @@ streaming a long track. A change to the proxy itself (its image or the
 Caddyfile inline in `docker-compose.bluegreen.yml`) recreates `proxy`: a gap of
 about a second, on that deploy only.
 
+`proxy` also writes one JSON access line per request to stdout (method, path
+without the query string, status, duration, size and the caller's
+`X-Groovenet-Client`; never cookies or authorization headers), which feeds the
+inbound hotspot dashboard (`docs/configuration/usage-metrics.md`, #1523).
+
 **Migrations must work with the previous release.** For a moment the old
 colour runs against the new schema, and a rollback runs the previous release
 against it for good. So expand, then contract: add columns, tables and indexes
