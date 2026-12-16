@@ -201,9 +201,11 @@ it("authenticates artist requests when configured and retries through the shared
     const request = getArtistDetails("7");
     await vi.advanceTimersByTimeAsync(1000);
     expect(await request).toEqual({ id: 7 });
-    expect(http).toHaveBeenLastCalledWith("https://api.discogs.com/artists/7", {
-      headers: { Authorization: "Discogs token=unit-test-token" },
-    });
+    expect(http).toHaveBeenLastCalledWith(
+      "https://api.discogs.com/artists/7",
+      { headers: { Authorization: "Discogs token=unit-test-token" } },
+      expect.any(Function),
+    );
   } finally {
     vi.useRealTimers();
     vi.unstubAllEnvs();
@@ -307,5 +309,27 @@ describe("putWant() and deleteWant() (#1416)", () => {
       throw Object.assign(new Error("HTTP 401"), { status: 401 });
     });
     await expect(deleteWant("dj", "1")).rejects.toThrow("HTTP 401");
+  });
+});
+
+describe("outbound telemetry wiring (#1517)", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("hands http a fetch that records the call under a named operation", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}"));
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    http.mockImplementation(async (url: string, init: RequestInit, fetchFn: typeof fetch) => {
+      await fetchFn(url, init);
+      return { count: 1 };
+    });
+    await lookupDiscogsUser("someone");
+    expect(JSON.parse(log.mock.calls[0][0] as string)).toMatchObject({
+      evt: "outbound",
+      provider: "discogs",
+      op: "collection.folder",
+      host: "api.discogs.com",
+    });
+    fetchSpy.mockRestore();
+    log.mockRestore();
   });
 });

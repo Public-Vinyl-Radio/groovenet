@@ -1,4 +1,5 @@
 import { RATE_LIMIT_POLICIES, withRateLimit } from "@/server/security/rateLimit";
+import { outboundFetch } from "@/server/telemetry/outbound";
 import { NextResponse } from "next/server";
 import { generateAppleMusicDeveloperToken } from "@/server/services/appleMusicCatalogService";
 
@@ -31,9 +32,13 @@ async function handlePost(req: Request) {
       // Try ISRC search first (if provided)
       url = `${APPLE_MUSIC_API_URL}?term=${encodeURIComponent(isrc)}&types=songs&limit=5`;
     }
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${developerToken}` },
-    });
+    const res = await outboundFetch(
+      { provider: "apple_music", op: "songs.search", request: req },
+      url,
+      {
+        headers: { Authorization: `Bearer ${developerToken}` },
+      },
+    );
     if (!res.ok) {
       return NextResponse.json({ error: "Apple Music API error" }, { status: 500 });
     }

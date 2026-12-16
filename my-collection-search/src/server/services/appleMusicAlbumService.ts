@@ -5,6 +5,7 @@ import type {
 } from "@groovenet/contracts";
 import { matchTracks, titleSimilarity } from "@/lib/enrichment/albumTrackMatch";
 import { generateAppleMusicDeveloperToken } from "./appleMusicCatalogService";
+import { outboundFetch } from "@/server/telemetry/outbound";
 
 const API_ROOT = "https://api.music.apple.com/v1/catalog";
 const STOREFRONT = "us";
@@ -54,7 +55,8 @@ export class AppleMusicAlbumError extends Error {
 export class AppleMusicAlbumService {
   constructor(
     private readonly getToken: () => string = generateAppleMusicDeveloperToken,
-    private readonly fetchImpl: typeof fetch = (...args) => fetch(...args),
+    private readonly fetchImpl: typeof fetch = (input, init) =>
+      outboundFetch({ provider: "apple_music", op: "album.match" }, input, init),
   ) {}
 
   private async get<T>(path: string, token: string): Promise<T> {

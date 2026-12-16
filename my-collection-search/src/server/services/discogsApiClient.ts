@@ -1,5 +1,6 @@
 import type { DiscogsReleaseDetails } from "@/types/discogs";
 import { http } from "@/services/http";
+import { outboundFetch } from "@/server/telemetry/outbound";
 export type {
   DiscogsArtist,
   DiscogsLabel,
@@ -16,6 +17,34 @@ export type {
 
 import type { DiscogsArtistPayload } from "@/lib/discogs/artistProfile";
 
+/** A named operation for telemetry (#1517): the URL's shape, never its IDs. */
+export function discogsOp(url: string, method = "GET"): string {
+  const path = new URL(url).pathname;
+  const verb = method.toUpperCase();
+  if (/^\/releases\/[^/]+$/.test(path)) return "release.get";
+  if (/^\/masters\/[^/]+\/versions$/.test(path)) return "master.versions";
+  if (/^\/masters\/[^/]+$/.test(path)) return "master.get";
+  if (/^\/artists\/[^/]+\/releases$/.test(path)) return "artist.releases";
+  if (/^\/artists\/[^/]+$/.test(path)) return "artist.get";
+  if (/^\/users\/[^/]+\/wants$/.test(path)) return "wantlist.page";
+  if (/^\/users\/[^/]+\/wants\/[^/]+$/.test(path))
+    return verb === "DELETE" ? "wantlist.delete" : "wantlist.put";
+  if (/^\/users\/[^/]+\/collection\/folders\/[^/]+\/releases$/.test(path)) return "collection.page";
+  if (/^\/users\/[^/]+\/collection\/folders\/[^/]+$/.test(path)) return "collection.folder";
+  if (path.startsWith("/marketplace/")) return "marketplace.get";
+  return "other";
+}
+
+/** `http` for the Discogs API, with an outbound telemetry event per call. */
+const discogsHttp = <T>(url: string, init: RequestInit = {}): Promise<T> =>
+  http<T>(url, init, (input, requestInit) =>
+    outboundFetch(
+      { provider: "discogs", op: discogsOp(url, requestInit?.method) },
+      input,
+      requestInit,
+    ),
+  );
+
 const DISCOGS_USER_TOKEN = process.env.DISCOGS_USER_TOKEN;
 const FOLDER_ID = process.env.DISCOGS_FOLDER_ID || 0; // 0 means "All" folder
 
@@ -30,7 +59,7 @@ type DiscogsCollectionPage = {
 export async function getCollectionPage(username: string, page: number = 1, perPage = 100) {
   const urlBase = `https://api.discogs.com/users/${username}/collection/folders/${FOLDER_ID}/releases`;
   const url = `${urlBase}?page=${page}&per_page=${perPage}`;
-  return await http<DiscogsCollectionPage>(url, {
+  return await discogsHttp<DiscogsCollectionPage>(url, {
     headers: { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` },
   });
 }
@@ -74,7 +103,7 @@ async function requestWithRetry<T>(
 ): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await http<T>(url, {
+      return await discogsHttp<T>(url, {
         ...init,
         headers: {
           ...(DISCOGS_USER_TOKEN ? { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` } : {}),
@@ -328,7 +357,7 @@ export type DiscogsUserLookup = { found: true; releaseCount: number } | { found:
 export async function lookupDiscogsUser(username: string): Promise<DiscogsUserLookup> {
   const url = `https://api.discogs.com/users/${encodeURIComponent(username)}/collection/folders/0`;
   try {
-    const folder = await http<{ count?: number }>(url, {
+    const folder = await discogsHttp<{ count?: number }>(url, {
       headers: { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` },
     });
     return { found: true, releaseCount: folder.count ?? 0 };

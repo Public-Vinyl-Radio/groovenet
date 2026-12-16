@@ -1,0 +1,40 @@
+{
+  "_comment": "USD per 1M tokens. Each entry applies from `from` (YYYY-MM-DD) until a later entry for the same model. Override with AI_PRICES_JSON (same shape, without _comment). Ollama models are not listed: they cost 0.",
+  "prices": [
+    {
+      "provider": "openai",
+      "model": "gpt-6-luna",
+      "from": "2026-12-01",
+      "inPerM": 0.25,
+      "outPerM": 2.0
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-5-mini",
+      "from": "2025-08-01",
+      "inPerM": 0.25,
+      "outPerM": 2.0
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-4.1-mini",
+      "from": "2025-04-14",
+      "inPerM": 0.4,
+      "outPerM": 1.6
+    },
+    {
+      "provider": "openai",
+      "model": "text-embedding-3-small",
+      "from": "2024-01-25",
+      "inPerM": 0.02,
+      "outPerM": 0
+    },
+    {
+      "provider": "openai",
+      "model": "text-embedding-3-large",
+      "from": "2024-01-25",
+      "inPerM": 0.13,
+      "outPerM": 0
+    }
+  ]
+}

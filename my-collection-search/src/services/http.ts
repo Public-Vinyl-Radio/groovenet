@@ -1,5 +1,9 @@
-export async function http<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
-  const res = await fetch(input, init);
+export async function http<T>(
+  input: RequestInfo,
+  init?: RequestInit,
+  fetchFn: (input: RequestInfo, init?: RequestInit) => Promise<Response> = fetch,
+): Promise<T> {
+  const res = await fetchFn(input, init);
   let data: unknown = null;
 
   // Try to parse JSON if present
