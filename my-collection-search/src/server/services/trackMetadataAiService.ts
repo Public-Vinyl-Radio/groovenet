@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { trackAiCall } from "@/server/telemetry/outbound";
 import { stripNullBytes } from "@/lib/stripNullBytes";
 import { getTrackMetadataPromptForFriend } from "@/lib/serverPrompts";
 import type { TrackGenre } from "@/types/track";
@@ -221,6 +222,8 @@ export type StructuredRequest<T> = {
   isValid: (value: unknown) => value is T;
   usage?: AiUsage;
   label?: string;
+  /** Names the feature for spend reporting, e.g. `enrich.album`; defaults to `enrich.track`. */
+  op?: string;
 };
 
 /**
@@ -251,6 +254,13 @@ export async function fetchStructured<T>(req: StructuredRequest<T>): Promise<T> 
     text: { format: req.schema },
     max_output_tokens: req.maxOutputTokens,
   };
+  const op = req.op ?? "enrich.track";
+  const create = (name: string) =>
+    trackAiCall(
+      { provider: "openai", model: name, op },
+      () => getOpenAI().responses.create(forModel(name)),
+      (r) => ({ tokensIn: r.usage?.input_tokens, tokensOut: r.usage?.output_tokens }),
+    );
   const forModel = (name: string) => ({
     ...baseRequest,
     model: name,
@@ -258,7 +268,7 @@ export async function fetchStructured<T>(req: StructuredRequest<T>): Promise<T> 
   });
 
   try {
-    const response = await getOpenAI().responses.create(forModel(model));
+    const response = await create(model);
     recordUsage(req.usage, response);
     return parseStructuredResponse(response, req.isValid);
   } catch (error) {
@@ -282,7 +292,7 @@ export async function fetchStructured<T>(req: StructuredRequest<T>): Promise<T> 
       `[${label}] model '${model}' failed (${err.status ?? "unknown"}), retrying with '${fallbackModel}'`,
     );
 
-    const retryResponse = await getOpenAI().responses.create(forModel(fallbackModel));
+    const retryResponse = await create(fallbackModel);
     recordUsage(req.usage, retryResponse);
     return parseStructuredResponse(retryResponse, req.isValid);
   }

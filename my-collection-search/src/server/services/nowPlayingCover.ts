@@ -1,3 +1,4 @@
+import { outboundFetch } from "@/server/telemetry/outbound";
 import sharp from "sharp";
 
 /**
@@ -19,7 +20,7 @@ export async function resizeCoverArt(url: string | null | undefined): Promise<Bu
   if (!url || !/^https?:\/\//i.test(url)) return null;
 
   try {
-    const response = await fetch(url);
+    const response = await outboundFetch({ provider: "cover_art", op: "image.get" }, url);
     if (!response.ok) return null;
     const bytes = Buffer.from(await response.arrayBuffer());
     return await sharp(bytes)

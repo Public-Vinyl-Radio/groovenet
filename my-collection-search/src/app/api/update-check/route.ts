@@ -1,3 +1,4 @@
+import { outboundFetch } from "@/server/telemetry/outbound";
 import { NextResponse } from "next/server";
 import type { UpdateCheckResponse } from "@groovenet/contracts";
 
@@ -46,13 +47,17 @@ export async function GET() {
   };
 
   try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        "User-Agent": "groovenet-update-check",
+    const res = await outboundFetch(
+      { provider: "github", op: "release.latest" },
+      `https://api.github.com/repos/${REPO}/releases/latest`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "User-Agent": "groovenet-update-check",
+        },
+        next: { revalidate: CACHE_SECONDS },
       },
-      next: { revalidate: CACHE_SECONDS },
-    });
+    );
 
     if (res.status === 404) {
       return NextResponse.json({ ...base, error: "No published releases yet" });

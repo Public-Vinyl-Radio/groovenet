@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { trackAiCall } from "@/server/telemetry/outbound";
 import { normalizeGenreName } from "@/lib/genres/normalization";
 import type { LocalTagValue } from "@/lib/genres/localTags";
 import type {
@@ -221,9 +222,15 @@ export async function mapValuesWithAi(
     text: { format: buildMappingSchema(taxonomy.map((g) => g.name)) },
     max_output_tokens: 16_000,
   });
+  const create = (model: string) =>
+    trackAiCall(
+      { provider: "openai", model, op: "genres.reconcile" },
+      () => getOpenAI().responses.create(request(model)),
+      (r) => ({ tokensIn: r.usage?.input_tokens, tokensOut: r.usage?.output_tokens }),
+    );
   let response;
   try {
-    response = await getOpenAI().responses.create(request(RECONCILIATION_MODEL));
+    response = await create(RECONCILIATION_MODEL);
   } catch (error) {
     // The API rejecting the model (shut down, unknown, bad request) moves to the
     // fallback once; anything else, such as a network error, is the caller's.
@@ -238,7 +245,7 @@ export async function mapValuesWithAi(
     console.warn(
       `[genre-reconciliation] model '${RECONCILIATION_MODEL}' failed (${status}), retrying with '${RECONCILIATION_FALLBACK_MODEL}'`,
     );
-    response = await getOpenAI().responses.create(request(RECONCILIATION_FALLBACK_MODEL));
+    response = await create(RECONCILIATION_FALLBACK_MODEL);
   }
 
   const input = response.usage?.input_tokens ?? 0;
