@@ -249,7 +249,11 @@ test("top-level app markdown skips the server-code jobs but still formats and li
 });
 
 test("the colour swap script and its tests run the web job (#1477)", () => {
-  for (const file of ["scripts/colour-swap.sh", "scripts/colour-swap.test.mjs"]) {
+  for (const file of [
+    "scripts/colour-swap.sh",
+    "scripts/colour-swap.test.mjs",
+    "scripts/grafana/inbound-hotspots.json",
+  ]) {
     assert.deepEqual(enabled([file]), ["ci_image", "web"], file);
   }
 });

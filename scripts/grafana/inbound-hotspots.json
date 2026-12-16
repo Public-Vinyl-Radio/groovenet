@@ -1,0 +1,312 @@
+{
+  "title": "Groovenet inbound hotspots",
+  "uid": "groovenet-inbound-hotspots",
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["groovenet", "usage"],
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "",
+  "description": "Busiest and slowest Groovenet API endpoints from the proxy's JSON access logs (#1523), by caller. See docs/configuration/usage-metrics.md.",
+  "__inputs": [
+    {
+      "name": "DS_LOKI",
+      "label": "Loki",
+      "type": "datasource",
+      "pluginId": "loki"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "selector",
+        "label": "Proxy log stream",
+        "type": "textbox",
+        "query": "container=~\".*proxy.*\"",
+        "current": {
+          "text": "container=~\".*proxy.*\"",
+          "value": "container=~\".*proxy.*\""
+        },
+        "description": "Label matchers (without braces) that select the proxy container's logs in Loki; adjust to your Alloy labels."
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Requests per second by caller",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (caller) (rate({${selector}} |= \"handled request\" | json | label_format route=`{{ regexReplaceAll \"/[0-9]+\\\\b\" (regexReplaceAll \"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\" .path \"/:id\") \"/:id\" }}` | label_format caller=`{{ if eq .client \"cli\" }}cli{{ else if eq .client \"mcp\" }}mcp{{ else if eq .client \"worker\" }}pipeline{{ else }}web{{ end }}` [$__auto]))",
+          "refId": "A",
+          "legendFormat": "{{caller}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Busiest endpoints (requests)",
+      "description": "Requests in the selected range per route template and caller.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(20, sum by (route, caller) (count_over_time({${selector}} |= \"handled request\" | json | label_format route=`{{ regexReplaceAll \"/[0-9]+\\\\b\" (regexReplaceAll \"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\" .path \"/:id\") \"/:id\" }}` | label_format caller=`{{ if eq .client \"cli\" }}cli{{ else if eq .client \"mcp\" }}mcp{{ else if eq .client \"worker\" }}pipeline{{ else }}web{{ end }}` [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "value"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "value",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Slowest endpoints (p95 seconds)",
+      "description": "95th percentile time Caddy waited for the app, per route template and caller. Includes streamed bodies, so audio routes run long.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(20, quantile_over_time(0.95, {${selector}} |= \"handled request\" | json | label_format route=`{{ regexReplaceAll \"/[0-9]+\\\\b\" (regexReplaceAll \"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\" .path \"/:id\") \"/:id\" }}` | label_format caller=`{{ if eq .client \"cli\" }}cli{{ else if eq .client \"mcp\" }}mcp{{ else if eq .client \"worker\" }}pipeline{{ else }}web{{ end }}` | unwrap duration [$__range]) by (route, caller))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "value"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "value",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Server errors by endpoint (5xx)",
+      "description": "Requests answered 500 or above, including 502 and 503 from the proxy itself during a swap.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(20, sum by (route, caller) (count_over_time({${selector}} |= \"handled request\" | json | label_format route=`{{ regexReplaceAll \"/[0-9]+\\\\b\" (regexReplaceAll \"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\" .path \"/:id\") \"/:id\" }}` | label_format caller=`{{ if eq .client \"cli\" }}cli{{ else if eq .client \"mcp\" }}mcp{{ else if eq .client \"worker\" }}pipeline{{ else }}web{{ end }}` | status >= 500 [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "value"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "value",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Largest responses (mean bytes)",
+      "description": "Mean response size per route template.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(20, avg_over_time({${selector}} |= \"handled request\" | json | label_format route=`{{ regexReplaceAll \"/[0-9]+\\\\b\" (regexReplaceAll \"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\" .path \"/:id\") \"/:id\" }}` | label_format caller=`{{ if eq .client \"cli\" }}cli{{ else if eq .client \"mcp\" }}mcp{{ else if eq .client \"worker\" }}pipeline{{ else }}web{{ end }}` | unwrap size [$__range]) by (route))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "value"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "value",
+            "desc": true
+          }
+        ]
+      }
+    }
+  ]
+}
