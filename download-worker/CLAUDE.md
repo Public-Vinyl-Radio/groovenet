@@ -17,6 +17,7 @@ worker/
   subprocess_utils.py
   audio_utils.py     ffprobe wrappers, local file fetch, cleanup
   app_api.py         shared GroovenetClient / requests.Session
+  usage.py           outbound-call counters: JSON log line + batched POST (#1520)
   track_api.py       Essentia call + writes back via groovenet_client
   types.py           JobData / JobResult TypedDicts
   jobs/
@@ -183,3 +184,17 @@ Two things worth knowing when adding tests:
   else raises `Read-only file system`.
 - **The image is multi-stage.** A builder stage (`build-essential`, `git`, `uv sync`) makes `/opt/venv`; the final stage has only `ffmpeg` and `mediainfo` and copies the venv in. A new dependency that needs a compiler is fine; one that needs a runtime shared library must add it to the final stage (`gamdl --help` in the smoke test catches this). The venv installs the client editable from `/app/packages/groovenet-python`, so both stages keep it at that path. No `curl` or `git` at runtime.
 - Ruff runs over this directory in pre-commit; config is the root `ruff.toml`.
+
+## Usage counters (#1520)
+
+`usage.record_call` runs once per outside call: each yt-dlp invocation
+(`provider=youtube|soundcloud`), each gamdl run (`apple_music`) and the Essentia
+request (`essentia`, tagged `internal`), all `op` `download` or `analyze`. It
+prints one `evt: "outbound"` JSON line (same labels as the app's `outboundFetch`,
+plus `bytes` for downloads) and bumps an in-memory counter per
+`(hour, provider, op, source, outcome)`. `run_once` calls `maybe_flush` and the
+counters go to `POST /api/telemetry/usage` through `GroovenetClient.post_usage`
+at most every 60 s, and on shutdown. A failed POST drops the batch with a warning,
+never retries (the server adds to its rows) and never fails a job. A rate limit
+shows only in stderr or the error text, so `stderr_outcome` and `error_outcome`
+match it there.

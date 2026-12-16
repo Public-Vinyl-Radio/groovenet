@@ -15,6 +15,8 @@ from .types import (
     SetResult,
     StoredFingerprint,
     TrackUpdate,
+    UsageBucket,
+    UsageIngestResult,
 )
 
 
@@ -118,6 +120,10 @@ class GroovenetClient:
     def record_file_stats(self, payload: FileStats) -> None:
         with self._request("PATCH", "/api/fingerprints", json=payload):
             pass
+
+    def post_usage(self, buckets: list[UsageBucket], *, timeout: float | None = None) -> UsageIngestResult:
+        with self._request("POST", "/api/telemetry/usage", json={"buckets": buckets}, timeout=timeout) as response:
+            return cast(UsageIngestResult, response.json())
 
     def list_fingerprints(
         self,

@@ -153,3 +153,29 @@ class FileStats(TypedDict):
     audio_sha256: str
     audio_size_bytes: int
     audio_mtime_ms: int
+
+
+class UsageBucket(TypedDict):
+    """Counters for one `(hour, provider, op, source, outcome)` key (#1520).
+
+    Same shape as the app's `usageBucketSchema`; the server truncates `hour`
+    and adds the counts to the stored row.
+    """
+
+    hour: str
+    provider: str
+    op: str
+    source: str
+    outcome: Literal["ok", "error", "rate_limited", "timeout"]
+    count: int
+    error_count: NotRequired[int]
+    total_ms: NotRequired[float]
+    max_ms: NotRequired[float]
+    tokens_in: NotRequired[int]
+    tokens_out: NotRequired[int]
+    cost_usd: NotRequired[float]
+    min_ratelimit_remaining: NotRequired[int | None]
+
+
+class UsageIngestResult(TypedDict):
+    accepted: int

@@ -204,3 +204,56 @@ class TestExtractYtdlpError:
     @pytest.mark.parametrize("value", ["", None])
     def test_handles_empty_input(self, value):
         assert _extract_ytdlp_error(value) == ""
+
+
+class TestYtdlpUsage:
+    """Each yt-dlp invocation is one usage record (#1520)."""
+
+    @staticmethod
+    def records(fresh_usage):
+        return {(b["provider"], b["outcome"]): b["count"] for b in fresh_usage._drain()}
+
+    @patch("worker.jobs.download.run_subprocess")
+    def test_counts_every_attempt_by_outcome(self, mock_run, tmp_path, fresh_usage, capsys):
+        calls = []
+
+        def run(args, **kw):
+            calls.append(args)
+            if len(calls) == 1:
+                return make_proc(returncode=1, stderr="ERROR: HTTP Error 429: Too Many Requests")
+            if len(calls) == 2:
+                raise subprocess.TimeoutExpired(cmd="yt-dlp", timeout=300)
+            if len(calls) == 3:
+                return make_proc(returncode=0)  # exits 0 but wrote nothing
+            write_audio(str(tmp_path / "t1.m4a"), size=777)
+            return make_proc(returncode=0)
+
+        mock_run.side_effect = run
+
+        download_with_ytdlp("https://youtu.be/x", str(tmp_path), "t1")
+
+        assert self.records(fresh_usage) == {
+            ("youtube", "rate_limited"): 1,
+            ("youtube", "timeout"): 1,
+            ("youtube", "error"): 1,
+            ("youtube", "ok"): 1,
+        }
+        assert '"bytes": 777' in capsys.readouterr().out
+
+    @patch("worker.jobs.download.run_subprocess")
+    def test_soundcloud_is_its_own_provider(self, mock_run, tmp_path, fresh_usage):
+        write_audio(str(tmp_path / "t1.mp3"))
+        mock_run.return_value = make_proc(returncode=0)
+
+        download_with_ytdlp("https://soundcloud.com/a/b", str(tmp_path), "t1")
+
+        assert self.records(fresh_usage) == {("soundcloud", "ok"): 1}
+
+    @patch("worker.jobs.download.run_subprocess")
+    def test_an_unexpected_failure_to_run_is_counted_as_an_error(self, mock_run, tmp_path, fresh_usage):
+        mock_run.side_effect = FileNotFoundError("yt-dlp")
+
+        with pytest.raises(Exception, match="All download strategies failed"):
+            download_with_ytdlp("https://youtu.be/x", str(tmp_path), "t1")
+
+        assert self.records(fresh_usage) == {("youtube", "error"): 4}

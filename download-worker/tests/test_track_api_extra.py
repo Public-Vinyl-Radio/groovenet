@@ -8,6 +8,7 @@ import subprocess
 from unittest.mock import patch
 
 import pytest
+import requests
 from worker import track_api
 from worker.track_api import (
     _extract_highlevel_mood,
@@ -177,6 +178,37 @@ class TestAnalyzeAudioFile:
         result = analyze_audio_file(str(tmp_path / "song.m4a"), "t1", 1)
 
         assert result == GOOD_ANALYSIS
+
+    @patch("worker.track_api.requests.post")
+    @patch("worker.track_api.run_subprocess")
+    def test_counts_the_essentia_call_as_internal(self, mock_run, mock_post, tmp_path, fresh_usage, capsys):
+        mock_run.side_effect = self._wav_making_run(tmp_path)
+        mock_post.return_value = Response(payload=GOOD_ANALYSIS)
+
+        analyze_audio_file(str(tmp_path / "song.m4a"), "t1", 1)
+
+        line = json.loads(capsys.readouterr().out.splitlines()[0])
+        assert (line["provider"], line["op"], line["outcome"], line["internal"]) == (
+            "essentia",
+            "analyze",
+            "ok",
+            True,
+        )
+        assert line["host"] == "essentia:8001"
+        assert line["status"] == 200
+        assert fresh_usage._drain()[0]["provider"] == "essentia"
+
+    @patch("worker.track_api.requests.post")
+    @patch("worker.track_api.run_subprocess")
+    def test_counts_a_failed_essentia_call(self, mock_run, mock_post, tmp_path, fresh_usage):
+        mock_run.side_effect = self._wav_making_run(tmp_path)
+        mock_post.side_effect = requests.ReadTimeout("slow")
+
+        with pytest.raises(requests.ReadTimeout):
+            analyze_audio_file(str(tmp_path / "song.m4a"), "t1", 1)
+
+        (bucket,) = fresh_usage._drain()
+        assert (bucket["provider"], bucket["outcome"]) == ("essentia", "timeout")
 
     @patch("worker.track_api.requests.post")
     @patch("worker.track_api.run_subprocess")
