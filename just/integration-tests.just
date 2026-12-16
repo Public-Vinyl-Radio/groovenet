@@ -522,6 +522,26 @@ explorations-test:
   {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
   {{mise_exec}} npm run test:explorations --prefix {{app_dir}}
 
+# Usage rollup (#1519): concurrent flushes add up, compaction folds old hours into days and is idempotent, and reads span the line, against a throwaway pgvector db.
+api-usage-test:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  name="groovenet-apiusagetest-$$"
+  port="${API_USAGE_TEST_PORT:-55478}"
+  cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+  trap cleanup EXIT
+  echo "→ starting throwaway pgvector ($name) on :$port"
+  docker run -d --name "$name" --tmpfs /var/lib/postgresql/data \
+    -e POSTGRES_USER=djplaylist -e POSTGRES_PASSWORD=test -e POSTGRES_DB=djplaylist \
+    -p "$port:5432" pgvector/pgvector:pg15 >/dev/null
+  for i in $(seq 1 60); do
+    docker exec "$name" pg_isready -h 127.0.0.1 -U djplaylist -d djplaylist >/dev/null 2>&1 && break
+    sleep 1
+  done
+  export DATABASE_URL="postgres://djplaylist:test@localhost:$port/djplaylist"
+  {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
+  {{mise_exec}} npm run test:api-usage --prefix {{app_dir}}
+
 # Explore on genre pages (#1438): the taste query, the explore_results upsert and topic_key, and passes per link, against a throwaway pgvector db.
 explore-results-test:
   #!/usr/bin/env bash

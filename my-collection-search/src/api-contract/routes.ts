@@ -74,6 +74,10 @@ import {
   statusResponseSchema,
   storageResponseSchema,
   updateCheckResponseSchema,
+  usageIngestBodySchema,
+  usageIngestResponseSchema,
+  usageQuerySchema,
+  usageResponseSchema,
   versionResponseSchema,
 } from "@groovenet/contracts";
 import {
@@ -3306,6 +3310,89 @@ const backupContracts: ApiContractRoute[] = [
           description:
             "Sizes come from stored audio metadata; `disk` is null when the audio volume is unreadable",
           content: { "application/json": { schema: componentRef("StorageResponse") } },
+        },
+      },
+    },
+  },
+  {
+    operationId: "getApiUsage",
+    method: "get",
+    path: "/api/telemetry/usage",
+    summary: "Outbound API and AI usage totals from the Postgres rollup",
+    tags: ["Health"],
+    querySchema: usageQuerySchema,
+    successSchema: usageResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [
+        {
+          name: "from",
+          in: "query",
+          required: false,
+          schema: { type: "string", format: "date-time" },
+        },
+        {
+          name: "to",
+          in: "query",
+          required: false,
+          schema: { type: "string", format: "date-time" },
+        },
+        {
+          name: "groupBy",
+          in: "query",
+          required: false,
+          schema: { type: "string", enum: ["provider", "op", "source"] },
+        },
+        {
+          name: "granularity",
+          in: "query",
+          required: false,
+          schema: { type: "string", enum: ["hour", "day"] },
+        },
+      ],
+      responses: {
+        "200": {
+          description:
+            "Counts, time, tokens and cost per bucket and group. Counts still in memory (under a minute old) are not included",
+          content: { "application/json": { schema: componentRef("UsageResponse") } },
+        },
+        "400": {
+          description: "Invalid query",
+          content: { "application/json": { schema: errorResponseSchemaObject } },
+        },
+        "500": {
+          description: "Server error",
+          content: { "application/json": { schema: errorResponseSchemaObject } },
+        },
+      },
+    },
+  },
+  {
+    operationId: "ingestApiUsage",
+    method: "post",
+    path: "/api/telemetry/usage",
+    summary: "Add a worker's batch of usage counters to the rollup",
+    tags: ["Health"],
+    bodySchema: usageIngestBodySchema,
+    successSchema: usageIngestResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      requestBody: {
+        required: true,
+        content: { "application/json": { schema: componentRef("UsageIngestBody") } },
+      },
+      responses: {
+        "200": {
+          description: "Number of buckets added; counts are added to existing rows, never replaced",
+          content: { "application/json": { schema: componentRef("UsageIngestResponse") } },
+        },
+        "400": {
+          description: "Invalid batch",
+          content: { "application/json": { schema: errorResponseSchemaObject } },
+        },
+        "500": {
+          description: "Server error",
+          content: { "application/json": { schema: errorResponseSchemaObject } },
         },
       },
     },

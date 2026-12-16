@@ -600,6 +600,13 @@ export type {
 } from "@groovenet/contracts";
 
 export type { StorageResponse } from "@groovenet/contracts";
+// Outbound API and AI usage rollup (#1519).
+export type {
+  UsageIngestBody,
+  UsageIngestResponse,
+  UsageQuery,
+  UsageResponse,
+} from "@groovenet/contracts";
 // Storage orphan scan (#1052).
 export type {
   MissingFileTrack,
