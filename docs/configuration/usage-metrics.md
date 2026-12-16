@@ -67,3 +67,46 @@ WHERE $__timeFilter(hour)
 GROUP BY 1, 2
 ORDER BY 1
 ```
+
+## Inbound hotspots
+
+The in-stack proxy (`proxy`, Caddy) writes one JSON line per request to its
+stdout:
+
+```json
+{
+  "logger": "http.log.access.log0",
+  "msg": "handled request",
+  "method": "GET",
+  "path": "/api/tracks/123",
+  "status": 200,
+  "duration": 0.012,
+  "size": 4310,
+  "client": "cli"
+}
+```
+
+`duration` is seconds, `size` is response bytes, and `client` is the caller's
+`X-Groovenet-Client` header (`cli`, `mcp`, `worker`, empty for the web app).
+The query string, cookies, authorization headers and response headers are
+never logged. The proxy's own liveness probe is skipped. A stack without the
+blue/green overlay (dev, worktrees) has no proxy and so no access log.
+
+If your Alloy ships container stdout to Loki, import
+`scripts/grafana/inbound-hotspots.json` into Grafana (Dashboards → Import) and
+pick your Loki datasource. If the dashboard is empty, set its **Proxy log
+stream** variable to the label matchers Alloy gives the proxy container
+(default `container=~".*proxy.*"`). It shows requests per second by caller, the
+busiest endpoints, the slowest endpoints by p95, server errors, and the largest
+responses, each split by caller (`web`, `cli`, `mcp`, `pipeline`).
+
+Paths are grouped into route templates in LogQL, so `/api/tracks/123` and
+`/api/playlists/<uuid>/items` become `/api/tracks/:id` and
+`/api/playlists/:id/items`. Only numeric and UUID segments collapse; a route
+keyed by a slug (an artist or album slug) shows one row per slug. If that
+proves noisy, the follow-up is a route-handler wrapper that logs the matched
+template from the app.
+
+Inbound counts are not added to `api_usage_hourly`: the rollup is for calls to
+outside providers, and the log already answers the inbound questions. Loki's
+retention bounds how far back the dashboard looks.

@@ -78,8 +78,28 @@ services:
         }
 
         :3000 {
-          # The proxy's own liveness, independent of the app.
+          # One JSON access log line per request on stdout (#1523), for the
+          # hotspot dashboard (scripts/grafana/inbound-hotspots.json). Caddy's
+          # default line carries every request header, cookies and tokens
+          # included, and the query string: drop `request` and the response
+          # headers whole, and add back only the method, the path (no query)
+          # and the caller's X-Groovenet-Client.
+          log {
+            output stdout
+            format filter {
+              wrap json
+              request delete
+              resp_headers delete
+            }
+          }
+          log_append method {http.request.method}
+          log_append path {http.request.uri.path}
+          log_append client {http.request.header.X-Groovenet-Client}
+
+          # The proxy's own liveness, independent of the app. Not logged: the
+          # container healthcheck would write a line every 30 seconds.
           handle /.proxy/health {
+            log_skip
             respond "ok" 200
           }
 

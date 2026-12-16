@@ -99,6 +99,29 @@ swap
 curl -fsS "$base/api/health" >/dev/null || die "no health through the proxy"
 ok "blue serves through the proxy; the old app is gone"
 
+# Access log (#1523): one JSON line per request, with the caller and the path
+# but no query string, cookie or authorization header; the proxy's own
+# liveness probe is not logged.
+step "Proxy access log"
+curl -fsS -o /dev/null -H 'X-Groovenet-Client: cli' -H 'Cookie: sid=cookie-secret' \
+  -H 'Authorization: Bearer token-secret' "$base/api/health?token=query-secret"
+curl -fsS -o /dev/null "$base/.proxy/health"
+proxy_log="$(dc logs --no-color --no-log-prefix proxy)"
+line="$(grep '"http.log.access' <<<"$proxy_log" | grep '"path":"/api/health"' | grep '"client":"cli"' | tail -n 1 || true)"
+[[ -n "$line" ]] || die "no JSON access line with client cli for /api/health in the proxy log"
+python3 - "$line" <<'PY' || die "the access log line is malformed"
+import json, sys
+e = json.loads(sys.argv[1])
+for key in ("method", "path", "status", "duration", "size", "client"):
+    assert key in e, f"missing {key}: {e}"
+assert e["method"] == "GET" and e["status"] == 200 and e["client"] == "cli", e
+PY
+for secret in cookie-secret token-secret query-secret; do
+  ! grep -q "$secret" <<<"$proxy_log" || die "$secret reached the proxy log"
+done
+! grep -q '"/.proxy/health"' <<<"$proxy_log" || die "the proxy liveness probe is being logged"
+ok "JSON access lines carry method, path, status, duration, size and client, and no secrets"
+
 # A large static file, served by the app itself, is the long response.
 # The server's working directory nests the app one level down (see the Dockerfile).
 file="$(dc exec -T app-blue sh -c 'cd my-collection-search/public && find . -type f -size +1500k | head -n 1' | tr -d '\r')"

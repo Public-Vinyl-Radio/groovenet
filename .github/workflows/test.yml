@@ -219,7 +219,7 @@ jobs:
             --test-reporter-destination=stdout \
             --test-reporter-destination=coverage/player-deploy.lcov \
             scripts/deploy-prod.test.mjs scripts/render-player-env.test.mjs scripts/render-player-web-env.test.mjs \
-            ../scripts/colour-swap.test.mjs
+            ../scripts/colour-swap.test.mjs ../scripts/grafana/inbound-hotspots.test.mjs
           sed -i 's#^SF:scripts/#SF:my-collection-search/scripts/#' coverage/player-deploy.lcov
 
       - name: Test dev dependency installation with coverage
