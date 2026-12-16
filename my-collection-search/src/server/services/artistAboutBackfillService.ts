@@ -1,3 +1,4 @@
+import { outboundFetch } from "@/server/telemetry/outbound";
 import { randomUUID } from "crypto";
 import type { ArtistAboutBackfillRequest, ArtistAboutBackfillRun } from "@groovenet/contracts";
 import { getRedisConnection } from "@/lib/redis";
@@ -92,10 +93,11 @@ export class ArtistAboutBackfillService {
           let image: string | null = null;
           // Stored even beside a manual image, so the page can offer both (#1333).
           if (parsed.image) {
-            const response = await fetch(parsed.image, {
-              redirect: "error",
-              signal: AbortSignal.timeout(15000),
-            });
+            const response = await outboundFetch(
+              { provider: "discogs_images", op: "artist.image" },
+              parsed.image,
+              { redirect: "error", signal: AbortSignal.timeout(15000) },
+            );
             if (!response.ok) throw new Error(`Artist image HTTP ${response.status}`);
             image = await this.deps.storeImage(await readLimited(response, 5 * 1024 * 1024));
           }

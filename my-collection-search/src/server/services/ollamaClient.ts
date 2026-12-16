@@ -1,4 +1,5 @@
 import { lookup } from "node:dns/promises";
+import { outboundFetch, recordAiUsage } from "@/server/telemetry/outbound";
 import { DEFAULT_OLLAMA_MODEL, checkOllamaUrl, type LookupAll } from "@/lib/localModel/ollamaHost";
 
 /**
@@ -64,18 +65,22 @@ export class OllamaClient {
     return ollamaModel(this.opts.env ?? process.env);
   }
 
-  private async post(path: string, body: unknown) {
+  private async post(path: string, body: unknown, op: string) {
     const origin = await this.origin;
-    const fetchFn = this.opts.fetchFn ?? fetch;
     let res: Response;
     try {
-      res = await fetchFn(`${origin}${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        redirect: "error",
-        signal: AbortSignal.timeout(this.opts.timeoutMs ?? 180_000),
-      });
+      res = await outboundFetch(
+        { provider: "ollama", op },
+        `${origin}${path}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          redirect: "error",
+          signal: AbortSignal.timeout(this.opts.timeoutMs ?? 180_000),
+        },
+        this.opts.fetchFn,
+      );
     } catch (error) {
       throw new LocalModelUnavailableError(
         `Ollama is not reachable: ${error instanceof Error ? error.message : String(error)}`,
@@ -91,13 +96,14 @@ export class OllamaClient {
   async modelInfo(): Promise<OllamaModelInfo> {
     const name = this.model.includes(":") ? this.model : `${this.model}:latest`;
     const origin = await this.origin;
-    const fetchFn = this.opts.fetchFn ?? fetch;
     let tags: { models?: { name?: string; model?: string; digest?: string }[] };
     try {
-      const res = await fetchFn(`${origin}/api/tags`, {
-        redirect: "error",
-        signal: AbortSignal.timeout(10_000),
-      });
+      const res = await outboundFetch(
+        { provider: "ollama", op: "tags" },
+        `${origin}/api/tags`,
+        { redirect: "error", signal: AbortSignal.timeout(10_000) },
+        this.opts.fetchFn,
+      );
       tags = await res.json();
     } catch (error) {
       throw new LocalModelUnavailableError(
@@ -107,7 +113,7 @@ export class OllamaClient {
     const entry = tags.models?.find((m) => m.name === name || m.model === name);
     if (!entry?.digest)
       throw new LocalModelUnavailableError(`Model ${name} is not installed in Ollama`);
-    const show = (await this.post("/api/show", { model: name })) as {
+    const show = (await this.post("/api/show", { model: name }, "show")) as {
       details?: { quantization_level?: string; parameter_size?: string };
     };
     return {
@@ -118,13 +124,23 @@ export class OllamaClient {
     };
   }
 
-  async chat(body: Record<string, unknown>): Promise<OllamaChatResult> {
+  /** `op` names the feature for spend reporting; extraction is the only caller today. */
+  async chat(body: Record<string, unknown>, op = "facts.extract"): Promise<OllamaChatResult> {
     const started = performance.now();
-    const data = (await this.post("/api/chat", body)) as {
+    const data = (await this.post("/api/chat", body, "chat")) as {
       message?: { content?: unknown };
       prompt_eval_count?: number;
       eval_count?: number;
     };
+    recordAiUsage({
+      provider: "ollama",
+      model: this.model,
+      op,
+      tokensIn: data.prompt_eval_count ?? 0,
+      tokensOut: data.eval_count ?? 0,
+      ms: Math.round(performance.now() - started),
+      outcome: "ok",
+    });
     return {
       content: typeof data.message?.content === "string" ? data.message.content : "",
       duration_ms: Math.round(performance.now() - started),

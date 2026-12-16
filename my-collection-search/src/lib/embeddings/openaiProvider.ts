@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { trackAiCall } from "@/server/telemetry/outbound";
 import type { EmbeddingProvider } from "./provider";
 
 /** Native output size for a model with no `dims` override. */
@@ -36,11 +37,16 @@ export function createOpenAiEmbeddingProvider(model: string, dims?: number): Emb
     model,
     dims: resolvedDims,
     async embed(texts: string[]): Promise<number[][]> {
-      const response = await getClient().embeddings.create({
-        model,
-        input: texts,
-        ...(dims ? { dimensions: dims } : {}),
-      });
+      const response = await trackAiCall(
+        { provider: "openai", model, op: "embed.track" },
+        () =>
+          getClient().embeddings.create({
+            model,
+            input: texts,
+            ...(dims ? { dimensions: dims } : {}),
+          }),
+        (r) => ({ tokensIn: r.usage?.prompt_tokens, tokensOut: 0 }),
+      );
       return response.data.map((item) => item.embedding);
     },
   };

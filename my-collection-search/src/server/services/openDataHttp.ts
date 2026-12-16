@@ -1,4 +1,5 @@
 import pkg from "../../../package.json";
+import { outboundFetch } from "@/server/telemetry/outbound";
 
 /**
  * The only way artist context reaches an outside site (#1333). Every request
@@ -36,6 +37,14 @@ export type OpenDataHttpDeps = {
   now?: () => number;
 };
 
+/** The provider label for an open-data host, so Wikipedia, Wikidata and MusicBrainz count apart. */
+export function openDataProvider(host: string): string {
+  if (host === "musicbrainz.org") return "musicbrainz";
+  if (host === "www.wikidata.org") return "wikidata";
+  if (host.endsWith("wikimedia.org")) return "wikimedia";
+  return "wikipedia";
+}
+
 /** Reads a response body, failing once it passes `max` bytes. */
 export async function readLimited(response: Response, max: number): Promise<Buffer> {
   if (Number(response.headers.get("content-length")) > max) throw new Error("Image exceeds 5MB");
@@ -66,12 +75,17 @@ export class OpenDataHttp {
   private now: () => number;
 
   constructor(private deps: OpenDataHttpDeps) {
-    this.fetch = deps.fetch ?? fetch;
+    this.fetch = deps.fetch ?? ((...args) => fetch(...args));
     this.sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.now = deps.now ?? Date.now;
   }
 
-  private async send(raw: string, accept: string, redirect: RequestRedirect): Promise<Response> {
+  private async send(
+    raw: string,
+    accept: string,
+    redirect: RequestRedirect,
+    op: string,
+  ): Promise<Response> {
     const url = new URL(raw);
     const interval = hostInterval(url.hostname);
     if (url.protocol !== "https:" || interval === null) {
@@ -83,11 +97,16 @@ export class OpenDataHttp {
       if (wait > 0) await this.sleep(wait);
       this.last.set(url.hostname, this.now());
       this.requests++;
-      const response = await this.fetch(url, {
-        headers: { "User-Agent": OPEN_DATA_USER_AGENT, Accept: accept },
-        redirect,
-        signal: AbortSignal.timeout(15000),
-      });
+      const response = await outboundFetch(
+        { provider: openDataProvider(url.hostname), op },
+        url,
+        {
+          headers: { "User-Agent": OPEN_DATA_USER_AGENT, Accept: accept },
+          redirect,
+          signal: AbortSignal.timeout(15000),
+        },
+        this.fetch,
+      );
       const final = response.url ? new URL(response.url) : url;
       if (final.protocol !== "https:" || hostInterval(final.hostname) === null) {
         throw new Error(`Redirected to a host not allowed: ${final.hostname}`);
@@ -105,7 +124,7 @@ export class OpenDataHttp {
 
   /** JSON, or null for a 404. */
   async json<T>(url: string): Promise<T | null> {
-    const response = await this.send(url, "application/json", "follow");
+    const response = await this.send(url, "application/json", "follow", "json.get");
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`${new URL(url).hostname} HTTP ${response.status}`);
     return (await response.json()) as T;
@@ -116,7 +135,7 @@ export class OpenDataHttp {
     if (new URL(url).hostname !== "upload.wikimedia.org") {
       throw new Error("Images come only from upload.wikimedia.org");
     }
-    const response = await this.send(url, "image/*", "error");
+    const response = await this.send(url, "image/*", "error", "image.get");
     if (!response.ok) throw new Error(`Image HTTP ${response.status}`);
     return readLimited(response, MAX_IMAGE_BYTES);
   }

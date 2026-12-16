@@ -1,3 +1,4 @@
+import { outboundFetch } from "@/server/telemetry/outbound";
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
@@ -325,7 +326,7 @@ export class AlbumArtworkService {
   private async loadImage(url: string): Promise<Buffer> {
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = await outboundFetch({ provider: "artwork", op: "image.get" }, url, {
         headers: { "User-Agent": "groovenet-artwork" },
         signal: AbortSignal.timeout(REMOTE_TIMEOUT_MS),
       });

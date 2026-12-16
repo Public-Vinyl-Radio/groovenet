@@ -1,5 +1,6 @@
 import { RATE_LIMIT_POLICIES, withRateLimit } from "@/server/security/rateLimit";
 import { NextResponse } from "next/server";
+import { outboundFetch } from "@/server/telemetry/outbound";
 import { decodeHtmlEntities, parseIsoDuration, parseTopicAlbum } from "@/lib/youtubeVideo";
 
 type YouTubeSearchItem = {
@@ -18,11 +19,17 @@ type YouTubeSearchItem = {
  * Durations for the search's ids, in one `videos.list` call. The duration is a
  * nicety, so any failure here yields no durations rather than a failed search.
  */
-async function fetchDurations(ids: string[], apiKey: string): Promise<Map<string, number>> {
+async function fetchDurations(
+  ids: string[],
+  apiKey: string,
+  request: Request,
+): Promise<Map<string, number>> {
   const durations = new Map<string, number>();
   if (ids.length === 0) return durations;
   try {
-    const res = await fetch(
+    // videos.list costs 1 quota unit.
+    const res = await outboundFetch(
+      { provider: "youtube", op: "videos.list", request, units: 1 },
       `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids.join(
         ",",
       )}&key=${apiKey}`,
@@ -50,13 +57,18 @@ async function handlePost(req: Request) {
     const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=5&q=${encodeURIComponent(
       query,
     )}&key=${apiKey}`;
-    const res = await fetch(url);
+    // search.list costs 100 quota units.
+    const res = await outboundFetch(
+      { provider: "youtube", op: "search.list", request: req, units: 100 },
+      url,
+    );
     const data = await res.json();
 
     const items: YouTubeSearchItem[] = data.items || [];
     const durations = await fetchDurations(
       items.map((item) => item.id.videoId),
       apiKey,
+      req,
     );
     const videos = items.map((item) => ({
       id: item.id.videoId,

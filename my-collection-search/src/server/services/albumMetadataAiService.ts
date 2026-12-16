@@ -285,6 +285,7 @@ export async function generateAlbumMetadata(args: {
         isValid: isAlbumModelOutput,
         usage,
         label: "album-metadata",
+        op: "enrich.album",
       };
       let result: AlbumModelOutput;
       try {

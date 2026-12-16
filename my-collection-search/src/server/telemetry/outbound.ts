@@ -28,6 +28,8 @@ export interface OutboundEvent {
   ms: number;
   /** Provider rate-limit headroom, when it reports one (Discogs). */
   ratelimit_remaining?: number;
+  /** Provider quota units the call costs, when the provider meters in them (YouTube). */
+  units?: number;
 }
 
 export interface AiUsageEvent {
@@ -97,6 +99,8 @@ export interface OutboundMeta {
   op: string;
   /** The inbound request being served, for `source`; omitted means the app acted on its own. */
   request?: Request;
+  /** Provider quota units this call spends (YouTube search = 100). */
+  units?: number;
 }
 
 function rateLimitRemaining(res: Response): number | undefined {
@@ -118,9 +122,9 @@ export async function outboundFetch(
   let method = "GET";
   let host = "unknown";
   try {
-    source = sourceFromRequest(meta.request);
     method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     host = hostOf(input);
+    source = sourceFromRequest(meta.request);
   } catch {
     // Labels fall back to their defaults.
   }
@@ -131,6 +135,7 @@ export async function outboundFetch(
     source,
     method,
     host,
+    ...(meta.units === undefined ? {} : { units: meta.units }),
   };
   let res: Response;
   try {
@@ -229,4 +234,45 @@ export function recordAiUsage(usage: AiUsage): void {
   } catch {
     // Telemetry never reaches the caller.
   }
+}
+
+/**
+ * Run one model call and record its usage, whether it succeeds or throws.
+ * `tokens` reads the counts out of the provider's response (OpenAI `usage`,
+ * Ollama `prompt_eval_count`); a missing count records as 0. The call's own
+ * result or error passes through unchanged.
+ */
+export async function trackAiCall<T>(
+  meta: { provider: string; model: string; op: string },
+  call: () => Promise<T>,
+  tokens: (result: T) => { tokensIn?: number | null; tokensOut?: number | null },
+): Promise<T> {
+  const started = Date.now();
+  let result: T;
+  try {
+    result = await call();
+  } catch (error) {
+    recordAiUsage({
+      ...meta,
+      tokensIn: 0,
+      tokensOut: 0,
+      ms: Date.now() - started,
+      outcome: isTimeout(error) ? "timeout" : "error",
+    });
+    throw error;
+  }
+  let counts: { tokensIn?: number | null; tokensOut?: number | null } = {};
+  try {
+    counts = tokens(result);
+  } catch {
+    // An unreadable usage block records as zero tokens.
+  }
+  recordAiUsage({
+    ...meta,
+    tokensIn: counts.tokensIn ?? 0,
+    tokensOut: counts.tokensOut ?? 0,
+    ms: Date.now() - started,
+    outcome: "ok",
+  });
+  return result;
 }

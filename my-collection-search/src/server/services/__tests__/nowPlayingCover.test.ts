@@ -46,7 +46,7 @@ describe("resizeCoverArt", () => {
 
     const result = await resizeCoverArt("https://example.com/cover.jpg");
 
-    expect(global.fetch).toHaveBeenCalledWith("https://example.com/cover.jpg");
+    expect(global.fetch).toHaveBeenCalledWith("https://example.com/cover.jpg", undefined);
     expect(sharpInstance.resize).toHaveBeenCalledWith({ width: 240, withoutEnlargement: true });
     expect(sharpInstance.jpeg).toHaveBeenCalledWith({ progressive: false });
     expect(result).toEqual(Buffer.from("resized-jpeg"));

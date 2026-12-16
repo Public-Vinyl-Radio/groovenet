@@ -10,6 +10,7 @@
  * pace is slow on purpose and the callers cache for a week.
  */
 import { OPEN_DATA_USER_AGENT } from "@/server/services/openDataHttp";
+import { outboundFetch } from "@/server/telemetry/outbound";
 
 export class BandcampDisabledError extends Error {
   constructor() {
@@ -67,12 +68,15 @@ export class BandcampHttp {
   private now: () => number;
 
   constructor(private deps: BandcampHttpDeps) {
-    this.fetch = deps.fetch ?? fetch;
+    this.fetch = deps.fetch ?? ((...args) => fetch(...args));
     this.sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.now = deps.now ?? Date.now;
   }
 
-  private async send(raw: string, init: { method: string; accept: string; body?: string }) {
+  private async send(
+    raw: string,
+    init: { method: string; accept: string; body?: string; op: string },
+  ) {
     const url = new URL(raw);
     if (url.protocol !== "https:" || !isBandcampHost(url.hostname)) {
       throw new Error(`Host not allowed: ${url.hostname}`);
@@ -83,17 +87,22 @@ export class BandcampHttp {
       if (wait > 0) await this.sleep(wait);
       lastRequestAt = this.now();
       this.requests++;
-      const response = await this.fetch(url, {
-        method: init.method,
-        headers: {
-          "User-Agent": OPEN_DATA_USER_AGENT,
-          Accept: init.accept,
-          ...(init.body ? { "Content-Type": "application/json" } : {}),
+      const response = await outboundFetch(
+        { provider: "bandcamp", op: init.op },
+        url,
+        {
+          method: init.method,
+          headers: {
+            "User-Agent": OPEN_DATA_USER_AGENT,
+            Accept: init.accept,
+            ...(init.body ? { "Content-Type": "application/json" } : {}),
+          },
+          body: init.body,
+          redirect: "follow",
+          signal: AbortSignal.timeout(15000),
         },
-        body: init.body,
-        redirect: "follow",
-        signal: AbortSignal.timeout(15000),
-      });
+        this.fetch,
+      );
       const final = response.url ? new URL(response.url) : url;
       if (final.protocol !== "https:" || !isBandcampHost(final.hostname)) {
         throw new Error(`Redirected to a host not allowed: ${final.hostname}`);
@@ -114,6 +123,7 @@ export class BandcampHttp {
     const response = await this.send(SEARCH_URL, {
       method: "POST",
       accept: "application/json",
+      op: "search.albums",
       body: JSON.stringify({ search_text: query, search_filter: "a", full_page: true }),
     });
     if (!response.ok) throw bandcampError("search", response.status);
@@ -122,14 +132,14 @@ export class BandcampHttp {
 
   /** An artist's or label's `/music` page HTML (#1430): the same guarded GET as an album page. */
   async musicPage(url: string): Promise<string> {
-    const response = await this.send(url, { method: "GET", accept: "text/html" });
+    const response = await this.send(url, { method: "GET", accept: "text/html", op: "page.music" });
     if (!response.ok) throw bandcampError("music page", response.status);
     return readText(response, MAX_PAGE_BYTES);
   }
 
   /** An album page's HTML. */
   async albumPage(url: string): Promise<string> {
-    const response = await this.send(url, { method: "GET", accept: "text/html" });
+    const response = await this.send(url, { method: "GET", accept: "text/html", op: "page.album" });
     if (!response.ok) throw bandcampError("album page", response.status);
     return readText(response, MAX_PAGE_BYTES);
   }
