@@ -67,3 +67,53 @@ WHERE $__timeFilter(hour)
 GROUP BY 1, 2
 ORDER BY 1
 ```
+
+## Grafana dashboards
+
+Two dashboards ship in the repo under `docs/observability/grafana/`. Nothing
+here is needed unless you already run Grafana.
+
+- `usage-loki.json` is the detail view for as long as Loki keeps logs: calls per
+  minute by provider, error rate, rate-limited calls, timeouts, average and p95
+  latency by operation, AI cost and tokens by model, and a table of recent
+  failures. Filter it by `container` and `source`.
+- `usage-postgres.json` is the long view, from `api_usage_hourly` and
+  `api_usage_daily` together (so ranges past 90 days stay whole): daily calls,
+  error rate and latency by provider, AI cost by feature and by month, tokens in
+  and out, and a table of the busiest operations. Filter it by provider and
+  source. It groups cost by `op` (the feature), because the rollup does not
+  keep the model; the Loki dashboard shows cost by model.
+
+### Loki
+
+The Loki dashboard reads the JSON lines in container stdout (`evt` of
+`outbound` or `ai_usage`) shipped by Alloy with `job="docker"` and a
+`container` label. The queries filter on the line text, then `| json`, because
+`evt`, `provider` and the rest are fields in the line, not labels. If your
+Alloy labels differ, change `{job="docker"}` in the queries.
+
+### Provision
+
+1. Create the read-only role from the section above and a Grafana PostgreSQL
+   datasource for it. Use `grafana_usage`, the database name, and TLS if the
+   database is not on the same host.
+2. Import the JSON through **Dashboards → New → Import**, or provision both
+   files with a file provider:
+
+   ```yaml
+   apiVersion: 1
+   providers:
+     - name: groovenet
+       folder: Groovenet
+       type: file
+       options:
+         path: /var/lib/grafana/dashboards/groovenet
+   ```
+
+   Copy `usage-loki.json` and `usage-postgres.json` into that path.
+
+3. Open each dashboard and pick the Loki or PostgreSQL datasource in the
+   `Loki` and `Postgres` variables at the top. Both are variables, so no UID is
+   baked into the JSON.
+
+Dashboards written against Grafana 13 and Loki 3.7.

@@ -1,0 +1,637 @@
+{
+  "title": "Groovenet usage (Postgres)",
+  "uid": "groovenet-usage-postgres",
+  "description": "Long-range outbound calls and AI spend from api_usage_hourly and api_usage_daily, through a read-only role.",
+  "tags": ["groovenet", "usage"],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-90d",
+    "to": "now"
+  },
+  "refresh": "",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Calls",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT sum(count) AS calls FROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u WHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Failed calls",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT sum(error_count) AS failed FROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u WHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "AI cost",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT sum(cost_usd)::float AS cost FROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u WHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "AI tokens",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT sum(tokens_in + tokens_out) AS tokens FROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u WHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Daily calls by provider",
+      "description": "Calls per UTC day.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroup(ts, '1d') AS time, provider AS metric, sum(count) AS calls\nFROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u\nWHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source)\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            },
+            "drawStyle": "bars"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Daily error rate by provider",
+      "description": "error_count / count. error_count includes timeouts and rate limits.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroup(ts, '1d') AS time, provider AS metric, sum(error_count)::float / NULLIF(sum(count), 0) AS error_rate\nFROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u\nWHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source)\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["mean"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Average latency by provider",
+      "description": "sum(total_ms) / sum(count) per day.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroup(ts, '1d') AS time, provider AS metric, sum(total_ms)::float / NULLIF(sum(count), 0) AS avg_ms\nFROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u\nWHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source)\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["mean"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "AI cost by feature",
+      "description": "Grouped by `op`, the feature that made the call (embed.track, enrichment ops). The rollup keeps the provider, not the model.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroup(ts, '1d') AS time, provider || ' ' || op AS metric, sum(cost_usd)::float AS cost\nFROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u\nWHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source) AND cost_usd > 0\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            },
+            "drawStyle": "bars"
+          },
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "AI cost by provider, monthly",
+      "description": "Months of spend; Ollama is free, so it appears only in the tokens panels.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroup(ts, '30d') AS time, provider AS metric, sum(cost_usd)::float AS cost\nFROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u\nWHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source) AND cost_usd > 0\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            },
+            "drawStyle": "bars"
+          },
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Tokens in",
+      "description": "Prompt tokens by provider.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroup(ts, '1d') AS time, provider AS metric, sum(tokens_in) AS tokens_in\nFROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u\nWHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source) AND tokens_in > 0\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            },
+            "drawStyle": "bars"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Tokens out",
+      "description": "Completion tokens by provider.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroup(ts, '1d') AS time, provider AS metric, sum(tokens_out) AS tokens_out\nFROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u\nWHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source) AND tokens_out > 0\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            },
+            "drawStyle": "bars"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["sum"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Top operations",
+      "description": "Calls, failures, mean latency and cost per provider and op in the range.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_pg}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_pg}"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT provider, op, sum(count) AS calls, sum(error_count) AS failed,\n       round(sum(total_ms)::numeric / NULLIF(sum(count), 0), 0) AS avg_ms,\n       sum(tokens_in + tokens_out) AS tokens, round(sum(cost_usd), 4)::float AS cost_usd\nFROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u\nWHERE $__timeFilter(ts) AND provider IN ($provider) AND source IN ($source)\nGROUP BY 1, 2\nORDER BY calls DESC\nLIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "ds_pg",
+        "label": "Postgres",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "current": {},
+        "hide": 0
+      },
+      {
+        "name": "provider",
+        "label": "Provider",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${ds_pg}"
+        },
+        "multi": true,
+        "includeAll": true,
+        "refresh": 2,
+        "query": "SELECT DISTINCT provider FROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u ORDER BY 1",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "source",
+        "label": "Source",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${ds_pg}"
+        },
+        "multi": true,
+        "includeAll": true,
+        "refresh": 2,
+        "query": "SELECT DISTINCT source FROM (SELECT hour AS ts, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_hourly UNION ALL SELECT day::timestamptz, provider, op, source, outcome, count, error_count, total_ms, tokens_in, tokens_out, cost_usd FROM api_usage_daily) u ORDER BY 1",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  }
+}
