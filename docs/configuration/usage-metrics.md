@@ -35,7 +35,7 @@ units are the call counts priced by operation (`search.list` 100,
 
 From a terminal: `groovenet usage [--since 24h|7d|30d] [--by provider|op|source] [--ai] [--json]`.
 
-`GET /api/telemetry/usage?from=&to=&groupBy=provider|op|source&granularity=hour|day`
+`GET /api/telemetry/usage?from=&to=&groupBy=provider|op|source|provider_op&granularity=hour|day`
 returns totals per bucket and group, with an overall total. In the client it is
 `getApiUsage()`. Counts still in memory (under a minute old) are not included.
 

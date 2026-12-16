@@ -5,7 +5,7 @@ import { z } from "zod";
 
 export const USAGE_OUTCOMES = ["ok", "error", "rate_limited", "timeout"] as const;
 export const usageOutcomeSchema = z.enum(USAGE_OUTCOMES);
-export const USAGE_GROUP_BY = ["provider", "op", "source"] as const;
+export const USAGE_GROUP_BY = ["provider", "op", "source", "provider_op"] as const;
 export const usageGroupBySchema = z.enum(USAGE_GROUP_BY);
 export const USAGE_GRANULARITIES = ["hour", "day"] as const;
 export const usageGranularitySchema = z.enum(USAGE_GRANULARITIES);

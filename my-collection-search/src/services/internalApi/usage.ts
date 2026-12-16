@@ -11,7 +11,7 @@ export interface ApiUsageSnapshot {
   day: UsageResponse;
   /** Last 30 days by provider, daily. */
   month: UsageResponse;
-  /** Last 30 days by operation, daily: AI features and the like. */
+  /** Last 30 days by provider and operation ("openai/album.enrich"), daily. */
   ops: UsageResponse;
   /** Since midnight Pacific, by operation, hourly: the YouTube quota day. */
   quotaDay: UsageResponse;
@@ -32,7 +32,7 @@ export async function fetchApiUsage(now: Date = new Date()): Promise<ApiUsageSna
   const [day, month, ops, quotaDay] = await Promise.all([
     usage(new Date(now.getTime() - DAY_MS), now, "provider", "hour"),
     usage(new Date(now.getTime() - 30 * DAY_MS), now, "provider", "day"),
-    usage(new Date(now.getTime() - 30 * DAY_MS), now, "op", "day"),
+    usage(new Date(now.getTime() - 30 * DAY_MS), now, "provider_op", "day"),
     usage(pacificDayStart(now), now, "op", "hour"),
   ]);
   return { day, month, ops, quotaDay };
