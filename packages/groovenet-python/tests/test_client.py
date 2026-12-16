@@ -29,6 +29,17 @@ TRACK = {
     "year": "1999",
     "audio_file_album_art_url": "/uploads/cover.jpg",
 }
+USAGE_BUCKET = {
+    "hour": "2026-12-16T10:00:00+00:00",
+    "provider": "youtube",
+    "op": "download",
+    "source": "pipeline",
+    "outcome": "ok",
+    "count": 2,
+    "error_count": 0,
+    "total_ms": 1500.5,
+    "max_ms": 900.0,
+}
 CANDIDATE = {"track_id": "t1", "friend_id": 7, "confidence": 0.9, "offset_seconds": 15.0}
 INGEST = {
     "ingest_id": "i1",
@@ -123,6 +134,14 @@ CASES = [
     RequestCase("report_set_result", ("d/1", SET), "POST", "/api/set-derivations/d%2F1/result", {"json": SET}),
     RequestCase("upsert_fingerprint", (UPSERT,), "POST", "/api/fingerprints", {"json": UPSERT}),
     RequestCase("record_file_stats", (STATS,), "PATCH", "/api/fingerprints", {"json": STATS}),
+    RequestCase(
+        "post_usage",
+        ([USAGE_BUCKET],),
+        "POST",
+        "/api/telemetry/usage",
+        {"json": {"buckets": [USAGE_BUCKET]}},
+        {"accepted": 1},
+    ),
     RequestCase(
         "list_fingerprints",
         ("chromaprint", "1"),

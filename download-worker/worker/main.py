@@ -14,6 +14,7 @@ from .jobs.duration import fix_duration
 from .observability import capture_exception, init_sentry
 from .redis_utils import write_wrapper_status
 from .types import JobData, JobResult
+from .usage import flush, maybe_flush
 
 QUEUE_KEY = "download_queue"
 
@@ -118,6 +119,7 @@ def run_once() -> None:
         _, job_json = job_data
         logger.info(f"Received job: {job_json}")
         process_job(job_json)
+    maybe_flush()
 
 
 _last_wrapper_check = float("-inf")  # never checked; monotonic() can be small on a fresh boot
@@ -165,6 +167,7 @@ def main() -> None:
             time.sleep(5)
         except KeyboardInterrupt:
             logger.info("Worker stopped by user")
+            flush()
             break
         except Exception as e:
             logger.error(f"Unexpected error: {e}")

@@ -223,6 +223,14 @@ class TestRunOnce:
 
         assert fake_redis.get(worker_main.HEARTBEAT_KEY) is not None
 
+    def test_flushes_usage_counters_each_pass(self, monkeypatch):
+        flushed = []
+        monkeypatch.setattr(worker_main, "maybe_flush", lambda: flushed.append(1))
+
+        worker_main.run_once()
+
+        assert flushed == [1]
+
     def test_does_nothing_more_when_the_queue_is_empty(self, handlers, fake_redis):
         worker_main.run_once()
 
@@ -272,9 +280,13 @@ class TestMain:
 
         monkeypatch.setattr(worker_main, "run_once", run_once)
 
+        flushed = []
+        monkeypatch.setattr(worker_main, "flush", lambda: flushed.append(1))
+
         worker_main.main()
 
         assert len(calls) == 3
+        assert flushed == [1]  # whatever was counted is sent before the worker exits
 
     def test_backs_off_and_continues_after_a_connection_error(self, monkeypatch):
         monkeypatch.setattr(worker_main, "verify_redis", lambda: True)

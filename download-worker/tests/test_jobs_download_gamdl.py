@@ -752,3 +752,48 @@ def test_aac_retry_cannot_reuse_an_alac_file_after_failed_conversion(cookies, tm
     assert attempted_dirs[0] == tmp_path
     assert attempted_dirs[1].parent == tmp_path
     assert attempted_dirs[0] != attempted_dirs[1]
+
+
+class TestGamdlUsage:
+    """One usage record per gamdl invocation (#1520)."""
+
+    def test_a_download_is_counted_with_its_bytes(self, cookies, stub, tmp_path, fresh_usage, capsys):
+        path = write_audio(tmp_path / "a.m4a", size=4096)
+        skipped = write_audio(tmp_path / "b.m4a", size=999)
+        stub([GamdlOutcome("1", "downloaded", path), GamdlOutcome("2", "skipped", skipped)])
+
+        download_with_gamdl(TRACK_URL, str(tmp_path), "t1")
+
+        (bucket,) = fresh_usage._drain()
+        assert (bucket["provider"], bucket["op"], bucket["outcome"], bucket["count"]) == (
+            "apple_music",
+            "download",
+            "ok",
+            1,
+        )
+        assert '"bytes": 4096' in capsys.readouterr().out
+
+    def test_a_missing_output_file_counts_as_zero_bytes(self, cookies, stub, tmp_path, fresh_usage, capsys):
+        stub([GamdlOutcome("1", "downloaded", str(tmp_path / "gone.m4a"))])
+        write_audio(tmp_path / "t1.m4a")
+
+        download_with_gamdl(TRACK_URL, str(tmp_path), "t1")
+
+        assert '"bytes": 0' in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        ("error", "outcome"),
+        [
+            (Exception("Rate limited by Apple Music - please try again later"), "rate_limited"),
+            (Exception("Track not found on Apple Music"), "error"),
+            (TimeoutError(), "timeout"),
+        ],
+    )
+    def test_a_failure_is_classified(self, cookies, stub, tmp_path, fresh_usage, error, outcome):
+        stub(error=error)
+
+        with pytest.raises(Exception):
+            download_with_gamdl(TRACK_URL, str(tmp_path), "t1")
+
+        (bucket,) = fresh_usage._drain()
+        assert (bucket["outcome"], bucket["error_count"]) == (outcome, 1)

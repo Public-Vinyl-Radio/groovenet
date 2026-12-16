@@ -2,6 +2,7 @@ import json
 import os
 import time
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 from groovenet_client.types import TrackUpdate
@@ -12,6 +13,7 @@ from .config import ESSENTIA_DATA_DIR, logger
 from .essentia_bpm import extract_bpm_confidence
 from .essentia_key import extract_key_analysis, log_key_profile_disagreement
 from .subprocess_utils import run_subprocess
+from .usage import error_outcome, record_call
 
 
 def report_job_outcome(job_id: str) -> None:
@@ -173,7 +175,22 @@ def analyze_audio_file(
         if log_sink is not None:
             log_sink.append(f"Calling Essentia: {essentia_url} with {wav_filename}")
 
-        response = requests.post(essentia_url, json={"filename": audio_url}, timeout=300)
+        started = time.monotonic()
+        try:
+            response = requests.post(essentia_url, json={"filename": audio_url}, timeout=300)
+        except Exception as e:
+            record_call("essentia", "analyze", error_outcome(e), (time.monotonic() - started) * 1000, internal=True)
+            raise
+        record_call(
+            "essentia",
+            "analyze",
+            None,
+            (time.monotonic() - started) * 1000,
+            method="POST",
+            host=urlparse(essentia_url).netloc,
+            status=response.status_code,
+            internal=True,
+        )
         if not response.ok:
             raise Exception(f"Essentia API error: {response.status_code} {response.text}")
 

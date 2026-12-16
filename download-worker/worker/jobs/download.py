@@ -32,6 +32,7 @@ from ..redis_utils import append_job_logs, enqueue_analyze_job, update_job_statu
 from ..subprocess_utils import run_subprocess
 from ..track_api import get_groovenet_client, report_job_outcome
 from ..types import JobData, JobResult
+from ..usage import error_outcome, record_call, stderr_outcome
 from ..wrapper import WrapperNotReady, check_wrapper_ready, wrapper_url
 from .analyze import analyze_local_audio
 
@@ -402,19 +403,31 @@ def download_with_gamdl(
             pass
 
         log(f"gamdl {url} (codecs: {','.join(codec_priority)}, auth: {'wrapper' if wrapper_url else 'cookies'})")
-        outcomes = asyncio.run(
-            asyncio.wait_for(
-                run_gamdl(
-                    url,
-                    output_dir,
-                    codec_priority,
-                    cookie_file=cookie_file,
-                    wrapper_url=wrapper_url,
-                    log=log,
-                    sample_rate_cap=sample_rate_cap,
-                ),
-                GAMDL_TIMEOUT_SECONDS,
+        started = time.monotonic()
+        try:
+            outcomes = asyncio.run(
+                asyncio.wait_for(
+                    run_gamdl(
+                        url,
+                        output_dir,
+                        codec_priority,
+                        cookie_file=cookie_file,
+                        wrapper_url=wrapper_url,
+                        log=log,
+                        sample_rate_cap=sample_rate_cap,
+                    ),
+                    GAMDL_TIMEOUT_SECONDS,
+                )
             )
+        except Exception as e:
+            record_call("apple_music", "download", error_outcome(e), (time.monotonic() - started) * 1000)
+            raise
+        record_call(
+            "apple_music",
+            "download",
+            "ok",
+            (time.monotonic() - started) * 1000,
+            bytes_written=sum(_file_size(o.path) for o in outcomes if o.status != "skipped"),
         )
         check_url_mismatch(url, outcomes, log)
 
@@ -466,12 +479,25 @@ def download_with_gamdl(
         raise Exception(error_msg)
 
 
+def _file_size(path: str) -> int:
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+def _ytdlp_provider(url: str) -> str:
+    """The usage label for a yt-dlp source: SoundCloud by host, otherwise YouTube."""
+    return "soundcloud" if "soundcloud.com" in url.lower() else "youtube"
+
+
 def download_with_ytdlp(
     url: str,
     output_dir: str,
     track_id: str,
     log_sink: list[str] | None = None,
 ) -> str | None:
+    provider = _ytdlp_provider(url)
     try:
         output_template = f"{output_dir}/{track_id}.%(ext)s"
 
@@ -546,14 +572,25 @@ def download_with_ytdlp(
         for i, strategy in enumerate(strategies, 1):
             logger.info(f"Trying strategy {i}/{len(strategies)}: {strategy['name']}")
             try:
-                result = run_subprocess(strategy["args"], timeout=300, log_sink=log_sink)
+                started = time.monotonic()
+                try:
+                    result = run_subprocess(strategy["args"], timeout=300, log_sink=log_sink)
+                except Exception as e:
+                    record_call(provider, "download", error_outcome(e), (time.monotonic() - started) * 1000)
+                    raise
+                ms = (time.monotonic() - started) * 1000
                 if result.returncode == 0:
                     for file in os.listdir(output_dir):
                         if file.startswith(track_id) and (file.endswith(".m4a") or file.endswith(".mp3")):
                             logger.info(f"Downloaded with strategy: {strategy['name']}")
-                            return os.path.join(output_dir, file)
+                            path = os.path.join(output_dir, file)
+                            record_call(provider, "download", "ok", ms, bytes_written=_file_size(path))
+                            return path
+                    # Exit 0 without a file is a failed attempt, the same as for the ladder.
+                    record_call(provider, "download", "error", ms)
                     logger.warning(f"Strategy {strategy['name']} completed but file not found")
                 else:
+                    record_call(provider, "download", stderr_outcome(result.returncode, result.stderr), ms)
                     last_error = _extract_ytdlp_error(result.stderr)
             except subprocess.TimeoutExpired:
                 logger.warning(f"Strategy {strategy['name']} timed out")
