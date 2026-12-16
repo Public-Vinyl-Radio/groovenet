@@ -7,6 +7,7 @@ import {
   fetchUpdateInfo,
   fetchVersionInfo,
 } from "@/services/internalApi/system";
+import { fetchApiUsage } from "@/services/internalApi/usage";
 
 export function useVersionInfo() {
   return useQuery({
@@ -38,5 +39,13 @@ export function useStorageInfo() {
     queryKey: queryKeys.storage(),
     queryFn: fetchStorageInfo,
     staleTime: 60_000,
+  });
+}
+
+export function useApiUsage() {
+  return useQuery({
+    queryKey: queryKeys.apiUsage(),
+    queryFn: () => fetchApiUsage(),
+    staleTime: 60_000, // the rollup is written about once a minute
   });
 }

@@ -25,6 +25,16 @@ Labels are deliberately few: `provider`, `op` (a named operation such as
 
 ## Reading the numbers
 
+**System → API usage** shows calls, error rate and average latency per provider
+for the last 24 hours and 30 days, the lowest Discogs rate-limit headroom seen
+in 24 hours, YouTube quota units used since midnight Pacific against the 10,000
+daily quota, and AI tokens and cost by provider and by feature (Ollama tokens
+sit beside OpenAI cost). The rollup stores calls, not quota units, so YouTube
+units are the call counts priced by operation (`search.list` 100,
+`videos.list` 1). The rollup keeps the provider but not the model name.
+
+From a terminal: `groovenet usage [--since 24h|7d|30d] [--by provider|op|source] [--ai] [--json]`.
+
 `GET /api/telemetry/usage?from=&to=&groupBy=provider|op|source&granularity=hour|day`
 returns totals per bucket and group, with an overall total. In the client it is
 `getApiUsage()`. Counts still in memory (under a minute old) are not included.

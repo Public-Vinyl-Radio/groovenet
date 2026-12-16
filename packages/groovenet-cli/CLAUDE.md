@@ -37,6 +37,7 @@ fingerprint-library (no subcommands — scope flags)
 vinyl               status | detections | ingests | aggregate
 sets                derive | review | show
 system              orphans [--scan] (read-only audio-volume orphan report)
+usage               [--since 24h|7d|30d] [--by provider|op|source] [--ai]   (API calls and AI spend, #1521)
 artists             list | show | albums | reconcile [--dry-run]
                     review (interactive or action flags)
 records             clean | sleeve | log (release or --stack N) | copies

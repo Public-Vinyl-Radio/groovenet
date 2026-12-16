@@ -5,6 +5,7 @@ import SystemPage from "@/components/system/SystemPage";
 import SystemStatus from "@/components/system/SystemStatus";
 import SystemBackups from "@/components/system/SystemBackups";
 import DatabaseRestore from "@/components/settings/DatabaseRestore";
+import { usageFixture } from "./fixtures/apiUsage";
 
 // All operations are intercepted, including backup and restore. Stories never write to a server.
 const meta: Meta<typeof SystemPage> = {
@@ -96,6 +97,17 @@ const meta: Meta<typeof SystemPage> = {
           ],
           disk: { total_bytes: 5e11, audio_bytes: 4.2e9, other_bytes: 1e11, free_bytes: 3.9e11 },
         });
+      if (url.includes("/api/telemetry/usage")) {
+        const q = new URL(url, "http://localhost").searchParams;
+        const span = new Date(q.get("to") ?? 0).getTime() - new Date(q.get("from") ?? 0).getTime();
+        return Response.json(
+          usageFixture({
+            groupBy: q.get("groupBy") ?? "provider",
+            granularity: q.get("granularity") ?? "hour",
+            today: span < 86_400_000,
+          }),
+        );
+      }
       if (url.endsWith("/api/update-check"))
         return Response.json({ comparable: true, updateAvailable: false, error: null });
       if (url.endsWith("/api/settings/backup")) {
