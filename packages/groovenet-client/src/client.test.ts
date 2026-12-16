@@ -1885,6 +1885,57 @@ describe("GroovenetClient system storage", () => {
   });
 });
 
+describe("GroovenetClient API usage", () => {
+  it("reads usage with the query", async () => {
+    const client = clientReturning({ rows: [], totals: { count: 0 } });
+
+    await client.getApiUsage({ groupBy: "op", granularity: "day" });
+
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "GET",
+      url: "/telemetry/usage",
+      data: undefined,
+      params: { groupBy: "op", granularity: "day" },
+    });
+  });
+
+  it("reads usage with no query", async () => {
+    const client = clientReturning({ rows: [] });
+
+    await client.getApiUsage();
+
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.objectContaining({ method: "GET", url: "/telemetry/usage" }),
+    );
+  });
+
+  it("posts a batch of buckets", async () => {
+    const client = clientReturning({ accepted: 1 });
+    const body = {
+      buckets: [
+        {
+          hour: "2026-12-15T10:00:00Z",
+          provider: "gamdl",
+          op: "download",
+          source: "pipeline",
+          outcome: "ok" as const,
+          count: 2,
+        },
+      ],
+    };
+
+    const res = await client.ingestApiUsage(body);
+
+    expect(res.accepted).toBe(1);
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "POST",
+      url: "/telemetry/usage",
+      data: body,
+      params: undefined,
+    });
+  });
+});
+
 describe("GroovenetClient vinyl debug endpoints", () => {
   it("lists detections with defaults", async () => {
     const client = clientReturning({ detections: [], count: 0 });

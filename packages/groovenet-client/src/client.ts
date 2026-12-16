@@ -160,6 +160,10 @@ import type {
   EmbeddingBackfillDryRun,
   EmbeddingStatus,
   StorageResponse,
+  UsageIngestBody,
+  UsageIngestResponse,
+  UsageQuery,
+  UsageResponse,
   OrphansQuery,
   ArtistListQuery,
   ArtistListResponse,
@@ -1662,6 +1666,16 @@ export class GroovenetClient {
 
   async getSystemStorage(): Promise<StorageResponse> {
     return this.request<StorageResponse>("GET", "/system/storage");
+  }
+
+  /** Outbound API and AI usage totals from the Postgres rollup (#1519). */
+  async getApiUsage(query: UsageQuery = {}): Promise<UsageResponse> {
+    return this.request<UsageResponse>("GET", "/telemetry/usage", undefined, query);
+  }
+
+  /** Add a batch of usage counters to the hourly rollup; counts are added, never replaced. */
+  async ingestApiUsage(body: UsageIngestBody): Promise<UsageIngestResponse> {
+    return this.request<UsageIngestResponse>("POST", "/telemetry/usage", body);
   }
 
   /** Counters and per-source report for one audio metadata backfill. */

@@ -250,6 +250,8 @@ is closed; #606 owns them (its album half is migrated).
 | POST | `/api/system/storage/orphans/scan` | system | contracts | `storage.ts`; starts a background scan (#1052). |
 | GET | `/api/system/storage/apple-upgrade` | system | contracts | `storage.ts`; YouTube/SoundCloud files with an Apple Music link (#1053). |
 | POST | `/api/system/storage/apple-upgrade` | system | contracts | `storage.ts`; queues at most `limit` Apple upgrades (#1053). |
+| GET | `/api/telemetry/usage` | system | contracts | `usage.ts`; Postgres rollup totals by provider, op or source, hourly or daily (#1519). |
+| POST | `/api/telemetry/usage` | system | contracts | `usage.ts`; a worker's batch of counters, added to the hourly rows (#1519/#1520). |
 | PATCH | `/api/tracks` | tracks | contracts |  |
 | DELETE | `/api/tracks/{id}` | tracks | contracts |  |
 | GET | `/api/tracks/{id}` | tracks | contracts |  |

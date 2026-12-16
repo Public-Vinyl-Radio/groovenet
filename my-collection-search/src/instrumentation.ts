@@ -9,6 +9,10 @@ export async function register() {
     // long jobs also skip starting while this process drains.
     const { watchForShutdown } = await import("@/server/services/drainState");
     watchForShutdown();
+    // Counts of outbound calls and AI usage, flushed to Postgres about every
+    // minute (#1519). It adds to the hourly rows, so both colours can run it.
+    const { startUsageRollup } = await import("@/server/services/apiUsageService");
+    startUsageRollup();
     const { startBackupScheduler } = await import("@/server/services/backupRunnerService");
     startBackupScheduler();
 

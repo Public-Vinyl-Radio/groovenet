@@ -36,6 +36,7 @@ export * from "./recommendations.js";
 export * from "./ranking.js";
 export * from "./providers.js";
 export * from "./system.js";
+export * from "./usage.js";
 export * from "./storage.js";
 export * from "./vinylIngest.js";
 export * from "./setDerivation.js";
