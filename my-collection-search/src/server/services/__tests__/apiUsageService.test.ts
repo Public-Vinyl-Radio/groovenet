@@ -308,3 +308,27 @@ describe("apiUsageService", () => {
     });
   });
 });
+
+describe("usage buffer across bundles (#1532)", () => {
+  it("shares one buffer between two copies of the module", async () => {
+    vi.resetModules();
+    const a = await import("../apiUsageService");
+    vi.resetModules();
+    const b = await import("../apiUsageService");
+    expect(a).not.toBe(b);
+    const before = b.pendingUsageKeys();
+    a.recordUsageEvent({
+      evt: "outbound",
+      provider: "shared-test",
+      op: "x",
+      source: "web",
+      method: "GET",
+      host: "h",
+      status: 200,
+      status_class: "2xx",
+      outcome: "ok",
+      ms: 1,
+    });
+    expect(b.pendingUsageKeys()).toBe(before + 1);
+  });
+});
