@@ -10,7 +10,7 @@ it("reads 24 hours, 30 days by provider and op, and the Pacific quota day", asyn
   expect(urls).toEqual([
     "/api/telemetry/usage?from=2026-12-15T12:00:00.000Z&to=2026-12-16T12:00:00.000Z&groupBy=provider&granularity=hour",
     "/api/telemetry/usage?from=2026-11-16T12:00:00.000Z&to=2026-12-16T12:00:00.000Z&groupBy=provider&granularity=day",
-    "/api/telemetry/usage?from=2026-11-16T12:00:00.000Z&to=2026-12-16T12:00:00.000Z&groupBy=op&granularity=day",
+    "/api/telemetry/usage?from=2026-11-16T12:00:00.000Z&to=2026-12-16T12:00:00.000Z&groupBy=provider_op&granularity=day",
     "/api/telemetry/usage?from=2026-12-16T08:00:00.000Z&to=2026-12-16T12:00:00.000Z&groupBy=op&granularity=hour",
   ]);
   expect(Object.keys(snapshot)).toEqual(["day", "month", "ops", "quotaDay"]);
