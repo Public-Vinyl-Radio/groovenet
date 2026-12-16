@@ -18,7 +18,7 @@ export type UsageCounters = {
   min_ratelimit_remaining: number | null;
 };
 
-export type UsageGroupBy = "provider" | "op" | "source";
+export type UsageGroupBy = "provider" | "op" | "source" | "provider_op";
 
 export type UsageQueryRow = {
   bucket: string;
@@ -111,6 +111,8 @@ const GROUP_COLUMN: Record<UsageGroupBy, string> = {
   provider: "provider",
   op: "op",
   source: "source",
+  // "openai/album.enrich": an AI feature under the provider that served it (#1534)
+  provider_op: "provider || '/' || op",
 };
 
 export const apiUsageRepository = {

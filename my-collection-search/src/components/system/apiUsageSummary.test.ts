@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { UsageResponse, UsageRow } from "@groovenet/contracts";
 import {
   buildApiUsageView,
+  groupAiByProvider,
   lowestHeadroom,
   summarizeRows,
   youtubeUnitsUsed,
@@ -77,7 +78,7 @@ describe("buildApiUsageView", () => {
   const snapshot = (today = false) => ({
     day: usageFixture({ groupBy: "provider", granularity: "hour", today: false }),
     month: usageFixture({ groupBy: "provider", granularity: "day", today: false }),
-    ops: usageFixture({ groupBy: "op", granularity: "day", today: false }),
+    ops: usageFixture({ groupBy: "provider_op", granularity: "day", today: false }),
     quotaDay: usageFixture({ groupBy: "op", granularity: "hour", today: today || true }),
   });
 
@@ -86,11 +87,23 @@ describe("buildApiUsageView", () => {
     expect(view.empty).toBe(false);
     expect(view.discogsHeadroom).toBe(38);
     expect(view.youtube).toEqual({ used: 1230, quota: 10_000 });
-    expect(view.aiByProvider.map((l) => l.key)).toEqual(["openai", "ollama"]);
-    expect(view.aiByFeature.map((l) => l.key)).toEqual([
+    expect(view.providers.map((p) => p.key)).toEqual([
+      "discogs",
+      "apple_music",
+      "bandcamp",
+      "openai",
+      "youtube",
+      "ollama",
+      "wikidata",
+    ]);
+    expect(view.providers[0].month.count).toBe(5400);
+    expect(view.providers[0].day?.count).toBe(320);
+    expect(view.providers.find((p) => p.key === "youtube")?.day).toBeNull();
+    expect(view.ai.map((g) => g.provider.key)).toEqual(["openai", "ollama"]);
+    expect(view.ai[0].features.map((f) => f.key)).toEqual([
       "album.enrich",
-      "album.facts",
       "track.metadata",
+      "embedding",
     ]);
   });
 
@@ -98,7 +111,7 @@ describe("buildApiUsageView", () => {
     const view = buildApiUsageView({
       day: emptyUsage("provider", "hour"),
       month: emptyUsage("provider", "day"),
-      ops: emptyUsage("op", "day"),
+      ops: emptyUsage("provider_op", "day"),
       quotaDay: emptyUsage("op", "hour"),
     });
     expect(view).toMatchObject({ empty: true, youtube: null, discogsHeadroom: null });
@@ -110,5 +123,30 @@ describe("buildApiUsageView", () => {
       month: emptyUsage("provider", "day"),
     });
     expect(view.youtube?.used).toBe(1230);
+  });
+});
+
+describe("groupAiByProvider", () => {
+  it("nests features under their provider, summing totals, by cost then calls", () => {
+    const groups = groupAiByProvider([
+      row({ key: "openai/a", count: 10, error_count: 1, total_ms: 100, cost_usd: 1, tokens_in: 5 }),
+      row({ key: "openai/b", count: 30, total_ms: 300, cost_usd: 2, tokens_out: 7 }),
+      row({ key: "ollama/c", count: 100, tokens_in: 9 }),
+      row({ key: "ollama/d", count: 200, tokens_in: 9 }),
+      row({ key: "discogs/release.get", count: 999 }),
+      row({ key: "bare", count: 1, tokens_in: 1 }),
+    ]);
+    expect(groups.map((g) => g.provider.key)).toEqual(["openai", "ollama", "bare"]);
+    expect(groups[0].features.map((f) => f.key)).toEqual(["b", "a"]);
+    expect(groups[0].provider).toMatchObject({
+      count: 40,
+      costUsd: 3,
+      tokensIn: 5,
+      tokensOut: 7,
+      avgMs: 10,
+      errorPct: 2.5,
+    });
+    expect(groups[1].features.map((f) => f.key)).toEqual(["d", "c"]);
+    expect(groups[2].features[0].key).toBe("bare");
   });
 });

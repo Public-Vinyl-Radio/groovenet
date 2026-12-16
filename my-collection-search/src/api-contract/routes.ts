@@ -3341,7 +3341,7 @@ const backupContracts: ApiContractRoute[] = [
           name: "groupBy",
           in: "query",
           required: false,
-          schema: { type: "string", enum: ["provider", "op", "source"] },
+          schema: { type: "string", enum: ["provider", "op", "source", "provider_op"] },
         },
         {
           name: "granularity",

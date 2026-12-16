@@ -129,6 +129,12 @@ describe("apiUsageRepository", () => {
       expect(sql).not.toContain("api_usage_daily");
     });
 
+    it("groups AI features under their provider", async () => {
+      dbQuery.mockResolvedValue({ rows: [] });
+      await apiUsageRepository.query({ ...params, groupBy: "provider_op", granularity: "hour" });
+      expect(dbQuery.mock.calls[0][0] as string).toContain("provider || '/' || op AS key");
+    });
+
     it("unions the compacted daily rows for daily granularity", async () => {
       dbQuery.mockResolvedValue({ rows: [] });
       await apiUsageRepository.query({ ...params, groupBy: "op", granularity: "day" });

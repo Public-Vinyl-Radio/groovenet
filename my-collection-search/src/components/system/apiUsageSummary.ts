@@ -61,27 +61,70 @@ export function youtubeUnitsUsed(res: UsageResponse): number {
   return res.rows.reduce((sum, r) => sum + r.count * (YOUTUBE_UNITS[r.key] ?? 0), 0);
 }
 
+/** One provider's row in the merged table: the 30-day line and, if it called in the last 24 h, that line. */
+export interface ProviderUsage {
+  key: string;
+  day: UsageLine | null;
+  month: UsageLine;
+}
+
+/** An AI provider with its features nested under it; the total is the sum of the features. */
+export interface AiGroup {
+  provider: UsageLine;
+  features: UsageLine[];
+}
+
 export interface ApiUsageView {
   empty: boolean;
-  day: UsageLine[];
-  month: UsageLine[];
+  providers: ProviderUsage[];
   discogsHeadroom: number | null;
   youtube: { used: number; quota: number } | null;
-  aiByProvider: UsageLine[];
-  aiByFeature: UsageLine[];
+  ai: AiGroup[];
+}
+
+const byCostThenCalls = (a: UsageLine, b: UsageLine) =>
+  b.costUsd - a.costUsd || b.count - a.count || a.key.localeCompare(b.key);
+
+/** Splits `provider_op` rows ("openai/album.enrich") into providers with their features. */
+export function groupAiByProvider(rows: UsageRow[]): AiGroup[] {
+  const groups = new Map<string, UsageLine[]>();
+  for (const line of summarizeRows(rows).filter(isAiLine)) {
+    const slash = line.key.indexOf("/");
+    const provider = slash < 0 ? line.key : line.key.slice(0, slash);
+    const feature = { ...line, key: slash < 0 ? line.key : line.key.slice(slash + 1) };
+    groups.set(provider, [...(groups.get(provider) ?? []), feature]);
+  }
+  return [...groups]
+    .map(([key, features]) => {
+      const count = features.reduce((n, f) => n + f.count, 0);
+      const sum = (pick: (f: UsageLine) => number) => features.reduce((n, f) => n + pick(f), 0);
+      const errors = sum((f) => (f.errorPct / 100) * f.count);
+      return {
+        provider: {
+          key,
+          count,
+          errorPct: (errors / count) * 100,
+          avgMs: sum((f) => f.avgMs * f.count) / count,
+          tokensIn: sum((f) => f.tokensIn),
+          tokensOut: sum((f) => f.tokensOut),
+          costUsd: sum((f) => f.costUsd),
+        },
+        features: features.sort(byCostThenCalls),
+      };
+    })
+    .sort((a, b) => byCostThenCalls(a.provider, b.provider));
 }
 
 export function buildApiUsageView(s: ApiUsageSnapshot): ApiUsageView {
   const month = summarizeRows(s.month.rows);
+  const day = new Map(summarizeRows(s.day.rows).map((l) => [l.key, l]));
   const used = youtubeUnitsUsed(s.quotaDay);
   const usesYoutube = month.some((l) => l.key === "youtube") || used > 0;
   return {
     empty: month.length === 0,
-    day: summarizeRows(s.day.rows),
-    month,
+    providers: month.map((m) => ({ key: m.key, day: day.get(m.key) ?? null, month: m })),
     discogsHeadroom: lowestHeadroom(s.day, "discogs"),
     youtube: usesYoutube ? { used, quota: YOUTUBE_DAILY_QUOTA } : null,
-    aiByProvider: month.filter(isAiLine),
-    aiByFeature: summarizeRows(s.ops.rows).filter(isAiLine),
+    ai: groupAiByProvider(s.ops.rows),
   };
 }

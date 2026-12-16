@@ -36,28 +36,61 @@ const response = (
   rows,
 });
 
+/** Which providers a fixture includes: the full prod-like set, or a single one. */
+export type UsageShape = "full" | "single" | "quota-only";
+
 /** Responses for the card's four reads, as `GET /api/telemetry/usage` returns them. */
-export function usageFixture(request: { groupBy: string; granularity: string; today: boolean }) {
-  const { groupBy, granularity, today } = request;
+export function usageFixture(request: {
+  groupBy: string;
+  granularity: string;
+  today: boolean;
+  shape?: UsageShape;
+}) {
+  const { groupBy, granularity, today, shape = "full" } = request;
+  const single = shape === "single";
   if (groupBy === "provider" && granularity === "hour") {
-    return response("provider", "hour", [
-      row("discogs", {
-        count: 320,
-        error_count: 4,
-        total_ms: 160_000,
-        min_ratelimit_remaining: 38,
-      }),
-      row("apple_music", { count: 80, error_count: 8, total_ms: 24_000 }),
-      row("openai", {
-        count: 12,
-        total_ms: 18_000,
-        tokens_in: 21_000,
-        tokens_out: 3_400,
-        cost_usd: 0.0412,
-      }),
-    ]);
+    if (shape === "quota-only") return response("provider", "hour", []);
+    return response(
+      "provider",
+      "hour",
+      single
+        ? [
+            row("discogs", {
+              count: 320,
+              error_count: 4,
+              total_ms: 160_000,
+              min_ratelimit_remaining: 38,
+            }),
+          ]
+        : [
+            row("discogs", {
+              count: 320,
+              error_count: 4,
+              total_ms: 160_000,
+              min_ratelimit_remaining: 38,
+            }),
+            row("apple_music", { count: 80, error_count: 8, total_ms: 24_000 }),
+            row("openai", {
+              count: 12,
+              total_ms: 18_000,
+              tokens_in: 21_000,
+              tokens_out: 3_400,
+              cost_usd: 0.0412,
+            }),
+          ],
+    );
   }
   if (groupBy === "provider") {
+    if (shape === "quota-only") return response("provider", "day", [row("youtube", { count: 12 })]);
+    if (single)
+      return response("provider", "day", [
+        row("discogs", {
+          count: 5400,
+          error_count: 40,
+          total_ms: 2_700_000,
+          min_ratelimit_remaining: 12,
+        }),
+      ]);
     return response("provider", "day", [
       row("discogs", {
         count: 5400,
@@ -67,6 +100,8 @@ export function usageFixture(request: { groupBy: string; granularity: string; to
       }),
       row("apple_music", { count: 1300, error_count: 90, total_ms: 390_000 }),
       row("youtube", { count: 140, error_count: 2, total_ms: 56_000 }),
+      row("bandcamp", { count: 260, error_count: 5, total_ms: 130_000 }),
+      row("wikidata", { count: 64, total_ms: 32_000 }),
       row("openai", {
         count: 210,
         error_count: 3,
@@ -79,28 +114,45 @@ export function usageFixture(request: { groupBy: string; granularity: string; to
     ]);
   }
   if (today) {
-    return response("op", "hour", [
-      row("search.list", { count: 12 }),
-      row("videos.list", { count: 30 }),
-    ]);
+    return response(
+      "op",
+      "hour",
+      shape === "single"
+        ? []
+        : [row("search.list", { count: 12 }), row("videos.list", { count: 30 })],
+    );
   }
-  return response("op", "day", [
-    row("album.enrich", {
+  if (shape !== "full") return response(groupBy as "op", "day", []);
+  const feature = (provider: string, op: string, patch: Partial<UsageRow>) =>
+    row(groupBy === "provider_op" ? `${provider}/${op}` : op, patch);
+  return response(groupBy as "op", "day", [
+    feature("openai", "album.enrich", {
       count: 150,
       total_ms: 225_000,
       tokens_in: 330_000,
       tokens_out: 40_000,
       cost_usd: 0.61,
     }),
-    row("track.metadata", {
+    feature("openai", "track.metadata", {
       count: 60,
       total_ms: 75_000,
       tokens_in: 80_000,
       tokens_out: 12_000,
       cost_usd: 0.22,
     }),
-    row("album.facts", { count: 95, total_ms: 570_000, tokens_in: 120_000, tokens_out: 9_000 }),
-    row("release.get", { count: 5400 }),
+    feature("openai", "embedding", {
+      count: 1900,
+      total_ms: 380_000,
+      tokens_in: 900_000,
+      cost_usd: 0.000019,
+    }),
+    feature("ollama", "album.facts", {
+      count: 95,
+      total_ms: 570_000,
+      tokens_in: 120_000,
+      tokens_out: 9_000,
+    }),
+    feature("discogs", "release.get", { count: 5400 }),
   ]);
 }
 

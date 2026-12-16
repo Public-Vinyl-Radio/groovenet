@@ -36,7 +36,9 @@ const meta: Meta<typeof ApiUsageCard> = {
       const spanMs =
         new Date(url.searchParams.get("to") ?? 0).getTime() -
         new Date(url.searchParams.get("from") ?? 0).getTime();
-      return Response.json(usageFixture({ groupBy, granularity, today: spanMs < 86_400_000 }));
+      return Response.json(
+        usageFixture({ groupBy, granularity, today: spanMs < 86_400_000, shape: parameters.shape }),
+      );
     };
     return () => {
       globalThis.fetch = original;
@@ -50,3 +52,8 @@ export const Phone: Story = { parameters: { viewport: { defaultViewport: "mobile
 export const Loading: Story = { parameters: { loading: true } };
 export const Empty: Story = { parameters: { empty: true } };
 export const Error: Story = { parameters: { apiError: true } };
+export const SingleProvider: Story = { parameters: { shape: "single" } };
+export const QuotaOnly: Story = { parameters: { shape: "quota-only" } };
+export const PhoneSingleProvider: Story = {
+  parameters: { shape: "single", viewport: { defaultViewport: "mobile1" } },
+};
