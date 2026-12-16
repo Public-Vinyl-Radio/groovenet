@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.6.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.5.0...groovenet-client-v4.6.0) (2026-12-15)
+
+
+### Features
+
+* **fingerprint:** run the set worker on demand instead of always-on ([#1486](https://github.com/Public-Vinyl-Radio/groovenet/issues/1486)) ([7f4d720](https://github.com/Public-Vinyl-Radio/groovenet/commit/7f4d72079a04d0b8925791e31f52ef1288084cd1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/contracts bumped from 1.16.0 to 1.17.0
+
 ## [4.5.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.4.0...groovenet-client-v4.5.0) (2026-12-11)
 
 

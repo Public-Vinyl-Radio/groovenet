@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-contracts-v1.16.0...groovenet-contracts-v1.17.0) (2026-12-15)
+
+
+### Features
+
+* **spins:** log browser and iOS plays as digital spins ([#1461](https://github.com/Public-Vinyl-Radio/groovenet/issues/1461)) ([5c74068](https://github.com/Public-Vinyl-Radio/groovenet/commit/5c74068fc38804e1e82344d4aa6d29513f1344b5))
+* **tracks:** get the Apple Music version of a YouTube or SoundCloud file ([#1487](https://github.com/Public-Vinyl-Radio/groovenet/issues/1487)) ([00959b4](https://github.com/Public-Vinyl-Radio/groovenet/commit/00959b46f528dcd9e1214617472efef3f7037266))
+
 ## [1.16.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-contracts-v1.15.0...groovenet-contracts-v1.16.0) (2026-12-11)
 
 
