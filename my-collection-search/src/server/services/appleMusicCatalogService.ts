@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { normalizeIsrc } from "@/lib/isrc";
+import { outboundFetch } from "@/server/telemetry/outbound";
 
 const API_ROOT = "https://api.music.apple.com/v1/catalog";
 /** The songs endpoint accepts up to 300 ids; 100 keeps the URL short. */
@@ -77,7 +78,9 @@ export class AppleMusicCatalogService {
   private async getSongs(ids: string[], storefront: string, token: string): Promise<SongsResponse> {
     const url = `${API_ROOT}/${encodeURIComponent(storefront)}/songs?ids=${ids.join(",")}`;
     for (let attempt = 1; ; attempt++) {
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await outboundFetch({ provider: "apple_music", op: "songs.get" }, url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       if (res.ok) return (await res.json()) as SongsResponse;
       const retryable = res.status === 429 || res.status >= 500;
       if (!retryable || attempt >= MAX_ATTEMPTS) {
