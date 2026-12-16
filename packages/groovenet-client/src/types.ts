@@ -606,6 +606,7 @@ export type {
   UsageIngestResponse,
   UsageQuery,
   UsageResponse,
+  UsageRow,
 } from "@groovenet/contracts";
 // Storage orphan scan (#1052).
 export type {

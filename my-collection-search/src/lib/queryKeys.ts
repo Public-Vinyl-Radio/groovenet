@@ -50,6 +50,7 @@ export const queryKeys = {
   status: () => ["system", "status"] as const,
   storage: () => ["system", "storage"] as const,
   updateCheck: () => ["system", "update-check"] as const,
+  apiUsage: () => ["system", "api-usage"] as const,
   playlists: () => ["playlists"] as const,
   genresRoot: () => ["genres"] as const,
   genreTree: () => ["genres", "tree"] as const,
