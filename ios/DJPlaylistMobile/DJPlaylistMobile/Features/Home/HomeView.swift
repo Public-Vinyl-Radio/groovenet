@@ -43,7 +43,9 @@ private struct HomeContent: View {
     @EnvironmentObject private var offlinePlaylists: OfflinePlaylistStore
     @Environment(\.openPlaylists) private var openPlaylists
     @Environment(\.openAlbums) private var openAlbums
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model: HomeModel
+    @State private var playing: PlayingElsewhereModel
     private let friendID: Int
     private let client: APIClient
     private static let margin: CGFloat = 16
@@ -52,11 +54,13 @@ private struct HomeContent: View {
         self.friendID = friendID
         self.client = client
         _model = StateObject(wrappedValue: HomeModel(client: client, friendID: friendID))
+        _playing = State(initialValue: PlayingElsewhereModel.live(client: client))
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                PlayingElsewhereSection(model: playing)
                 if let counts = model.summary.value?.counts {
                     Text(HomeFormat.counts(counts).uppercased())
                         .font(.gnMono(.caption2))
@@ -78,6 +82,19 @@ private struct HomeContent: View {
         }
         .refreshable { await model.load() }
         .task { await model.load() }
+        .onAppear {
+            playing.isEligible = appState.tokenAppliesToCurrentServer && !appState.needsRepair
+            playing.isForeground = scenePhase == .active
+            playing.isVisible = true
+        }
+        .onDisappear { playing.isVisible = false }
+        .onChange(of: scenePhase) { _, phase in playing.isForeground = phase == .active }
+        .onChange(of: appState.tokenAppliesToCurrentServer) { _, applies in
+            playing.isEligible = applies && !appState.needsRepair
+        }
+        .onChange(of: appState.needsRepair) { _, repair in
+            playing.isEligible = appState.tokenAppliesToCurrentServer && !repair
+        }
         .navigationDestination(for: Album.self) { AlbumDetailView(album: $0) }
         .navigationDestination(for: Playlist.self) { PlaylistDetailView(playlist: $0) }
         .navigationDestination(for: SpinsRoute.self) { SpinsView(client: client, friendID: $0.friendID ?? friendID, month: $0.month) }
