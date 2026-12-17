@@ -7,6 +7,7 @@ import { profilesApi } from "@/services/internalApi/profiles";
 import { queryKeys } from "@/lib/queryKeys";
 import type { User, TokenScope } from "@/types/user";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { pairingQrSvg } from "@/lib/pairingLink";
 
 function ProfileForm({ user, onSaved }: { user?: User; onSaved: () => void }) {
   const [name, setName] = useState(user?.name ?? "");
@@ -85,10 +86,17 @@ export default function HouseholdSettingsSection({ tokens = false }: { tokens?: 
   const [userId, setUserId] = useState("");
   const [scope, setScope] = useState<TokenScope>("read");
   const [secret, setSecret] = useState<string | null>(null);
+  const [secretOwner, setSecretOwner] = useState("");
+  const [secretScope, setSecretScope] = useState<TokenScope>("read");
   const create = useMutation({
     mutationFn: () => profilesApi.createToken(name, userId || data!.current!.id, scope),
     onSuccess: (result) => {
       setSecret(result.token);
+      setSecretOwner(
+        details.data?.users.find((u) => u.id === (userId || data!.current!.id))?.name ??
+          "this profile",
+      );
+      setSecretScope(scope);
       setName("");
       refresh();
     },
@@ -168,7 +176,8 @@ export default function HouseholdSettingsSection({ tokens = false }: { tokens?: 
             </NativeSelect.Root>
           </label>
           <Text color="fg.muted">
-            Read views the library. Write can change it. Ingest reports audio and fingerprints.
+            Read views the library. Write can change it and controls house players. Ingest reports
+            audio and fingerprints. A token acts as the profile you pick here.
           </Text>
           <Button
             type="submit"
@@ -190,7 +199,31 @@ export default function HouseholdSettingsSection({ tokens = false }: { tokens?: 
             value={secret}
             onFocus={(e) => e.target.select()}
           />
-          <Button mt={3} variant="outline" onClick={() => setSecret(null)}>
+          <Text mt={3} fontWeight="semibold">
+            Pair the iPhone app
+          </Text>
+          <Text color="fg.muted">
+            Scan with the Camera app. It pairs as {secretOwner} with {secretScope} access. The code
+            disappears with the token when you press Done.
+          </Text>
+          <Box
+            role="img"
+            aria-label="QR code that pairs the iPhone app"
+            mt={2}
+            w="220px"
+            maxW="100%"
+            dangerouslySetInnerHTML={{
+              __html: pairingQrSvg(window.location.origin, secret),
+            }}
+          />
+          <Button
+            mt={3}
+            variant="outline"
+            onClick={() => {
+              setSecret(null);
+              setSecretOwner("");
+            }}
+          >
             Done
           </Button>
         </Box>

@@ -12,6 +12,7 @@ const repo = vi.hoisted(() => ({
 const auth = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
   cookieIdentity: vi.fn(),
+  bearerIdentity: vi.fn(),
   selectProfile: vi.fn(),
   newSecret: vi.fn(() => "only-once"),
   hashSecret: vi.fn(() => "digest"),
@@ -27,6 +28,7 @@ import {
   listTokens,
   createToken,
   revokeToken,
+  tokenIdentity,
 } from "../profileRoutes";
 const id = "12345678-1234-4234-8234-123456789012";
 const owner = { id, name: "Owner", is_owner: true, discogs_username: "dj", tailscale_login: null };
@@ -102,6 +104,17 @@ describe("profile and token routes", () => {
     expect(repo.createToken).toHaveBeenCalledWith(id, "CLI", "read", "digest");
     repo.list.mockResolvedValue([]);
     expect((await createToken(req({ name: "CLI", user_id: id, scope: "read" }))).status).toBe(404);
+  });
+  it("says who a token belongs to, and 401s for a missing or unknown one", async () => {
+    auth.bearerIdentity.mockResolvedValue({ user: owner, scope: "write" });
+    expect(await (await tokenIdentity(req())).json()).toEqual({
+      user: { id, name: "Owner", is_owner: true },
+      scope: "write",
+    });
+    auth.bearerIdentity.mockResolvedValue(null);
+    expect((await tokenIdentity(req())).status).toBe(401);
+    auth.bearerIdentity.mockRejectedValue(new Error("db down"));
+    expect((await tokenIdentity(req())).status).toBe(500);
   });
   it("revokes by id without revealing any credential", async () => {
     expect(await (await revokeToken(req({ id }))).json()).toEqual({ revoked: true });

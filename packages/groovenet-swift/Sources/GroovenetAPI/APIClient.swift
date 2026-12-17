@@ -4,6 +4,8 @@ public enum APIError: LocalizedError {
     case invalidServerURL
     case invalidResponse
     case serverError(statusCode: Int, message: String)
+    /// The server answered 401 to a request that carried a bearer token (#1538).
+    case unauthorized
     case decodingError(String)
     case networkError(String)
 
@@ -13,6 +15,8 @@ public enum APIError: LocalizedError {
             return "Invalid server URL."
         case .invalidResponse:
             return "Invalid response from server."
+        case .unauthorized:
+            return "The server rejected this device's token. Pair again in Settings."
         case let .serverError(statusCode, message):
             return "Server error \(statusCode): \(message)"
         case let .decodingError(message):
@@ -23,13 +27,42 @@ public enum APIError: LocalizedError {
     }
 }
 
+/// Where requests get their bearer token (#1538). The app installs one at launch, so every
+/// `APIClient` it creates sends the household token; the widget extension never does.
+public enum APICredentials {
+    /// Returns the token to send to `baseURL`, or nil to send none. Called on every request.
+    public typealias Provider = @Sendable (URL) -> String?
+
+    private static let lock = NSLock()
+    private static var current: Provider?
+
+    public static var provider: Provider? {
+        get { lock.lock(); defer { lock.unlock() }; return current }
+        set { lock.lock(); defer { lock.unlock() }; current = newValue }
+    }
+}
+
+public extension Notification.Name {
+    /// Posted when a request that carried a token was answered 401. The object is the server URL.
+    static let apiTokenRejected = Notification.Name("GroovenetAPITokenRejected")
+}
+
 public struct APIClient: Sendable {
     public let baseURL: URL
     private let session: URLSession
+    private let tokenProvider: APICredentials.Provider?
 
-    public init(serverURL: URL, session: URLSession = .shared) {
+    /// `tokenProvider` overrides `APICredentials.provider` for this client (pairing checks a token before it is saved).
+    public init(serverURL: URL, session: URLSession = .shared, tokenProvider: APICredentials.Provider? = nil) {
         self.baseURL = serverURL
         self.session = session
+        self.tokenProvider = tokenProvider
+    }
+
+    /// The token to send, or nil. Never logged.
+    private func currentToken() -> String? {
+        guard let token = (tokenProvider ?? APICredentials.provider)?(baseURL), !token.isEmpty else { return nil }
+        return token
     }
 
     public func request<T: Decodable>(
@@ -81,6 +114,10 @@ public struct APIClient: Sendable {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
+        let sentToken = currentToken()
+        if let sentToken {
+            request.setValue("Bearer \(sentToken)", forHTTPHeaderField: "Authorization")
+        }
         Self.debugLogRequest(request)
 
         let data: Data
@@ -106,6 +143,11 @@ public struct APIClient: Sendable {
             throw APIError.invalidResponse
         }
         Self.debugLogResponse(httpResponse, data: data)
+
+        if httpResponse.statusCode == 401, sentToken != nil {
+            NotificationCenter.default.post(name: .apiTokenRejected, object: baseURL)
+            throw APIError.unauthorized
+        }
 
         guard (200 ..< 300).contains(httpResponse.statusCode) else {
             let message = Self.serverErrorMessage(from: data)

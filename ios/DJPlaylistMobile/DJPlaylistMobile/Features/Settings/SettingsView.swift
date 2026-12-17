@@ -30,6 +30,8 @@ struct SettingsView: View {
                 }
                     .listRowBackground(Theme.surface)
 
+                PairingSettingsSection()
+
                 Section {
                     Picker("Default Library", selection: $appState.defaultFriendID) {
                         Text("All Libraries")
@@ -43,13 +45,6 @@ struct SettingsView: View {
                     Text("Library")
                 } footer: {
                     Text("Albums and tracks will be filtered to this library by default.")
-                }
-                    .listRowBackground(Theme.surface)
-
-                Section("Mode") {
-                    Text("Auth disabled (trusted network mode)")
-                        .font(.gn(.footnote))
-                        .foregroundStyle(Theme.muted)
                 }
                     .listRowBackground(Theme.surface)
 
@@ -107,6 +102,7 @@ struct SettingsView: View {
                 }
             }
             .gnScreen()
+            .pairingAlerts()
             .task {
                 await loadFriends()
             }

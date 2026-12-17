@@ -90,9 +90,20 @@ describe("household settings", () => {
     const secret = await screen.findByRole("textbox", { name: "New API token" });
     expect((secret as HTMLInputElement).value).toBe("one-time-secret");
     expect(mock.createToken).toHaveBeenCalledWith("Agent", "owner", "read");
+    expect(screen.getByRole("img", { name: /QR code/ }).querySelector("svg")).toBeTruthy();
+    expect(screen.getByText(/pairs as Adam with read access/)).toBeTruthy();
     await user.click(secret);
     await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("img", { name: /QR code/ })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "New API token" })).toBeNull();
+  });
+  it("names the pairing generically when the profile is not in the list", async () => {
+    mock.household.mockReturnValue({ data: { current: { ...owner, id: "ghost" } } });
+    mock.createToken.mockResolvedValue({ token: "secret" });
+    const { user } = renderWithProviders(<HouseholdSettingsSection tokens />);
+    await user.type(await screen.findByRole("textbox", { name: "Token name" }), "Agent");
+    await user.click(screen.getByRole("button", { name: "Create token" }));
+    expect(await screen.findByText(/pairs as this profile with read access/)).toBeTruthy();
   });
   it("selects another user and scope, reports failures and revokes tokens", async () => {
     mock.createToken.mockRejectedValue(new Error("Cannot create token"));

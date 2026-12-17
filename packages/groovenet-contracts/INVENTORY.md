@@ -308,6 +308,7 @@ is closed; #606 owns them (its album half is migrated).
 | POST | `/api/profiles` | profiles | #552 | App-local Zod schemas in `src/api-contract/profiles.ts`; no machine consumer yet. |
 | PUT | `/api/profiles` | profiles | #552 | Save the current viewer’s suggestion preference. |
 | PATCH | `/api/profiles` | profiles | #552 | App-local Zod schemas in `src/api-contract/profiles.ts`; no machine consumer yet. |
+| GET | `/api/profiles/me` | profiles | #552 | Who a bearer token is; 401 for a missing or unknown one. Used by the iOS app to check a pairing. |
 | POST | `/api/profiles/select` | profiles | #552 | App-local Zod schemas in `src/api-contract/profiles.ts`; no machine consumer yet. |
 | GET | `/api/profiles/tokens` | profiles | #552 | App-local Zod schemas in `src/api-contract/profiles.ts`; no machine consumer yet. |
 | POST | `/api/profiles/tokens` | profiles | #552 | App-local Zod schemas in `src/api-contract/profiles.ts`; no machine consumer yet. |

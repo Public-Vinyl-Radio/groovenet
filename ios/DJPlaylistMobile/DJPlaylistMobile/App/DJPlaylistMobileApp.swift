@@ -6,6 +6,7 @@ struct DJPlaylistMobileApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var appState = AppState()
     @StateObject private var router = DeepLinkRouter()
+    @StateObject private var pairing = PairingModel()
     @StateObject private var audioPlayer = AudioPlayerService(
         onPlaybackFilesChanged: { OfflinePlaylistStore.shared.playbackQueueChanged($0) },
         onPlay: { PlayLogService.shared.record($0) }
@@ -26,6 +27,7 @@ struct DJPlaylistMobileApp: App {
             RootView()
                 .environmentObject(appState)
                 .environmentObject(router)
+                .environmentObject(pairing)
                 .environmentObject(offlinePlaylists)
                 .environmentObject(audioPlayer)
                 .environmentObject(audioPlayer.progress)
