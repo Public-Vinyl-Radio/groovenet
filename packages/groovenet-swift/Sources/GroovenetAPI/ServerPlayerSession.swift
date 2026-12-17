@@ -143,24 +143,22 @@ public final class ServerPlayerSession {
         return await withCheckedContinuation { waiters.append($0) }
     }
 
-    /// Opens the stream, marking the session disconnected until its first snapshot. Returns the closer.
-    @discardableResult
-    public func start() -> ServerPlayerUnsubscribe {
+    /// Opens the stream, marking the session disconnected until its first snapshot. `close()` ends it.
+    public func start() {
         update {
             $0.connected = false
             $0.busy = false
         }
-        return observe()
+        observe()
     }
 
     /// Opens the stream and leaves the current view as it is until a snapshot replaces it.
-    @discardableResult
-    public func observe() -> ServerPlayerUnsubscribe {
+    public func observe() {
         closed = false
         connect()
-        return { [weak self] in self?.close() }
     }
 
+    /// Ends the stream and any pending reconnect, and fences replies still in flight.
     public func close() {
         closed = true
         generation += 1

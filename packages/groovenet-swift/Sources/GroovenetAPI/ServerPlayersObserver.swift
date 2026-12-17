@@ -45,12 +45,10 @@ public final class ServerPlayersObserver {
         }
     }
 
-    /// Opens the stream. Returns the closer.
-    @discardableResult
-    public func start() -> ServerPlayerUnsubscribe {
+    /// Opens the stream; `close()` ends it.
+    public func start() {
         active = true
         connect()
-        return { [weak self] in self?.close() }
     }
 
     public func close() {

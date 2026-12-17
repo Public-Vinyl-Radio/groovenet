@@ -69,10 +69,10 @@ final class ServerPlayersObserverTests: XCTestCase {
 
     func testClosingStopsEventsAndAPendingReconnect() {
         let (api, clock, observer) = make()
-        let stop = observer.start()
+        observer.start()
         api.receiveAll?(players([player()], 1))
         api.disconnectAll?(nil)
-        stop()
+        observer.close()
         XCTAssertEqual(clock.pending, 0)
         clock.advance(ms: 5000)
         XCTAssertEqual(api.subscribeCount, 1)
