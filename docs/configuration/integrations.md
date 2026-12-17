@@ -89,6 +89,25 @@ Then copy the restored files into the audio volume under their original names (`
 
 Lossless FLACs exist only on the host and the local disk, so losing both loses them. They can be downloaded again. Everything else survives in the remote: the database, covers and AAC audio (and Discogs exports, Essentia files and uploads if you included them). Restore those, then re-download the lossless files. If you also put lossless audio on the remote, nothing is lost.
 
+### Restoring a whole instance onto a new host
+
+With the remote repository's `RESTIC_*` (and `B2_*`) settings and the database settings in `.env`, start only the services the restore needs, using the same compose files and project name as production:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d db redis app
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app restic snapshots
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app \
+  sh -lc 'mkdir -p /tmp/restore && restic restore latest --target /tmp/restore'
+```
+
+Use `exec` against the running `app`, not `run`, which starts Next.js instead of restic. Then:
+
+1. Copy the restored audio, covers and dumps into their volumes with `my-collection-search/scripts/restore-restic-assets.sh --restore-target /tmp/restore` (`--dry-run` first; `--help` lists the container and volume overrides).
+2. Restore the newest dump in `/app/dumps` into Postgres: `psql` for a `.sql` file, `pg_restore` for a `.dump`. A non-empty database needs `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` first.
+3. Start the full stack and check that tracks, covers and audio playback work.
+
+`external volume ... not found` means a volume that `docker-compose.prod.yml` expects does not exist yet: create it with `docker volume create`.
+
 ## Analytics and error reporting
 
 `ANALYTICS_PROVIDER=none` sends no product analytics. Set it to `posthog` with `POSTHOG_KEY` and `POSTHOG_HOST` to opt in. Non-web services use the optional `SENTRY_DSN` and `SENTRY_RELEASE` settings for exception reporting.
