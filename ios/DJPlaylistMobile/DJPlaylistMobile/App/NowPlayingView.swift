@@ -7,6 +7,7 @@ struct NowPlayingView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var audioPlayer: AudioPlayerService
     @EnvironmentObject private var progress: PlaybackProgress
+    @Environment(PlaybackTargetModel.self) private var target
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -15,23 +16,52 @@ struct NowPlayingView: View {
     @State private var queueNavigationPath = NavigationPath()
     @State private var isScrubbing = false
     @State private var scrubbedTime: Double = 0
+    @State private var remoteArtwork: URL?
+    @State private var volume: Double = 0
+    @State private var isChangingVolume = false
+
+    /// Local track or the server's entry: what the cover and backdrop follow.
+    private var artworkKey: String {
+        target.isRemote ? "remote:\(target.remoteEntry?.id ?? "")" : "local:\(audioPlayer.currentTrack?.id ?? "")"
+    }
+
+    private var artworkURL: URL? {
+        target.isRemote ? remoteArtwork : audioPlayer.currentTrack?.albumArtURL(relativeTo: appState.normalizedServerURL)
+    }
+
+    private var elapsed: Double { target.isRemote ? target.remotePosition : progress.elapsedTime }
+    private var duration: Double { target.isRemote ? target.remoteDuration : progress.totalDuration }
 
     var body: some View {
         VStack(spacing: 0) {
             header
+            if target.isRemote {
+                playingOn
+                if let notice = target.notice {
+                    ServerNoticeView(notice: notice)
+                        .padding(10)
+                        .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(.top, 8)
+                }
+            }
             Spacer(minLength: 12)
             artwork
             Spacer(minLength: 12)
             trackInfo
             progressBar
             controls
+            if target.isRemote { volumeSlider }
             bottomBar
         }
         .padding()
         .foregroundStyle(.white)
         .background { background }
         .preferredColorScheme(.dark)
-        .task(id: audioPlayer.currentTrack?.id) { await loadBackdrop() }
+        .task(id: artworkKey) { await loadBackdrop() }
+        .sheet(isPresented: Binding(get: { target.isPickerPresented }, set: { target.isPickerPresented = $0 })) {
+            PlayOnPicker()
+        }
+        .serverConfirmations(enabled: !target.isPickerPresented)
         .sheet(isPresented: $showQueue, onDismiss: { queueNavigationPath = NavigationPath() }) {
             queueSheet
         }
@@ -52,7 +82,7 @@ struct NowPlayingView: View {
                     .scaledToFill()
                     .blur(radius: 60)
                     .scaleEffect(1.4)
-                    .id(audioPlayer.currentTrack?.id)
+                    .id(artworkKey)
                     .transition(.opacity)
                 Color.black.opacity(0.45)
             }
@@ -62,7 +92,11 @@ struct NowPlayingView: View {
     }
 
     private func loadBackdrop() async {
-        guard let url = audioPlayer.currentTrack?.albumArtURL(relativeTo: appState.normalizedServerURL) else {
+        if target.isRemote {
+            remoteArtwork = nil
+            if let entry = target.remoteEntry { remoteArtwork = await target.artworkURL(for: entry) }
+        }
+        guard let url = artworkURL else {
             backdrop = nil
             return
         }
@@ -105,7 +139,7 @@ struct NowPlayingView: View {
 
                 glassCapsule {
                     HStack(spacing: 0) {
-                        AirPlayRoutePickerView(tint: .white)
+                        OutputButton(size: 36, tint: .white)
                             .frame(width: 44, height: 36)
 
                         Button {
@@ -124,7 +158,7 @@ struct NowPlayingView: View {
     }
 
     private var artwork: some View {
-        GNCover(url: audioPlayer.currentTrack?.albumArtURL(relativeTo: appState.normalizedServerURL), size: .large)
+        GNCover(url: artworkURL, size: .large)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
             .frame(maxWidth: 360, maxHeight: 360)
@@ -133,17 +167,17 @@ struct NowPlayingView: View {
 
     private var trackInfo: some View {
         VStack(spacing: 4) {
-            Text(audioPlayer.currentTrack?.displayTitle ?? "")
+            Text(target.title)
                 .font(.gn(.title3, weight: .bold))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
 
-            Text(audioPlayer.currentTrack?.displayArtist ?? "")
+            Text(target.artist)
                 .font(.gn(.subheadline))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
 
-            if let albumName = audioPlayer.currentTrack?.albumName,
+            if !target.isRemote, let albumName = audioPlayer.currentTrack?.albumName,
                !albumName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(albumName)
                     .font(.gn(.caption))
@@ -155,11 +189,11 @@ struct NowPlayingView: View {
     }
 
     private var progressBar: some View {
-        let displayElapsedTime = isScrubbing ? scrubbedTime : progress.elapsedTime
+        let displayElapsedTime = isScrubbing ? scrubbedTime : elapsed
 
         return VStack(spacing: 4) {
             GeometryReader { geo in
-                let duration = progress.totalDuration
+                let duration = duration
                 let progressFraction = playbackFraction(for: displayElapsedTime, duration: duration)
 
                 ZStack(alignment: .leading) {
@@ -180,7 +214,8 @@ struct NowPlayingView: View {
                         }
                         .onEnded { value in
                             updateScrubbedTime(for: value.location.x, width: geo.size.width)
-                            audioPlayer.seek(to: scrubbedTime)
+                            // On a server too, the seek goes once, on release.
+                            target.seek(to: scrubbedTime)
                             isScrubbing = false
                         }
                 )
@@ -188,6 +223,7 @@ struct NowPlayingView: View {
                 .accessibilityElement()
                 .accessibilityLabel("Playback position")
                 .accessibilityValue("\(formatTime(displayElapsedTime)) of \(formatTime(duration))")
+                .allowsHitTesting(target.controlsEnabled)
             }
             .frame(height: 28)
 
@@ -199,7 +235,7 @@ struct NowPlayingView: View {
 
                 Spacer()
 
-                Text(formatTime(progress.totalDuration))
+                Text(formatTime(duration))
                     .font(.gn(.caption2))
                     .foregroundStyle(.white.opacity(0.65))
                     .monospacedDigit()
@@ -211,7 +247,7 @@ struct NowPlayingView: View {
     private var controls: some View {
         HStack(spacing: 48) {
             Button {
-                audioPlayer.skipToPrevious()
+                target.previous()
             } label: {
                 Image(systemName: "backward.fill")
                     .font(.system(size: 28))
@@ -221,37 +257,36 @@ struct NowPlayingView: View {
             .accessibilityLabel("Previous")
 
             Button {
-                if audioPlayer.isPlaying {
-                    audioPlayer.pause()
-                } else {
-                    audioPlayer.resume()
-                }
+                target.togglePlayPause()
             } label: {
-                Image(systemName: audioPlayer.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: target.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 44))
                     .frame(width: 64, height: 64)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(audioPlayer.isPlaying ? "Pause" : "Play")
+            .accessibilityLabel(target.isPlaying ? "Pause" : "Play")
 
             Button {
-                audioPlayer.skipToNext()
+                target.next()
             } label: {
                 Image(systemName: "forward.fill")
                     .font(.system(size: 28))
                     .frame(width: 52, height: 52)
             }
             .buttonStyle(.plain)
-            .opacity(audioPlayer.hasNext ? 1 : 0.35)
-            .disabled(!audioPlayer.hasNext)
+            .opacity(target.hasNext ? 1 : 0.35)
+            .disabled(!target.hasNext)
             .accessibilityLabel("Next")
         }
+        // A dropped stream greys every control; the server keeps playing meanwhile.
+        .disabled(!target.controlsEnabled)
+        .opacity(target.controlsEnabled ? 1 : 0.4)
         .padding(.bottom, 20)
     }
 
     private var bottomBar: some View {
         HStack {
-            if let bpm = audioPlayer.currentTrack?.bpm {
+            if !target.isRemote, let bpm = audioPlayer.currentTrack?.bpm {
                 glassCapsule {
                     Text("\(String(format: "%.0f", bpm)) BPM")
                         .font(.gn(.caption))
@@ -262,7 +297,15 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            if audioPlayer.queueTracks.count > 1 {
+            if target.isRemote, let player = target.remotePlayer, player.state.queue.count > 1,
+               let index = player.state.queue.firstIndex(where: { $0.id == player.state.currentEntryID }) {
+                glassCapsule {
+                    Text("\(index + 1) of \(player.state.queue.count)")
+                        .font(.gn(.caption))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                }
+            } else if !target.isRemote, audioPlayer.queueTracks.count > 1 {
                 glassCapsule {
                     Text("\(audioPlayer.currentQueueIndex + 1) of \(audioPlayer.queueTracks.count)")
                         .font(.gn(.caption))
@@ -273,7 +316,105 @@ struct NowPlayingView: View {
         }
     }
 
-    private var queueSheet: some View {
+    /// "Playing on Lounge": the remote target, unmissable, with Play here beside it.
+    private var playingOn: some View {
+        HStack(spacing: 8) {
+            glassCapsule {
+                HStack(spacing: 6) {
+                    Image(systemName: "hifispeaker.fill").accessibilityHidden(true)
+                    Text("Playing on \(target.remoteName)")
+                        .font(.gn(.footnote, weight: .semibold))
+                    if let status = target.connectionStatus {
+                        Text("· \(status)").font(.gn(.footnote))
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+            }
+            .onTapGesture { target.openPicker() }
+            .accessibilityAddTraits(.isButton)
+            glassCapsule {
+                Button("Play here") { target.playHere() }
+                    .font(.gn(.footnote))
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+            }
+        }
+        .padding(.top, 10)
+    }
+
+    /// The server's volume, 0–100; sent as it moves, latest wins.
+    private var volumeSlider: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "speaker.fill").font(.gn(.caption)).accessibilityHidden(true)
+            Slider(value: $volume, in: 0 ... 100, step: 1) { editing in
+                isChangingVolume = editing
+                if !editing { target.setVolume(volume) }
+            }
+            .onChange(of: volume) { _, value in
+                if isChangingVolume { target.setVolume(value) }
+            }
+            .tint(.white)
+            .accessibilityLabel("\(target.remoteName) volume")
+            .accessibilityValue("\(Int(volume))")
+            Image(systemName: "speaker.wave.3.fill").font(.gn(.caption)).accessibilityHidden(true)
+        }
+        .disabled(!target.controlsEnabled)
+        .opacity(target.controlsEnabled ? 1 : 0.4)
+        .padding(.bottom, 16)
+        .onAppear { volume = target.remoteVolume }
+        .onChange(of: target.remoteVolume) { _, value in
+            if !isChangingVolume { volume = value }
+        }
+    }
+
+    @ViewBuilder private var queueSheet: some View {
+        if target.isRemote {
+            remoteQueueSheet
+        } else {
+            localQueueSheet
+        }
+    }
+
+    /// The server's queue, read-only here (editing it is #1543).
+    private var remoteQueueSheet: some View {
+        NavigationStack {
+            List {
+                let player = target.remotePlayer
+                ForEach(Array((player?.state.queue ?? []).enumerated()), id: \.element.id) { index, entry in
+                    let current = entry.id == player?.state.currentEntryID
+                    HStack(spacing: 12) {
+                        Group {
+                            if current {
+                                Image(systemName: "waveform").foregroundStyle(Theme.accent)
+                            } else {
+                                Text("\(index + 1)").foregroundStyle(Theme.muted)
+                            }
+                        }
+                        .font(.gn(.caption))
+                        .frame(width: 20)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.title).font(.gn(.subheadline, weight: current ? .semibold : .regular)).lineLimit(1)
+                            Text(entry.artist).font(.gn(.caption)).foregroundStyle(Theme.muted).lineLimit(1)
+                        }
+                    }
+                    .listRowBackground(current ? Theme.accentSubtle : Color.clear)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(.ultraThinMaterial)
+            .navigationTitle("\(target.remoteName) queue")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { showQueue = false }
+                }
+            }
+        }
+    }
+
+    private var localQueueSheet: some View {
         NavigationStack(path: $queueNavigationPath) {
             List {
                 ForEach(Array(audioPlayer.queueTracks.enumerated()), id: \.element.id) { index, track in

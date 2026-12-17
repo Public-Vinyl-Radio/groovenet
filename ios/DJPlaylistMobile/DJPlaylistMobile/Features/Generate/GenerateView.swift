@@ -237,4 +237,5 @@ struct AlbumsView: View {
     AlbumsView()
         .environmentObject(AppState())
         .environmentObject(AudioPlayerService())
+        .environment(PlaybackTargetModel(local: nil))
 }

@@ -4,6 +4,7 @@ import SwiftUI
 struct TracksView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var audioPlayer: AudioPlayerService
+    @Environment(PlaybackTargetModel.self) private var playbackTarget
     @EnvironmentObject private var router: DeepLinkRouter
     @StateObject private var downloadService = DownloadService()
 
@@ -185,7 +186,7 @@ struct TracksView: View {
 
         Task {
             do {
-                try await audioPlayer.togglePlayback(for: track, serverURL: serverURL)
+                try await playbackTarget.togglePlayback(for: track, serverURL: serverURL)
             } catch {
                 errorMessage = error.localizedDescription
             }

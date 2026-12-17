@@ -127,7 +127,7 @@ final class PlayingElsewhereModel {
     private func start() {
         generation += 1
         let started = generation
-        let gate = FatalGate(transport: transport) { [weak self] in
+        let gate = PlayersAccessGate(transport: transport) { [weak self] in
             guard let self, started == self.generation else { return }
             self.unavailable = true
             self.stop()
@@ -290,39 +290,6 @@ final class PlayingElsewhereModel {
             self.artwork[key] = .some(url)
             if let observer = self.observer { self.rebuild(Self.liveCards(observer.players, order: self.order)) }
         }
-    }
-}
-
-/// Wraps the transport so a refusal that means "no players for you" ends the stream for
-/// good instead of letting the observer retry it forever.
-@MainActor
-private final class FatalGate: ServerPlayersTransport {
-    nonisolated private let inner: any ServerPlayersTransport
-    private let onFatal: @MainActor () -> Void
-
-    init(transport: any ServerPlayersTransport, onFatal: @escaping @MainActor () -> Void) {
-        inner = transport
-        self.onFatal = onFatal
-    }
-
-    nonisolated func list() async throws -> [ServerPlayer] { try await inner.list() }
-
-    func subscribeAll(
-        onEvent: @escaping @MainActor (ServerPlayersStreamEvent) -> Void,
-        onDisconnect: @escaping @MainActor (Error?) -> Void
-    ) -> ServerPlayerUnsubscribe {
-        inner.subscribeAll(onEvent: onEvent) { [onFatal] error in
-            if Self.isFatal(error) {
-                onFatal()
-            } else {
-                onDisconnect(error)
-            }
-        }
-    }
-
-    static func isFatal(_ error: Error?) -> Bool {
-        guard let error = error as? ServerPlayerAPIError else { return false }
-        return error.status == 401 || error.status == 403 || error.code == "PLAYERS_DISABLED"
     }
 }
 

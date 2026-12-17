@@ -5,6 +5,7 @@ import SwiftUI
 struct AlbumDetailView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var audioPlayer: AudioPlayerService
+    @Environment(PlaybackTargetModel.self) private var playbackTarget
     let album: Album
     @State private var detailAlbum: Album?
     @State private var tracks: [Track] = []
@@ -336,7 +337,7 @@ struct AlbumDetailView: View {
         guard let serverURL = appState.normalizedServerURL else { return }
         Task {
             do {
-                try await audioPlayer.togglePlayback(for: track, serverURL: serverURL)
+                try await playbackTarget.togglePlayback(for: track, serverURL: serverURL)
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -350,7 +351,7 @@ struct AlbumDetailView: View {
         guard let serverURL = appState.normalizedServerURL, !playableTracks.isEmpty else { return }
         Task {
             do {
-                try await audioPlayer.playQueuedPlaylist(playableTracks, serverURL: serverURL)
+                try await playbackTarget.play(tracks: playableTracks, serverURL: serverURL)
             } catch {
                 errorMessage = error.localizedDescription
             }
