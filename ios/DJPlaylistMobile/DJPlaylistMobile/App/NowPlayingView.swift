@@ -8,6 +8,7 @@ struct NowPlayingView: View {
     @EnvironmentObject private var audioPlayer: AudioPlayerService
     @EnvironmentObject private var progress: PlaybackProgress
     @Environment(PlaybackTargetModel.self) private var target
+    @Environment(RemoteNowPlayingModel.self) private var lockScreen
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -43,6 +44,14 @@ struct NowPlayingView: View {
                         .padding(10)
                         .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .padding(.top, 8)
+                }
+                if let problem = lockScreen.reachabilityProblem {
+                    Label(problem, systemImage: "lock.slash")
+                        .font(.gn(.footnote))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .multilineTextAlignment(.leading)
+                        .padding(.top, 8)
+                        .accessibilityIdentifier("lockScreenReachability")
                 }
             }
             if showQueue {

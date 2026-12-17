@@ -41,7 +41,7 @@ final class AppState: ObservableObject {
     @Published var needsRepair = false
 
     static let pairedProfileNameKey = "mobile.pairedProfileName"
-    static let pairedServerURLKey = "mobile.pairedServerURL"
+    static let pairedServerURLKey = PairedCredentials.pairedServerURLKey
     static let serverURLKey = SharedSettings.serverURLKey
     static let defaultFriendIDKey = SharedSettings.defaultFriendIDKey
     static let defaultFriendNameKey = SharedSettings.defaultFriendNameKey

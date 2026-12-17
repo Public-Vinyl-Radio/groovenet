@@ -4,8 +4,8 @@ import Foundation
 ///
 /// They live in an App Group suite rather than `UserDefaults.standard`, which a
 /// widget extension cannot see. The household token (#1538) is not here: it is in
-/// the app's own Keychain item, which the widgets can't read. If a widget ever
-/// needs one, it belongs in a shared keychain access group, never in this suite.
+/// a Keychain access group shared with the lock-screen extension (#1542), never in
+/// this suite.
 enum SharedSettings {
     static let appGroupID = "group.groovenet.DJPlaylist-Mobile"
 

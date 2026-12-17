@@ -1,0 +1,172 @@
+import Foundation
+import GroovenetAPI
+import NowPlaying
+import Observation
+import os
+
+let lockScreenLog = Logger(subsystem: "groovenet.DJPlaylist-Mobile", category: "lock-screen")
+
+/// Finds and loads a session's cover. The extension looks the cover up itself when the
+/// attributes have none, which happens after a skip from the lock screen with the app suspended.
+nonisolated struct PlayerSessionArtwork: Sendable {
+    let resolve: @Sendable (_ server: URL, _ trackID: String, _ friendID: Int) async throws -> URL?
+    let load: @Sendable (URL) async throws -> Data
+
+    static func live(credentials: PairedCredentials = PairedCredentials()) -> PlayerSessionArtwork {
+        PlayerSessionArtwork(
+            resolve: { server, trackID, friendID in
+                guard credentials.token(for: server) != nil else { return nil }
+                let track = try await APIClient(serverURL: server).fetchTrackDetail(trackID: trackID, friendID: friendID)
+                return track.albumArtURL(relativeTo: server)
+            },
+            load: { url in try await URLSession.shared.data(from: url).0 }
+        )
+    }
+}
+
+/// One house player on the lock screen and in Control Center (#1542), as the extension hands
+/// it to the system. The app and (from #1550) pushes update it; its commands go straight to
+/// the player, and each reply refreshes the card.
+@Observable
+final class PlayerRemoteSession: RemoteMediaSessionRepresentable {
+    let id: String
+    private(set) var attributes: PlayerSessionAttributes
+    @ObservationIgnored private let commander: PlayerSessionCommander
+    @ObservationIgnored private let artwork: PlayerSessionArtwork
+    @ObservationIgnored private let tokens: any NowPlayingPushTokenSink
+    @ObservationIgnored private var tokenTask: Task<Void, Never>?
+
+    init(
+        attributes: PlayerSessionAttributes,
+        commander: PlayerSessionCommander,
+        artwork: PlayerSessionArtwork,
+        tokens: any NowPlayingPushTokenSink
+    ) {
+        id = attributes.id
+        self.attributes = attributes
+        self.commander = commander
+        self.artwork = artwork
+        self.tokens = tokens
+    }
+
+    deinit { tokenTask?.cancel() }
+
+    /// Reports this session's update token, now and whenever it changes (#1550 uses it).
+    func observePushTokens() {
+        guard tokenTask == nil else { return }
+        let tokens = tokens
+        let sessionID = id
+        let playerID = attributes.playerID
+        tokenTask = Task { [weak self] in
+            if let token = self?.pushToken { await tokens.sessionTokenChanged(token, sessionID: sessionID, playerID: playerID) }
+            guard let updates = self?.pushTokenUpdates else { return }
+            for await token in updates {
+                await tokens.sessionTokenChanged(token, sessionID: sessionID, playerID: playerID)
+            }
+        }
+    }
+
+    /// New attributes from the app or a push. An older revision, from a message overtaken by
+    /// a command's reply, is ignored.
+    func update(_ attributes: PlayerSessionAttributes) {
+        guard attributes.id == id, attributes.revision >= self.attributes.revision else { return }
+        self.attributes = attributes
+    }
+
+    // MARK: What the system shows
+
+    var content: (any MediaContentRepresentable)? {
+        let attributes = attributes
+        let artwork = artwork
+        let cover = Artwork(id: "\(attributes.trackID)#\(attributes.friendID)") { _ in
+            let url: URL?
+            if let known = attributes.artworkURL.flatMap(URL.init(string:)) {
+                url = known
+            } else if let server = URL(string: attributes.serverURL) {
+                url = try await artwork.resolve(server, attributes.trackID, attributes.friendID)
+            } else {
+                url = nil
+            }
+            guard let url else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
+            return try ArtworkRepresentation(data: try await artwork.load(url))
+        }
+        return MusicContent(
+            id: attributes.entryID,
+            songTitle: attributes.title,
+            artistName: attributes.artist,
+            albumName: attributes.playerName,
+            type: .audio,
+            duration: attributes.duration.map { .finite($0) },
+            artwork: cover
+        )
+    }
+
+    var playbackSnapshot: MediaPlaybackSnapshot? {
+        MediaPlaybackSnapshot(
+            state: Self.playbackState(attributes.status),
+            elapsedTime: attributes.position,
+            timestamp: Date(timeIntervalSince1970: attributes.positionTimestamp)
+        )
+    }
+
+    static func playbackState(_ status: PlayerSessionAttributes.Status) -> MediaPlaybackSnapshot.PlaybackState {
+        switch status {
+        case .playing: return .playing()
+        case .loading: return .buffering
+        case .paused: return .paused
+        case .interrupted: return .interrupted
+        }
+    }
+
+    var commands: [MediaCommand] {
+        [
+            .play { [weak self] in try await self?.perform(.play) },
+            .pause { [weak self] in try await self?.perform(.pause) },
+            .togglePlayPause { [weak self] in try await self?.perform(.togglePlayPause) },
+            .next { [weak self] in try await self?.perform(.next) }.enabled(attributes.hasNext),
+            .previous { [weak self] in try await self?.perform(.previous) }.enabled(attributes.hasPrevious),
+            .seekToPosition { [weak self] seconds in try await self?.perform(.seek(seconds)) },
+        ]
+    }
+
+    var devices: [MediaDevice] {
+        [
+            MediaDevice(
+                id: attributes.playerID,
+                name: attributes.playerName,
+                type: .speaker,
+                capabilities: [
+                    .absoluteVolume(Float(attributes.volume)) { [weak self] level in
+                        try await self?.perform(.volume(Double(level)))
+                    },
+                ]
+            ),
+        ]
+    }
+
+    // MARK: Commands
+
+    /// Sends a control to the player and shows its reply. A failure reaches the system,
+    /// which shows the control as failed.
+    func perform(_ command: PlayerSessionCommand) async throws {
+        guard let server = URL(string: attributes.serverURL) else { throw PlayerSessionError.notPaired }
+        let request = command.serverCommand(current: attributes)
+        do {
+            let player = try await commander.send(server, attributes.playerID, request)
+            apply(player, server: server)
+        } catch {
+            lockScreenLog.error("lock-screen command \(request.type.rawValue, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    /// The player's state after a command. When it stopped, the card keeps its last state
+    /// until the app or a push ends the session.
+    private func apply(_ player: ServerPlayer, server: URL) {
+        guard var next = PlayerSessionAttributes(player: player, serverURL: server, artworkURL: nil) else { return }
+        if next.trackID == attributes.trackID, next.friendID == attributes.friendID {
+            next.artworkURL = attributes.artworkURL
+        }
+        update(next)
+    }
+}

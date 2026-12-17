@@ -7,12 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FE440000000000000000000D /* GroovenetNowPlaying.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = FE4400000000000000000001 /* GroovenetNowPlaying.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		FE4400000000000000000011 /* GroovenetAPI in Frameworks */ = {isa = PBXBuildFile; productRef = FE4400000000000000000010 /* GroovenetAPI */; };
 		FE430000000000000000000D /* GroovenetWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FE4300000000000000000001 /* GroovenetWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		FE4300000000000000000011 /* GroovenetAPI in Frameworks */ = {isa = PBXBuildFile; productRef = FE4300000000000000000010 /* GroovenetAPI */; };
 		FE4250000000000000000003 /* GroovenetAPI in Frameworks */ = {isa = PBXBuildFile; productRef = FE4250000000000000000001 /* GroovenetAPI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		FE4400000000000000000001 /* GroovenetNowPlaying.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = GroovenetNowPlaying.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		FE4300000000000000000001 /* GroovenetWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GroovenetWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		716B3CD52FAAAE03004DBA15 /* DJPlaylistMobile.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = DJPlaylistMobile.xcodeproj; sourceTree = "<group>"; };
 		716B3D212FAAB06F004DBA15 /* DJPlaylistMobile.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = DJPlaylistMobile.xcodeproj; sourceTree = "<group>"; };
@@ -22,6 +25,20 @@
 /* End PBXFileReference section */
 
 /* Begin PBXContainerItemProxy section */
+		FE4400000000000000000016 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 71A0FCC42FAA429D00481B1B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FE4400000000000000000002;
+			remoteInfo = GroovenetNowPlaying;
+		};
+		FE440000000000000000000E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 71A0FCC42FAA429D00481B1B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FE4400000000000000000002;
+			remoteInfo = GroovenetNowPlaying;
+		};
 		FE430000000000000000000E /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 71A0FCC42FAA429D00481B1B /* Project object */;
@@ -32,6 +49,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		FE440000000000000000000C /* Embed ExtensionKit Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				FE440000000000000000000D /* GroovenetNowPlaying.appex in Embed ExtensionKit Extensions */,
+			);
+			name = "Embed ExtensionKit Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FE430000000000000000000C /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -46,6 +74,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		FE4400000000000000000005 /* Exceptions for GroovenetNowPlaying */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = FE4400000000000000000002 /* GroovenetNowPlaying */;
+		};
 		FE4300000000000000000005 /* Exceptions for GroovenetWidgets */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -63,6 +98,19 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		FE4400000000000000000003 /* GroovenetNowPlaying */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				FE4400000000000000000005 /* Exceptions for GroovenetNowPlaying */,
+			);
+			path = GroovenetNowPlaying;
+			sourceTree = "<group>";
+		};
+		FE4400000000000000000004 /* NowPlayingShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = NowPlayingShared;
+			sourceTree = "<group>";
+		};
 		FE4300000000000000000003 /* GroovenetWidgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -92,6 +140,14 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		FE4400000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FE4400000000000000000011 /* GroovenetAPI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		71A0FCC92FAA429D00481B1B /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -131,6 +187,8 @@
 				71A0FCCE2FAA429D00481B1B /* DJPlaylistMobile */,
 				FE4300000000000000000004 /* Shared */,
 				FE4300000000000000000003 /* GroovenetWidgets */,
+				FE4400000000000000000003 /* GroovenetNowPlaying */,
+				FE4400000000000000000004 /* NowPlayingShared */,
 				FE4280000000000000000002 /* DJPlaylistMobileTests */,
 				71A0FCCD2FAA429D00481B1B /* Products */,
 			);
@@ -141,6 +199,7 @@
 			children = (
 				71A0FCCC2FAA429D00481B1B /* DJPlaylistMobile.app */,
 				FE4300000000000000000001 /* GroovenetWidgets.appex */,
+				FE4400000000000000000001 /* GroovenetNowPlaying.appex */,
 				FE4280000000000000000001 /* DJPlaylistMobileTests.xctest */,
 			);
 			name = Products;
@@ -156,6 +215,31 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		FE4400000000000000000002 /* GroovenetNowPlaying */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FE4400000000000000000009 /* Build configuration list for PBXNativeTarget "GroovenetNowPlaying" */;
+			buildPhases = (
+				FE4400000000000000000006 /* Sources */,
+				FE4400000000000000000007 /* Frameworks */,
+				FE4400000000000000000008 /* Resources */,
+				FE4400000000000000000012 /* Stamp build version */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				FE4400000000000000000003 /* GroovenetNowPlaying */,
+				FE4400000000000000000004 /* NowPlayingShared */,
+			);
+			name = GroovenetNowPlaying;
+			packageProductDependencies = (
+				FE4400000000000000000010 /* GroovenetAPI */,
+			);
+			productName = GroovenetNowPlaying;
+			productReference = FE4400000000000000000001 /* GroovenetNowPlaying.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
 		71A0FCCB2FAA429D00481B1B /* DJPlaylistMobile */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 71A0FCD72FAA429E00481B1B /* Build configuration list for PBXNativeTarget "DJPlaylistMobile" */;
@@ -164,15 +248,19 @@
 				71A0FCC92FAA429D00481B1B /* Frameworks */,
 				71A0FCCA2FAA429D00481B1B /* Resources */,
 				FE430000000000000000000C /* Embed Foundation Extensions */,
+				FE440000000000000000000C /* Embed ExtensionKit Extensions */,
+				FE4400000000000000000014 /* Stamp build version */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				FE430000000000000000000F /* PBXTargetDependency */,
+				FE440000000000000000000F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				71A0FCCE2FAA429D00481B1B /* DJPlaylistMobile */,
 				FE4300000000000000000004 /* Shared */,
+				FE4400000000000000000004 /* NowPlayingShared */,
 			);
 			name = "DJPlaylistMobile";
 			packageProductDependencies = (
@@ -189,10 +277,12 @@
 				FE4300000000000000000006 /* Sources */,
 				FE4300000000000000000007 /* Frameworks */,
 				FE4300000000000000000008 /* Resources */,
+				FE4400000000000000000013 /* Stamp build version */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				FE4400000000000000000017 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				FE4300000000000000000003 /* GroovenetWidgets */,
@@ -241,6 +331,9 @@
 					FE4300000000000000000002 = {
 						CreatedOnToolsVersion = 26.4.1;
 					};
+					FE4400000000000000000002 = {
+						CreatedOnToolsVersion = 27.3;
+					};
 				};
 			};
 			buildConfigurationList = 71A0FCC72FAA429D00481B1B /* Build configuration list for PBXProject "DJPlaylistMobile" */;
@@ -276,12 +369,20 @@
 			targets = (
 				71A0FCCB2FAA429D00481B1B /* DJPlaylistMobile */,
 				FE4300000000000000000002 /* GroovenetWidgets */,
+				FE4400000000000000000002 /* GroovenetNowPlaying */,
 				FE4280000000000000000003 /* DJPlaylistMobileTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		FE4400000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FE4300000000000000000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -298,7 +399,77 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		FE4400000000000000000012 /* Stamp build version */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Stamp build version";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/Scripts/stamp-build-version.sh\" write\n";
+		};
+		FE4400000000000000000013 /* Stamp build version */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Stamp build version";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/Scripts/stamp-build-version.sh\" read\n";
+		};
+		FE4400000000000000000014 /* Stamp build version */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Stamp build version";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/Scripts/stamp-build-version.sh\" read\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
+		FE4400000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FE4300000000000000000006 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -323,6 +494,16 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		FE4400000000000000000017 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = FE4400000000000000000002 /* GroovenetNowPlaying */;
+			targetProxy = FE4400000000000000000016 /* PBXContainerItemProxy */;
+		};
+		FE440000000000000000000F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = FE4400000000000000000002 /* GroovenetNowPlaying */;
+			targetProxy = FE440000000000000000000E /* PBXContainerItemProxy */;
+		};
 		FE430000000000000000000F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = FE4300000000000000000002 /* GroovenetWidgets */;
@@ -342,6 +523,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		FE4400000000000000000010 /* GroovenetAPI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GroovenetAPI;
+		};
 		FE4300000000000000000010 /* GroovenetAPI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GroovenetAPI;
@@ -353,6 +538,66 @@
 /* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
+		FE440000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Entitlements/GroovenetNowPlaying.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = Z6CGX5268V;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = GroovenetNowPlaying/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "GrooveNet Now Playing";
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.NowPlaying";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FE440000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Entitlements/GroovenetNowPlaying.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = Z6CGX5268V;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = GroovenetNowPlaying/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "GrooveNet Now Playing";
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.NowPlaying";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		FE430000000000000000000A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -361,9 +606,10 @@
 				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = Z6CGX5268V;
 				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = GroovenetWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "GrooveNet Widgets";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -390,9 +636,10 @@
 				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = Z6CGX5268V;
 				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = GroovenetWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "GrooveNet Widgets";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -464,7 +711,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -522,7 +769,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -543,13 +790,14 @@
 				DEVELOPMENT_TEAM = Z6CGX5268V;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = DJPlaylistMobile/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -578,13 +826,14 @@
 				DEVELOPMENT_TEAM = Z6CGX5268V;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = DJPlaylistMobile/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -607,7 +856,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.Tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -621,7 +870,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.Tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -633,6 +882,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		FE4400000000000000000009 /* Build configuration list for PBXNativeTarget "GroovenetNowPlaying" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FE440000000000000000000A /* Debug */,
+				FE440000000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		FE4300000000000000000009 /* Build configuration list for PBXNativeTarget "GroovenetWidgets" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
