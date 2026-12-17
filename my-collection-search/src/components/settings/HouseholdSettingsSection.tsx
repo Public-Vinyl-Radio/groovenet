@@ -86,14 +86,15 @@ export default function HouseholdSettingsSection({ tokens = false }: { tokens?: 
   const [userId, setUserId] = useState("");
   const [scope, setScope] = useState<TokenScope>("read");
   const [secret, setSecret] = useState<string | null>(null);
-  const [secretOwner, setSecretOwner] = useState<string | null>(null);
+  const [secretOwner, setSecretOwner] = useState("");
   const [secretScope, setSecretScope] = useState<TokenScope>("read");
   const create = useMutation({
     mutationFn: () => profilesApi.createToken(name, userId || data!.current!.id, scope),
     onSuccess: (result) => {
       setSecret(result.token);
       setSecretOwner(
-        details.data?.users.find((u) => u.id === (userId || data!.current!.id))?.name ?? null,
+        details.data?.users.find((u) => u.id === (userId || data!.current!.id))?.name ??
+          "this profile",
       );
       setSecretScope(scope);
       setName("");
@@ -202,8 +203,8 @@ export default function HouseholdSettingsSection({ tokens = false }: { tokens?: 
             Pair the iPhone app
           </Text>
           <Text color="fg.muted">
-            Scan with the Camera app. It pairs as {secretOwner ?? "this profile"} with {secretScope}{" "}
-            access. The code disappears with the token when you press Done.
+            Scan with the Camera app. It pairs as {secretOwner} with {secretScope} access. The code
+            disappears with the token when you press Done.
           </Text>
           <Box
             role="img"
@@ -220,7 +221,7 @@ export default function HouseholdSettingsSection({ tokens = false }: { tokens?: 
             variant="outline"
             onClick={() => {
               setSecret(null);
-              setSecretOwner(null);
+              setSecretOwner("");
             }}
           >
             Done
