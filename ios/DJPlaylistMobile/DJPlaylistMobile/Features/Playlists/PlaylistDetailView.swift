@@ -105,6 +105,16 @@ struct PlaylistDetailView: View {
                     }
                     .disabled(tracks.isEmpty)
 
+                    Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                        queue(tracks.filter(\.isPlayable), next: true)
+                    }
+                    .disabled(!tracks.contains(where: \.isPlayable))
+
+                    Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                        queue(tracks.filter(\.isPlayable), next: false)
+                    }
+                    .disabled(!tracks.contains(where: \.isPlayable))
+
                     if savedPlaylist != nil {
                         Button("Open Offline Copy", systemImage: "arrow.down.circle.fill") {
                             showOfflineCopy = true
@@ -232,6 +242,16 @@ struct PlaylistDetailView: View {
             return audioPlayer.isPlaying ? "pause.circle.fill" : "play.circle.fill"
         }
         return "play.circle"
+    }
+
+    /// Joins the queue: this iPhone's, or the server's in remote mode.
+    private func queue(_ tracks: [Track], next: Bool) {
+        guard let serverURL = appState.normalizedServerURL, !tracks.isEmpty else { return }
+        if next {
+            playbackTarget.playNext(tracks, serverURL: serverURL)
+        } else {
+            playbackTarget.append(tracks, serverURL: serverURL)
+        }
     }
 
     private func playPlaylist(shuffled: Bool = false) {
@@ -593,6 +613,14 @@ struct PlaylistDetailView: View {
         .contextMenu {
             Button("Play", systemImage: "play.fill") {
                 togglePlayback(for: track)
+            }
+            .disabled(!track.isPlayable)
+            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                queue([track], next: true)
+            }
+            .disabled(!track.isPlayable)
+            Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                queue([track], next: false)
             }
             .disabled(!track.isPlayable)
             Button("Similar Vibes", systemImage: "waveform.path") {

@@ -387,7 +387,7 @@ struct TrackDetailView: View {
             errorMessage = "Server URL is not configured."
             return
         }
-        playbackTarget.append([track], serverURL: serverURL)
+        playbackTarget.playNext([track], serverURL: serverURL)
     }
 
     private func loadPlaysWellWith() async {

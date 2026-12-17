@@ -142,4 +142,83 @@ final class PlaybackQueueTests: XCTestCase {
         XCTAssertNil(track("a", duration: "12").playbackDurationSeconds)
         XCTAssertNil(track("a", duration: nil).playbackDurationSeconds)
     }
+
+    // MARK: Editing (#1543)
+
+    private func ids(_ queue: PlaybackQueue) -> [String] { queue.allTracks.map(\.trackID) }
+
+    func testInsertNextGoesBeforeEverythingUpcoming() {
+        var queue = queue(["a", "b", "c"], pending: ["p"])
+        XCTAssertTrue(queue.insertNext([track("n1"), track("n2")]))
+        XCTAssertEqual(ids(queue), ["a", "n1", "n2", "b", "c", "p"])
+        XCTAssertEqual(queue.entries.map(\.track.trackID), ["a"], "prepared entries after the current one go back to pending")
+        XCTAssertEqual(queue.currentIndex, 0)
+    }
+
+    func testInsertNextSkipsTracksAlreadyQueued() {
+        var queue = queue(["a", "b"], pending: ["p"])
+        XCTAssertFalse(queue.insertNext([track("b"), track("p")]))
+        XCTAssertEqual(ids(queue), ["a", "b", "p"])
+        XCTAssertEqual(queue.entries.count, 2, "nothing changed, nothing demoted")
+    }
+
+    func testMoveWithinPreparedEntries() {
+        var queue = queue(["a", "b", "c", "d"])
+        XCTAssertTrue(queue.move(from: 1, to: 3))
+        XCTAssertEqual(ids(queue), ["a", "c", "d", "b"])
+        XCTAssertEqual(queue.entries.count, 4, "still prepared")
+    }
+
+    func testMoveInvolvingAPendingTrackDemotesTheEntriesAhead() {
+        var queue = queue(["a", "b", "c"], pending: ["p", "q"])
+        XCTAssertTrue(queue.move(from: 4, to: 1))
+        XCTAssertEqual(ids(queue), ["a", "q", "b", "c", "p"])
+        XCTAssertEqual(queue.entries.map(\.track.trackID), ["a"])
+    }
+
+    func testMoveRejectsTheCurrentTrackAndBadPositions() {
+        var queue = queue(["a", "b", "c"], at: 1, pending: ["p"])
+        XCTAssertFalse(queue.move(from: 1, to: 2), "the current track stays")
+        XCTAssertFalse(queue.move(from: 2, to: 0), "nothing moves onto played tracks")
+        XCTAssertFalse(queue.move(from: 2, to: 9))
+        XCTAssertFalse(queue.move(from: 9, to: 2))
+        XCTAssertFalse(queue.move(from: 2, to: 2))
+        XCTAssertEqual(ids(queue), ["a", "b", "c", "p"])
+    }
+
+    func testShuffleKeepsThePlayedAndCurrentTracks() {
+        var queue = queue(["a", "b", "c", "d"], at: 1, pending: ["p", "q"])
+        queue.shuffleAhead()
+        XCTAssertEqual(Array(ids(queue).prefix(2)), ["a", "b"])
+        XCTAssertEqual(Set(ids(queue)), ["a", "b", "c", "d", "p", "q"])
+        XCTAssertEqual(queue.entries.map(\.track.trackID), ["a", "b"])
+    }
+
+    func testABatchBeingPreparedIsPartOfTheQueueAndCanBeHandedBack() {
+        var queue = queue(["a"], pending: ["p", "q", "r", "s"])
+        let batch = queue.takePendingBatch()
+        XCTAssertEqual(batch.map(\.trackID), ["p", "q", "r"])
+        XCTAssertEqual(ids(queue), ["a", "p", "q", "r", "s"], "positions hold while it prepares")
+        XCTAssertTrue(queue.hasNext)
+        XCTAssertEqual(queue.newTracks(from: [track("p"), track("z")]).map(\.trackID), ["z"])
+
+        queue.cancelPreparation()
+        XCTAssertEqual(queue.pending.map(\.trackID), ["p", "q", "r", "s"])
+        XCTAssertTrue(queue.preparing.isEmpty)
+
+        _ = queue.takePendingBatch()
+        queue.append([entry("p")])
+        XCTAssertTrue(queue.preparing.isEmpty, "a finished batch is no longer in flight")
+    }
+
+    func testAutoplayMarksLastUntilTheQueueIsReplaced() {
+        var queue = queue(["a"])
+        queue.markAutoplay([track("x"), track("y")])
+        XCTAssertEqual(queue.autoplayIDs, ["x", "y"])
+        queue.setPending([track("p")])
+        XCTAssertTrue(queue.autoplayIDs.isEmpty)
+        queue.markAutoplay([track("x")])
+        queue.reset()
+        XCTAssertTrue(queue.autoplayIDs.isEmpty)
+    }
 }

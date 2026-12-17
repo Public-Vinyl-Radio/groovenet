@@ -81,6 +81,16 @@ struct AlbumDetailView: View {
                             playAlbum(shuffled: true)
                         }
                         .disabled(!tracks.contains(where: \.isPlayable))
+
+                        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                            queueAlbum(next: true)
+                        }
+                        .disabled(!tracks.contains(where: \.isPlayable))
+
+                        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                            queueAlbum(next: false)
+                        }
+                        .disabled(!tracks.contains(where: \.isPlayable))
                     }
 
                     if webAppAlbumURL != nil {
@@ -298,6 +308,14 @@ struct AlbumDetailView: View {
                 togglePlayback(for: track)
             }
             .disabled(!track.isPlayable)
+            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                queue([track], next: true)
+            }
+            .disabled(!track.isPlayable)
+            Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                queue([track], next: false)
+            }
+            .disabled(!track.isPlayable)
             Button("Similar Vibes", systemImage: "waveform.path") {
                 similarVibesTrack = track
                 showSimilarVibes = true
@@ -341,6 +359,20 @@ struct AlbumDetailView: View {
             } catch {
                 errorMessage = error.localizedDescription
             }
+        }
+    }
+
+    /// The album, in side order, joins the queue: this iPhone's, or the server's in remote mode.
+    private func queueAlbum(next: Bool) {
+        queue(albumSides.flatMap(\.items).filter(\.isPlayable), next: next)
+    }
+
+    private func queue(_ tracks: [Track], next: Bool) {
+        guard let serverURL = appState.normalizedServerURL, !tracks.isEmpty else { return }
+        if next {
+            playbackTarget.playNext(tracks, serverURL: serverURL)
+        } else {
+            playbackTarget.append(tracks, serverURL: serverURL)
         }
     }
 

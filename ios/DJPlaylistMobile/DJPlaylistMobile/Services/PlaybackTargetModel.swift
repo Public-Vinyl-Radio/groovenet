@@ -11,6 +11,8 @@ protocol LocalPlayback: AnyObject {
     var hasNext: Bool { get }
     var queueTracks: [Track] { get }
     var currentQueueIndex: Int { get }
+    /// Queued tracks that Autoplay fetched, not the person.
+    var autoplayTrackIDs: Set<String> { get }
     func pause()
     func resume()
     func stop()
@@ -19,7 +21,11 @@ protocol LocalPlayback: AnyObject {
     func seek(to seconds: Double)
     func togglePlayback(for track: Track, serverURL: URL) async throws
     func play(tracks: [Track], startingAt startIndex: Int, serverURL: URL) async throws
-    func appendPendingTracks(_ tracks: [Track], serverURL: URL)
+    func appendPendingTracks(_ tracks: [Track], serverURL: URL, isAutoplay: Bool)
+    func playNext(_ tracks: [Track], serverURL: URL)
+    func skipToIndex(_ index: Int)
+    func removeFromQueue(at index: Int)
+    func moveInQueue(from: Int, to: Int)
     func playDownloadedTracks(_ tracks: [(Track, URL)]) throws
 }
 
@@ -368,12 +374,25 @@ final class PlaybackTargetModel {
     /// Adds to the end of the queue.
     func append(_ tracks: [Track], serverURL: URL) {
         guard isRemote else {
-            local?.appendPendingTracks(tracks, serverURL: serverURL)
+            local?.appendPendingTracks(tracks, serverURL: serverURL, isAutoplay: false)
             return
         }
         let refs = references(tracks)
         guard !refs.isEmpty else { return }
         send(.queueAdd(tracks: refs))
+    }
+
+    /// Plays right after the current track; on a server, at the slot after the current entry
+    /// (the web's `enqueueNext`). The index depends on the snapshot, so the command is
+    /// conditional on its revision: if the queue moved on, nothing is added out of place.
+    func playNext(_ tracks: [Track], serverURL: URL) {
+        guard isRemote else {
+            local?.playNext(tracks, serverURL: serverURL)
+            return
+        }
+        let refs = references(tracks)
+        guard !refs.isEmpty else { return }
+        send(.queueAdd(tracks: refs, at: (remoteIndex ?? -1) + 1), expectedRevision: remotePlayer?.revision)
     }
 
     /// Downloaded copies play here; on a server the same tracks play from its library.
@@ -400,6 +419,58 @@ final class PlaybackTargetModel {
             } catch {
                 problem = "Couldn't reach \(name): \((error as? LocalizedError)?.errorDescription ?? "Player request failed")"
             }
+        }
+    }
+
+    // MARK: Queue (either target)
+
+    /// The queue as the sheet draws it, from this iPhone's player or the server's latest snapshot.
+    var queueLayout: QueueLayout {
+        if isRemote { return remotePlayer.map(QueueLayout.remote) ?? QueueLayout() }
+        guard let local, local.currentTrack != nil else { return QueueLayout() }
+        return .local(tracks: local.queueTracks, currentIndex: local.currentQueueIndex, autoplayIDs: local.autoplayTrackIDs)
+    }
+
+    /// Plays that row now. On a server nothing is guessed: the next snapshot shows the result.
+    func playQueueRow(_ row: QueueRow) {
+        if isRemote {
+            send(.play(entryID: row.id), expectedRevision: remotePlayer?.revision)
+        } else {
+            local?.skipToIndex(row.index)
+        }
+    }
+
+    /// Takes an upcoming row out of the queue. Locally only what has not played can go.
+    func removeQueueRow(_ row: QueueRow) {
+        if isRemote {
+            send(.queueRemove(entryID: row.id), expectedRevision: remotePlayer?.revision)
+        } else {
+            local?.removeFromQueue(at: row.index)
+        }
+    }
+
+    /// A drag within Up next: `source` and `destination` are offsets in that section, as
+    /// SwiftUI's `onMove` reports them.
+    func moveUpNext(from source: IndexSet, to destination: Int) {
+        let rows = queueLayout.upNext
+        guard let from = source.first, rows.indices.contains(from) else { return }
+        let slot = min(max(destination > from ? destination - 1 : destination, 0), rows.count - 1)
+        guard slot != from else { return }
+        let row = rows[from]
+        let index = rows[slot].index
+        if isRemote {
+            send(.queueMove(entryID: row.id, to: index), expectedRevision: remotePlayer?.revision)
+        } else {
+            local?.moveInQueue(from: row.index, to: index)
+        }
+    }
+
+    /// Empties the queue: the server's, or this iPhone's.
+    func clearQueue() {
+        if isRemote {
+            send(.queueClear, expectedRevision: remotePlayer?.revision)
+        } else {
+            local?.stop()
         }
     }
 
@@ -496,5 +567,84 @@ enum PlayOnText {
         case .unknown: return "Status unknown"
         case let .other(value): return value
         }
+    }
+}
+
+// MARK: - Queue layout
+
+/// One row of the queue sheet, from a local track or a server entry.
+struct QueueRow: Identifiable, Equatable {
+    /// The server entry's ID, or the local track's.
+    let id: String
+    /// Position in the whole queue, played tracks included.
+    let index: Int
+    let title: String
+    let artist: String
+    let duration: String?
+    /// The local track, for its cover and its page. Nil for a server entry.
+    let track: Track?
+    let entry: ServerQueueEntry?
+    /// What groups rows into one album; nil when unknown (a server entry carries none).
+    let albumKey: String?
+}
+
+/// The queue in the sections the sheet shows (#1502): what played, what is playing, what
+/// was queued (Up next), and what Autoplay picked.
+struct QueueLayout: Equatable {
+    var played: [QueueRow] = []
+    var current: QueueRow?
+    var upNext: [QueueRow] = []
+    var autoplay: [QueueRow] = []
+
+    var isEmpty: Bool { current == nil && played.isEmpty && upNext.isEmpty && autoplay.isEmpty }
+    var count: Int { played.count + (current == nil ? 0 : 1) + upNext.count + autoplay.count }
+
+    /// Every row is one album's, so the sheet drops the repeated covers for numbers.
+    var isSingleAlbum: Bool {
+        let rows = played + (current.map { [$0] } ?? []) + upNext + autoplay
+        guard rows.count > 1, let first = rows.first?.albumKey else { return false }
+        return rows.allSatisfy { $0.albumKey == first }
+    }
+
+    static func local(tracks: [Track], currentIndex: Int, autoplayIDs: Set<String>) -> QueueLayout {
+        var layout = QueueLayout()
+        for (index, track) in tracks.enumerated() {
+            let row = QueueRow(
+                id: track.id, index: index, title: track.displayTitle, artist: track.displayArtist,
+                duration: track.displayDuration, track: track, entry: nil,
+                albumKey: track.releaseID ?? track.albumName
+            )
+            if index < currentIndex {
+                layout.played.append(row)
+            } else if index == currentIndex {
+                layout.current = row
+            } else if autoplayIDs.contains(track.id) {
+                layout.autoplay.append(row)
+            } else {
+                layout.upNext.append(row)
+            }
+        }
+        return layout
+    }
+
+    static func remote(_ player: ServerPlayer) -> QueueLayout {
+        var layout = QueueLayout()
+        let queue = player.state.queue
+        // Nothing current (idle, or the current entry was removed): everything is still to play.
+        let currentIndex = queue.firstIndex { $0.id == player.state.currentEntryID }
+        for (index, entry) in queue.enumerated() {
+            let row = QueueRow(
+                id: entry.id, index: index, title: entry.title, artist: entry.artist,
+                duration: nil, track: nil, entry: entry, albumKey: nil
+            )
+            if let currentIndex, index < currentIndex {
+                layout.played.append(row)
+            } else if index == currentIndex {
+                layout.current = row
+            } else {
+                layout.upNext.append(row)
+            }
+        }
+        return layout
     }
 }
