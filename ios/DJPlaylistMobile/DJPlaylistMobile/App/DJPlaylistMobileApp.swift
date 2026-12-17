@@ -37,7 +37,12 @@ struct DJPlaylistMobileApp: App {
                 .environmentObject(audioPlayer)
                 .environmentObject(audioPlayer.progress)
                 .environment(playbackTarget)
-                .onAppear { playbackTarget.attach(local: audioPlayer) }
+                .onAppear {
+                    playbackTarget.attach(local: audioPlayer)
+                    #if DEBUG
+                    RemoteSessionSpike.startIfRequested()
+                    #endif
+                }
                 // Players need the paired token on this server; anything else leaves the
                 // remembered target in place, locked.
                 .onChange(of: playersKey, initial: true) { _, _ in connectPlayers() }
