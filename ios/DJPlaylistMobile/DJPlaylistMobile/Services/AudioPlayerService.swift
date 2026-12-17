@@ -62,6 +62,8 @@ final class AudioPlayerService: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var queuedTrackIDs: [String] = []
     @Published private(set) var autoplayTriggerTrack: Track?
+    /// When the queue ends, start it again from the top.
+    @Published var repeatsQueue = false
 
     let progress = PlaybackProgress()
 
@@ -322,6 +324,17 @@ final class AudioPlayerService: ObservableObject {
     }
 
     func skipToIndex(_ index: Int) {
+        // Past the prepared entries: start a queue from that track, keeping Autoplay's marks.
+        if index >= queue.entries.count, !isPlayingOffline, queue.allTracks.indices.contains(index),
+           let serverURL = pendingServerURL {
+            let rest = Array(queue.allTracks[index...])
+            let autoplay = queue.autoplayIDs
+            Task {
+                try? await play(tracks: rest, serverURL: serverURL)
+                queue.markAutoplay(rest.filter { autoplay.contains($0.id) })
+            }
+            return
+        }
         guard queue.jump(to: index) else { return }
         reloadPlayerItemsFromCurrent()
         player.play()
@@ -400,6 +413,13 @@ final class AudioPlayerService: ObservableObject {
         } else if !queue.pending.isEmpty {
             queue.advancePastPrepared()
             prepareMoreIfNeeded()
+        } else if repeatsQueue, !queue.isEmpty {
+            _ = queue.jump(to: 0)
+            reloadPlayerItemsFromCurrent()
+            player.play()
+            updatePlaybackState()
+            refreshNowPlayingInfo()
+            prepareMoreIfNeeded()
         } else {
             let seedTrack = isPlayingOffline ? nil : currentTrack
             stop()
@@ -412,7 +432,7 @@ final class AudioPlayerService: ObservableObject {
         }
     }
 
-    func appendPendingTracks(_ tracks: [Track], serverURL: URL) {
+    func appendPendingTracks(_ tracks: [Track], serverURL: URL, isAutoplay: Bool = false) {
         guard !isPlayingOffline else { return }
         autoplayTriggerTrack = nil
         guard !tracks.isEmpty else { return }
@@ -424,6 +444,7 @@ final class AudioPlayerService: ObservableObject {
         } else {
             let newTracks = queue.newTracks(from: tracks)
             guard !newTracks.isEmpty else { return }
+            if isAutoplay { queue.markAutoplay(newTracks) }
             queue.appendPending(newTracks)
             pendingServerURL = serverURL
             prepareMoreIfNeeded()
@@ -593,7 +614,61 @@ final class AudioPlayerService: ObservableObject {
         refreshNowPlayingInfo()
     }
 
+    /// What Autoplay fetched and the queue still holds.
+    var autoplayTrackIDs: Set<String> { queue.autoplayIDs }
+
+    /// Before an edit: an unfinished preparation goes back to pending, so positions hold.
+    private func cancelPreparation() {
+        preparationTask?.cancel()
+        preparationTask = nil
+        queue.cancelPreparation()
+    }
+
+    /// Rebuilds the player items after the current one from the queue, and prepares more.
+    private func resyncAhead() {
+        for item in player.items().dropFirst() { player.remove(item) }
+        for entry in queue.entries.dropFirst(queue.currentIndex + 1) {
+            player.insert(AVPlayerItem(url: entry.playbackURL), after: nil)
+        }
+        queuedTrackIDs = queue.entryIDs
+        prepareMoreIfNeeded()
+    }
+
+    /// Queues tracks to play right after the current one.
+    func playNext(_ tracks: [Track], serverURL: URL) {
+        guard !isPlayingOffline else { return }
+        guard currentTrack != nil || !queue.isEmpty else {
+            Task { try? await play(tracks: tracks, startingAt: 0, serverURL: serverURL) }
+            return
+        }
+        autoplayTriggerTrack = nil
+        cancelPreparation()
+        guard queue.insertNext(tracks) else { return }
+        pendingServerURL = serverURL
+        resyncAhead()
+    }
+
+    /// Reorders upcoming tracks: `from` and `to` are positions in `queueTracks`.
+    func moveInQueue(from: Int, to: Int) {
+        cancelPreparation()
+        guard queue.move(from: from, to: to) else {
+            prepareMoreIfNeeded()
+            return
+        }
+        resyncAhead()
+    }
+
+    /// Reshuffles what is still to play; the current track stays.
+    func shuffleUpcoming() {
+        guard !isPlayingOffline else { return }
+        cancelPreparation()
+        queue.shuffleAhead()
+        resyncAhead()
+    }
+
     func removeFromQueue(at index: Int) {
+        cancelPreparation()
+        defer { prepareMoreIfNeeded() }
         let (removed, itemOffset) = queue.remove(at: index)
         guard removed else { return }
         guard let itemOffset else { return }

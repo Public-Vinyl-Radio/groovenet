@@ -13,7 +13,7 @@ struct NowPlayingView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var backdrop: UIImage?
     @State private var showQueue = false
-    @State private var queueNavigationPath = NavigationPath()
+    @State private var trackToShow: Track?
     @State private var isScrubbing = false
     @State private var scrubbedTime: Double = 0
     @State private var remoteArtwork: URL?
@@ -36,7 +36,8 @@ struct NowPlayingView: View {
         VStack(spacing: 0) {
             header
             if target.isRemote {
-                playingOn
+                // The queue's own strip carries the name and Play here.
+                if !showQueue { playingOn }
                 if let notice = target.notice {
                     ServerNoticeView(notice: notice)
                         .padding(10)
@@ -44,14 +45,22 @@ struct NowPlayingView: View {
                         .padding(.top, 8)
                 }
             }
-            Spacer(minLength: 12)
-            artwork
-            Spacer(minLength: 12)
-            trackInfo
-            progressBar
-            controls
-            if target.isRemote { volumeSlider }
-            bottomBar
+            if showQueue {
+                // The queue replaces the cover; the transport stays within reach.
+                nowPlayingRow
+                QueueView(onShowTrack: { trackToShow = $0 })
+                    .padding(.top, 8)
+                controls.padding(.top, 8)
+            } else {
+                Spacer(minLength: 12)
+                artwork
+                Spacer(minLength: 12)
+                trackInfo
+                progressBar
+                controls
+                if target.isRemote { volumeSlider }
+                bottomBar
+            }
         }
         .padding()
         .foregroundStyle(.white)
@@ -62,8 +71,8 @@ struct NowPlayingView: View {
             PlayOnPicker()
         }
         .serverConfirmations(enabled: !target.isPickerPresented)
-        .sheet(isPresented: $showQueue, onDismiss: { queueNavigationPath = NavigationPath() }) {
-            queueSheet
+        .sheet(item: $trackToShow) { track in
+            NavigationStack { TrackDetailView(track: track) }
         }
     }
 
@@ -143,14 +152,15 @@ struct NowPlayingView: View {
                             .frame(width: 44, height: 36)
 
                         Button {
-                            showQueue = true
+                            showQueue.toggle()
                         } label: {
-                            Image(systemName: "list.bullet")
+                            Image(systemName: showQueue ? "list.bullet.circle.fill" : "list.bullet")
                                 .font(.gn(.title3))
                                 .frame(width: 44, height: 36)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Queue")
+                        .accessibilityAddTraits(showQueue ? .isSelected : [])
                     }
                 }
             }
@@ -369,140 +379,23 @@ struct NowPlayingView: View {
         }
     }
 
-    @ViewBuilder private var queueSheet: some View {
-        if target.isRemote {
-            remoteQueueSheet
-        } else {
-            localQueueSheet
+    /// The cover shrunk to a row while the queue is open.
+    private var nowPlayingRow: some View {
+        HStack(spacing: 12) {
+            GNCover(url: artworkURL, size: .small)
+                .frame(width: 56, height: 56)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(target.title).font(.gn(.subheadline, weight: .semibold)).lineLimit(1)
+                Text(target.artist)
+                    .font(.gn(.caption))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
         }
-    }
-
-    /// The server's queue, read-only here (editing it is #1543).
-    private var remoteQueueSheet: some View {
-        NavigationStack {
-            List {
-                let player = target.remotePlayer
-                ForEach(Array((player?.state.queue ?? []).enumerated()), id: \.element.id) { index, entry in
-                    let current = entry.id == player?.state.currentEntryID
-                    HStack(spacing: 12) {
-                        Group {
-                            if current {
-                                Image(systemName: "waveform").foregroundStyle(Theme.accent)
-                            } else {
-                                Text("\(index + 1)").foregroundStyle(Theme.muted)
-                            }
-                        }
-                        .font(.gn(.caption))
-                        .frame(width: 20)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.title).font(.gn(.subheadline, weight: current ? .semibold : .regular)).lineLimit(1)
-                            Text(entry.artist).font(.gn(.caption)).foregroundStyle(Theme.muted).lineLimit(1)
-                        }
-                    }
-                    .listRowBackground(current ? Theme.accentSubtle : Color.clear)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(.ultraThinMaterial)
-            .navigationTitle("\(target.remoteName) queue")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { showQueue = false }
-                }
-            }
-        }
-    }
-
-    private var localQueueSheet: some View {
-        NavigationStack(path: $queueNavigationPath) {
-            List {
-                ForEach(Array(audioPlayer.queueTracks.enumerated()), id: \.element.id) { index, track in
-                    HStack(spacing: 12) {
-                        if index == audioPlayer.currentQueueIndex {
-                            Image(systemName: "waveform")
-                                .font(.gn(.caption))
-                                .foregroundStyle(Theme.accent)
-                                .frame(width: 20)
-                        } else {
-                            Text("\(index + 1)")
-                                .font(.gn(.caption))
-                                .foregroundStyle(Theme.muted)
-                                .frame(width: 20)
-                        }
-
-                        GNCover(url: track.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
-.frame(width: 40, height: 40)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(track.displayTitle)
-                                .font(.gn(.subheadline, weight: index == audioPlayer.currentQueueIndex ? .semibold : .regular))
-                                .lineLimit(1)
-
-                            Text(track.displayArtist)
-                                .font(.gn(.caption))
-                                .foregroundStyle(Theme.muted)
-                                .lineLimit(1)
-                        }
-
-                        Spacer()
-
-                        if let duration = track.displayDuration {
-                            Text(duration)
-                                .font(.gn(.caption))
-                                .foregroundStyle(Theme.muted)
-                        }
-                    }
-                    .listRowBackground(index == audioPlayer.currentQueueIndex ? Theme.accentSubtle : Color.clear)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        audioPlayer.skipToIndex(index)
-                    }
-                    .contextMenu {
-                        if index != audioPlayer.currentQueueIndex {
-                            Button {
-                                audioPlayer.skipToIndex(index)
-                            } label: {
-                                Label("Play Now", systemImage: "play.fill")
-                            }
-                        }
-
-                        Button {
-                            queueNavigationPath.append(track)
-                        } label: {
-                            Label("Go to Track", systemImage: "music.note")
-                        }
-
-                        if index > audioPlayer.currentQueueIndex {
-                            Divider()
-                            Button(role: .destructive) {
-                                audioPlayer.removeFromQueue(at: index)
-                            } label: {
-                                Label("Remove from Queue", systemImage: "minus.circle")
-                            }
-                        }
-                    }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(.ultraThinMaterial)
-            .navigationTitle("Queue")
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: Track.self) { track in
-                TrackDetailView(track: track)
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { showQueue = false }
-                }
-                ToolbarItem(placement: .destructiveAction) {
-                    Button("Clear", role: .destructive) {
-                        audioPlayer.stop()
-                        showQueue = false
-                    }
-                }
-            }
-        }
+        .padding(.top, 12)
+        .accessibilityElement(children: .combine)
     }
 
     private func playbackFraction(for elapsedTime: Double, duration: Double) -> Double {

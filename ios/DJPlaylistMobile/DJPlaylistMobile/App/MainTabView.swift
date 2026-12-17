@@ -130,7 +130,7 @@ struct MainTabView: View {
                     limit: 20
                 )
                 if let tracks, !tracks.isEmpty {
-                    audioPlayer.appendPendingTracks(tracks, serverURL: serverURL)
+                    audioPlayer.appendPendingTracks(tracks, serverURL: serverURL, isAutoplay: true)
                 }
             }
         }

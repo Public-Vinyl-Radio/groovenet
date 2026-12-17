@@ -83,6 +83,7 @@ private final class FakeLocal: LocalPlayback {
     var hasNext = false
     var queueTracks: [Track] = []
     var currentQueueIndex = 0
+    var autoplayTrackIDs: Set<String> = []
     private(set) var log: [String] = []
 
     func pause() { log.append("pause") }
@@ -99,7 +100,13 @@ private final class FakeLocal: LocalPlayback {
     func play(tracks: [Track], startingAt startIndex: Int, serverURL _: URL) async throws {
         log.append("play \(tracks.map(\.trackID).joined(separator: ",")) @\(startIndex)")
     }
-    func appendPendingTracks(_ tracks: [Track], serverURL _: URL) { log.append("append \(tracks.map(\.trackID).joined(separator: ","))") }
+    func appendPendingTracks(_ tracks: [Track], serverURL _: URL, isAutoplay _: Bool) {
+        log.append("append \(tracks.map(\.trackID).joined(separator: ","))")
+    }
+    func playNext(_ tracks: [Track], serverURL _: URL) { log.append("next-up \(tracks.map(\.trackID).joined(separator: ","))") }
+    func skipToIndex(_ index: Int) { log.append("skip \(index)") }
+    func removeFromQueue(at index: Int) { log.append("remove \(index)") }
+    func moveInQueue(from: Int, to: Int) { log.append("move \(from)->\(to)") }
     func playDownloadedTracks(_ tracks: [(Track, URL)]) throws { log.append("downloaded \(tracks.count)") }
 }
 
@@ -844,5 +851,185 @@ final class PlayOnTextTests: XCTestCase {
         XCTAssertTrue(PlayersAccessGate.isFatal(ServerPlayerAPIError(status: 409, code: "PLAYERS_DISABLED", message: "")))
         XCTAssertFalse(PlayersAccessGate.isFatal(ServerPlayerAPIError(status: 500, message: "")))
         XCTAssertFalse(PlayersAccessGate.isFatal(nil))
+    }
+}
+
+// MARK: - Editing the queue (#1543)
+
+extension PlaybackTargetModelTests {
+    private func lounge(revision: Int = 5, current: String? = "e2") async -> PlaybackTargetModel {
+        let model = make()
+        model.join("lounge")
+        await snapshot(makePlayer("lounge", revision: revision, queue: ["e1", "e2", "e3", "e4"], current: current))
+        return model
+    }
+
+    func testQueueEditsSendTheirCommandWithTheRevisionTheyWereMadeAt() async throws {
+        let model = await lounge()
+        let layout = model.queueLayout
+        XCTAssertEqual(layout.played.map(\.id), ["e1"])
+        XCTAssertEqual(layout.current?.id, "e2")
+        XCTAssertEqual(layout.upNext.map(\.id), ["e3", "e4"])
+
+        model.removeQueueRow(layout.upNext[1])
+        await settle()
+        XCTAssertEqual(players.commands.last?.request.command, .queueRemove(entryID: "e4"))
+        XCTAssertEqual(players.commands.last?.request.expectedRevision, 5)
+
+        // The snapshot after each edit is the new truth; nothing was applied by guess.
+        XCTAssertEqual(model.queueLayout.upNext.map(\.id), ["e3", "e4"])
+        await snapshot(makePlayer("lounge", revision: 6, queue: ["e1", "e2", "e3", "e4"], current: "e2"), sequence: 2)
+
+        // Dragging e3 below e4: SwiftUI reports destination 2 (before removal).
+        model.moveUpNext(from: IndexSet(integer: 0), to: 2)
+        await settle()
+        XCTAssertEqual(players.commands.last?.request.command, .queueMove(entryID: "e3", to: 3))
+        XCTAssertEqual(players.commands.last?.request.expectedRevision, 6)
+        await snapshot(makePlayer("lounge", revision: 7, queue: ["e1", "e2", "e4", "e3"], current: "e2"), sequence: 3)
+
+        // Dragging e3 above e4 again: destination 0.
+        model.moveUpNext(from: IndexSet(integer: 1), to: 0)
+        await settle()
+        XCTAssertEqual(players.commands.last?.request.command, .queueMove(entryID: "e3", to: 2))
+        await snapshot(makePlayer("lounge", revision: 8, queue: ["e1", "e2", "e3", "e4"], current: "e2"), sequence: 4)
+
+        model.playQueueRow(model.queueLayout.played[0])
+        await settle()
+        XCTAssertEqual(players.commands.last?.request.command, .play(entryID: "e1"))
+        XCTAssertEqual(players.commands.last?.request.expectedRevision, 8)
+        await snapshot(makePlayer("lounge", revision: 9, queue: ["e1", "e2", "e3", "e4"], current: "e1"), sequence: 5)
+
+        model.clearQueue()
+        await settle()
+        XCTAssertEqual(players.commands.last?.request.command, .queueClear)
+        XCTAssertEqual(players.commands.last?.request.expectedRevision, 9)
+        XCTAssertEqual(players.commands.count, 5)
+    }
+
+    func testMoveToTheSameSlotOrOutOfRangeSendsNothing() async {
+        let model = await lounge()
+        model.moveUpNext(from: IndexSet(integer: 0), to: 0)
+        model.moveUpNext(from: IndexSet(integer: 0), to: 1)
+        model.moveUpNext(from: IndexSet(integer: 7), to: 0)
+        model.moveUpNext(from: IndexSet(), to: 0)
+        await settle()
+        XCTAssertTrue(players.commands.isEmpty)
+    }
+
+    func testAStaleEditRefreshesAndIsNeverReplayed() async throws {
+        let model = await lounge()
+        let stale = model.queueLayout.upNext[0]
+        // Another controller changed the queue first: e3 is gone, the server is at 9.
+        players.players["lounge"] = makePlayer("lounge", revision: 9, queue: ["e1", "e2", "e4"], current: "e2")
+        players.failures = [ServerPlayerAPIError(status: 409, code: "REVISION_CONFLICT", message: "Player changed")]
+
+        model.removeQueueRow(stale)
+        await settle()
+
+        XCTAssertEqual(players.commands.count, 1, "the stale edit is not retried")
+        XCTAssertEqual(players.commands[0].request.expectedRevision, 5)
+        XCTAssertEqual(model.queueLayout.upNext.map(\.id), ["e4"], "redrawn from the fresh player")
+        XCTAssertEqual(model.remotePlayer?.revision, 9)
+        XCTAssertNotNil(model.session?.view.problem)
+    }
+
+    func testEditsWaitForASnapshot() async {
+        let model = make()
+        model.join("lounge")
+        model.clearQueue()
+        model.playQueueRow(QueueRow(id: "e1", index: 0, title: "", artist: "", duration: nil, track: nil, entry: nil, albumKey: nil))
+        await settle()
+        XCTAssertTrue(players.commands.isEmpty, "no snapshot yet: nothing is sent")
+        XCTAssertTrue(model.queueLayout.isEmpty)
+    }
+
+    func testEditsWithoutASessionReportLocked() {
+        defaults.set("lounge", forKey: PlaybackTargetModel.storageKey)
+        let model = make(connected: false)
+        model.clearQueue()
+        XCTAssertEqual(model.problem, PlaybackTargetModel.lockedMessage)
+    }
+
+    func testPlayNextGoesAfterTheCurrentEntryOnAServer() async throws {
+        let model = await lounge()
+        model.playNext([track("a"), track("b", friend: nil), track("c")], serverURL: server)
+        await settle()
+        XCTAssertEqual(
+            players.commands.last?.request.command,
+            .queueAdd(tracks: [PlayerTrackRef(trackID: "a", friendID: 1), PlayerTrackRef(trackID: "c", friendID: 1)], at: 2)
+        )
+        XCTAssertEqual(players.commands.last?.request.expectedRevision, 5, "the slot is only right at this revision")
+
+        // Add to queue stays unconditional, at the end.
+        model.append([track("z")], serverURL: server)
+        await settle()
+        XCTAssertEqual(players.commands.last?.request.command, .queueAdd(tracks: [PlayerTrackRef(trackID: "z", friendID: 1)]))
+        XCTAssertNil(players.commands.last?.request.expectedRevision)
+
+        let count = players.commands.count
+        model.playNext([track("x", friend: nil)], serverURL: server)
+        await settle()
+        XCTAssertEqual(players.commands.count, count, "no library, nothing to send")
+    }
+
+    func testPlayNextOnAnIdleServerGoesFirst() async throws {
+        let model = make()
+        model.join("lounge")
+        await snapshot(makePlayer("lounge", status: .stopped, queue: ["e1"], current: nil))
+        model.playNext([track("a")], serverURL: server)
+        await settle()
+        XCTAssertEqual(players.commands.last?.request.command, .queueAdd(tracks: [PlayerTrackRef(trackID: "a", friendID: 1)], at: 0))
+    }
+
+    func testLocalQueueEditsGoToThePhone() async {
+        localQueue()
+        let model = make()
+        let layout = model.queueLayout
+        XCTAssertEqual(layout.played.map(\.id), ["a"])
+        XCTAssertEqual(layout.current?.id, "b")
+        XCTAssertEqual(layout.upNext.map(\.id), ["c", "d"])
+
+        model.playNext([track("n")], serverURL: server)
+        model.playQueueRow(layout.upNext[1])
+        model.removeQueueRow(layout.upNext[0])
+        model.moveUpNext(from: IndexSet(integer: 0), to: 2)
+        model.clearQueue()
+        XCTAssertEqual(local.log, ["next-up n", "skip 3", "remove 2", "move 2->3", "stop"])
+        XCTAssertTrue(players.commands.isEmpty)
+    }
+
+    func testLayoutSeparatesAutoplayAndFindsASingleAlbum() {
+        func album(_ id: String, _ name: String) -> Track {
+            Track(
+                trackID: id, friendID: 1, releaseID: nil, position: nil, title: id, artist: "Band", albumName: name,
+                physicalIdentifier: nil, duration: "3:00", albumThumbnailURL: nil, localAudioURL: nil, bpm: nil, embedding: nil
+            )
+        }
+        let one = QueueLayout.local(tracks: [album("a", "LP"), album("b", "LP"), album("c", "LP")], currentIndex: 0, autoplayIDs: [])
+        XCTAssertTrue(one.isSingleAlbum)
+        XCTAssertEqual(one.count, 3)
+        XCTAssertEqual(one.upNext[0].duration, "3:00")
+
+        let mixed = QueueLayout.local(
+            tracks: [album("a", "LP"), album("b", "LP"), album("c", "Other"), album("d", "Other")],
+            currentIndex: 1, autoplayIDs: ["c", "d"]
+        )
+        XCTAssertFalse(mixed.isSingleAlbum)
+        XCTAssertEqual(mixed.autoplay.map(\.id), ["c", "d"])
+        XCTAssertTrue(mixed.upNext.isEmpty)
+        XCTAssertEqual(mixed.played.map(\.id), ["a"])
+
+        XCTAssertFalse(QueueLayout().isSingleAlbum)
+        XCTAssertTrue(QueueLayout().isEmpty)
+        XCTAssertFalse(QueueLayout.local(tracks: [album("a", "LP")], currentIndex: 0, autoplayIDs: []).isSingleAlbum, "one track is not an album")
+        // A server entry carries no album, so its queue is never compact.
+        XCTAssertFalse(QueueLayout.remote(makePlayer("lounge")).isSingleAlbum)
+    }
+
+    func testAnIdleServerQueueIsAllUpNext() {
+        let layout = QueueLayout.remote(makePlayer("lounge", status: .stopped, queue: ["e1", "e2"], current: nil))
+        XCTAssertNil(layout.current)
+        XCTAssertEqual(layout.upNext.map(\.id), ["e1", "e2"])
+        XCTAssertTrue(layout.played.isEmpty)
     }
 }
