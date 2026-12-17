@@ -13,16 +13,27 @@ struct DJPlaylistMobileApp: App {
         onPlay: { PlayLogService.shared.record($0) }
     )
     @State private var needsForegroundRefresh = true
-    @State private var playbackTarget = PlaybackTargetModel(
-        local: nil,
-        defaultFriendID: { SharedSettings.defaultFriendID(in: SharedSettings.defaults) }
-    )
+    @State private var playbackTarget: PlaybackTargetModel
+    @State private var remoteNowPlaying: RemoteNowPlayingModel
 
     @UIApplicationDelegateAdaptor(OfflineDownloadAppDelegate.self) private var appDelegate
     @StateObject private var offlinePlaylists = OfflinePlaylistStore.shared
 
     init() {
         SharedSettings.migrateLegacyDefaults()
+        // The lock-screen extension reads the token from the shared Keychain group (#1542).
+        KeychainTokenStore().migrateIntoSharedGroup()
+        let target = PlaybackTargetModel(
+            local: nil,
+            defaultFriendID: { SharedSettings.defaultFriendID(in: SharedSettings.defaults) }
+        )
+        _playbackTarget = State(initialValue: target)
+        _remoteNowPlaying = State(initialValue: RemoteNowPlayingModel(
+            source: target,
+            publisher: SystemNowPlayingPublisher(),
+            serverURL: { SharedSettings.normalizeServerURL(SharedSettings.defaults.string(forKey: SharedSettings.serverURLKey) ?? "") },
+            isForeground: { UIApplication.shared.applicationState == .active }
+        ))
         Theme.registerFonts()
         PlayLogService.shared.startMonitoringConnectivity()
     }
@@ -37,11 +48,10 @@ struct DJPlaylistMobileApp: App {
                 .environmentObject(audioPlayer)
                 .environmentObject(audioPlayer.progress)
                 .environment(playbackTarget)
+                .environment(remoteNowPlaying)
                 .onAppear {
                     playbackTarget.attach(local: audioPlayer)
-                    #if DEBUG
-                    RemoteSessionSpike.startIfRequested()
-                    #endif
+                    remoteNowPlaying.start()
                 }
                 // Players need the paired token on this server; anything else leaves the
                 // remembered target in place, locked.
@@ -51,6 +61,7 @@ struct DJPlaylistMobileApp: App {
                     if phase == .background { needsForegroundRefresh = true }
                     // Plays heard offline go up as soon as the app is back.
                     if phase == .active { Task { await PlayLogService.shared.flush() } }
+                    if phase == .active { remoteNowPlaying.appBecameActive() }
                     if phase == .active, needsForegroundRefresh {
                         needsForegroundRefresh = false
                         WidgetReload.spins()

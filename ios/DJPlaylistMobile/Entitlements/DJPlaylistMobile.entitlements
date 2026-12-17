@@ -6,5 +6,10 @@
 	<array>
 		<string>group.groovenet.DJPlaylist-Mobile</string>
 	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)groovenet.DJPlaylist-Mobile.shared</string>
+		<string>$(AppIdentifierPrefix)groovenet.DJPlaylist-Mobile</string>
+	</array>
 </dict>
 </plist>
