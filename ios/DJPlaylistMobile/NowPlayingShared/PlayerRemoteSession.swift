@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import GroovenetAPI
 import NowPlaying
@@ -12,6 +13,32 @@ nonisolated struct PlayerSessionArtwork: Sendable {
     let resolve: @Sendable (_ server: URL, _ trackID: String, _ friendID: Int) async throws -> URL?
     let load: @Sendable (URL) async throws -> Data
 
+    /// The cover for a session at the size the system asked for. Failures are logged here
+    /// because the system just shows no art.
+    func image(for attributes: PlayerSessionAttributes, size: CGSize) async throws -> CGImage {
+        do {
+            let url: URL?
+            if let known = attributes.artworkURL.flatMap(URL.init(string:)) {
+                url = known
+            } else if let server = URL(string: attributes.serverURL) {
+                url = try await resolve(server, attributes.trackID, attributes.friendID)
+            } else {
+                url = nil
+            }
+            guard let url else {
+                lockScreenLog.error("lock-screen cover for \(attributes.trackID, privacy: .public): no URL")
+                throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable
+            }
+            let data = try await load(url)
+            let image = try ArtworkDownscaler.downscale(data, maxPixels: ArtworkDownscaler.maxPixels(for: size))
+            lockScreenLog.info("lock-screen cover \(url.absoluteString, privacy: .public): \(image.width)x\(image.height) for \(Int(size.width))x\(Int(size.height))")
+            return image
+        } catch {
+            lockScreenLog.error("lock-screen cover for \(attributes.trackID, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            throw error
+        }
+    }
+
     static func live(credentials: PairedCredentials = PairedCredentials()) -> PlayerSessionArtwork {
         PlayerSessionArtwork(
             resolve: { server, trackID, friendID in
@@ -19,7 +46,13 @@ nonisolated struct PlayerSessionArtwork: Sendable {
                 let track = try await APIClient(serverURL: server).fetchTrackDetail(trackID: trackID, friendID: friendID)
                 return track.albumArtURL(relativeTo: server)
             },
-            load: { url in try await URLSession.shared.data(from: url).0 }
+            load: { url in
+                let (data, response) = try await URLSession.shared.data(from: url)
+                let status = (response as? HTTPURLResponse)?.statusCode
+                lockScreenLog.info("lock-screen cover \(url.absoluteString, privacy: .public): HTTP \(status ?? -1), \(data.count) bytes")
+                guard status.map({ (200..<300).contains($0) }) ?? true else { throw PlayerSessionError.artworkUnavailable(status: status) }
+                return data
+            }
         )
     }
 }
@@ -75,20 +108,17 @@ final class PlayerRemoteSession: RemoteMediaSessionRepresentable {
 
     // MARK: What the system shows
 
+    /// The server is in the ID: the system caches covers by it, and the same track after
+    /// re-pairing with another server is a different cover (a failed load must not stick).
+    static func artworkID(for attributes: PlayerSessionAttributes) -> String {
+        "\(attributes.serverURL)|\(attributes.trackID)#\(attributes.friendID)"
+    }
+
     var content: (any MediaContentRepresentable)? {
         let attributes = attributes
         let artwork = artwork
-        let cover = Artwork(id: "\(attributes.trackID)#\(attributes.friendID)") { _ in
-            let url: URL?
-            if let known = attributes.artworkURL.flatMap(URL.init(string:)) {
-                url = known
-            } else if let server = URL(string: attributes.serverURL) {
-                url = try await artwork.resolve(server, attributes.trackID, attributes.friendID)
-            } else {
-                url = nil
-            }
-            guard let url else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
-            return try ArtworkRepresentation(data: try await artwork.load(url))
+        let cover = Artwork(id: Self.artworkID(for: attributes)) { size in
+            try ArtworkRepresentation(cgImage: try await artwork.image(for: attributes, size: size))
         }
         return MusicContent(
             id: attributes.entryID,

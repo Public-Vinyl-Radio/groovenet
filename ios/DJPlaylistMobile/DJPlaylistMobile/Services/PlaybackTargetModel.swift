@@ -69,7 +69,7 @@ final class PlaybackTargetModel {
     @ObservationIgnored private(set) var transport: (any PlayersFeedTransport)?
     @ObservationIgnored private var pendingJoin: [PlayerTrackRef]?
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var artworkCache: [String: URL?] = [:]
+    @ObservationIgnored private var artworkCache: [String: URL] = [:]
     @ObservationIgnored var artworkLoader: (@MainActor (_ trackID: String, _ friendID: Int) async -> URL?)?
 
     private var observer: ServerPlayersObserver?
@@ -97,6 +97,8 @@ final class PlaybackTargetModel {
     /// nil when it isn't. The remembered target survives either way.
     func connect(_ transport: (any PlayersFeedTransport)?) {
         generation += 1
+        // A cover resolved against the previous server (or not at all) must not outlive it.
+        artworkCache = [:]
         observer?.close()
         observer = nil
         closeSession()
@@ -509,8 +511,11 @@ final class PlaybackTargetModel {
     func artworkURL(for entry: ServerQueueEntry) async -> URL? {
         let key = "\(entry.trackID)#\(entry.friendID)"
         if let cached = artworkCache[key] { return cached }
+        let started = generation
         let url = await artworkLoader?(entry.trackID, entry.friendID)
-        artworkCache[key] = .some(url)
+        // A miss isn't remembered (the server may have been unreachable), and neither is an
+        // answer for a server this model has since left.
+        if let url, started == generation { artworkCache[key] = url }
         return url
     }
 }

@@ -165,7 +165,7 @@ final class RemoteNowPlayingModel {
         guard let source, source.isRemote, source.paired, let server = serverURL(),
               let player = source.remotePlayer else { return nil }
         let current = player.state.queue.first { $0.id == player.state.currentEntryID }
-        let artwork = current.flatMap { artworkURLs[Self.artworkKey($0)] }
+        let artwork = current.flatMap { artworkURLs[Self.artworkKey($0, server: server)] }
         return PlayerSessionAttributes(player: player, serverURL: server, artworkURL: artwork)
     }
 
@@ -259,13 +259,17 @@ final class RemoteNowPlayingModel {
 
     // MARK: Artwork
 
-    private static func artworkKey(_ entry: ServerQueueEntry) -> String { "\(entry.trackID)#\(entry.friendID)" }
+    /// Per server: the same track resolves to another URL after re-pairing with a different one.
+    private static func artworkKey(_ entry: ServerQueueEntry, server: URL) -> String {
+        "\(server.absoluteString)|\(entry.trackID)#\(entry.friendID)"
+    }
 
     /// Looks up the current cover once per track, then updates the card with it.
     private func loadArtwork(for attributes: PlayerSessionAttributes) {
         guard attributes.artworkURL == nil, let source, let player = source.remotePlayer,
+              let server = URL(string: attributes.serverURL),
               let entry = player.state.queue.first(where: { $0.id == attributes.entryID }) else { return }
-        let key = Self.artworkKey(entry)
+        let key = Self.artworkKey(entry, server: server)
         guard !artworkLookups.contains(key) else { return }
         artworkLookups.insert(key)
         Task {

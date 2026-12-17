@@ -23,6 +23,6 @@ enum ArtworkURL {
     }
 
     private static func isLocalHost(_ host: String) -> Bool {
-        host == "localhost" || host == "127.0.0.1" || host.hasSuffix(".local")
+        host == "localhost" || host == "127.0.0.1" || host.hasSuffix(".local") || host.hasSuffix(".home.arpa")
     }
 }

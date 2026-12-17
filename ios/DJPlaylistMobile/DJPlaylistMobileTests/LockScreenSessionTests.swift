@@ -197,7 +197,7 @@ final class PlayerRemoteSessionTests: XCTestCase {
         XCTAssertEqual(content.songTitle, "Song e1")
         XCTAssertEqual(content.artistName, "Band")
         XCTAssertEqual(content.albumName, "Lounge")
-        XCTAssertEqual(content.artwork?.id, "t-e1#1")
+        XCTAssertEqual(content.artwork?.id, "https://groovenet.example.ts.net|t-e1#1")
         guard case let .finite(duration)? = content.duration else { return XCTFail("expected a finite duration") }
         XCTAssertEqual(duration, 200)
     }
@@ -622,6 +622,23 @@ final class RemoteNowPlayingModelTests: XCTestCase {
         source.isRemote = false
         await settle()
         XCTAssertNil(model.reachabilityProblem, "only in remote mode")
+    }
+
+    func testTheCoverIsLookedUpAgainForAnotherServer() async {
+        source.artwork["t-e1"] = URL(string: "https://cdn.test/e1.jpg")
+        _ = make()
+        source.remotePlayer = makePlayer()
+        await settle()
+        XCTAssertEqual(publisher.lastAttributes?.artworkURL, "https://cdn.test/e1.jpg")
+
+        // Re-paired with another server: the cover resolved for the first one doesn't carry over.
+        serverURL = URL(string: "https://other.example.test")
+        source.artwork["t-e1"] = URL(string: "https://other.example.test/e1.jpg")
+        source.remotePlayer = makePlayer(revision: 2)
+        await settle()
+        XCTAssertEqual(source.artworkLookups, ["t-e1", "t-e1"])
+        XCTAssertEqual(publisher.lastAttributes?.serverURL, "https://other.example.test")
+        XCTAssertEqual(publisher.lastAttributes?.artworkURL, "https://other.example.test/e1.jpg")
     }
 
     func testThePlaybackTargetIsASource() async {

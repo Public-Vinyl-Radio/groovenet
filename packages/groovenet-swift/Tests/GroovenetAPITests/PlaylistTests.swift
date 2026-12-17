@@ -17,6 +17,17 @@ final class PlaylistTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(Track.self, from: encoded), track)
     }
 
+    func testAlbumArtResolvesAgainstTheServer() throws {
+        let server = try XCTUnwrap(URL(string: "https://groovenet.example.test"))
+        func art(_ raw: String) throws -> URL? {
+            let json = Data(#"{"track_id":"t","audio_file_album_art_url":"\#(raw)"}"#.utf8)
+            return try JSONDecoder().decode(Track.self, from: json).albumArtURL(relativeTo: server)
+        }
+        XCTAssertEqual(try art("/uploads/album-covers/apple_1.jpg")?.absoluteString, "https://groovenet.example.test/uploads/album-covers/apple_1.jpg")
+        XCTAssertEqual(try art("https://i.discogs.com/x.jpg")?.absoluteString, "https://i.discogs.com/x.jpg")
+        XCTAssertEqual(try art("https://groovenet.home.arpa/uploads/c.jpg")?.absoluteString, "https://groovenet.example.test/uploads/c.jpg")
+    }
+
     func testPlaylistListDecodesArrayAndWrappedResponses() async throws {
         let client = makeClient { request in
             XCTAssertEqual(request.httpMethod, "GET")
