@@ -5,6 +5,8 @@ struct OfflinePlaylistView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var offlinePlaylists: OfflinePlaylistStore
     @EnvironmentObject private var audioPlayer: AudioPlayerService
+    @Environment(PlaybackTargetModel.self) private var playbackTarget
+    @EnvironmentObject private var appState: AppState
     @State private var errorMessage: String?
 
     private let initialPlaylist: SavedPlaylist
@@ -110,10 +112,12 @@ struct OfflinePlaylistView: View {
         let entries = playlist.tracks.dropFirst(index).compactMap { track in
             offlinePlaylists.localAudioURL(for: track, in: playlist).map { (track, $0) }
         }
-        do {
-            try audioPlayer.playDownloadedTracks(entries)
-        } catch {
-            errorMessage = error.localizedDescription
+        Task {
+            do {
+                try await playbackTarget.playDownloaded(Array(entries), serverURL: appState.normalizedServerURL)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 

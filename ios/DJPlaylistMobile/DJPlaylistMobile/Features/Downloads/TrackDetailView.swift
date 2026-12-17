@@ -5,6 +5,7 @@ import SwiftUI
 struct TrackDetailView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var audioPlayer: AudioPlayerService
+    @Environment(PlaybackTargetModel.self) private var playbackTarget
     @StateObject private var downloadService = DownloadService()
 
     let track: Track
@@ -374,7 +375,7 @@ struct TrackDetailView: View {
         }
         Task {
             do {
-                try await audioPlayer.togglePlayback(for: track, serverURL: serverURL)
+                try await playbackTarget.togglePlayback(for: track, serverURL: serverURL)
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -386,7 +387,7 @@ struct TrackDetailView: View {
             errorMessage = "Server URL is not configured."
             return
         }
-        audioPlayer.appendPendingTracks([track], serverURL: serverURL)
+        playbackTarget.append([track], serverURL: serverURL)
     }
 
     private func loadPlaysWellWith() async {
@@ -476,7 +477,7 @@ struct TrackDetailView: View {
 
         Task {
             do {
-                try await audioPlayer.togglePlayback(for: displayTrack, serverURL: serverURL)
+                try await playbackTarget.togglePlayback(for: displayTrack, serverURL: serverURL)
             } catch {
                 errorMessage = error.localizedDescription
             }

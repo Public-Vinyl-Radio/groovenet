@@ -1,3 +1,4 @@
+import GroovenetAPI
 import SwiftUI
 import UIKit
 
@@ -12,6 +13,10 @@ struct DJPlaylistMobileApp: App {
         onPlay: { PlayLogService.shared.record($0) }
     )
     @State private var needsForegroundRefresh = true
+    @State private var playbackTarget = PlaybackTargetModel(
+        local: nil,
+        defaultFriendID: { SharedSettings.defaultFriendID(in: SharedSettings.defaults) }
+    )
 
     @UIApplicationDelegateAdaptor(OfflineDownloadAppDelegate.self) private var appDelegate
     @StateObject private var offlinePlaylists = OfflinePlaylistStore.shared
@@ -31,6 +36,11 @@ struct DJPlaylistMobileApp: App {
                 .environmentObject(offlinePlaylists)
                 .environmentObject(audioPlayer)
                 .environmentObject(audioPlayer.progress)
+                .environment(playbackTarget)
+                .onAppear { playbackTarget.attach(local: audioPlayer) }
+                // Players need the paired token on this server; anything else leaves the
+                // remembered target in place, locked.
+                .onChange(of: playersKey, initial: true) { _, _ in connectPlayers() }
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     // An inactive scene can become active again without leaving the foreground.
                     if phase == .background { needsForegroundRefresh = true }
@@ -44,6 +54,26 @@ struct DJPlaylistMobileApp: App {
                     }
                 }
         }
+    }
+}
+
+extension DJPlaylistMobileApp {
+    private var playersKey: String {
+        let eligible = appState.tokenAppliesToCurrentServer && !appState.needsRepair
+        return "\(appState.normalizedServerURL?.absoluteString ?? "")|\(eligible)"
+    }
+
+    private func connectPlayers() {
+        guard appState.tokenAppliesToCurrentServer, !appState.needsRepair, let url = appState.normalizedServerURL else {
+            playbackTarget.connect(nil)
+            return
+        }
+        let client = APIClient(serverURL: url)
+        playbackTarget.artworkLoader = { trackID, friendID in
+            let track = try? await client.fetchTrackDetail(trackID: trackID, friendID: friendID)
+            return track?.albumArtURL(relativeTo: url)
+        }
+        playbackTarget.connect(ServerPlayerClient(api: client, token: { APICredentials.provider?(url) }))
     }
 }
 

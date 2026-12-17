@@ -4,6 +4,7 @@ import SwiftUI
 struct BasicTracksView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var audioPlayer: AudioPlayerService
+    @Environment(PlaybackTargetModel.self) private var playbackTarget
     @State private var tracks: [Track] = []
     @State private var friends: [Friend] = []
     @State private var selectedFriendID: Int?
@@ -54,7 +55,7 @@ struct BasicTracksView: View {
                         guard let serverURL = appState.normalizedServerURL else { return }
                         Task {
                             do {
-                                try await audioPlayer.togglePlayback(for: track, serverURL: serverURL)
+                                try await playbackTarget.togglePlayback(for: track, serverURL: serverURL)
                             } catch {
                                 playerError = error.localizedDescription
                             }
@@ -178,4 +179,5 @@ struct BasicTracksView: View {
     BasicTracksView()
         .environmentObject(AppState())
         .environmentObject(AudioPlayerService())
+        .environment(PlaybackTargetModel(local: nil))
 }

@@ -6,6 +6,7 @@ struct PlaylistDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var audioPlayer: AudioPlayerService
+    @Environment(PlaybackTargetModel.self) private var playbackTarget
 
     @EnvironmentObject private var offlinePlaylists: OfflinePlaylistStore
 
@@ -219,7 +220,7 @@ struct PlaylistDetailView: View {
 
         Task {
             do {
-                try await audioPlayer.togglePlayback(for: track, serverURL: serverURL)
+                try await playbackTarget.togglePlayback(for: track, serverURL: serverURL)
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -245,7 +246,7 @@ struct PlaylistDetailView: View {
 
         Task {
             do {
-                try await audioPlayer.playQueuedPlaylist(shuffled ? tracks.shuffled() : tracks, serverURL: serverURL)
+                try await playbackTarget.play(tracks: shuffled ? tracks.shuffled() : tracks, serverURL: serverURL)
             } catch {
                 errorMessage = error.localizedDescription
             }

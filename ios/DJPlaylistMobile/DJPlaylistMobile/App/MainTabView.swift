@@ -25,6 +25,7 @@ struct MainTabView: View {
     @EnvironmentObject private var audioPlayer: AudioPlayerService
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var router: DeepLinkRouter
+    @Environment(PlaybackTargetModel.self) private var target
     @Namespace private var nowPlayingNamespace
     /// Fonts are read where they are built, so a change rebuilds the tab content.
     @AppStorage(Theme.FontChoice.storageKey, store: SharedSettings.defaults) private var fontChoice = Theme.FontChoice.system.rawValue
@@ -69,7 +70,16 @@ struct MainTabView: View {
                 .background(Theme.surface)
             }
         }
-        .environment(\.openSettings) { router.showSettings = true }
+        // Settings can't open over Now Playing (pairing is offered there), so it closes first.
+        .environment(\.openSettings) {
+            guard router.showNowPlaying else { return router.showSettings = true }
+            router.showNowPlaying = false
+            // A sheet can't present while the cover is still leaving.
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                router.showSettings = true
+            }
+        }
         .environment(\.openPlaylists) { router.selectedTab = .playlists }
         .environment(\.openAlbums) { router.selectedTab = .albums }
         .sheet(isPresented: $router.showSettings) {
@@ -78,7 +88,8 @@ struct MainTabView: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .modifier(MiniPlayerAccessory(
-            isEnabled: audioPlayer.currentTrack != nil,
+            // On a music server the mini player stays, even with nothing queued here.
+            isEnabled: target.hasPlayback,
             namespace: nowPlayingNamespace,
             onOpen: { router.showNowPlaying = true }
         ))
@@ -86,12 +97,24 @@ struct MainTabView: View {
             NowPlayingView()
                 .navigationTransition(.zoom(sourceID: "nowPlaying", in: nowPlayingNamespace))
         }
-        .onChange(of: audioPlayer.currentTrack == nil) { _, isEmpty in
-            if isEmpty { router.showNowPlaying = false }
+        .onChange(of: target.hasPlayback) { _, has in
+            if !has { router.showNowPlaying = false }
         }
+        // Now Playing presents its own picker while it is up.
+        .sheet(isPresented: Binding(
+            get: { target.isPickerPresented && !router.showNowPlaying },
+            set: { target.isPickerPresented = $0 }
+        )) {
+            PlayOnPicker()
+                .environment(\.openSettings) {
+                    target.isPickerPresented = false
+                    router.showSettings = true
+                }
+        }
+        .serverConfirmations(enabled: !router.showNowPlaying && !target.isPickerPresented && !router.showSettings)
         .onChange(of: router.pending, initial: true) { _, link in
             guard link != nil else { return }
-            router.flushPending(hasPlayback: audioPlayer.currentTrack != nil)
+            router.flushPending(hasPlayback: target.hasPlayback)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onChange(of: audioPlayer.autoplayTriggerTrack) { _, seed in
