@@ -90,8 +90,11 @@ describe("household settings", () => {
     const secret = await screen.findByRole("textbox", { name: "New API token" });
     expect((secret as HTMLInputElement).value).toBe("one-time-secret");
     expect(mock.createToken).toHaveBeenCalledWith("Agent", "owner", "read");
+    expect(screen.getByRole("img", { name: /QR code/ }).querySelector("svg")).toBeTruthy();
+    expect(screen.getByText(/pairs as Adam with read access/)).toBeTruthy();
     await user.click(secret);
     await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("img", { name: /QR code/ })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "New API token" })).toBeNull();
   });
   it("selects another user and scope, reports failures and revokes tokens", async () => {

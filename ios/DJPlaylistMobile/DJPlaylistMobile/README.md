@@ -4,7 +4,7 @@ Internal-first iOS app scaffold for your Tailscale-hosted DJ Playlist API.
 
 ## Scope in this scaffold
 
-- Runtime server URL configuration (no auth)
+- Runtime server URL configuration, and pairing with a household token (Settings → Household token, or scan the QR on the web's Settings → API tokens screen; the token lives in the Keychain)
 - Connection test (`/api/openapi.mobile.json`)
 - Playlist listing (`/api/playlists`)
 - Track loading per playlist (`/api/playlists/{id}/tracks`)

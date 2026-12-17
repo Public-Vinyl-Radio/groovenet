@@ -14,6 +14,7 @@ import {
   newSecret,
   selectProfile,
   cookieIdentity,
+  bearerIdentity,
 } from "./currentUser";
 import { userRepository } from "@/server/repositories/userRepository";
 
@@ -43,6 +44,17 @@ export const listProfiles = profileHandler(async (req) => {
     selected: !!(await cookieIdentity(req)),
   });
 });
+/** Who a bearer token belongs to. Unlike the list above, a missing or bad token is a 401, so a client can check it. */
+export async function tokenIdentity(req: Request) {
+  try {
+    const identity = await bearerIdentity(req);
+    if (!identity) return json({ error: "Invalid or missing token" }, 401);
+    const { id, name, is_owner } = identity.user;
+    return json({ user: { id, name, is_owner }, scope: identity.scope });
+  } catch {
+    return json({ error: "Profile operation failed" }, 500);
+  }
+}
 export const setSuggestionPreference = profileHandler(async (req) => {
   const viewer = await getCurrentUser(req);
   if (!viewer) return json({ error: "Select a profile" }, 403);

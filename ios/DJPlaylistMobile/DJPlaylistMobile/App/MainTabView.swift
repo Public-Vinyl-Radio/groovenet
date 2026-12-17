@@ -57,6 +57,18 @@ struct MainTabView: View {
                 .tag(AppTab.search)
         }
         .tint(Theme.accent)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if appState.needsRepair {
+                Button { router.showSettings = true } label: {
+                    Label("Token rejected. Pair again", systemImage: "exclamationmark.triangle")
+                        .font(.gn(.footnote))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                }
+                .foregroundStyle(Theme.Status.missing.foreground)
+                .background(Theme.surface)
+            }
+        }
         .environment(\.openSettings) { router.showSettings = true }
         .environment(\.openPlaylists) { router.selectedTab = .playlists }
         .environment(\.openAlbums) { router.selectedTab = .albums }

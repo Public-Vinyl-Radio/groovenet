@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import GroovenetAPI
 
 @MainActor
 final class AppState: ObservableObject {
@@ -32,6 +33,15 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Paired as this profile name (not a secret) and for this server origin. The token itself is in `tokenStore`.
+    @Published private(set) var pairedProfileName: String?
+    @Published private(set) var pairedServerURLString: String?
+    @Published private(set) var isPaired: Bool
+    /// The server answered 401 to the token: it was revoked or replaced.
+    @Published var needsRepair = false
+
+    static let pairedProfileNameKey = "mobile.pairedProfileName"
+    static let pairedServerURLKey = "mobile.pairedServerURL"
     static let serverURLKey = SharedSettings.serverURLKey
     static let defaultFriendIDKey = SharedSettings.defaultFriendIDKey
     static let defaultFriendNameKey = SharedSettings.defaultFriendNameKey
@@ -40,13 +50,83 @@ final class AppState: ObservableObject {
     /// The App Group suite, so the widgets read the same server and library (#1507).
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults? = nil) {
+    private let tokenStore: TokenStore
+    private var rejectionObserver: NSObjectProtocol?
+
+    /// `installCredentials` makes every `APIClient` in the process send the token; tests that
+    /// build several states pass false.
+    init(defaults: UserDefaults? = nil, tokenStore: TokenStore = KeychainTokenStore(), installCredentials: Bool = true) {
         let defaults = defaults ?? SharedSettings.defaults
         self.defaults = defaults
+        self.tokenStore = tokenStore
+        isPaired = tokenStore.read() != nil
+        pairedProfileName = defaults.string(forKey: Self.pairedProfileNameKey)
+        pairedServerURLString = defaults.string(forKey: Self.pairedServerURLKey)
         serverURLString = defaults.string(forKey: Self.serverURLKey) ?? ""
         defaultFriendID = SharedSettings.defaultFriendID(in: defaults)
         defaultFriendName = defaults.string(forKey: Self.defaultFriendNameKey)
         autoplayEnabled = defaults.bool(forKey: Self.autoplayEnabledKey)
+        if installCredentials { installCredentialProvider() }
+        rejectionObserver = NotificationCenter.default.addObserver(
+            forName: .apiTokenRejected, object: nil, queue: .main
+        ) { [weak self] note in
+            let server = note.object as? URL
+            MainActor.assumeIsolated { self?.tokenWasRejected(by: server) }
+        }
+    }
+
+    deinit {
+        if let rejectionObserver { NotificationCenter.default.removeObserver(rejectionObserver) }
+    }
+
+    /// The token goes only to the server it was paired with, never to another address the user types.
+    func installCredentialProvider() {
+        let store = tokenStore
+        let defaults = defaults
+        APICredentials.provider = { url in
+            guard let raw = defaults.string(forKey: Self.pairedServerURLKey),
+                  let paired = URL(string: raw), ServerOrigin.matches(url, paired) else { return nil }
+            return store.read()
+        }
+    }
+
+    /// Saves the token to the Keychain and points the app at `server`.
+    func pair(server: URL, token: String, profileName: String?) throws {
+        try tokenStore.save(token)
+        defaults.set(server.absoluteString, forKey: Self.pairedServerURLKey)
+        if let profileName {
+            defaults.set(profileName, forKey: Self.pairedProfileNameKey)
+        } else {
+            defaults.removeObject(forKey: Self.pairedProfileNameKey)
+        }
+        pairedServerURLString = server.absoluteString
+        pairedProfileName = profileName
+        isPaired = true
+        needsRepair = false
+        if serverURLString != server.absoluteString { serverURLString = server.absoluteString }
+    }
+
+    func unpair() {
+        tokenStore.delete()
+        defaults.removeObject(forKey: Self.pairedServerURLKey)
+        defaults.removeObject(forKey: Self.pairedProfileNameKey)
+        pairedServerURLString = nil
+        pairedProfileName = nil
+        isPaired = false
+        needsRepair = false
+    }
+
+    private func tokenWasRejected(by server: URL?) {
+        guard isPaired, let server, let raw = pairedServerURLString, let paired = URL(string: raw),
+              ServerOrigin.matches(server, paired) else { return }
+        needsRepair = true
+    }
+
+    /// True when the token would be sent to the configured server.
+    var tokenAppliesToCurrentServer: Bool {
+        guard isPaired, let raw = pairedServerURLString, let paired = URL(string: raw),
+              let current = normalizedServerURL else { return false }
+        return ServerOrigin.matches(current, paired)
     }
 
     var hasValidServerURL: Bool {

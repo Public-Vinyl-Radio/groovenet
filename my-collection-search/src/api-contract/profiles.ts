@@ -44,6 +44,16 @@ const definitions = [
       selected: z.boolean(),
     }),
   ],
+  [
+    "getTokenIdentity",
+    "get",
+    "/api/profiles/me",
+    undefined,
+    z.object({
+      user: user.pick({ id: true, name: true, is_owner: true }),
+      scope: z.enum(["read", "write", "ingest"]),
+    }),
+  ],
   ["createHouseholdProfile", "post", "/api/profiles", profileBodySchema, user],
   [
     "setSuggestionPreference",
