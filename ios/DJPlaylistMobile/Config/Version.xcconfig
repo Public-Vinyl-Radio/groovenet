@@ -1,0 +1,7 @@
+// Shared by every target through the project-level build configurations.
+// release-please rewrites the marked line on each server release (vX.Y.Z).
+MARKETING_VERSION = 0.4.7 // x-release-please-version
+
+// Fallback only: Scripts/stamp-build-version.sh sets CFBundleVersion to the
+// git commit count on every build.
+CURRENT_PROJECT_VERSION = 1

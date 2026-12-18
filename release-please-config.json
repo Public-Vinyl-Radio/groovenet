@@ -15,6 +15,10 @@
           "type": "json",
           "path": "my-collection-search/package.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "generic",
+          "path": "ios/DJPlaylistMobile/Config/Version.xcconfig"
         }
       ]
     },

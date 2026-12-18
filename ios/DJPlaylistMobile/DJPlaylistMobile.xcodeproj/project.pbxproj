@@ -22,6 +22,7 @@
 		71A0FCCC2FAA429D00481B1B /* DJPlaylistMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "DJPlaylistMobile.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		71CF7B772FAAACFF00B6DE69 /* DJPlaylistMobile.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = DJPlaylistMobile.xcodeproj; sourceTree = "<group>"; };
 		FE4280000000000000000001 /* DJPlaylistMobileTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DJPlaylistMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FE4500000000000000000001 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXContainerItemProxy section */
@@ -190,6 +191,7 @@
 				FE4400000000000000000003 /* GroovenetNowPlaying */,
 				FE4400000000000000000004 /* NowPlayingShared */,
 				FE4280000000000000000002 /* DJPlaylistMobileTests */,
+				FE4500000000000000000001 /* Version.xcconfig */,
 				71A0FCCD2FAA429D00481B1B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -418,7 +420,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${SRCROOT}/Scripts/stamp-build-version.sh\" write\n";
+			shellScript = "\"${SRCROOT}/Scripts/stamp-build-version.sh\"\n";
 		};
 		FE4400000000000000000013 /* Stamp build version */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -438,7 +440,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${SRCROOT}/Scripts/stamp-build-version.sh\" read\n";
+			shellScript = "\"${SRCROOT}/Scripts/stamp-build-version.sh\"\n";
 		};
 		FE4400000000000000000014 /* Stamp build version */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -458,7 +460,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${SRCROOT}/Scripts/stamp-build-version.sh\" read\n";
+			shellScript = "\"${SRCROOT}/Scripts/stamp-build-version.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -543,7 +545,6 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Entitlements/GroovenetNowPlaying.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = Z6CGX5268V;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -555,7 +556,6 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.NowPlaying";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -573,7 +573,6 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Entitlements/GroovenetNowPlaying.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = Z6CGX5268V;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -585,7 +584,6 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.NowPlaying";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -603,7 +601,6 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Entitlements/GroovenetWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = Z6CGX5268V;
 				GENERATE_INFOPLIST_FILE = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -615,7 +612,6 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.Widgets";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -633,7 +629,6 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Entitlements/GroovenetWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = Z6CGX5268V;
 				GENERATE_INFOPLIST_FILE = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -645,7 +640,6 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile.Widgets";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -660,6 +654,7 @@
 		};
 		71A0FCD52FAA429E00481B1B /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = FE4500000000000000000001 /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -724,6 +719,7 @@
 		};
 		71A0FCD62FAA429E00481B1B /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = FE4500000000000000000001 /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -786,7 +782,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Entitlements/DJPlaylistMobile.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = Z6CGX5268V;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -802,7 +797,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -822,7 +816,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Entitlements/DJPlaylistMobile.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = Z6CGX5268V;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -838,7 +831,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "groovenet.DJPlaylist-Mobile";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
