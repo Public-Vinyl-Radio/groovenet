@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import UniformTypeIdentifiers
 
 /// Shrinks a cover to what the system asked for before the extension hands it over (#1551).
 /// Apple Music covers under `/uploads` are full-size JPEGs of around 500 KB; decoding one whole
@@ -9,6 +10,17 @@ import ImageIO
 nonisolated enum ArtworkDownscaler {
     enum Failure: Error, Equatable {
         case notAnImage
+        case encodingFailed
+    }
+
+    static func jpegData(from image: CGImage, quality: Double = 0.85) throws -> Data {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
+            throw Failure.encodingFailed
+        }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw Failure.encodingFailed }
+        return data as Data
     }
 
     /// The system's own requests are small; this keeps a huge or zero request sensible.

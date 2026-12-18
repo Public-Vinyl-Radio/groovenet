@@ -32,7 +32,8 @@ struct DJPlaylistMobileApp: App {
             source: target,
             publisher: SystemNowPlayingPublisher(),
             serverURL: { SharedSettings.normalizeServerURL(SharedSettings.defaults.string(forKey: SharedSettings.serverURLKey) ?? "") },
-            isForeground: { UIApplication.shared.applicationState == .active }
+            isForeground: { UIApplication.shared.applicationState == .active },
+            prepareCover: { url in await CoverThumbnails().prepare(url) { try await URLSession.shared.data(from: $0).0 } }
         ))
         Theme.registerFonts()
         PlayLogService.shared.startMonitoringConnectivity()

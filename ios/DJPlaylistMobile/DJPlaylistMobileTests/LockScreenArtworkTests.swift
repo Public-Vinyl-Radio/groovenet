@@ -66,6 +66,13 @@ final class ArtworkDownscalerTests: XCTestCase {
         XCTAssertNil(ArtworkDownscaler.pixelSize(of: Data("nope".utf8)))
     }
 
+    func testTheSystemAcceptsJPEGDataButNotAThumbnailsCGImage() throws {
+        let image = try ArtworkDownscaler.downscale(jpeg(width: 800, height: 800), maxPixels: 200)
+        let encoded = try ArtworkDownscaler.jpegData(from: image)
+        XCTAssertNoThrow(try ArtworkRepresentation(data: encoded))
+        XCTAssertThrowsError(try ArtworkRepresentation(cgImage: image), "why the extension sends JPEG data")
+    }
+
     func testBytesThatAreNotAnImageThrow() {
         XCTAssertThrowsError(try ArtworkDownscaler.downscale(Data("<html>nope</html>".utf8), maxPixels: 300)) {
             XCTAssertEqual($0 as? ArtworkDownscaler.Failure, .notAnImage)
@@ -256,5 +263,104 @@ final class ArtworkCacheTests: XCTestCase {
         _ = await pending.value
         let fresh = await model.artworkURL(for: entry())
         XCTAssertEqual(fresh?.host, "new.test")
+    }
+}
+
+
+final class CoverThumbnailsTests: XCTestCase {
+    private var directory: URL!
+
+    override func setUpWithError() throws {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("covers-\(UUID().uuidString)")
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private let cover = URL(string: "https://a.example.test/uploads/album-covers/apple_1.jpg")!
+
+    func testAFullSizeCoverIsStoredAsASmallJPEG() throws {
+        let store = CoverThumbnails(directory: directory)
+        XCTAssertFalse(store.has(cover))
+        XCTAssertNil(store.read(cover))
+        let full = jpeg(width: 1200, height: 1200)
+        try store.store(fullSize: full, for: cover)
+        XCTAssertTrue(store.has(cover))
+        let stored = try XCTUnwrap(store.read(cover))
+        XCTAssertLessThan(stored.count, full.count)
+        let size = try XCTUnwrap(ArtworkDownscaler.pixelSize(of: stored))
+        XCTAssertEqual(max(size.width, size.height), CGFloat(CoverThumbnails.pixels))
+    }
+
+    func testEachCoverURLHasItsOwnFile() {
+        let store = CoverThumbnails(directory: directory)
+        XCTAssertNotEqual(store.file(for: cover), store.file(for: URL(string: "https://a.example.test/other.jpg")!))
+        XCTAssertEqual(store.file(for: cover), store.file(for: cover))
+    }
+
+    func testWithoutAGroupContainerNothingIsKept() async throws {
+        let store = CoverThumbnails(directory: nil)
+        try store.store(fullSize: jpeg(width: 200, height: 200), for: cover)
+        XCTAssertFalse(store.has(cover))
+        XCTAssertNil(store.read(cover))
+        var loads = 0
+        await store.prepare(cover) { _ in loads += 1; return Data() }
+        XCTAssertEqual(loads, 0)
+    }
+
+    func testPrepareDownloadsOnceAndSurvivesFailures() async throws {
+        let store = CoverThumbnails(directory: directory)
+        let full = jpeg(width: 900, height: 900)
+        final class Count: @unchecked Sendable { var loads = 0 }
+        let count = Count()
+        await store.prepare(cover) { _ in count.loads += 1; return full }
+        await store.prepare(cover) { _ in count.loads += 1; return full }
+        XCTAssertEqual(count.loads, 1, "already prepared")
+        XCTAssertTrue(store.has(cover))
+
+        let broken = URL(string: "https://a.example.test/broken.jpg")!
+        await store.prepare(broken) { _ in Data("nope".utf8) }
+        await store.prepare(broken) { _ in throw URLError(.notConnectedToInternet) }
+        XCTAssertFalse(store.has(broken), "a failure leaves the extension's own path")
+    }
+
+    func testOnlyTheNewestCoversAreKept() throws {
+        let store = CoverThumbnails(directory: directory)
+        let small = jpeg(width: 64, height: 64)
+        for index in 0 ..< CoverThumbnails.keep + 5 {
+            let url = URL(string: "https://a.example.test/\(index).jpg")!
+            try store.store(fullSize: small, for: url)
+            let file = try XCTUnwrap(store.file(for: url))
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(1000 + index))], ofItemAtPath: file.path)
+        }
+        let left = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertLessThanOrEqual(left.count, CoverThumbnails.keep + 1)
+        XCTAssertFalse(store.has(URL(string: "https://a.example.test/0.jpg")!), "the oldest went")
+        XCTAssertTrue(store.has(URL(string: "https://a.example.test/\(CoverThumbnails.keep + 4).jpg")!))
+    }
+
+    func testTheExtensionReadsThePreparedThumbnailWithoutDownloading() async throws {
+        let store = CoverThumbnails(directory: directory)
+        try store.store(fullSize: jpeg(width: 1200, height: 1200), for: cover)
+        final class Count: @unchecked Sendable { var loads = 0 }
+        let count = Count()
+        var artwork = PlayerSessionArtwork(resolve: { _, _, _ in nil }, load: { _ in count.loads += 1; return Data() })
+        artwork.thumbnails = store
+        _ = try await artwork.cover(for: attributes(artwork: cover.absoluteString), size: CGSize(width: 829, height: 829))
+        XCTAssertEqual(count.loads, 0)
+    }
+
+    func testWithoutAThumbnailTheExtensionDecodesItself() async throws {
+        let full = jpeg(width: 800, height: 800)
+        var artwork = PlayerSessionArtwork(resolve: { _, _, _ in nil }, load: { _ in full })
+        artwork.thumbnails = CoverThumbnails(directory: directory)
+        _ = try await artwork.cover(for: attributes(artwork: cover.absoluteString), size: CGSize(width: 200, height: 200))
+        do {
+            _ = try await artwork.cover(for: attributes(), size: .zero)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? ArtworkRepresentation.ArtworkRepresentationError, .noRepresentationAvailable)
+        }
     }
 }

@@ -12,34 +12,60 @@ let lockScreenLog = Logger(subsystem: "groovenet.DJPlaylist-Mobile", category: "
 nonisolated struct PlayerSessionArtwork: Sendable {
     let resolve: @Sendable (_ server: URL, _ trackID: String, _ friendID: Int) async throws -> URL?
     let load: @Sendable (URL) async throws -> Data
+    /// Covers the app prepared; read before anything is decoded here.
+    var thumbnails = CoverThumbnails(directory: nil)
 
-    /// The cover for a session at the size the system asked for. Failures are logged here
-    /// because the system just shows no art.
-    func image(for attributes: PlayerSessionAttributes, size: CGSize) async throws -> CGImage {
+    /// Where a session's cover is: what the app resolved, or a lookup.
+    func coverURL(for attributes: PlayerSessionAttributes) async throws -> URL {
+        let url: URL?
+        if let known = attributes.artworkURL.flatMap(URL.init(string:)) {
+            url = known
+        } else if let server = URL(string: attributes.serverURL) {
+            url = try await resolve(server, attributes.trackID, attributes.friendID)
+        } else {
+            url = nil
+        }
+        guard let url else {
+            lockScreenLog.error("lock-screen cover for \(attributes.trackID, privacy: .public): no URL")
+            throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable
+        }
+        return url
+    }
+
+    /// What the system gets. The thumbnail the app prepared when there is one: reading it takes
+    /// no memory worth counting. Otherwise the cover is downloaded and decoded here, which the
+    /// extension's ~2 MB of headroom may not survive.
+    func cover(for attributes: PlayerSessionAttributes, size: CGSize) async throws -> ArtworkRepresentation {
         do {
-            let url: URL?
-            if let known = attributes.artworkURL.flatMap(URL.init(string:)) {
-                url = known
-            } else if let server = URL(string: attributes.serverURL) {
-                url = try await resolve(server, attributes.trackID, attributes.friendID)
-            } else {
-                url = nil
+            let url = try await coverURL(for: attributes)
+            if let thumbnail = thumbnails.read(url) {
+                lockScreenLog.info("lock-screen cover \(url.absoluteString, privacy: .public): thumbnail \(thumbnail.count) bytes for \(Int(size.width))x\(Int(size.height))")
+                return try ArtworkRepresentation(data: thumbnail)
             }
-            guard let url else {
-                lockScreenLog.error("lock-screen cover for \(attributes.trackID, privacy: .public): no URL")
-                throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable
-            }
-            let data = try await load(url)
-            let limit = ArtworkDownscaler.maxPixels(for: size, availableBytes: Int(os_proc_available_memory()))
-            // If the extension is killed mid-decode nothing else gets logged: this says how close to its limit it was.
-            lockScreenLog.info("lock-screen cover decode start: \(data.count) bytes, source \(ArtworkDownscaler.pixelSize(of: data).map { "\(Int($0.width))x\(Int($0.height))" } ?? "unreadable", privacy: .public), asked \(Int(size.width))x\(Int(size.height)), limit \(limit), memory left \(os_proc_available_memory() / 1024) KB")
-            let image = try ArtworkDownscaler.downscale(data, maxPixels: limit)
-            lockScreenLog.info("lock-screen cover \(url.absoluteString, privacy: .public): \(image.width)x\(image.height) for \(Int(size.width))x\(Int(size.height))")
-            return image
+            lockScreenLog.info("lock-screen cover \(url.absoluteString, privacy: .public): no thumbnail, decoding here")
+            // JPEG data, not the CGImage: `ArtworkRepresentation(cgImage:)` threw
+            // `noRepresentationAvailable` for the decoded thumbnail, and PNG data did too.
+            let image = try await image(at: url, for: attributes, size: size)
+            return try ArtworkRepresentation(data: try ArtworkDownscaler.jpegData(from: image))
         } catch {
             lockScreenLog.error("lock-screen cover for \(attributes.trackID, privacy: .public) failed: \(String(describing: error), privacy: .public)")
             throw error
         }
+    }
+
+    /// The cover downloaded and shrunk here, for a size the system asked for.
+    func image(for attributes: PlayerSessionAttributes, size: CGSize) async throws -> CGImage {
+        try await image(at: try await coverURL(for: attributes), for: attributes, size: size)
+    }
+
+    private func image(at url: URL, for attributes: PlayerSessionAttributes, size: CGSize) async throws -> CGImage {
+        let data = try await load(url)
+        let limit = ArtworkDownscaler.maxPixels(for: size, availableBytes: Int(os_proc_available_memory()))
+        // If the extension is killed mid-decode nothing else gets logged: this says how close to its limit it was.
+        lockScreenLog.info("lock-screen cover decode start: \(data.count) bytes, source \(ArtworkDownscaler.pixelSize(of: data).map { "\(Int($0.width))x\(Int($0.height))" } ?? "unreadable", privacy: .public), asked \(Int(size.width))x\(Int(size.height)), limit \(limit), memory left \(os_proc_available_memory() / 1024) KB")
+        let image = try ArtworkDownscaler.downscale(data, maxPixels: limit)
+        lockScreenLog.info("lock-screen cover \(url.absoluteString, privacy: .public): \(image.width)x\(image.height) for \(Int(size.width))x\(Int(size.height))")
+        return image
     }
 
     /// Remembers the covers it found. The system asks again at every size (Control Center zoom)
@@ -70,7 +96,7 @@ nonisolated struct PlayerSessionArtwork: Sendable {
 
     static func live(credentials: PairedCredentials = PairedCredentials()) -> PlayerSessionArtwork {
         let session = makeCoverSession()
-        return PlayerSessionArtwork(
+        var artwork = PlayerSessionArtwork(
             resolve: memoizing { server, trackID, friendID in
                 guard credentials.token(for: server) != nil else { return nil }
                 let track = try await APIClient(serverURL: server).fetchTrackDetail(trackID: trackID, friendID: friendID)
@@ -84,6 +110,8 @@ nonisolated struct PlayerSessionArtwork: Sendable {
                 return data
             }
         )
+        artwork.thumbnails = CoverThumbnails()
+        return artwork
     }
 }
 
@@ -158,7 +186,7 @@ final class PlayerRemoteSession: RemoteMediaSessionRepresentable {
         let attributes = attributes
         let artwork = artwork
         let cover = Artwork(id: Self.artworkID(for: attributes)) { size in
-            try ArtworkRepresentation(cgImage: try await artwork.image(for: attributes, size: size))
+            try await artwork.cover(for: attributes, size: size)
         }
         return MusicContent(
             id: attributes.entryID,
