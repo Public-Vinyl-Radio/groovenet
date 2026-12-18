@@ -102,14 +102,20 @@ final class RemoteNowPlayingModel {
     @ObservationIgnored private var tokenTask: Task<Void, Never>?
     @ObservationIgnored private var artworkURLs: [String: URL] = [:]
     @ObservationIgnored private var artworkLookups: Set<String> = []
+    /// Downloads a cover and leaves a small copy for the extension (it can't decode a full-size one).
+    @ObservationIgnored private let prepareCover: @Sendable (URL) async -> Void
+    /// How many tracks past the current one get their cover ready, for skips from the lock screen.
+    static let coversAhead = 3
 
     init(
         source: any RemoteNowPlayingSource,
         publisher: any NowPlayingSessionPublishing,
         serverURL: @escaping @MainActor () -> URL?,
         isForeground: @escaping @MainActor () -> Bool,
-        tokens: any NowPlayingPushTokenSink = NoopPushTokenSink()
+        tokens: any NowPlayingPushTokenSink = NoopPushTokenSink(),
+        prepareCover: @escaping @Sendable (URL) async -> Void = { _ in }
     ) {
+        self.prepareCover = prepareCover
         self.source = source
         self.publisher = publisher
         self.serverURL = serverURL
@@ -165,7 +171,7 @@ final class RemoteNowPlayingModel {
         guard let source, source.isRemote, source.paired, let server = serverURL(),
               let player = source.remotePlayer else { return nil }
         let current = player.state.queue.first { $0.id == player.state.currentEntryID }
-        let artwork = current.flatMap { artworkURLs[Self.artworkKey($0)] }
+        let artwork = current.flatMap { artworkURLs[Self.artworkKey($0, server: server)] }
         return PlayerSessionAttributes(player: player, serverURL: server, artworkURL: artwork)
     }
 
@@ -259,19 +265,34 @@ final class RemoteNowPlayingModel {
 
     // MARK: Artwork
 
-    private static func artworkKey(_ entry: ServerQueueEntry) -> String { "\(entry.trackID)#\(entry.friendID)" }
+    /// Per server: the same track resolves to another URL after re-pairing with a different one.
+    private static func artworkKey(_ entry: ServerQueueEntry, server: URL) -> String {
+        "\(server.absoluteString)|\(entry.trackID)#\(entry.friendID)"
+    }
 
-    /// Looks up the current cover once per track, then updates the card with it.
+    /// Looks up the current cover once per track, prepares it for the extension, then updates the
+    /// card with it. The next few tracks' covers are prepared too: a skip from the lock screen
+    /// happens with the app suspended.
     private func loadArtwork(for attributes: PlayerSessionAttributes) {
-        guard attributes.artworkURL == nil, let source, let player = source.remotePlayer,
-              let entry = player.state.queue.first(where: { $0.id == attributes.entryID }) else { return }
-        let key = Self.artworkKey(entry)
-        guard !artworkLookups.contains(key) else { return }
-        artworkLookups.insert(key)
-        Task {
-            guard let url = await source.artworkURL(for: entry) else { return }
-            artworkURLs[key] = url
-            sync()
+        guard let source, let player = source.remotePlayer,
+              let server = URL(string: attributes.serverURL),
+              let current = player.state.queue.firstIndex(where: { $0.id == attributes.entryID }) else { return }
+        let queue = player.state.queue
+        let wanted = queue[current ... min(current + Self.coversAhead, queue.count - 1)].map { ($0, Self.artworkKey($0, server: server)) }
+        for (offset, (entry, key)) in wanted.enumerated() {
+            let isCurrent = offset == 0
+            if isCurrent, attributes.artworkURL != nil {
+                if let known = attributes.artworkURL.flatMap(URL.init(string:)) { Task { await prepareCover(known) } }
+                continue
+            }
+            guard !artworkLookups.contains(key) else { continue }
+            artworkLookups.insert(key)
+            Task {
+                guard let url = await source.artworkURL(for: entry) else { return }
+                await prepareCover(url)
+                artworkURLs[key] = url
+                if isCurrent { sync() }
+            }
         }
     }
 }

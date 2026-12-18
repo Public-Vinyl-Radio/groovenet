@@ -290,7 +290,7 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
     }
 
     private static func isLocalArtworkHost(_ host: String) -> Bool {
-        host == "localhost" || host == "127.0.0.1" || host.hasSuffix(".local")
+        host == "localhost" || host == "127.0.0.1" || host.hasSuffix(".local") || host.hasSuffix(".home.arpa")
     }
 
     private static func decodeOptionalDouble(

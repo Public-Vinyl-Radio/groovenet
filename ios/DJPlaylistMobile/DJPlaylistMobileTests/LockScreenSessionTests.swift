@@ -197,7 +197,7 @@ final class PlayerRemoteSessionTests: XCTestCase {
         XCTAssertEqual(content.songTitle, "Song e1")
         XCTAssertEqual(content.artistName, "Band")
         XCTAssertEqual(content.albumName, "Lounge")
-        XCTAssertEqual(content.artwork?.id, "t-e1#1")
+        XCTAssertEqual(content.artwork?.id, "https://groovenet.example.ts.net|t-e1#1")
         guard case let .finite(duration)? = content.duration else { return XCTFail("expected a finite duration") }
         XCTAssertEqual(duration, 200)
     }
@@ -382,6 +382,13 @@ private final class FakePublisher: NowPlayingSessionPublishing {
     }
 }
 
+private final class PreparedLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var all: [String] = []
+    func add(_ url: URL) { lock.withLock { all.append(url.absoluteString) } }
+    var urls: [String] { lock.withLock { all } }
+}
+
 @MainActor
 final class RemoteNowPlayingModelTests: XCTestCase {
     private var source = FakeSource()
@@ -401,13 +408,14 @@ final class RemoteNowPlayingModelTests: XCTestCase {
         tokens = TokenLog()
     }
 
-    private func make() -> RemoteNowPlayingModel {
+    private func make(prepare: @escaping @Sendable (URL) async -> Void = { _ in }) -> RemoteNowPlayingModel {
         let model = RemoteNowPlayingModel(
             source: source,
             publisher: publisher,
             serverURL: { [unowned self] in serverURL },
             isForeground: { [unowned self] in foreground },
-            tokens: tokens
+            tokens: tokens,
+            prepareCover: prepare
         )
         model.start()
         self.model = model
@@ -458,8 +466,19 @@ final class RemoteNowPlayingModelTests: XCTestCase {
 
         source.remotePlayer = makePlayer(status: .paused, revision: 2)
         await settle()
-        XCTAssertEqual(source.artworkLookups, ["t-e1"])
+        XCTAssertEqual(source.artworkLookups, ["t-e1", "t-e2", "t-e3"], "once each: the current track and the next ones")
         XCTAssertEqual(publisher.lastAttributes?.artworkURL, "https://cdn.test/e1.jpg")
+    }
+
+    func testTheCurrentAndNextCoversArePreparedForTheExtension() async {
+        source.artwork["t-e1"] = URL(string: "https://cdn.test/e1.jpg")
+        source.artwork["t-e2"] = URL(string: "https://cdn.test/e2.jpg")
+        let prepared = PreparedLog()
+        _ = make(prepare: { prepared.add($0) })
+        source.remotePlayer = makePlayer()
+        await settle()
+        XCTAssertEqual(Set(prepared.urls), ["https://cdn.test/e1.jpg", "https://cdn.test/e2.jpg"])
+        XCTAssertEqual(publisher.lastAttributes?.artworkURL, "https://cdn.test/e1.jpg", "the card shows the current one")
     }
 
     func testAMissingCoverIsNotLookedUpAgain() async {
@@ -468,7 +487,7 @@ final class RemoteNowPlayingModelTests: XCTestCase {
         await settle()
         source.remotePlayer = makePlayer(status: .paused, revision: 2)
         await settle()
-        XCTAssertEqual(source.artworkLookups, ["t-e1"])
+        XCTAssertEqual(source.artworkLookups, ["t-e1", "t-e2", "t-e3"])
         XCTAssertNil(publisher.lastAttributes?.artworkURL)
     }
 
@@ -622,6 +641,23 @@ final class RemoteNowPlayingModelTests: XCTestCase {
         source.isRemote = false
         await settle()
         XCTAssertNil(model.reachabilityProblem, "only in remote mode")
+    }
+
+    func testTheCoverIsLookedUpAgainForAnotherServer() async {
+        source.artwork["t-e1"] = URL(string: "https://cdn.test/e1.jpg")
+        _ = make()
+        source.remotePlayer = makePlayer()
+        await settle()
+        XCTAssertEqual(publisher.lastAttributes?.artworkURL, "https://cdn.test/e1.jpg")
+
+        // Re-paired with another server: the cover resolved for the first one doesn't carry over.
+        serverURL = URL(string: "https://other.example.test")
+        source.artwork["t-e1"] = URL(string: "https://other.example.test/e1.jpg")
+        source.remotePlayer = makePlayer(revision: 2)
+        await settle()
+        XCTAssertEqual(source.artworkLookups, ["t-e1", "t-e2", "t-e3", "t-e1", "t-e2", "t-e3"])
+        XCTAssertEqual(publisher.lastAttributes?.serverURL, "https://other.example.test")
+        XCTAssertEqual(publisher.lastAttributes?.artworkURL, "https://other.example.test/e1.jpg")
     }
 
     func testThePlaybackTargetIsASource() async {

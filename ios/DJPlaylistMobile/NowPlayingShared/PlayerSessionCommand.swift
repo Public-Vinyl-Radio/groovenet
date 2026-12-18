@@ -46,6 +46,12 @@ nonisolated struct PlayerSessionCommander: Sendable {
 
 nonisolated enum PlayerSessionError: LocalizedError, Equatable {
     case notPaired
+    case artworkUnavailable(status: Int?)
 
-    var errorDescription: String? { "This iPhone isn't paired with a music server." }
+    var errorDescription: String? {
+        switch self {
+        case .notPaired: return "This iPhone isn't paired with a music server."
+        case let .artworkUnavailable(status): return "The cover couldn't be loaded (HTTP \(status.map(String.init) ?? "?"))."
+        }
+    }
 }
