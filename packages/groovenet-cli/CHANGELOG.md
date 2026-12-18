@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.7.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-cli-v4.6.0...groovenet-cli-v4.7.0) (2026-12-18)
+
+
+### Features
+
+* **system:** API usage and AI spend card, and groovenet usage ([#1529](https://github.com/Public-Vinyl-Radio/groovenet/issues/1529)) ([49f6a5e](https://github.com/Public-Vinyl-Radio/groovenet/commit/49f6a5e061e140b66327ec66cf6aa26ee62748d5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/client bumped from ^4.6.0 to ^4.7.0
+    * @groovenet/contracts bumped from 1.17.0 to 1.18.0
+    * @groovenet/player bumped from 0.2.6 to 0.2.7
+
 ## [4.6.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-cli-v4.5.0...groovenet-cli-v4.6.0) (2026-12-15)
 
 
