@@ -14,7 +14,19 @@ struct SettingsView: View {
         ("Source on GitHub", URL(string: "https://github.com/Public-Vinyl-Radio/groovenet")!),
     ]
 
-    private let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+    static func versionLabel(version: String?, build: String?) -> String {
+        switch (version, build) {
+        case let (version?, build?): "\(version) (\(build))"
+        case let (version?, nil): version
+        case let (nil, build?): build
+        case (nil, nil): "Unknown"
+        }
+    }
+
+    private let versionLabel = SettingsView.versionLabel(
+        version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+        build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+    )
     private let bundleIdentifier = Bundle.main.bundleIdentifier
 
     var body: some View {
@@ -83,7 +95,7 @@ struct SettingsView: View {
                         }
                         .foregroundStyle(Theme.ink)
                     }
-                    LabeledContent("Build", value: buildNumber ?? "Unknown")
+                    LabeledContent("Version", value: versionLabel)
                     LabeledContent {
                         Text(bundleIdentifier ?? "Unknown")
                             .font(.gnMono(.footnote))
