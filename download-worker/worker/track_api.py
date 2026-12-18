@@ -15,6 +15,12 @@ from .essentia_key import extract_key_analysis, log_key_profile_disagreement
 from .subprocess_utils import run_subprocess
 from .usage import error_outcome, record_call
 
+# The Essentia container is replaced on every deploy, so a job that lands in
+# that window sees connection errors for a few seconds. Retry those only: a
+# timeout or an HTTP response means Essentia was reached.
+ESSENTIA_MAX_ATTEMPTS = 5
+ESSENTIA_RETRY_BASE_DELAY = 2.0
+
 
 def report_job_outcome(job_id: str) -> None:
     """Tell the app a job has ended, once its terminal status is in Redis.
@@ -143,6 +149,44 @@ def _extract_highlevel_mood(
     return round(float(value), 3)
 
 
+def _post_to_essentia(essentia_url: str, audio_url: str, log_sink: list[str] | None) -> requests.Response:
+    """POST the analysis request, retrying connection-level failures with backoff.
+
+    Only `requests.ConnectionError` (refused, reset, DNS failure, remote
+    disconnect) is retried. Read timeouts and HTTP responses are returned or
+    raised at once, since Essentia did receive the request.
+    """
+    for attempt in range(1, ESSENTIA_MAX_ATTEMPTS + 1):
+        started = time.monotonic()
+        try:
+            response = requests.post(essentia_url, json={"filename": audio_url}, timeout=300)
+        except Exception as e:
+            record_call("essentia", "analyze", error_outcome(e), (time.monotonic() - started) * 1000, internal=True)
+            if not isinstance(e, requests.ConnectionError) or attempt == ESSENTIA_MAX_ATTEMPTS:
+                raise
+            delay = ESSENTIA_RETRY_BASE_DELAY * 2 ** (attempt - 1)
+            message = (
+                f"Essentia unreachable ({type(e).__name__}); retry {attempt}/{ESSENTIA_MAX_ATTEMPTS - 1} in {delay:g}s"
+            )
+            logger.warning(message)
+            if log_sink is not None:
+                log_sink.append(message)
+            time.sleep(delay)
+            continue
+        record_call(
+            "essentia",
+            "analyze",
+            None,
+            (time.monotonic() - started) * 1000,
+            method="POST",
+            host=urlparse(essentia_url).netloc,
+            status=response.status_code,
+            internal=True,
+        )
+        return response
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
 def analyze_audio_file(
     file_path: str,
     track_id: str,
@@ -175,22 +219,7 @@ def analyze_audio_file(
         if log_sink is not None:
             log_sink.append(f"Calling Essentia: {essentia_url} with {wav_filename}")
 
-        started = time.monotonic()
-        try:
-            response = requests.post(essentia_url, json={"filename": audio_url}, timeout=300)
-        except Exception as e:
-            record_call("essentia", "analyze", error_outcome(e), (time.monotonic() - started) * 1000, internal=True)
-            raise
-        record_call(
-            "essentia",
-            "analyze",
-            None,
-            (time.monotonic() - started) * 1000,
-            method="POST",
-            host=urlparse(essentia_url).netloc,
-            status=response.status_code,
-            internal=True,
-        )
+        response = _post_to_essentia(essentia_url, audio_url, log_sink)
         if not response.ok:
             raise Exception(f"Essentia API error: {response.status_code} {response.text}")
 

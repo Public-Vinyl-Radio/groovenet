@@ -17,7 +17,10 @@ def run_subprocess(
         result = subprocess.run(
             cmd,
             capture_output=True,
-            text=True,
+            # ffmpeg echoes the file's tags on stderr, and a mis-encoded tag is
+            # not valid UTF-8. Strict decoding would crash the job over a log line.
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             stdin=subprocess.DEVNULL,  # prevent interactive prompts from blocking
         )
