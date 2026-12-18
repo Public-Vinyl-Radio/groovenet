@@ -64,3 +64,14 @@ def test_nonzero_exit_code_still_returned(mock_run):
     mock_run.return_value = make_proc(returncode=2, stderr="fail")
     result = run_subprocess(["cmd"])
     assert result.returncode == 2
+
+
+def test_invalid_utf8_output_is_replaced_not_raised():
+    """ffmpeg echoes mis-encoded tags on stderr; that must not crash the job (#1553)."""
+    script = "import sys; sys.stdout.buffer.write(b'out \\xc3(ok'); sys.stderr.buffer.write(b'tag \\xc3\\x28 end')"
+    sink: list[str] = []
+    result = run_subprocess(["python3", "-c", script], log_sink=sink)
+    assert result.returncode == 0
+    assert "\ufffd" in result.stdout and result.stdout.endswith("ok")
+    assert "\ufffd" in result.stderr and result.stderr.endswith("end")
+    assert any("end" in line for line in sink)

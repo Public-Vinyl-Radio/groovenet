@@ -155,6 +155,16 @@ class TestDescribeGamdlError:
     def test_maps_each_error_class(self, error, expected):
         assert describe_gamdl_error(error).startswith(expected)
 
+    def test_wrapper_auth_failure_does_not_blame_the_cookie_file(self):
+        message = describe_gamdl_error(GamdlAuthenticationError("rejected"), wrapper_auth=True)
+        assert "wrapper session" in message
+        assert "signing in again" in message
+        assert "cookie file may be expired" not in message
+
+    def test_cookie_auth_failure_keeps_the_cookie_message(self):
+        message = describe_gamdl_error(GamdlAuthenticationError("rejected"), wrapper_auth=False)
+        assert message == "Authentication failed - cookie file may be expired or invalid"
+
     @pytest.mark.parametrize("error", [MediaNotStreamableError("x"), DrmLicenseError("x")])
     def test_unconfirmed_subscription_explains_playback_failures(self, error):
         assert describe_gamdl_error(error, subscription_confirmed=False) == "Apple Music subscription required"
@@ -320,6 +330,24 @@ def gamdl(monkeypatch):
 
 
 class TestRunGamdl:
+    @pytest.mark.parametrize(
+        "wrapper_url,expected",
+        [("http://wrapper:1", "wrapper session"), (None, "cookie file may be expired")],
+    )
+    def test_auth_error_names_the_auth_mode_used(self, gamdl, wrapper_url, expected):
+        gamdl.media = [FakeMedia("1")]
+        gamdl.outcomes["1"] = GamdlAuthenticationError("rejected")
+
+        with pytest.raises(Exception, match=expected):
+            gamdl.run(wrapper_url=wrapper_url)
+
+    def test_skipped_only_run_uses_the_same_auth_mode(self, gamdl):
+        gamdl.media = [FakeMedia("1")]
+        gamdl.outcomes["1"] = MediaNotStreamableError("x")
+
+        with pytest.raises(Exception, match="region"):
+            gamdl.run(wrapper_url="http://wrapper:1")
+
     def test_downloads_with_cookies_and_widevine(self, gamdl):
         gamdl.media = [FakeMedia("700050141")]
 

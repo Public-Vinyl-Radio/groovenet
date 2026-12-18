@@ -138,11 +138,13 @@ class GamdlOutcome:
     album_ids: tuple[str, ...] = ()
 
 
-def describe_gamdl_error(error: Exception, subscription_confirmed: bool = True) -> str:
+def describe_gamdl_error(error: Exception, subscription_confirmed: bool = True, wrapper_auth: bool = False) -> str:
     """The message the app shows for a gamdl failure, by exception type."""
     if isinstance(error, (WrapperSignInRequired, WrapperNotReady)):
         return str(error)
     if isinstance(error, GamdlAuthenticationError):
+        if wrapper_auth:
+            return "Authentication failed - the Apple Music wrapper session may need signing in again (the cookie file is not used)"
         return "Authentication failed - cookie file may be expired or invalid"
     if isinstance(error, GamdlRateLimitError):
         return "Rate limited by Apple Music - please try again later"
@@ -245,10 +247,10 @@ async def run_gamdl(
                 log(f"gamdl {outcome.status} {outcome.media_id} ({codec}): {outcome.path}")
                 outcomes.append(outcome)
     except Exception as e:
-        raise Exception(describe_gamdl_error(e, subscription_confirmed)) from e
+        raise Exception(describe_gamdl_error(e, subscription_confirmed, wrapper_url is not None)) from e
 
     if not outcomes and skips:
-        raise Exception(describe_gamdl_error(skips[0], subscription_confirmed)) from skips[0]
+        raise Exception(describe_gamdl_error(skips[0], subscription_confirmed, wrapper_url is not None)) from skips[0]
     return outcomes
 
 

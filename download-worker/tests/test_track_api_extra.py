@@ -5,7 +5,7 @@ small PATCH helpers."""
 import json
 import os
 import subprocess
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
@@ -209,6 +209,72 @@ class TestAnalyzeAudioFile:
 
         (bucket,) = fresh_usage._drain()
         assert (bucket["provider"], bucket["outcome"]) == ("essentia", "timeout")
+
+    @pytest.fixture
+    def sleeps(self, monkeypatch):
+        calls: list[float] = []
+        monkeypatch.setattr(track_api.time, "sleep", calls.append)
+        return calls
+
+    @staticmethod
+    def _ok_response():
+        resp = MagicMock(ok=True, status_code=200)
+        resp.json.return_value = {"rhythm": {"bpm": 120}}
+        return resp
+
+    @patch("worker.track_api.requests.post")
+    @patch("worker.track_api.run_subprocess")
+    def test_retries_connection_errors_until_success(self, mock_run, mock_post, tmp_path, sleeps):
+        mock_run.side_effect = self._wav_making_run(tmp_path)
+        mock_post.side_effect = [
+            requests.ConnectionError("refused"),
+            requests.ConnectionError("dns"),
+            self._ok_response(),
+        ]
+        sink: list[str] = []
+
+        result = analyze_audio_file(str(tmp_path / "song.m4a"), "t1", 1, log_sink=sink)
+
+        assert result == {"rhythm": {"bpm": 120}}
+        assert mock_post.call_count == 3
+        assert sleeps == [2.0, 4.0]
+        assert any("retry 1/4" in line for line in sink)
+
+    @patch("worker.track_api.requests.post")
+    @patch("worker.track_api.run_subprocess")
+    def test_gives_up_after_max_attempts(self, mock_run, mock_post, tmp_path, sleeps):
+        mock_run.side_effect = self._wav_making_run(tmp_path)
+        mock_post.side_effect = requests.ConnectionError("down")
+
+        with pytest.raises(requests.ConnectionError):
+            analyze_audio_file(str(tmp_path / "song.m4a"), "t1", 1)
+
+        assert mock_post.call_count == track_api.ESSENTIA_MAX_ATTEMPTS
+        assert len(sleeps) == track_api.ESSENTIA_MAX_ATTEMPTS - 1
+
+    @patch("worker.track_api.requests.post")
+    @patch("worker.track_api.run_subprocess")
+    def test_does_not_retry_timeouts(self, mock_run, mock_post, tmp_path, sleeps):
+        mock_run.side_effect = self._wav_making_run(tmp_path)
+        mock_post.side_effect = requests.ReadTimeout("slow")
+
+        with pytest.raises(requests.ReadTimeout):
+            analyze_audio_file(str(tmp_path / "song.m4a"), "t1", 1)
+
+        assert mock_post.call_count == 1
+        assert sleeps == []
+
+    @patch("worker.track_api.requests.post")
+    @patch("worker.track_api.run_subprocess")
+    def test_does_not_retry_http_errors(self, mock_run, mock_post, tmp_path, sleeps):
+        mock_run.side_effect = self._wav_making_run(tmp_path)
+        mock_post.return_value = MagicMock(ok=False, status_code=422, text="bad")
+
+        with pytest.raises(Exception, match="Essentia API error: 422"):
+            analyze_audio_file(str(tmp_path / "song.m4a"), "t1", 1)
+
+        assert mock_post.call_count == 1
+        assert sleeps == []
 
     @patch("worker.track_api.requests.post")
     @patch("worker.track_api.run_subprocess")
