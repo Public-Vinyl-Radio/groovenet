@@ -141,6 +141,33 @@ final class PlayerSessionArtworkTests: XCTestCase {
         }
     }
 
+    func testAFoundCoverIsLookedUpOncePerServerAndAMissIsRetried() async throws {
+        final class Counter: @unchecked Sendable { var calls: [String] = [] }
+        let counter = Counter()
+        let answers = LockedCache<String, URL>()
+        answers["https://a.example.test|t1#1"] = URL(string: "https://cdn.test/1.jpg")
+        let resolve = PlayerSessionArtwork.memoizing { server, track, friend in
+            counter.calls.append("\(server.host ?? "") \(track)")
+            return answers["\(server.absoluteString)|\(track)#\(friend)"]
+        }
+        let first = try await resolve(serverA, "t1", 1)
+        let second = try await resolve(serverA, "t1", 1)
+        XCTAssertEqual(first, URL(string: "https://cdn.test/1.jpg"))
+        XCTAssertEqual(second, first)
+        XCTAssertEqual(counter.calls, ["a.example.test t1"], "the second ask is answered from memory")
+
+        let other = try await resolve(serverB, "t1", 1)
+        XCTAssertNil(other, "another server is another lookup")
+        _ = try await resolve(serverB, "t1", 1)
+        XCTAssertEqual(counter.calls.count, 3, "a miss isn't remembered")
+    }
+
+    func testCoversAreDownloadedThroughADiskCache() {
+        let session = PlayerSessionArtwork.makeCoverSession()
+        XCTAssertNotNil(session.configuration.urlCache)
+        XCTAssertEqual(session.configuration.requestCachePolicy, .returnCacheDataElseLoad)
+    }
+
     @MainActor
     func testTheSystemsCacheKeyIncludesTheServer() {
         XCTAssertNotEqual(

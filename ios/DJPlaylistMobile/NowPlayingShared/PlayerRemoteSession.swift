@@ -39,21 +39,57 @@ nonisolated struct PlayerSessionArtwork: Sendable {
         }
     }
 
+    /// Remembers the covers it found. The system asks again at every size (Control Center zoom)
+    /// and the extension is relaunched often; a lookup and a 500 KB download each time leave the
+    /// card blank while they run (#1551). Misses aren't remembered.
+    static func memoizing(
+        _ resolve: @escaping @Sendable (URL, String, Int) async throws -> URL?
+    ) -> @Sendable (URL, String, Int) async throws -> URL? {
+        let found = LockedCache<String, URL>()
+        return { server, trackID, friendID in
+            let key = "\(server.absoluteString)|\(trackID)#\(friendID)"
+            if let hit = found[key] { return hit }
+            let url = try await resolve(server, trackID, friendID)
+            if let url { found[key] = url }
+            return url
+        }
+    }
+
+    /// Downloads go through a disk cache, so a cover is fetched once however often it's asked for.
+    static func makeCoverSession() -> URLSession {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = URLCache(memoryCapacity: 16 << 20, diskCapacity: 64 << 20)
+        configuration.requestCachePolicy = .returnCacheDataElseLoad
+        configuration.timeoutIntervalForRequest = 20
+        return URLSession(configuration: configuration)
+    }
+
     static func live(credentials: PairedCredentials = PairedCredentials()) -> PlayerSessionArtwork {
-        PlayerSessionArtwork(
-            resolve: { server, trackID, friendID in
+        let session = makeCoverSession()
+        return PlayerSessionArtwork(
+            resolve: memoizing { server, trackID, friendID in
                 guard credentials.token(for: server) != nil else { return nil }
                 let track = try await APIClient(serverURL: server).fetchTrackDetail(trackID: trackID, friendID: friendID)
                 return track.albumArtURL(relativeTo: server)
             },
             load: { url in
-                let (data, response) = try await URLSession.shared.data(from: url)
+                let (data, response) = try await session.data(from: url)
                 let status = (response as? HTTPURLResponse)?.statusCode
                 lockScreenLog.info("lock-screen cover \(url.absoluteString, privacy: .public): HTTP \(status ?? -1), \(data.count) bytes")
                 guard status.map({ (200..<300).contains($0) }) ?? true else { throw PlayerSessionError.artworkUnavailable(status: status) }
                 return data
             }
         )
+    }
+}
+
+nonisolated final class LockedCache<Key: Hashable & Sendable, Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [Key: Value] = [:]
+
+    subscript(key: Key) -> Value? {
+        get { lock.withLock { values[key] } }
+        set { lock.withLock { values[key] = newValue } }
     }
 }
 
