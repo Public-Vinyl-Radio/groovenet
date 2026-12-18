@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.4.7](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.6...v0.4.7) (2026-12-18)
+
+
+### Features
+
+* **download-worker:** count outbound calls and gamdl/yt-dlp downloads ([#1530](https://github.com/Public-Vinyl-Radio/groovenet/issues/1530)) ([9ea8c2c](https://github.com/Public-Vinyl-Radio/groovenet/commit/9ea8c2ce383f7000ce14c25bd06ea27d550e75ae))
+* **groovenet-swift:** server player client and session ([#1545](https://github.com/Public-Vinyl-Radio/groovenet/issues/1545)) ([94b2e16](https://github.com/Public-Vinyl-Radio/groovenet/commit/94b2e16fce286eac11750554f34d820f26b1b260))
+* **ios:** "Playing in Lounge" card on Home ([#1546](https://github.com/Public-Vinyl-Radio/groovenet/issues/1546)) ([5ae30d8](https://github.com/Public-Vinyl-Radio/groovenet/commit/5ae30d8edbfacd37164bb189629c57e3eb995ca5))
+* **ios:** edit a house player's queue from the phone ([#1548](https://github.com/Public-Vinyl-Radio/groovenet/issues/1548)) ([6d56350](https://github.com/Public-Vinyl-Radio/groovenet/commit/6d56350cd4cb004e59dadf7891a07e09cd77df4a))
+* **ios:** lock screen and Control Center controls for house players ([#1549](https://github.com/Public-Vinyl-Radio/groovenet/issues/1549)) ([3a94526](https://github.com/Public-Vinyl-Radio/groovenet/commit/3a9452608421d81f90b28a330cc77bdfc0bf128f))
+* **ios:** pair the app with a household token ([#1544](https://github.com/Public-Vinyl-Radio/groovenet/issues/1544)) ([235fc9b](https://github.com/Public-Vinyl-Radio/groovenet/commit/235fc9bf349fdc24b7f1e7bf0c8bd5d7171a03de))
+* **ios:** play on house players from the mini player ([#1547](https://github.com/Public-Vinyl-Radio/groovenet/issues/1547)) ([c6533bb](https://github.com/Public-Vinyl-Radio/groovenet/commit/c6533bbdbc0a98fccf8deaa3a2f1da4b1ccae477))
+* **proxy:** inbound request hotspots from Caddy access logs ([#1531](https://github.com/Public-Vinyl-Radio/groovenet/issues/1531)) ([54a3508](https://github.com/Public-Vinyl-Radio/groovenet/commit/54a350838fbc62363f42f02da46ef813b089123d))
+* **system:** API usage and AI spend card, and groovenet usage ([#1529](https://github.com/Public-Vinyl-Radio/groovenet/issues/1529)) ([49f6a5e](https://github.com/Public-Vinyl-Radio/groovenet/commit/49f6a5e061e140b66327ec66cf6aa26ee62748d5))
+* **telemetry:** outboundFetch wrapper and AI usage hook with log sink ([#1524](https://github.com/Public-Vinyl-Radio/groovenet/issues/1524)) ([6be3070](https://github.com/Public-Vinyl-Radio/groovenet/commit/6be3070b8066aec1e2d560650f128e00bbff9e3d))
+* **telemetry:** Postgres hourly usage rollup and read API ([#1528](https://github.com/Public-Vinyl-Radio/groovenet/issues/1528)) ([29411c6](https://github.com/Public-Vinyl-Radio/groovenet/commit/29411c640607e6a370e5df0a7dfae1abde60d4f8))
+* **telemetry:** route remaining outbound and AI calls through the wrapper ([#1527](https://github.com/Public-Vinyl-Radio/groovenet/issues/1527)) ([bf50dcb](https://github.com/Public-Vinyl-Radio/groovenet/commit/bf50dcbf592e7508771edb8cbe0dd7d45cbc70d0))
+
+
+### Bug Fixes
+
+* **download-worker:** non-UTF-8 ffmpeg output, Essentia retries, wrapper auth message ([#1554](https://github.com/Public-Vinyl-Radio/groovenet/issues/1554)) ([b4902cf](https://github.com/Public-Vinyl-Radio/groovenet/commit/b4902cfa84410489f8cb2c4307eb0380c6b7dd4b))
+* **ios:** show album art on the lock screen for full-size covers ([#1552](https://github.com/Public-Vinyl-Radio/groovenet/issues/1552)) ([5485b6a](https://github.com/Public-Vinyl-Radio/groovenet/commit/5485b6aec423207b1c0c58b256a24ba6ffb14022))
+* **system:** tidy the API usage card layout ([#1536](https://github.com/Public-Vinyl-Radio/groovenet/issues/1536)) ([f4a751c](https://github.com/Public-Vinyl-Radio/groovenet/commit/f4a751c57fbc549d6a4b54390ba26e3206be50c4))
+* **telemetry:** share usage sink registry and buffer across Next bundles ([#1533](https://github.com/Public-Vinyl-Radio/groovenet/issues/1533)) ([2d51146](https://github.com/Public-Vinyl-Radio/groovenet/commit/2d5114650fb8bdb8add2f014838bf577f06676ca))
+
 ## [0.4.6](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.5...v0.4.6) (2026-12-15)
 
 

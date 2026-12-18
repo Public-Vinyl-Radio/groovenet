@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.18.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-contracts-v1.17.0...groovenet-contracts-v1.18.0) (2026-12-18)
+
+
+### Features
+
+* **ios:** pair the app with a household token ([#1544](https://github.com/Public-Vinyl-Radio/groovenet/issues/1544)) ([235fc9b](https://github.com/Public-Vinyl-Radio/groovenet/commit/235fc9bf349fdc24b7f1e7bf0c8bd5d7171a03de))
+* **telemetry:** Postgres hourly usage rollup and read API ([#1528](https://github.com/Public-Vinyl-Radio/groovenet/issues/1528)) ([29411c6](https://github.com/Public-Vinyl-Radio/groovenet/commit/29411c640607e6a370e5df0a7dfae1abde60d4f8))
+
+
+### Bug Fixes
+
+* **system:** tidy the API usage card layout ([#1536](https://github.com/Public-Vinyl-Radio/groovenet/issues/1536)) ([f4a751c](https://github.com/Public-Vinyl-Radio/groovenet/commit/f4a751c57fbc549d6a4b54390ba26e3206be50c4))
+
 ## [1.17.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-contracts-v1.16.0...groovenet-contracts-v1.17.0) (2026-12-15)
 
 
