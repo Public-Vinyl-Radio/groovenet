@@ -16,11 +16,20 @@ nonisolated enum ArtworkDownscaler {
     static let minimumPixels = 64
     static let maximumPixels = 1024
 
-    /// The longest edge to decode to: the larger requested dimension, clamped.
-    static func maxPixels(for requested: CGSize) -> Int {
+    /// The share of the memory the extension has left that a decoded cover may use. The system
+    /// asks for 800+ px on a zoomed card, a 2.7 MB bitmap, while the extension can have about
+    /// 2 MB to spare: going over kills it mid-decode and the art stays blank (#1551).
+    static let memoryShare = 0.35
+
+    /// The longest edge to decode to: the larger requested dimension, clamped, and small enough
+    /// for the bitmap (4 bytes a pixel) to fit in `availableBytes`. 0 or less means unknown.
+    static func maxPixels(for requested: CGSize, availableBytes: Int = 0) -> Int {
         let longest = max(requested.width, requested.height)
-        guard longest.isFinite, longest > 0 else { return fallbackPixels }
-        return min(max(Int(longest.rounded(.up)), minimumPixels), maximumPixels)
+        var pixels = longest.isFinite && longest > 0 ? Int(longest.rounded(.up)) : fallbackPixels
+        if availableBytes > 0 {
+            pixels = min(pixels, Int((Double(availableBytes) * memoryShare / 4).squareRoot()))
+        }
+        return min(max(pixels, minimumPixels), maximumPixels)
     }
 
     /// The image's own dimensions, read from its header without decoding it.

@@ -49,6 +49,18 @@ final class ArtworkDownscalerTests: XCTestCase {
         XCTAssertEqual(image.width, 100)
     }
 
+    func testTheDecodeFitsTheMemoryLeft() {
+        let zoomed = CGSize(width: 829, height: 829)
+        // The phone's log: 1,998 KB left. 829 px is a 2.7 MB bitmap; the cap keeps it well under.
+        let capped = ArtworkDownscaler.maxPixels(for: zoomed, availableBytes: 1_998 * 1024)
+        XCTAssertLessThan(capped * capped * 4, 1_998 * 1024 / 2)
+        XCTAssertGreaterThan(capped, 300)
+        XCTAssertEqual(ArtworkDownscaler.maxPixels(for: zoomed, availableBytes: 64 << 20), 829, "plenty of memory: as asked")
+        XCTAssertEqual(ArtworkDownscaler.maxPixels(for: zoomed, availableBytes: 0), 829, "unknown (the simulator): as asked")
+        XCTAssertEqual(ArtworkDownscaler.maxPixels(for: zoomed, availableBytes: 1000), ArtworkDownscaler.minimumPixels)
+        XCTAssertEqual(ArtworkDownscaler.maxPixels(for: CGSize(width: 200, height: 200), availableBytes: 64 << 20), 200)
+    }
+
     func testTheSourceSizeIsReadWithoutDecoding() {
         XCTAssertEqual(ArtworkDownscaler.pixelSize(of: jpeg(width: 640, height: 480)), CGSize(width: 640, height: 480))
         XCTAssertNil(ArtworkDownscaler.pixelSize(of: Data("nope".utf8)))
@@ -171,6 +183,7 @@ final class PlayerSessionArtworkTests: XCTestCase {
         let session = PlayerSessionArtwork.makeCoverSession()
         XCTAssertNotNil(session.configuration.urlCache)
         XCTAssertEqual(session.configuration.requestCachePolicy, .returnCacheDataElseLoad)
+        XCTAssertEqual(session.configuration.urlCache?.memoryCapacity, 0, "nothing held in the extension's memory")
     }
 
     @MainActor

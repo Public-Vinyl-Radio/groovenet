@@ -30,7 +30,7 @@ nonisolated struct PlayerSessionArtwork: Sendable {
                 throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable
             }
             let data = try await load(url)
-            let limit = ArtworkDownscaler.maxPixels(for: size)
+            let limit = ArtworkDownscaler.maxPixels(for: size, availableBytes: Int(os_proc_available_memory()))
             // If the extension is killed mid-decode nothing else gets logged: this says how close to its limit it was.
             lockScreenLog.info("lock-screen cover decode start: \(data.count) bytes, source \(ArtworkDownscaler.pixelSize(of: data).map { "\(Int($0.width))x\(Int($0.height))" } ?? "unreadable", privacy: .public), asked \(Int(size.width))x\(Int(size.height)), limit \(limit), memory left \(os_proc_available_memory() / 1024) KB")
             let image = try ArtworkDownscaler.downscale(data, maxPixels: limit)
@@ -61,7 +61,8 @@ nonisolated struct PlayerSessionArtwork: Sendable {
     /// Downloads go through a disk cache, so a cover is fetched once however often it's asked for.
     static func makeCoverSession() -> URLSession {
         let configuration = URLSessionConfiguration.default
-        configuration.urlCache = URLCache(memoryCapacity: 16 << 20, diskCapacity: 64 << 20)
+        // Disk only: the extension has about 2 MB to spare, so nothing is kept in memory.
+        configuration.urlCache = URLCache(memoryCapacity: 0, diskCapacity: 64 << 20)
         configuration.requestCachePolicy = .returnCacheDataElseLoad
         configuration.timeoutIntervalForRequest = 20
         return URLSession(configuration: configuration)
