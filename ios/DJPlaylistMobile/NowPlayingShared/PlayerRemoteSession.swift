@@ -30,7 +30,10 @@ nonisolated struct PlayerSessionArtwork: Sendable {
                 throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable
             }
             let data = try await load(url)
-            let image = try ArtworkDownscaler.downscale(data, maxPixels: ArtworkDownscaler.maxPixels(for: size))
+            let limit = ArtworkDownscaler.maxPixels(for: size)
+            // If the extension is killed mid-decode nothing else gets logged: this says how close to its limit it was.
+            lockScreenLog.info("lock-screen cover decode start: \(data.count) bytes, source \(ArtworkDownscaler.pixelSize(of: data).map { "\(Int($0.width))x\(Int($0.height))" } ?? "unreadable", privacy: .public), asked \(Int(size.width))x\(Int(size.height)), limit \(limit), memory left \(os_proc_available_memory() / 1024) KB")
+            let image = try ArtworkDownscaler.downscale(data, maxPixels: limit)
             lockScreenLog.info("lock-screen cover \(url.absoluteString, privacy: .public): \(image.width)x\(image.height) for \(Int(size.width))x\(Int(size.height))")
             return image
         } catch {

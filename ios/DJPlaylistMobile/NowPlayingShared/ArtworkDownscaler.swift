@@ -23,6 +23,15 @@ nonisolated enum ArtworkDownscaler {
         return min(max(Int(longest.rounded(.up)), minimumPixels), maximumPixels)
     }
 
+    /// The image's own dimensions, read from its header without decoding it.
+    static func pixelSize(of data: Data) -> CGSize? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        return CGSize(width: width, height: height)
+    }
+
     /// The cover no larger than `maxPixels` on its longest edge; smaller covers are not enlarged.
     static func downscale(_ data: Data, maxPixels: Int) throws -> CGImage {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary

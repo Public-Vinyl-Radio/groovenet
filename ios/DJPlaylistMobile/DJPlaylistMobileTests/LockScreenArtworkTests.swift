@@ -49,6 +49,11 @@ final class ArtworkDownscalerTests: XCTestCase {
         XCTAssertEqual(image.width, 100)
     }
 
+    func testTheSourceSizeIsReadWithoutDecoding() {
+        XCTAssertEqual(ArtworkDownscaler.pixelSize(of: jpeg(width: 640, height: 480)), CGSize(width: 640, height: 480))
+        XCTAssertNil(ArtworkDownscaler.pixelSize(of: Data("nope".utf8)))
+    }
+
     func testBytesThatAreNotAnImageThrow() {
         XCTAssertThrowsError(try ArtworkDownscaler.downscale(Data("<html>nope</html>".utf8), maxPixels: 300)) {
             XCTAssertEqual($0 as? ArtworkDownscaler.Failure, .notAnImage)
