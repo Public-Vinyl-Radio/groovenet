@@ -111,8 +111,22 @@ final class AppStatePairingTests: XCTestCase {
         super.tearDown()
     }
 
+    private let unregistered = UnregisterLog()
+
     private func makeState(_ store: TokenStore = InMemoryTokenStore()) -> AppState {
-        AppState(defaults: defaults, tokenStore: store)
+        let log = unregistered
+        return AppState(defaults: defaults, tokenStore: store) { server, token in log.add(server, token) }
+    }
+
+    func testUnpairTellsTheServerWithTheTokenItForgets() async throws {
+        let store = InMemoryTokenStore()
+        let state = makeState(store)
+        XCTAssertNil(state.unpair(), "not paired: nothing to tell")
+        try state.pair(server: server, token: "SECRET-TOKEN", profileName: "Sam")
+        await state.unpair()?.value
+        XCTAssertEqual(unregistered.calls.map(\.0), [server])
+        XCTAssertEqual(unregistered.calls.map(\.1), ["SECRET-TOKEN"])
+        XCTAssertNil(store.read())
     }
 
     func testPairSavesTokenInStoreAndNotInDefaults() throws {
@@ -273,4 +287,11 @@ final class PairingModelTests: XCTestCase {
         let request = PairingRequest(link: PairingLink(server: URL(string: "https://gn.example")!, token: "t"), profileName: "A")
         XCTAssertEqual(request.host, "gn.example")
     }
+}
+
+private final class UnregisterLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var all: [(URL, String)] = []
+    func add(_ server: URL, _ token: String) { lock.withLock { all.append((server, token)) } }
+    var calls: [(URL, String)] { lock.withLock { all } }
 }

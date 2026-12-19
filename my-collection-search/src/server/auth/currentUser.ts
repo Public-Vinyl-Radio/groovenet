@@ -35,7 +35,7 @@ export async function getHouseholdOwner(): Promise<User | null> {
 }
 export async function bearerIdentity(
   req: Request,
-): Promise<{ user: User; scope: TokenScope } | null> {
+): Promise<{ user: User; scope: TokenScope; tokenId?: string } | null> {
   const match = /^Bearer (\S+)$/i.exec(req.headers.get("authorization") || "");
   if (!match) return null;
   // Keep the existing player key confined to its original API surface. It is
@@ -54,8 +54,8 @@ export async function bearerIdentity(
   const row = await userRepository.token(hashSecret(match[1]));
   if (!row || !verifySecret(match[1], row.token_hash)) return null;
   await userRepository.touchToken(row.token_id);
-  const { token_id: _id, token_hash: _hash, scope, ...user } = row;
-  return { user, scope };
+  const { token_id: tokenId, token_hash: _hash, scope, ...user } = row;
+  return { user, scope, tokenId };
 }
 export async function cookieIdentity(req: Request): Promise<User | null> {
   const secret = deviceSecret(req);

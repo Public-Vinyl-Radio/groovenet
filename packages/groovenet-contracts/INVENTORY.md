@@ -297,6 +297,8 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/players/{playerId}/events` | players | exception | SSE full snapshots use ServerPlayerEvent; not a JSON response. |
 | GET | `/api/players/events` | players | exception | SSE initial players list and changed-player snapshots, validated by shared player event schemas |
 | GET | `/api/players/browser/session` | players | exception | App-only household browser session status; no worker credential in responses. |
+| POST | `/api/push/now-playing-tokens` | players | #552 | iOS lock-screen push token, household token auth (#1550); app-local Zod in `src/api-contract/pushTokens.ts`. |
+| DELETE | `/api/push/now-playing-tokens` | players | #552 | This iPhone's push tokens, all or matching (#1550); app-local Zod in `src/api-contract/pushTokens.ts`. |
 | POST | `/api/players/browser/session` | players | exception | App-only web passphrase unlock; scoped Secure HttpOnly cookie. |
 | DELETE | `/api/players/browser/session` | players | exception | App-only session logout; leaves server playback running. |
 

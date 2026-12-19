@@ -77,8 +77,8 @@ final class SystemNowPlayingPublisher: NowPlayingSessionPublishing {
 /// **Play here**, when the player stops, or on unpairing. A dropped stream keeps the card:
 /// the server keeps playing. The extension sends the card's controls to the player itself.
 ///
-/// Until #1550's pushes, the card is current while the app runs; once the app is suspended
-/// it shows the last state it was given.
+/// While the app is suspended the server's pushes keep the card current (#1550); this model
+/// registers the push-to-start token for them, and deletes this iPhone's tokens on Play here.
 @MainActor
 @Observable
 final class RemoteNowPlayingModel {
@@ -100,6 +100,10 @@ final class RemoteNowPlayingModel {
     @ObservationIgnored private var needsSync = false
     @ObservationIgnored private var observing = false
     @ObservationIgnored private var tokenTask: Task<Void, Never>?
+    /// The latest push-to-start token, reported while this iPhone follows a house player.
+    @ObservationIgnored private var startToken: Data?
+    /// Whether the server has this iPhone's push tokens; nil before the first reconcile.
+    @ObservationIgnored private var followingRemote: Bool?
     @ObservationIgnored private var artworkURLs: [String: URL] = [:]
     @ObservationIgnored private var artworkLookups: Set<String> = []
     /// Downloads a cover and leaves a small copy for the extension (it can't decode a full-size one).
@@ -123,17 +127,35 @@ final class RemoteNowPlayingModel {
         self.tokens = tokens
     }
 
-    /// Follows the source from now on, and reports the push-to-start token.
+    /// Follows the source from now on, and reports the push-to-start token while remote.
     func start() {
         guard !observing else { return }
         observing = true
         observe()
         let stream = publisher.pushToStartTokens()
-        let tokens = tokens
-        tokenTask = Task {
-            for await token in stream { await tokens.pushToStartTokenChanged(token) }
+        tokenTask = Task { [weak self] in
+            for await token in stream { await self?.startTokenChanged(token) }
         }
         sync()
+    }
+
+    private func startTokenChanged(_ token: Data) async {
+        startToken = token
+        if followingRemote == true { await tokens.pushToStartTokenChanged(token) }
+    }
+
+    /// The server pushes to this iPhone only while it follows a house player (#1550): the
+    /// start token goes up when it starts following one, and every token goes on Play here.
+    private func updatePushTokens() async {
+        let following = source.map { $0.isRemote && $0.paired } ?? false
+        guard following != followingRemote else { return }
+        let before = followingRemote
+        followingRemote = following
+        if following {
+            if let startToken { await tokens.pushToStartTokenChanged(startToken) }
+        } else if before == true {
+            await tokens.unregisterAll()
+        }
     }
 
     func stop() {
@@ -190,6 +212,7 @@ final class RemoteNowPlayingModel {
     }
 
     private func reconcile() async {
+        await updatePushTokens()
         reachabilityProblem = serverURL().flatMap { source?.isRemote == true ? LockScreenReachability.problem(for: $0) : nil }
         let wanted = desired
         if !adopted {

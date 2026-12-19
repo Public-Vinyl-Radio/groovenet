@@ -19,6 +19,11 @@ nonisolated struct PairedCredentials: @unchecked Sendable {
         self.store = store
     }
 
+    /// The server this iPhone was paired with, if any.
+    var pairedServer: URL? {
+        defaults.string(forKey: Self.pairedServerURLKey).flatMap(URL.init(string:))
+    }
+
     func token(for server: URL) -> String? {
         guard let raw = defaults.string(forKey: Self.pairedServerURLKey),
               let paired = URL(string: raw), ServerOrigin.matches(server, paired) else { return nil }

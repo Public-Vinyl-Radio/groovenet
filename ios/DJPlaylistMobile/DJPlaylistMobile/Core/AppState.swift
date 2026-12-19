@@ -51,14 +51,25 @@ final class AppState: ObservableObject {
     private let defaults: UserDefaults
 
     private let tokenStore: TokenStore
+    /// Deletes this iPhone's lock-screen push tokens on the server (#1550), given the server
+    /// and token that unpairing is about to forget.
+    private let unregisterPushTokens: @Sendable (URL, String) async -> Void
     private var rejectionObserver: NSObjectProtocol?
 
     /// `installCredentials` makes every `APIClient` in the process send the token; tests that
     /// build several states pass false.
-    init(defaults: UserDefaults? = nil, tokenStore: TokenStore = KeychainTokenStore(), installCredentials: Bool = true) {
+    init(
+        defaults: UserDefaults? = nil,
+        tokenStore: TokenStore = KeychainTokenStore(),
+        installCredentials: Bool = true,
+        unregisterPushTokens: @escaping @Sendable (URL, String) async -> Void = { server, token in
+            await ServerPushTokenSink().unregister(pairing: (server, token))
+        }
+    ) {
         let defaults = defaults ?? SharedSettings.defaults
         self.defaults = defaults
         self.tokenStore = tokenStore
+        self.unregisterPushTokens = unregisterPushTokens
         isPaired = tokenStore.read() != nil
         pairedProfileName = defaults.string(forKey: Self.pairedProfileNameKey)
         pairedServerURLString = defaults.string(forKey: Self.pairedServerURLKey)
@@ -106,7 +117,15 @@ final class AppState: ObservableObject {
         if serverURLString != server.absoluteString { serverURLString = server.absoluteString }
     }
 
-    func unpair() {
+    /// Forgets the pairing. The server first hears to stop pushing to this iPhone, with the
+    /// token being forgotten; the request runs on after this returns.
+    @discardableResult
+    func unpair() -> Task<Void, Never>? {
+        var cleanup: Task<Void, Never>?
+        if let raw = pairedServerURLString, let server = URL(string: raw), let token = tokenStore.read() {
+            let unregister = unregisterPushTokens
+            cleanup = Task { await unregister(server, token) }
+        }
         tokenStore.delete()
         defaults.removeObject(forKey: Self.pairedServerURLKey)
         defaults.removeObject(forKey: Self.pairedProfileNameKey)
@@ -114,6 +133,7 @@ final class AppState: ObservableObject {
         pairedProfileName = nil
         isPaired = false
         needsRepair = false
+        return cleanup
     }
 
     private func tokenWasRejected(by server: URL?) {

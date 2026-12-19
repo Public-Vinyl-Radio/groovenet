@@ -7,6 +7,7 @@ import {
 } from "./appleUpgrade";
 import { integrationContracts } from "./integrations";
 import { profileContracts } from "./profiles";
+import { pushTokenContracts } from "./pushTokens";
 import { artistReviewContracts } from "./artistReview";
 import {
   audioMetadataBackfillRequestSchema,
@@ -7411,6 +7412,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
     },
   },
   ...profileContracts,
+  ...pushTokenContracts,
   ...integrationContracts,
   ...remainingTracksContracts,
   ...fingerprintContracts,

@@ -9,6 +9,12 @@ x-player-app:
   environment:
     PLAYER_API_KEY: ${PLAYER_API_KEY:-}
     PLAYER_WORKER_URL: http://player-worker:13700
+    # APNs pushes for the iOS lock screen (#1550); unset = off.
+    APNS_KEY: ${APNS_KEY:-}
+    APNS_KEY_ID: ${APNS_KEY_ID:-}
+    APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+    APNS_TOPIC: ${APNS_TOPIC:-}
+    APNS_ENV: ${APNS_ENV:-}
 
 services:
   app-blue: *player-app

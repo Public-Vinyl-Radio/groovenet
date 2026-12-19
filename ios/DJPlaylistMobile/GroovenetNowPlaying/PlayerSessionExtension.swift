@@ -4,8 +4,8 @@ import GroovenetAPI
 import NowPlaying
 
 /// The lock-screen and Control Center extension for house players (#1542). The system
-/// launches it when the app starts a session, a control is used or (from #1550) a push
-/// arrives; it keeps no connection of its own, since the system suspends it between calls.
+/// launches it when the app starts a session, a control is used or a push arrives (#1550);
+/// it keeps no connection of its own, since the system suspends it between calls.
 @main
 struct PlayerSessionExtension: RemoteMediaSessionExtension {
     private static let build = ExtensionBuildCheck()
@@ -28,7 +28,7 @@ struct PlayerSessionExtension: RemoteMediaSessionExtension {
             attributes: attributes,
             commander: .live(),
             artwork: .live(),
-            tokens: NoopPushTokenSink()
+            tokens: ServerPushTokenSink()
         )
         session.observePushTokens()
         return session
