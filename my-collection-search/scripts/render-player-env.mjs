@@ -55,6 +55,13 @@ export function renderPlayerEnv(env) {
     PLAYER_HA_TOKEN: env.PLAYER_HA_TOKEN || "",
     PLAYER_HA_ENTITIES_JSON: env.PLAYER_HA_ENTITIES_JSON || "{}",
     PLAYER_HA_SENDERS_JSON: env.PLAYER_HA_SENDERS_JSON || "{}",
+    // Lock-screen pushes (#1550): empty leaves push off. The .p8 key keeps its
+    // newlines as \n escapes, which Compose expands inside double quotes.
+    APNS_KEY: env.APNS_KEY || "",
+    APNS_KEY_ID: env.APNS_KEY_ID || "",
+    APNS_TEAM_ID: env.APNS_TEAM_ID || "",
+    APNS_TOPIC: env.APNS_TOPIC || "",
+    APNS_ENV: env.APNS_ENV || "",
   };
   // Double-quoted dotenv values preserve JSON/quotes/backslashes; $$ prevents
   // Compose from interpolating dollar signs inside an actual secret.
