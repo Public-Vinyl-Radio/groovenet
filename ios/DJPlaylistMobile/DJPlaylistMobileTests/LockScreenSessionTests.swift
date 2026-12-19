@@ -164,9 +164,11 @@ private final class TokenLog: NowPlayingPushTokenSink, @unchecked Sendable {
     var starts: [Data] = []
     var sessions: [(Data, String, String)] = []
     nonisolated func pushToStartTokenChanged(_ token: Data) async { await MainActor.run { starts.append(token) } }
+    var unregistered = 0
     nonisolated func sessionTokenChanged(_ token: Data, sessionID: String, playerID: String) async {
         await MainActor.run { sessions.append((token, sessionID, playerID)) }
     }
+    nonisolated func unregisterAll() async { await MainActor.run { unregistered += 1 } }
 }
 
 @MainActor
@@ -619,6 +621,43 @@ final class RemoteNowPlayingModelTests: XCTestCase {
         await settle()
         XCTAssertEqual(tokens.starts, [Data([0xAB, 0x01])])
         XCTAssertEqual(tokens.starts.first?.pushTokenHex, "ab01")
+        model.stop()
+    }
+
+    func testReportsTheStartTokenOnlyWhileFollowingAHousePlayer() async {
+        source.isRemote = false
+        let model = make()
+        await settle()
+        publisher.tokens?.yield(Data([0xCD]))
+        await settle()
+        XCTAssertEqual(tokens.starts, [], "a local iPhone gets no pushes")
+        XCTAssertEqual(tokens.unregistered, 0, "nothing to delete before it ever followed one")
+
+        source.isRemote = true
+        await settle()
+        XCTAssertEqual(tokens.starts, [Data([0xCD])])
+
+        // Play here: the server forgets this iPhone's tokens, once.
+        source.isRemote = false
+        await settle()
+        source.remotePlayer = makePlayer(revision: 3)
+        await settle()
+        XCTAssertEqual(tokens.unregistered, 1)
+
+        // Following again sends the start token again.
+        source.isRemote = true
+        await settle()
+        XCTAssertEqual(tokens.starts, [Data([0xCD]), Data([0xCD])])
+        model.stop()
+    }
+
+    func testFollowingWithoutAStartTokenSendsNothing() async {
+        let model = make()
+        await settle()
+        XCTAssertEqual(tokens.starts, [])
+        source.paired = false
+        await settle()
+        XCTAssertEqual(tokens.unregistered, 1, "unpaired counts as no longer following")
         model.stop()
     }
 

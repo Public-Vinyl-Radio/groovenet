@@ -542,6 +542,26 @@ api-usage-test:
   {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
   {{mise_exec}} npm run test:api-usage --prefix {{app_dir}}
 
+# Lock-screen push tokens (#1550): idempotent upserts, slot replacement, ended and revoked sessions, and the sender lease shared by two colours, against a throwaway pgvector db.
+now-playing-push-test:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  name="groovenet-nowplayingpushtest-$$"
+  port="${NOW_PLAYING_PUSH_TEST_PORT:-55479}"
+  cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+  trap cleanup EXIT
+  echo "→ starting throwaway pgvector ($name) on :$port"
+  docker run -d --name "$name" --tmpfs /var/lib/postgresql/data \
+    -e POSTGRES_USER=djplaylist -e POSTGRES_PASSWORD=test -e POSTGRES_DB=djplaylist \
+    -p "$port:5432" pgvector/pgvector:pg15 >/dev/null
+  for i in $(seq 1 60); do
+    docker exec "$name" pg_isready -h 127.0.0.1 -U djplaylist -d djplaylist >/dev/null 2>&1 && break
+    sleep 1
+  done
+  export DATABASE_URL="postgres://djplaylist:test@localhost:$port/djplaylist"
+  {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
+  {{mise_exec}} npm run test:now-playing-push --prefix {{app_dir}}
+
 # Explore on genre pages (#1438): the taste query, the explore_results upsert and topic_key, and passes per link, against a throwaway pgvector db.
 explore-results-test:
   #!/usr/bin/env bash
