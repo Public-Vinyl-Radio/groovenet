@@ -35,3 +35,11 @@ Connect (Xcode → Product → Xcode Cloud → Manage Workflows), not in the rep
 
 No secrets are needed: the server URL and token are entered in the app. To upload by hand
 instead, use Xcode → Product → Archive → Distribute App → TestFlight & App Store.
+
+**Export compliance** is declared in `DJPlaylistMobile/Info.plist`
+(`ITSAppUsesNonExemptEncryption` = false), so uploads don't stop at "Missing Compliance". The app
+only uses encryption the OS provides: HTTPS, the Keychain, and SHA-256 for cover cache file
+names. Code that adds its own encryption needs that answer revisited.
+
+**Automatic distribution:** the internal TestFlight group needs "Automatic distribution" turned on
+(TestFlight → the group → settings), or each build has to be added to it by hand.
