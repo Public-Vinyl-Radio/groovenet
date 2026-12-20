@@ -362,7 +362,7 @@ final class PlayingElsewhereModelTests: XCTestCase {
         var card = PlayingElsewhereModel.Card(
             id: "lounge", playerName: "Lounge", status: .playing, title: "Track", artist: "Artist", progress: .init(position: 25, duration: 100)
         )
-        XCTAssertEqual(PlayingElsewhereText.heading(card), "PLAYING IN LOUNGE")
+        XCTAssertEqual(PlayingElsewhereText.heading(card), "Playing in Lounge")
         XCTAssertEqual(PlayingElsewhereText.spoken(card), "Playing in Lounge: Track by Artist, 25 percent through")
         card.status = .paused
         card.progress = nil

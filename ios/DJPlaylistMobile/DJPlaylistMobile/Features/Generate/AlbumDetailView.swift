@@ -138,7 +138,6 @@ struct AlbumDetailView: View {
         return [displayAlbum.year, displayAlbum.format, count]
             .compactMap { $0?.nonEmpty }
             .joined(separator: " · ")
-            .uppercased()
     }
 
     private var albumHeader: some View {
@@ -163,7 +162,7 @@ struct AlbumDetailView: View {
 
                     if !albumMeta.isEmpty {
                         Text(albumMeta)
-                            .font(.gnMono(.caption2, weight: .regular))
+                            .font(.gn(.caption2)).monospacedDigit()
                             .foregroundStyle(Theme.muted)
                             .padding(.top, 4)
                     }
@@ -191,7 +190,7 @@ struct AlbumDetailView: View {
                     ].compactMap { $0 }
                     if !details.isEmpty {
                         Text(details.joined(separator: " · "))
-                            .font(.gnMono(.caption2, weight: .regular))
+                            .font(.gn(.caption2)).monospacedDigit()
                             .foregroundStyle(Theme.muted)
                     }
                     if let notes = displayAlbum.albumNotes?.nonEmpty {
@@ -225,7 +224,7 @@ struct AlbumDetailView: View {
                     GNSectionLabel(title: "Tracklist")
                     if let runtime = tracklistRuntime {
                         Text(runtime)
-                            .font(.gnMono(.caption2))
+                            .font(.gn(.caption2)).monospacedDigit()
                             .foregroundStyle(Theme.muted)
                     }
                 }
@@ -269,7 +268,7 @@ struct AlbumDetailView: View {
         } label: {
             HStack(alignment: .center, spacing: 12) {
                 Text(numbered ? "\(number)" : (track.displayPosition ?? ""))
-                    .font(.gnMono(.caption, weight: .regular))
+                    .font(.gn(.caption)).monospacedDigit()
                     .foregroundStyle(Theme.muted)
                     .frame(width: 28, alignment: .leading)
 
@@ -289,7 +288,7 @@ struct AlbumDetailView: View {
 
                 if let duration = track.displayDuration {
                     Text(duration)
-                        .font(.gnMono(.caption, weight: .regular))
+                        .font(.gn(.caption)).monospacedDigit()
                         .foregroundStyle(Theme.muted)
                 }
             }

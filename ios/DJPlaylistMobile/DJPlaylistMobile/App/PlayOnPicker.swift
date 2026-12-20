@@ -98,15 +98,20 @@ struct PlayOnPicker: View {
                     Button("Close") { dismiss() }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                Button(PlayOnText.confirmLabel(selected: selected, isCurrent: isCurrent, name: chosen?.name)) {
-                    if !isCurrent { target.select(selected) }
-                    dismiss()
+            .safeAreaBar(edge: .bottom) {
+                // Only when it does something; "Close" already dismisses an unchanged selection.
+                if let label = PlayOnText.confirmLabel(selected: selected, isCurrent: isCurrent, name: chosen?.name) {
+                    Button {
+                        target.select(selected)
+                        dismiss()
+                    } label: {
+                        Text(label).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(GNPrimaryButtonStyle())
+                    .disabled(selected != PlaybackTargetModel.local && chosen == nil)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
                 }
-                .buttonStyle(GNPrimaryButtonStyle())
-                .disabled(selected != PlaybackTargetModel.local && chosen == nil)
-                .padding()
-                .background(.bar)
             }
         }
         .onAppear {
@@ -251,7 +256,7 @@ private struct LivePreview: View {
                 .task(id: entry.id) { artwork = await target.artworkURL(for: entry) }
             }
             Text("\(PlayOnText.upNext(player)) up next")
-                .font(.gnMono(.caption))
+                .font(.gn(.caption)).monospacedDigit()
                 .foregroundStyle(Theme.muted)
         }
     }

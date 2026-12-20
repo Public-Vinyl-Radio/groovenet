@@ -38,6 +38,7 @@ struct SearchView: View {
                                     }
                                 }
                             }
+                            .gnCoverSeparator()
                             .gnRow()
                         }
                     } header: {
@@ -63,6 +64,7 @@ struct SearchView: View {
                                     }
                                 }
                             }
+                            .gnCoverSeparator()
                             .gnRow()
                         }
                     } header: {

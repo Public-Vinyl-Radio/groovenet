@@ -825,7 +825,7 @@ final class PlayOnTextTests: XCTestCase {
     func testUpNextAndConfirm() {
         XCTAssertEqual(PlayOnText.upNext(makePlayer("lounge", current: "e1")), 2)
         XCTAssertEqual(PlayOnText.upNext(makePlayer("lounge", current: nil)), 3)
-        XCTAssertEqual(PlayOnText.confirmLabel(selected: "lounge", isCurrent: true, name: "Lounge"), "Done")
+        XCTAssertNil(PlayOnText.confirmLabel(selected: "lounge", isCurrent: true, name: "Lounge"))
         XCTAssertEqual(PlayOnText.confirmLabel(selected: "", isCurrent: false, name: nil), "Play here")
         XCTAssertEqual(PlayOnText.confirmLabel(selected: "lounge", isCurrent: false, name: "Lounge"), "Join Lounge")
         XCTAssertEqual(PlayOnText.confirmLabel(selected: "lounge", isCurrent: false, name: nil), "Join server")

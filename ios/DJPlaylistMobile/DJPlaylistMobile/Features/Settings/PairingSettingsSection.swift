@@ -6,6 +6,7 @@ struct PairingSettingsSection: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var pairing: PairingModel
     @State private var pastedToken = ""
+    @State private var confirmingUnpair = false
 
     var body: some View {
         Section {
@@ -21,7 +22,7 @@ struct PairingSettingsSection: View {
                         .font(.gn(.footnote))
                         .foregroundStyle(Theme.muted)
                 }
-                Button("Unpair", role: .destructive) { appState.unpair() }
+                Button("Unpair", role: .destructive) { confirmingUnpair = true }
             }
             if !appState.isPaired || appState.needsRepair {
                 SecureField("Paste token", text: $pastedToken)
@@ -33,11 +34,19 @@ struct PairingSettingsSection: View {
                 .disabled(pairing.isChecking || pastedToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         } header: {
-            Text("Household token")
+            GNSectionHeader("Household Token")
         } footer: {
-            Text("Create a token under Settings → API tokens on the web and scan its QR code with the Camera app, or paste it here. It is kept in the Keychain on this device.")
+            // Help only while there is something to do; once paired the section is just who and Unpair.
+            if !appState.isPaired || appState.needsRepair {
+                GNSectionFooter("Create a token in Settings → API tokens on the web, then scan its QR code or paste it.")
+            }
         }
         .listRowBackground(Theme.surface)
+        .confirmationDialog("Unpair this device?", isPresented: $confirmingUnpair, titleVisibility: .visible) {
+            Button("Unpair", role: .destructive) { appState.unpair() }
+        } message: {
+            Text("This iPhone will stop using the household token until you pair it again.")
+        }
     }
 
     private func submit() {

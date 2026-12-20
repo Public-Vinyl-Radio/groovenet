@@ -16,7 +16,7 @@ enum HomeFormat {
         "\(count.formatted(.number.grouping(.automatic))) \(word)\(count == 1 ? "" : "s")"
     }
 
-    /// "NOT PLAYED" / "1 PLAY" / "N PLAYS".
+    /// "Not played" / "1 play" / "N plays".
     static func plays(_ count: Int) -> String {
         if count <= 0 { return "Not played" }
         return count == 1 ? "1 play" : "\(count.formatted(.number.grouping(.automatic))) plays"
@@ -47,10 +47,10 @@ enum HomeFormat {
         return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
     }
 
-    /// "DECEMBER SO FAR".
+    /// "December so far".
     static func monthTitle(of date: Date, calendar: Calendar = .current) -> String {
         var style = Date.FormatStyle(timeZone: calendar.timeZone).month(.wide)
         style.locale = Locale(identifier: "en_US")
-        return date.formatted(style).uppercased() + " SO FAR"
+        return date.formatted(style) + " so far"
     }
 }

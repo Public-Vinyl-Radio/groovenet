@@ -193,16 +193,16 @@ final class SpinLogTests: XCTestCase {
         ]
         let days = SpinLog.groupListeningLog(items, timeZone: utc, now: now)
         XCTAssertEqual(days.map(\.label), ["Today", "Yesterday", "Sunday"])
-        XCTAssertEqual(days.map(\.date), ["WED OCT 28", "TUE OCT 27", "SUN OCT 25"])
+        XCTAssertEqual(days.map(\.date), ["Wed Oct 28", "Tue Oct 27", "Sun Oct 25"])
         XCTAssertEqual(days[0].spinCount, 2)
         XCTAssertEqual(days[0].recordCount, 2)
-        XCTAssertEqual(SpinLog.countLine(spins: days[0].spinCount, records: days[0].recordCount), "2 SPINS · 2 RECORDS")
-        XCTAssertEqual(SpinLog.countLine(spins: 1, records: 1), "1 SPIN · 1 RECORD")
+        XCTAssertEqual(SpinLog.countLine(spins: days[0].spinCount, records: days[0].recordCount), "2 spins · 2 records")
+        XCTAssertEqual(SpinLog.countLine(spins: 1, records: 1), "1 spin · 1 record")
     }
 
     func testOtherYearsShowTheYear() throws {
         let days = SpinLog.groupListeningLog([try single(1, "2025-10-27T19:00:00Z")], timeZone: utc, now: iso("2026-10-28T15:00:00Z"))
-        XCTAssertEqual(days[0].date, "MON OCT 27 2025")
+        XCTAssertEqual(days[0].date, "Mon Oct 27 2025")
     }
 
     func testASessionPastMidnightStaysUnderTheDayItStarted() throws {
@@ -250,10 +250,10 @@ final class SpinLogTests: XCTestCase {
         XCTAssertEqual(SpinLog.resolveMonth("junk", latest: "2026-10"), "2026-10")
         XCTAssertEqual(SpinLog.resolveMonth(nil, latest: "2026-10"), "2026-10")
         XCTAssertEqual(SpinLog.currentMonth(timeZone: la, now: iso("2026-11-01T03:00:00Z")), "2026-10")
-        XCTAssertEqual(SpinLog.monthLabel("2026-10"), "OCTOBER 2026")
-        XCTAssertEqual(SpinLog.monthLabel("2026-10", short: true), "OCT 2026")
+        XCTAssertEqual(SpinLog.monthLabel("2026-10"), "October 2026")
+        XCTAssertEqual(SpinLog.monthLabel("2026-10", short: true), "Oct 2026")
         XCTAssertEqual(SpinLog.monthLabel("bad"), "bad")
-        XCTAssertEqual(SpinLog.monthName("2026-10"), "OCTOBER")
+        XCTAssertEqual(SpinLog.monthName("2026-10"), "October")
     }
 
     func testMonthBoundsFollowTheZoneAndEndOneMillisecondEarly() throws {
@@ -276,8 +276,8 @@ final class SpinLogTests: XCTestCase {
     // MARK: Recap
 
     func testSummarizeGenres() {
-        XCTAssertEqual(SpinLog.summarizeGenres(["Latin", "Rock", "Electronic", "Jazz", "Funk", "Soul"]), "LATIN · ROCK · ELECTRONIC · +3")
-        XCTAssertEqual(SpinLog.summarizeGenres(["Latin", "Rock"]), "LATIN · ROCK")
+        XCTAssertEqual(SpinLog.summarizeGenres(["Latin", "Rock", "Electronic", "Jazz", "Funk", "Soul"]), "Latin · Rock · Electronic · +3")
+        XCTAssertEqual(SpinLog.summarizeGenres(["Latin", "Rock"]), "Latin · Rock")
         XCTAssertEqual(SpinLog.summarizeGenres([]), "")
     }
 
@@ -347,16 +347,16 @@ final class SpinLogTests: XCTestCase {
 
     func testTrackPlaysAndLoggedAt() {
         let now = iso("2026-12-13T12:00:00Z")
-        XCTAssertEqual(SpinLog.describeTrackPlays(SpinTrackStats(playCount: 4, lastPlayedAt: "2026-10-27T19:00:00Z"), timeZone: utc, now: now), "4× PLAYED · LAST OCT 27")
-        XCTAssertEqual(SpinLog.describeTrackPlays(SpinTrackStats(playCount: 1, lastPlayedAt: "2025-10-27T19:00:00Z"), timeZone: utc, now: now), "1× PLAYED · LAST OCT 27 2025")
-        XCTAssertEqual(SpinLog.describeTrackPlays(SpinTrackStats(playCount: 0, lastPlayedAt: nil), timeZone: utc, now: now), "0× PLAYED")
+        XCTAssertEqual(SpinLog.describeTrackPlays(SpinTrackStats(playCount: 4, lastPlayedAt: "2026-10-27T19:00:00Z"), timeZone: utc, now: now), "4× played · last Oct 27")
+        XCTAssertEqual(SpinLog.describeTrackPlays(SpinTrackStats(playCount: 1, lastPlayedAt: "2025-10-27T19:00:00Z"), timeZone: utc, now: now), "1× played · last Oct 27 2025")
+        XCTAssertEqual(SpinLog.describeTrackPlays(SpinTrackStats(playCount: 0, lastPlayedAt: nil), timeZone: utc, now: now), "0× played")
         XCTAssertEqual(SpinLog.loggedAt(iso("2026-10-27T19:38:00Z"), timeZone: utc, now: now), "Tue Oct 27 · 7:38 PM")
         XCTAssertEqual(SpinLog.loggedAt(iso("2025-10-27T19:38:00Z"), timeZone: utc, now: now), "Mon Oct 27 2025 · 7:38 PM")
     }
 
     func testHeadlineTag() throws {
         let vinyl = play(try single(1, "2026-10-27T19:00:00Z"))
-        XCTAssertEqual(SpinLog.headlineTag(vinyl), "SIDE A1")
+        XCTAssertEqual(SpinLog.headlineTag(vinyl), "Side A1")
         let digital = play(try single(2, "2026-10-27T19:00:00Z", medium: "digital"))
         XCTAssertEqual(SpinLog.headlineTag(digital), "A1")
         XCTAssertNil(SpinLog.headlineTag(play(try entry(id: 3, playedAt: "2026-10-27T19:00:00Z"))))

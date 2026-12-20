@@ -89,7 +89,7 @@ struct SectionNote: View {
 
     var body: some View {
         Text(text)
-            .font(.gnMono(.footnote))
+            .font(.gn(.footnote)).monospacedDigit()
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

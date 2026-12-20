@@ -67,12 +67,13 @@ struct PlaylistDetailView: View {
                     Section {
                         ForEach(tracks) { track in
                             trackRow(for: track)
+                                .gnCoverSeparator()
                                 .gnRow()
                         }
                         .onMove(perform: moveTracks)
                     } header: {
                         Text(playlistMeta)
-                            .font(.gnMono(.caption2, weight: .regular))
+                            .font(.gn(.caption2)).monospacedDigit()
                             .foregroundStyle(Theme.muted)
                             .textCase(nil)
                     }
@@ -126,7 +127,7 @@ struct PlaylistDetailView: View {
                         .disabled(tracks.isEmpty || hasUnsavedOrderChanges || offlinePlaylists.isBusy)
                     }
 
-                    Button("Get Recommendations", systemImage: "wand.and.sparkles") {
+                    Button("Suggestions", systemImage: "wand.and.sparkles") {
                         addedRecommendationIDs = []
                         showRecommendations = true
                         Task { await loadRecommendations() }
@@ -411,6 +412,7 @@ struct PlaylistDetailView: View {
                         }
                     }
                 }
+                .gnCoverSeparator()
             }
             .overlay {
                 if isLoadingSimilar {
@@ -500,6 +502,7 @@ struct PlaylistDetailView: View {
                         }
                     }
                 }
+                .gnCoverSeparator()
                 .contextMenu {
                     let alreadyAdded = addedRecommendationIDs.contains(track.id)
                     Button(alreadyAdded ? "Added" : "Add to Playlist", systemImage: alreadyAdded ? "checkmark.circle.fill" : "text.badge.plus") {
@@ -510,14 +513,14 @@ struct PlaylistDetailView: View {
             }
             .overlay {
                 if isLoadingRecommendations {
-                    ProgressView("Finding recommendations...")
+                    ProgressView("Finding suggestions...")
                 } else if let recommendationsError {
                     ContentUnavailableView("Error", systemImage: "exclamationmark.triangle", description: Text(recommendationsError))
                 } else if recommendedTracks.isEmpty {
-                    ContentUnavailableView("No Recommendations", systemImage: "wand.and.sparkles", description: Text("No recommendations found for this playlist."))
+                    ContentUnavailableView("No Suggestions", systemImage: "wand.and.sparkles", description: Text("No suggestions for this playlist yet."))
                 }
             }
-            .navigationTitle("Recommendations")
+            .navigationTitle("Suggestions")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -564,9 +567,9 @@ struct PlaylistDetailView: View {
     }
 
     private var playlistMeta: String {
-        var parts = [tracks.count == 1 ? "1 TRACK" : "\(tracks.count) TRACKS"]
-        if let duration = totalDuration { parts.append(duration.uppercased()) }
-        if let createdAt = playlist.createdAt { parts.append("UPDATED \(formatDate(createdAt).uppercased())") }
+        var parts = [tracks.count == 1 ? "1 track" : "\(tracks.count) tracks"]
+        if let duration = totalDuration { parts.append(duration) }
+        if let createdAt = playlist.createdAt { parts.append("Updated \(formatDate(createdAt))") }
         return parts.joined(separator: " · ")
     }
 
@@ -601,7 +604,7 @@ struct PlaylistDetailView: View {
                                 Text(duration).foregroundStyle(Theme.muted)
                             }
                         }
-                        .font(.gnMono(.caption2, weight: .regular))
+                        .font(.gn(.caption2)).monospacedDigit()
                     }
                 }
                 .contentShape(Rectangle())
