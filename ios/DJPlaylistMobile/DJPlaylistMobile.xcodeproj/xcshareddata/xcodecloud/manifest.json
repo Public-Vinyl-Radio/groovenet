@@ -1,0 +1,9 @@
+{
+  "id" : "64fb2ca2-296d-475b-90e3-fb48fd824f05",
+  "targets" : [
+    {
+      "id" : "7c439ea8-4188-4a4c-8400-dbaa12e8ba3e",
+      "name" : "DJPlaylistMobile"
+    }
+  ]
+}

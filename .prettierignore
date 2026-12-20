@@ -39,3 +39,6 @@ coverage/
 storybook-static/
 my-collection-search/public/storybook/
 openapi-generated.json
+
+# Written by Xcode (Xcode Cloud link); Xcode rewrites it in its own style.
+ios/**/xcshareddata/xcodecloud/
