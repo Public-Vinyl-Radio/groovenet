@@ -70,6 +70,12 @@ export async function register() {
     // never on a page view.
     const { startMarketRefresh } = await import("@/server/services/albumMarketService");
     startMarketRefresh();
+
+    // APNs pushes for the iOS lock-screen session of house players (#1550).
+    // Off without APNS_* and the player worker; a lease row keeps it to one
+    // colour during a deploy.
+    const { startNowPlayingPush } = await import("@/server/push/nowPlayingPushService");
+    startNowPlayingPush();
   }
 
   if (process.env.NEXT_RUNTIME === "edge") {

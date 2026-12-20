@@ -181,3 +181,46 @@ test("CLI succeeds silently and reports missing fields without exposing values",
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("passes the APNs settings through, empty when unset, with the key on one line", () => {
+  const off = renderPlayerEnv(valid);
+  for (const name of ["APNS_KEY", "APNS_KEY_ID", "APNS_TEAM_ID", "APNS_TOPIC", "APNS_ENV"]) {
+    assert.ok(off.includes(`${name}=""\n`), name);
+  }
+  const key = "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n";
+  const content = renderPlayerEnv({
+    ...valid,
+    APNS_KEY: key,
+    APNS_KEY_ID: "ABC123DEFG",
+    APNS_TEAM_ID: "TEAM123456",
+    APNS_TOPIC: "groovenet.DJPlaylist-Mobile",
+    APNS_ENV: "sandbox",
+  });
+  const line = content.split("\n").find((l) => l.startsWith("APNS_KEY="));
+  assert.equal(JSON.parse(line.slice("APNS_KEY=".length)), key);
+  assert.ok(content.includes('APNS_KEY_ID="ABC123DEFG"\n'));
+  assert.ok(content.includes('APNS_ENV="sandbox"\n'));
+});
+
+test("Compose restores the APNs key's newlines", { skip: !composeAvailable }, () => {
+  const root = mkdtempSync(join(tmpdir(), "player-env-"));
+  try {
+    const output = join(root, ".env.players");
+    const key = "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----";
+    writePlayerEnv(output, { ...valid, APNS_KEY: key });
+    const compose = join(root, "compose.yml");
+    writeFileSync(
+      compose,
+      "services:\n  test:\n    image: scratch\n    environment:\n      APNS_KEY: ${APNS_KEY:-}\n",
+    );
+    const result = spawnSync(
+      "docker",
+      ["compose", "--env-file", output, "-f", compose, "config", "--format", "json"],
+      { encoding: "utf8", env: { PATH: process.env.PATH } },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).services.test.environment.APNS_KEY, key);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

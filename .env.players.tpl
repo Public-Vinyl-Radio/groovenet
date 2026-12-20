@@ -5,6 +5,12 @@ PLAYER_LIBRARY_FRIEND_ID=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM
 PLAYER_ENGINE_A_PASSWORD=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/PLAYER_ENGINE_A_PASSWORD
 PLAYER_ENGINE_B_PASSWORD=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/PLAYER_ENGINE_B_PASSWORD
 PLAYER_ENGINE_C_PASSWORD=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/PLAYER_ENGINE_C_PASSWORD
+APNS_KEY=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/APNS_KEY
+APNS_KEY_ID=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/APNS_KEY_ID
+APNS_TEAM_ID=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/APNS_TEAM_ID
+# sandbox for Xcode builds; production for TestFlight / App Store.
+APNS_TOPIC=groovenet.DJPlaylist-Mobile
+APNS_ENV=sandbox
 PLAYER_LAN_INTERFACE=enp170s0
 PLAYER_AUDIO_MOUNT=music_data
 # Optional HA settings are inherited from the calling environment and rendered when set:
