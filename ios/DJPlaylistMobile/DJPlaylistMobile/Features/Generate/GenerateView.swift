@@ -34,28 +34,8 @@ struct AlbumsView: View {
             List {
                 ForEach(albums) { album in
                     NavigationLink(value: album) {
-                        HStack(alignment: .top, spacing: 12) {
-                            GNCover(url: album.coverArtURL(relativeTo: appState.normalizedServerURL), size: .small)
-.frame(width: 64, height: 64)
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(album.displayArtist)
-                                    .font(.gn(.subheadline))
-                                    .foregroundStyle(Theme.muted)
-
-                                Text(album.displayName)
-                                    .font(.gn(.headline))
-                                    .lineLimit(2)
-
-                                if let identifier = physicalIdentifier(for: album) {
-                                    GNLibraryID(text: identifier)
-                                }
-                            }
-
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.vertical, 4)
-                        .gnCoverSeparator()
+                        AlbumRow(album: album, coverURL: album.coverArtURL(relativeTo: appState.normalizedServerURL))
+                            .gnCoverSeparator()
                     }
                     .gnRow()
                     .onAppear {
@@ -147,10 +127,6 @@ struct AlbumsView: View {
         return PlaylistService(client: APIClient(serverURL: url))
     }
 
-    private func physicalIdentifier(for album: Album) -> String? {
-        let identifier = album.physicalIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return identifier?.isEmpty == false ? identifier : nil
-    }
 
     private func loadFriends() async {
         guard let service else { return }
