@@ -18,26 +18,28 @@ updates:
       - dependencies
       - docker
 
+  # The Python services, as one entry so a bump they share opens one PR across
+  # all four Dockerfiles instead of one each. ga-service, download-worker and
+  # fingerprint-service share a python base; essentia-api has its own (Essentia
+  # ships its native libraries) but shares the uv stage. A Python minor (3.16)
+  # or an Essentia base bump is left ungrouped, so it opens on its own.
   - package-ecosystem: docker
-    directory: /essentia-api
+    directories:
+      - /essentia-api
+      - /ga-service
+      - /download-worker
+      - /fingerprint-service
     schedule:
       interval: weekly
-    labels:
-      - dependencies
-      - docker
-
-  - package-ecosystem: docker
-    directory: /ga-service
-    schedule:
-      interval: weekly
-    labels:
-      - dependencies
-      - docker
-
-  - package-ecosystem: docker
-    directory: /fingerprint-service
-    schedule:
-      interval: weekly
+    groups:
+      python-services-uv:
+        patterns:
+          - astral-sh/uv
+      python-services-base-patch:
+        patterns:
+          - python
+        update-types:
+          - patch
     labels:
       - dependencies
       - docker
@@ -47,24 +49,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    labels:
-      - dependencies
-      - docker
-
-  - package-ecosystem: docker
-    directory: /download-worker
-    schedule:
-      interval: weekly
-    ignore:
-      # gamdl's pywidevine/protobuf dependency crashes at import on Python 3.14
-      # (PR #571 broke every Apple Music download, GROOVENET-NEXTJS-2J). Hold the
-      # base image on 3.13 until gamdl, pywidevine and protobuf support 3.14,
-      # then drop this entry. It matches by dependency name, so it covers both the
-      # builder and the final stage's FROM python line.
-      - dependency-name: python
-        update-types:
-          - version-update:semver-major
-          - version-update:semver-minor
     labels:
       - dependencies
       - docker
@@ -177,6 +161,13 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # gamdl 5 drops Wrapper and cookie auth for Apple Account sign-in, and
+      # removes the APIs worker/jobs/download.py imports (WrapperApi,
+      # AppleMusicApi.from_cookies). Hold majors until the port in #1582.
+      - dependency-name: gamdl
+        update-types:
+          - version-update:semver-major
     labels:
       - dependencies
       - python
