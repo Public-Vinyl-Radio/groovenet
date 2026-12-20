@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -269,7 +269,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "gamdl", extras = ["widevine"], specifier = "==4.1.2" },
+    { name = "gamdl", extras = ["widevine"], specifier = "==4.1.3" },
     { name = "groovenet-python-client", editable = "../packages/groovenet-python" },
     { name = "mutagen", specifier = ">=1.47,<2" },
     { name = "psycopg2-binary", specifier = ">=2.9.13,<2.10" },
@@ -302,7 +302,7 @@ wheels = [
 
 [[package]]
 name = "gamdl"
-version = "4.1.2"
+version = "4.1.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "async-lru" },
@@ -318,13 +318,13 @@ dependencies = [
     { name = "rich" },
     { name = "structlog" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/14/63/4c4345bb481b89fc1307d7c5c03f75b94ebc6f235835b3d32f0bc98c2906/gamdl-4.1.2.tar.gz", hash = "sha256:72fc8b7e8fe89572ae35f84607a9a76a0fb73fe9b653ed174cdf93b9d356f4e3", size = 246158, upload-time = "2026-11-26T19:48:23.424Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a8/b5/61b275e65b177c2c7e23510f013f5c5025b4848c69be3b171d2ef776efc6/gamdl-4.1.3.tar.gz", hash = "sha256:3778f15f67f50513cc31d51af8532a0e4cfc8c7c84fbd8a43db4b0fbaacfcc9a", size = 246161, upload-time = "2026-11-30T12:26:52.056Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/41/44/0864056cedc9edee10d88b656d7c5f264355aa818cea7b22b66a81271d42/gamdl-4.1.2-cp310-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl", hash = "sha256:f96ac624b4592d277d5cf013cb1905d59568574c95fb0839e81e68d743c98292", size = 4929340, upload-time = "2026-11-26T19:48:15.758Z" },
-    { url = "https://files.pythonhosted.org/packages/8a/37/bb6e4606eaee981573fcf15df38f798cc7158e21eb23f6773ff2c9ed9c68/gamdl-4.1.2-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:9ad9d2b7a1f250c42c5e04796a7ee7eab83ffd89ee583bd7e69f0c0045526cef", size = 2834974, upload-time = "2026-11-26T19:48:17.405Z" },
-    { url = "https://files.pythonhosted.org/packages/f1/68/b46479c0c6bf1ed4fa47c3d11cfbe85c046a217a3abe82c3f79bfbd6d2a7/gamdl-4.1.2-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:2018be2dd2943f28bdd9c774d20ddbde7f5338a079f05c76566450eefee8a0a7", size = 2796410, upload-time = "2026-11-26T19:48:18.99Z" },
-    { url = "https://files.pythonhosted.org/packages/26/0c/22aa9adac4bf2c150970959bc8b81fc8ea5d858ff4df37e36a6c938074e3/gamdl-4.1.2-cp310-abi3-win_amd64.whl", hash = "sha256:094bb9f7e0ca83b6821e001b5d252d2e707c8fa97523a4f36fcfd21c13f197f1", size = 2397133, upload-time = "2026-11-26T19:48:20.635Z" },
-    { url = "https://files.pythonhosted.org/packages/5f/4f/883b071b16cc92028ca1cd1c4bc526cb80c623540339567a6c97733f6f2e/gamdl-4.1.2-cp310-abi3-win_arm64.whl", hash = "sha256:4530d5ffa2607478059c80a250a5331ac35f90e3c0f4154f4deebb630f3e22d1", size = 2317936, upload-time = "2026-11-26T19:48:22.082Z" },
+    { url = "https://files.pythonhosted.org/packages/0a/03/81db812aa1a45a4d8b4087e77ebcb5ff0f89a4104da5f641b0f56ec04f3c/gamdl-4.1.3-cp310-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl", hash = "sha256:a810a1ee0a08fad5b1da1696acc1fe60a3076e5fac637bca73751fb0883f404d", size = 4928049, upload-time = "2026-11-30T12:26:43.066Z" },
+    { url = "https://files.pythonhosted.org/packages/02/fa/85cb790127c4f499f8d6c9d7732fa21a78a38658a6510ff8ce0c03f4845f/gamdl-4.1.3-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:a290eaf25cfa10aef2d1e4b43b61ccccb76a5dad14c4a534fad6a36f2862eda8", size = 2834427, upload-time = "2026-11-30T12:26:45.036Z" },
+    { url = "https://files.pythonhosted.org/packages/df/89/7e32a3d98eae32c234b9276c8c1aecae6fb1237c41b7919de1b05dbcbb5b/gamdl-4.1.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:f2626f46673639139080d9bb7733c89edaf67e660c89d01aea9696f0a058f340", size = 2794977, upload-time = "2026-11-30T12:26:46.962Z" },
+    { url = "https://files.pythonhosted.org/packages/40/f2/a309f95cd7ec1899dae9f5350cc3efa20b83b2f55593c1e38c941ebc8066/gamdl-4.1.3-cp310-abi3-win_amd64.whl", hash = "sha256:18f642fcad88ba44bf18273ff8ce32fb11d9b5af09501ffc1f76e95772f41133", size = 2399252, upload-time = "2026-11-30T12:26:48.519Z" },
+    { url = "https://files.pythonhosted.org/packages/07/af/384c51e5c443d04eb8234336394563a89d0fb38e6ed1948487b7475654d3/gamdl-4.1.3-cp310-abi3-win_arm64.whl", hash = "sha256:efcf8c76dd76e30874699d4ed1947b678b94a5e2299850a75ff69183f6eb12e5", size = 2316923, upload-time = "2026-11-30T12:26:50.17Z" },
 ]
 
 [package.optional-dependencies]
