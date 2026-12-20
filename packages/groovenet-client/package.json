@@ -46,7 +46,7 @@
   "bugs": "https://github.com/Public-Vinyl-Radio/groovenet/issues",
   "dependencies": {
     "@groovenet/contracts": "1.18.0",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
