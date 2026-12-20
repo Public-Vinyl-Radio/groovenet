@@ -31,7 +31,7 @@ final class HomeFormatTests: XCTestCase {
         // 2026-11-30 12:00 UTC is already December 1 in Auckland.
         let date = Date(timeIntervalSince1970: 1_796_040_000)
         XCTAssertEqual(HomeFormat.month(of: date, calendar: calendar), "2026-12")
-        XCTAssertEqual(HomeFormat.monthTitle(of: date, calendar: calendar), "DECEMBER SO FAR")
+        XCTAssertEqual(HomeFormat.monthTitle(of: date, calendar: calendar), "December so far")
     }
 
     func testEmptyMonthHoursIsPlainZero() {

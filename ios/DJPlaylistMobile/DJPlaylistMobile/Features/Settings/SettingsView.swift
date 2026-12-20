@@ -27,15 +27,12 @@ struct SettingsView: View {
         version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
         build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
     )
-    private let bundleIdentifier = Bundle.main.bundleIdentifier
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Server") {
-                    Text(appState.serverURLString.isEmpty ? "Not configured" : appState.serverURLString)
-                        .font(.gn(.footnote))
-
+                Section {
+                    LabeledContent("Server", value: appState.serverURLString.isEmpty ? "Not configured" : appState.serverURLString)
                     NavigationLink("Change Server") {
                         ServerSetupView()
                     }
@@ -54,9 +51,7 @@ struct SettingsView: View {
                         }
                     }
                 } header: {
-                    Text("Library")
-                } footer: {
-                    Text("Albums and tracks will be filtered to this library by default.")
+                    GNSectionHeader("Library")
                 }
                     .listRowBackground(Theme.surface)
 
@@ -67,22 +62,20 @@ struct SettingsView: View {
                         }
                     }
                 } header: {
-                    Text("Appearance")
-                } footer: {
-                    Text("System uses SF Pro, with SF Mono for positions, BPM and times.")
+                    GNSectionHeader("Appearance")
                 }
                     .listRowBackground(Theme.surface)
 
                 Section {
                     Toggle("Autoplay", isOn: $appState.autoplayEnabled)
                 } header: {
-                    Text("Playback")
+                    GNSectionHeader("Playback")
                 } footer: {
-                    Text("When the queue runs out, automatically fetch similar tracks to keep the music going.")
+                    GNSectionFooter("Plays similar tracks when the queue ends.")
                 }
                     .listRowBackground(Theme.surface)
 
-                Section("About") {
+                Section {
                     ForEach(Self.aboutLinks, id: \.title) { link in
                         Link(destination: link.url) {
                             HStack {
@@ -96,13 +89,8 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.ink)
                     }
                     LabeledContent("Version", value: versionLabel)
-                    LabeledContent {
-                        Text(bundleIdentifier ?? "Unknown")
-                            .font(.gnMono(.footnote))
-                            .textSelection(.enabled)
-                    } label: {
-                        Text("Bundle ID")
-                    }
+                } header: {
+                    GNSectionHeader("About")
                 }
                     .listRowBackground(Theme.surface)
             }

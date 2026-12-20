@@ -91,8 +91,7 @@ struct PlayingElsewhereCard<Trailing: View>: View {
                     .foregroundStyle(Theme.accentForeground)
                     .accessibilityHidden(true)
                 Text(PlayingElsewhereText.heading(card))
-                    .font(.gnMono(.caption, weight: .semibold))
-                    .tracking(0.6)
+                    .font(.gn(.footnote, weight: .semibold))
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
                 Spacer(minLength: 0)
@@ -137,7 +136,7 @@ extension PlayingElsewhereCard where Trailing == EmptyView {
 
 enum PlayingElsewhereText {
     static func heading(_ card: PlayingElsewhereModel.Card) -> String {
-        "PLAYING IN \(card.playerName.uppercased())"
+        "Playing in \(card.playerName)"
     }
 
     static func spoken(_ card: PlayingElsewhereModel.Card) -> String {

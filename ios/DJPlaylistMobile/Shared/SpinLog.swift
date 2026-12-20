@@ -75,7 +75,7 @@ struct ListeningLogDay: Hashable, Identifiable {
     let key: String
     /// "Today", "Yesterday" or the weekday.
     let label: String
-    /// "TUE OCT 27", with the year when it isn't this year's.
+    /// "Tue Oct 27", with the year when it isn't this year's.
     let date: String
     var sessions: [ListeningSession]
     var spinCount: Int
@@ -261,11 +261,11 @@ enum SpinLog {
         return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
     }
 
-    /// "TUE OCT 27", with the year when it isn't this year's.
+    /// "Tue Oct 27", with the year when it isn't this year's.
     static func logDate(_ date: Date, now: Date, timeZone: TimeZone) -> String {
         let calendar = calendar(timeZone)
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        return formatter(sameYear ? "EEE MMM d" : "EEE MMM d yyyy", timeZone).string(from: date).uppercased()
+        return formatter(sameYear ? "EEE MMM d" : "EEE MMM d yyyy", timeZone).string(from: date)
     }
 
     static func logDay(_ date: Date, now: Date, timeZone: TimeZone) -> String {
@@ -301,14 +301,14 @@ enum SpinLog {
         return days
     }
 
-    /// "6 SPINS", "1 RECORD".
+    /// "6 spins", "1 record".
     static func count(_ number: Int, _ noun: String) -> String {
-        "\(number) \(noun)\(number == 1 ? "" : "S")"
+        "\(number) \(noun)\(number == 1 ? "" : "s")"
     }
 
-    /// "6 SPINS · 3 RECORDS".
+    /// "6 spins · 3 records".
     static func countLine(spins: Int, records: Int) -> String {
-        "\(count(spins, "SPIN")) · \(count(records, "RECORD"))"
+        "\(count(spins, "spin")) · \(count(records, "record"))"
     }
 
     // MARK: Months
@@ -354,25 +354,25 @@ enum SpinLog {
         return (formatter.string(from: start), formatter.string(from: end.addingTimeInterval(-0.001)))
     }
 
-    /// "OCTOBER 2026", or "OCT 2026" when `short`.
+    /// "October 2026", or "Oct 2026" when `short`.
     static func monthLabel(_ month: String, short: Bool = false) -> String {
         guard let parts = parseMonth(month) else { return month }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         guard let date = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: 1)) else { return month }
-        return formatter(short ? "MMM yyyy" : "MMMM yyyy", TimeZone(identifier: "UTC")!).string(from: date).uppercased()
+        return formatter(short ? "MMM yyyy" : "MMMM yyyy", TimeZone(identifier: "UTC")!).string(from: date)
     }
 
-    /// "OCTOBER", for the recap heading.
+    /// "October", for the recap heading.
     static func monthName(_ month: String) -> String {
         monthLabel(month).split(separator: " ").first.map(String.init) ?? month
     }
 
     // MARK: Recap
 
-    /// "LATIN · ROCK · ELECTRONIC · +3": the first `limit` genres, then a count.
+    /// "Latin · Rock · Electronic · +3": the first `limit` genres, then a count.
     static func summarizeGenres(_ names: [String], limit: Int = 3) -> String {
-        var parts = names.prefix(limit).map { $0.uppercased() }
+        var parts = names.prefix(limit).map { $0 }
         let rest = names.count - limit
         if rest > 0 { parts.append("+\(rest)") }
         return parts.joined(separator: " · ")
@@ -420,14 +420,14 @@ enum SpinLog {
         "Track \(session.plays.count - index) of \(session.plays.count) in this session"
     }
 
-    /// "4× PLAYED · LAST OCT 27".
+    /// "4× played · last Oct 27".
     static func describeTrackPlays(_ stats: SpinTrackStats, timeZone: TimeZone, now: Date = Date()) -> String {
-        let count = "\(stats.playCount)× PLAYED"
+        let count = "\(stats.playCount)× played"
         guard let last = stats.lastPlayedAt.flatMap(parse) else { return count }
         let calendar = calendar(timeZone)
         let sameYear = calendar.component(.year, from: last) == calendar.component(.year, from: now)
-        let date = formatter(sameYear ? "MMM d" : "MMM d yyyy", timeZone).string(from: last).uppercased()
-        return "\(count) · LAST \(date)"
+        let date = formatter(sameYear ? "MMM d" : "MMM d yyyy", timeZone).string(from: last)
+        return "\(count) · last \(date)"
     }
 
     /// "Tue Oct 27 · 7:38 PM".
@@ -438,15 +438,15 @@ enum SpinLog {
         return "\(day) · \(clockTime(date, timeZone: timeZone))"
     }
 
-    /// "SIDE A1" for vinyl, "A1" for digital, nil without a position.
+    /// "Side A1" for vinyl, "A1" for digital, nil without a position.
     static func headlineTag(_ play: SpinPlay) -> String? {
         guard let position = play.position else { return nil }
-        return play.medium == .vinyl ? "SIDE \(position)" : position
+        return play.medium == .vinyl ? "Side \(position)" : position
     }
 
     /// The "No vinyl spins in October" line; the medium word only when filtered.
     static func emptyTitle(month: String, medium: String?) -> String {
-        let name = monthName(month).capitalized
+        let name = monthName(month)
         return "No \(medium.map { "\($0) " } ?? "")spins in \(name)"
     }
 }

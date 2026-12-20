@@ -32,7 +32,7 @@ struct SpinDetailSheet: View {
                         .disabled(isDeleting)
                 }
                 if let error = model.deleteError {
-                    Section { Text(error).foregroundStyle(Theme.muted).font(.gnMono(.footnote)) }
+                    Section { Text(error).foregroundStyle(Theme.muted).font(.gn(.footnote)).monospacedDigit() }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -56,7 +56,7 @@ struct SpinDetailSheet: View {
                     .frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 2) {
                     if let tag = SpinLog.headlineTag(play) {
-                        Text(tag).font(.gnMono(.caption2)).foregroundStyle(Theme.muted)
+                        Text(tag).font(.gn(.caption2)).monospacedDigit().foregroundStyle(Theme.muted)
                     }
                     Text(play.title).font(.gn(.callout, weight: .semibold))
                     Text([play.artist, play.record].compactMap { $0 }.joined(separator: " · "))
@@ -100,10 +100,10 @@ struct SpinDetailSheet: View {
         Button { select(other.key) } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title.uppercased()).font(.gnMono(.caption2)).foregroundStyle(Theme.muted)
+                    Text(title).font(.gn(.caption)).monospacedDigit().foregroundStyle(Theme.muted)
                     Text(SpinLog.trackLine(position: other.position, title: other.title)).lineLimit(1)
                     Text(SpinLog.clockTime(other.playedAt, timeZone: model.timeZone))
-                        .font(.gnMono(.caption2)).foregroundStyle(Theme.muted)
+                        .font(.gn(.caption2)).monospacedDigit().foregroundStyle(Theme.muted)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.muted)
@@ -115,7 +115,7 @@ struct SpinDetailSheet: View {
         Section("This track") {
             if let stats {
                 Text(SpinLog.describeTrackPlays(stats, timeZone: model.timeZone))
-                    .font(.gnMono(.footnote))
+                    .font(.gn(.footnote)).monospacedDigit()
             }
             if play.trackID != nil {
                 Button("Track") { openTrack(play) }

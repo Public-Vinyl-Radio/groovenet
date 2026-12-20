@@ -68,7 +68,7 @@ struct SpinsView: View {
             Button { Task { await model.shift(by: -1) } } label: { Image(systemName: "chevron.left") }
                 .accessibilityLabel("Previous month")
             Text(SpinLog.monthLabel(model.month, short: true))
-                .font(.gnMono(.footnote, weight: .semibold))
+                .font(.gn(.footnote, weight: .semibold)).monospacedDigit()
                 .monospacedDigit()
                 .accessibilityLabel(SpinLog.monthLabel(model.month).capitalized)
             Button { Task { await model.shift(by: 1) } } label: { Image(systemName: "chevron.right") }
@@ -98,7 +98,7 @@ struct SpinsView: View {
         case let .failed(message):
             VStack(spacing: 8) {
                 Text("Couldn’t load spins · \(message)")
-                    .font(.gnMono(.footnote))
+                    .font(.gn(.footnote)).monospacedDigit()
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
                 Button("Try again") { Task { await model.loadLog() } }
@@ -128,7 +128,7 @@ struct SpinsView: View {
         if let message = model.moreError {
             VStack(spacing: 8) {
                 Text("Couldn’t load older days · \(message)")
-                    .font(.gnMono(.footnote))
+                    .font(.gn(.footnote)).monospacedDigit()
                     .foregroundStyle(Theme.muted)
                 Button("Try again") { Task { await model.loadMore() } }.buttonStyle(.bordered)
             }
@@ -136,13 +136,13 @@ struct SpinsView: View {
         } else if model.hasMore {
             HStack(spacing: 8) {
                 ProgressView()
-                Text("Loading older days…").font(.gnMono(.caption)).foregroundStyle(Theme.muted)
+                Text("Loading older days…").font(.gn(.caption)).monospacedDigit().foregroundStyle(Theme.muted)
             }
             .frame(maxWidth: .infinity)
             .onAppear { Task { await model.loadMore() } }
         } else {
             Text("Start of \(SpinLog.monthName(model.month).capitalized)")
-                .font(.gnMono(.caption))
+                .font(.gn(.caption)).monospacedDigit()
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)
         }
@@ -153,10 +153,10 @@ struct SpinsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(day.label).font(.gn(.title3, weight: .semibold))
-                    Text(day.date).font(.gnMono(.caption)).foregroundStyle(Theme.muted)
+                    Text(day.date).font(.gn(.caption)).monospacedDigit().foregroundStyle(Theme.muted)
                     Spacer(minLength: 8)
                     Text(SpinLog.countLine(spins: day.spinCount, records: day.recordCount))
-                        .font(.gnMono(.caption2))
+                        .font(.gn(.caption2)).monospacedDigit()
                         .foregroundStyle(Theme.muted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -171,10 +171,10 @@ struct SpinsView: View {
     private func sessionCard(_ session: ListeningSession) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("SESSION · \(SpinLog.timeRange(session.start, session.end, timeZone: model.timeZone))")
-                    .font(.gnMono(.caption, weight: .semibold))
-                Text("\(SpinLog.countLine(spins: session.plays.count, records: session.recordCount)) · \(session.medium.label.uppercased())")
-                    .font(.gnMono(.caption2))
+                Text("Session · \(SpinLog.timeRange(session.start, session.end, timeZone: model.timeZone))")
+                    .font(.gn(.caption, weight: .semibold)).monospacedDigit()
+                Text("\(SpinLog.countLine(spins: session.plays.count, records: session.recordCount)) · \(session.medium.label)")
+                    .font(.gn(.caption2)).monospacedDigit()
                     .foregroundStyle(Theme.muted)
             }
             .padding(12)
@@ -203,7 +203,7 @@ struct SpinsView: View {
                         Text(group.record ?? "Unknown record").font(.gn(.callout, weight: .semibold)).lineLimit(1)
                         Text(group.artist ?? "Unknown artist").font(.gn(.footnote)).foregroundStyle(Theme.muted).lineLimit(1)
                         Text(groupMeta(group))
-                            .font(.gnMono(.caption2))
+                            .font(.gn(.caption2)).monospacedDigit()
                             .foregroundStyle(Theme.muted)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -251,7 +251,7 @@ struct SpinsView: View {
                     }
                     Text([play.position, SpinLog.clockTime(play.playedAt, timeZone: model.timeZone)]
                         .compactMap { $0 }.joined(separator: " · "))
-                        .font(.gnMono(.caption2))
+                        .font(.gn(.caption2)).monospacedDigit()
                         .foregroundStyle(Theme.muted)
                 }
                 Spacer(minLength: 0)

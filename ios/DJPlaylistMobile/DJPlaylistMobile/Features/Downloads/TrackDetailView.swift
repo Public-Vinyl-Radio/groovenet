@@ -225,14 +225,14 @@ struct TrackDetailView: View {
                     Rectangle().fill(Theme.separator).frame(width: 1)
                 }
                 VStack(spacing: 4) {
-                    Text(cell.label.uppercased())
-                        .font(.gnMono(.caption2))
+                    Text(cell.label)
+                        .font(.gn(.caption2)).monospacedDigit()
                         .foregroundStyle(Theme.muted)
                     if cell.kind == .libraryID, cell.value != nil {
                         GNLibraryID(text: cell.text)
                     } else {
                         Text(cell.text)
-                            .font(.gnMono(.caption, weight: .semibold))
+                            .font(.gn(.caption, weight: .semibold)).monospacedDigit()
                             .foregroundStyle(cell.value == nil ? Theme.muted : Theme.ink)
                     }
                 }
@@ -337,11 +337,11 @@ struct TrackDetailView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(TrackPage.technicalRows(for: displayTrack), id: \.label) { row in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(row.label.uppercased())
-                            .font(.gnMono(.caption2))
+                        Text(row.label)
+                            .font(.gn(.caption2)).monospacedDigit()
                             .foregroundStyle(Theme.muted)
                         Text(row.value)
-                            .font(.gnMono(.footnote))
+                            .font(.gn(.footnote)).monospacedDigit()
                             .textSelection(.enabled)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -350,7 +350,7 @@ struct TrackDetailView: View {
             .padding(.top, 8)
         } label: {
             Text("TECHNICAL")
-                .font(.gnMono(.caption, weight: .semibold))
+                .font(.gn(.caption, weight: .semibold)).monospacedDigit()
         }
         .padding()
         .gnCard()

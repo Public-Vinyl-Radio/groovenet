@@ -559,8 +559,9 @@ enum PlayOnText {
 
     static let localPreview = "Playing here never stops a server. It keeps playing its queue."
 
-    static func confirmLabel(selected: String, isCurrent: Bool, name: String?) -> String {
-        if isCurrent { return "Done" }
+    /// The bottom button's label, or nil when the selection is unchanged and there is nothing to confirm.
+    static func confirmLabel(selected: String, isCurrent: Bool, name: String?) -> String? {
+        if isCurrent { return nil }
         if selected == PlaybackTargetModel.local { return "Play here" }
         return "Join \(name ?? "server")"
     }

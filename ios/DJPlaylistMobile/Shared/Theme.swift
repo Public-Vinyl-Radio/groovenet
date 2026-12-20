@@ -170,8 +170,4 @@ extension Font {
     static func gn(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
         Theme.font(style, weight: weight)
     }
-
-    static func gnMono(_ style: Font.TextStyle, weight: Font.Weight = .medium) -> Font {
-        Theme.font(style, weight: weight, family: .mono)
-    }
 }

@@ -42,8 +42,8 @@ struct SpinRecapCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 label("Vinyl / digital")
                 SplitBar(vinyl: recap.split.vinyl, digital: recap.split.digital)
-                Text("VINYL \(recap.split.vinyl) · DIGITAL \(recap.split.digital)")
-                    .font(.gnMono(.caption2)).foregroundStyle(Theme.muted)
+                Text("Vinyl \(recap.split.vinyl) · Digital \(recap.split.digital)")
+                    .font(.gn(.caption2)).monospacedDigit().foregroundStyle(Theme.muted)
             }
             .padding(12)
             Divider()
@@ -54,7 +54,7 @@ struct SpinRecapCard: View {
                 } else {
                     GenreBar(genres: recap.genres)
                     Text(SpinLog.summarizeGenres(recap.genres.map(\.name)))
-                        .font(.gnMono(.caption2)).foregroundStyle(Theme.muted)
+                        .font(.gn(.caption2)).monospacedDigit().foregroundStyle(Theme.muted)
                 }
             }
             .padding(12)
@@ -62,15 +62,15 @@ struct SpinRecapCard: View {
     }
 
     private func label(_ text: String) -> some View {
-        Text(text.uppercased()).font(.gnMono(.caption2)).tracking(0.8).foregroundStyle(Theme.muted)
+        Text(text).font(.gn(.footnote, weight: .semibold)).foregroundStyle(Theme.muted)
     }
 
     private func stat(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title.uppercased())
-                .font(.gnMono(.caption2)).tracking(0.8).foregroundStyle(Theme.muted)
+            Text(title)
+                .font(.gn(.caption)).foregroundStyle(Theme.muted)
                 .lineLimit(1).minimumScaleFactor(0.8)
-            Text(value).font(.gnMono(.title2, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(value).font(.gn(.title2, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

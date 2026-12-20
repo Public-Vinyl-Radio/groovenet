@@ -40,6 +40,38 @@ extension View {
     }
 }
 
+// MARK: Section header and footer
+
+// `gnScreen()` puts the body font in the environment so rows follow the chosen font, and a
+// grouped list's header and footer inherit it: at body size and primary colour they read as
+// rows. These give them the system's look (small secondary caps, footnote secondary), in the
+// chosen font.
+
+/// A grouped list's section header.
+struct GNSectionHeader: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title)
+            .font(.gn(.footnote))
+            .foregroundStyle(Theme.muted)
+            .textCase(.uppercase)
+    }
+}
+
+/// A grouped list's section footer.
+struct GNSectionFooter: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.gn(.footnote))
+            .foregroundStyle(Theme.muted)
+    }
+}
+
 // MARK: Cover
 
 enum CoverSize {
@@ -117,7 +149,7 @@ private struct GNButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
         configuration.label
-            .font(.gnMono(.subheadline, weight: .semibold))
+            .font(.gn(.subheadline, weight: .semibold))
             .foregroundStyle(primary ? Theme.accentContrast : Theme.ink)
             .padding(.horizontal, 16)
             .padding(.vertical, 11)
@@ -159,7 +191,7 @@ struct GNCompactButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
         configuration.label
-            .font(.gnMono(.caption, weight: .semibold))
+            .font(.gn(.caption, weight: .semibold))
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
@@ -170,7 +202,7 @@ struct GNCompactButtonStyle: ButtonStyle {
 
 // MARK: Tag
 
-/// Mono uppercase tag, radius 6.
+/// Small tag, radius 6.
 struct GNTag: View {
     let text: String
     var status: Theme.Status?
@@ -182,9 +214,9 @@ struct GNTag: View {
             if let systemImage {
                 Image(systemName: systemImage)
             }
-            Text(text.uppercased())
+            Text(text)
         }
-        .font(.gnMono(.caption2, weight: .semibold))
+        .font(.gn(.caption2, weight: .semibold))
         .foregroundStyle(status?.foreground ?? Theme.ink)
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
@@ -195,7 +227,8 @@ struct GNTag: View {
 
 // MARK: Library ID
 
-/// A library ID: accent colour, set apart by weight (ink in Mono).
+/// A library ID: accent colour, set in mono. The app's one mono identity (an
+/// identifier read against the sleeve); everything else is the chosen text font.
 struct GNLibraryID: View {
     let text: String
 
@@ -214,9 +247,16 @@ struct GNAvatar: View {
 
     var body: some View {
         Text(initial.prefix(1).uppercased())
-            .font(.gnMono(.subheadline, weight: .semibold))
+            .font(.gn(.subheadline, weight: .semibold))
             .foregroundStyle(Theme.accentContrast)
             .frame(width: 32, height: 32)
             .background(Theme.accent, in: Circle())
+    }
+}
+
+private extension Font {
+    /// Reachable only from `GNLibraryID`, so no other view can set text in mono.
+    static func gnMono(_ style: Font.TextStyle, weight: Font.Weight = .medium) -> Font {
+        Theme.font(style, weight: weight, family: .mono)
     }
 }

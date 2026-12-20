@@ -71,7 +71,7 @@ final class SpinsModelTests: XCTestCase {
         XCTAssertEqual(model.month, "2026-10")
         XCTAssertTrue(model.isCurrentMonth)
         XCTAssertFalse(model.canGoForward)
-        XCTAssertEqual(model.recapTitle, "OCTOBER SO FAR")
+        XCTAssertEqual(model.recapTitle, "October so far")
         await model.load()
         XCTAssertEqual(model.entries.count, 2)
         XCTAssertEqual(model.logState, .loaded)
@@ -90,7 +90,7 @@ final class SpinsModelTests: XCTestCase {
     func testAnEarlierMonthIsARecapAndNextStopsAtTheCurrentMonth() async {
         route { _ in (200, self.page([], next: nil)) }
         let model = makeModel(month: "2026-09")
-        XCTAssertEqual(model.recapTitle, "SEPTEMBER RECAP")
+        XCTAssertEqual(model.recapTitle, "September recap")
         XCTAssertTrue(model.canGoForward)
         await model.shift(by: 1)
         XCTAssertEqual(model.month, "2026-10")

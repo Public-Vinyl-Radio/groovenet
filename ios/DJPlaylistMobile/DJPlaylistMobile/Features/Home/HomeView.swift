@@ -31,7 +31,7 @@ private struct HomeNotice: View {
 
     var body: some View {
         Text(text)
-            .font(.gnMono(.footnote))
+            .font(.gn(.footnote))
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
@@ -62,9 +62,9 @@ private struct HomeContent: View {
             VStack(alignment: .leading, spacing: 24) {
                 PlayingElsewhereSection(model: playing)
                 if let counts = model.summary.value?.counts {
-                    Text(HomeFormat.counts(counts).uppercased())
-                        .font(.gnMono(.caption2))
-                        .tracking(0.6)
+                    Text(HomeFormat.counts(counts))
+                        .font(.gn(.footnote))
+                        .monospacedDigit()
                         .foregroundStyle(Theme.muted)
                         .padding(.top, -16)
                 }
@@ -238,14 +238,12 @@ private struct ArrivalTile: View {
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
                 HStack(spacing: 6) {
-                    Text(HomeFormat.plays(item.playCount).uppercased())
-                        .font(.gnMono(.caption2, weight: .semibold))
+                    Text(HomeFormat.plays(item.playCount))
+                        .font(.gn(.caption, weight: .semibold))
+                        .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
-                    if item.isUnrated {
-                        GNTag(text: "Unrated")
-                    }
                 }
                 .padding(.top, 6)
             }
@@ -308,14 +306,14 @@ private struct MonthStats: View {
 
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased())
-                .font(.gnMono(.caption2))
-                .tracking(0.8)
+            Text(label)
+                .font(.gn(.caption))
                 .foregroundStyle(Theme.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(value)
-                .font(.gnMono(.title2, weight: .semibold))
+                .font(.gn(.title2, weight: .bold))
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
@@ -336,8 +334,9 @@ private struct PlaylistRowView: View {
                 Text(playlist.name)
                     .font(.gn(.callout, weight: .semibold))
                     .lineLimit(1)
-                Text("\(HomeFormat.tracks(playlist.trackCount)) · \(HomeFormat.duration(seconds: playlist.durationSeconds, knownShare: playlist.durationKnownShare))".uppercased())
-                    .font(.gnMono(.caption2, weight: .regular))
+                Text("\(HomeFormat.tracks(playlist.trackCount)) · \(HomeFormat.duration(seconds: playlist.durationSeconds, knownShare: playlist.durationKnownShare))")
+                    .font(.gn(.caption))
+                    .monospacedDigit()
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
             }
@@ -374,7 +373,7 @@ struct SectionError: View {
 
     var body: some View {
         Text("Couldn’t load \(section) · \(message)")
-            .font(.gnMono(.footnote))
+            .font(.gn(.footnote))
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isStaticText)

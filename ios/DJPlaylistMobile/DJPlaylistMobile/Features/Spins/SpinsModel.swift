@@ -55,8 +55,8 @@ final class SpinsModel: ObservableObject {
     var days: [ListeningLogDay] { SpinLog.groupListeningLog(entries, timeZone: timeZone, now: now()) }
     var isEmpty: Bool { logState == .loaded && entries.isEmpty }
 
-    /// "OCTOBER SO FAR" for the current month, else "OCTOBER RECAP".
-    var recapTitle: String { "\(SpinLog.monthName(month)) \(isCurrentMonth ? "SO FAR" : "RECAP")" }
+    /// "October so far" for the current month, else "October recap".
+    var recapTitle: String { "\(SpinLog.monthName(month)) \(isCurrentMonth ? "so far" : "recap")" }
 
     func shift(by delta: Int) async {
         guard let next = SpinLog.shiftMonth(month, by: delta), next <= latestMonth else { return }
