@@ -14,3 +14,24 @@
   the same commit keeps the same number.
 - Settings shows both, for example `0.4.7 (1591)`. Compare the version with the server's
   About page to see whether the phone is behind.
+- On Xcode Cloud the build is the workflow's `CI_BUILD_NUMBER` instead (the same script), since
+  TestFlight needs it to rise and Xcode Cloud's clone may be shallow. Its next build number is
+  set above the commit count (2000) in App Store Connect, so a TestFlight build never shares a
+  number with a local one.
+
+## TestFlight
+
+Xcode Cloud builds and uploads it; nothing runs on a Mac. The workflow lives in App Store
+Connect (Xcode → Product → Xcode Cloud → Manage Workflows), not in the repo:
+`DJPlaylistMobile.xcodeproj/xcshareddata/xcodecloud/manifest.json` only links the project to it.
+
+- **Start condition:** tags matching `v*`, so each release-please release gets a TestFlight
+  build at the server's version. For builds between releases, add a branch condition on `main`
+  limited to `ios/**` and `packages/groovenet-swift/**` (the local Swift package).
+- **Action:** Archive, scheme `DJPlaylistMobile`, platform iOS. The widgets and the now-playing
+  extension are embedded in it.
+- **Post-action:** TestFlight Internal Testing, to the household's internal group (no beta review).
+- **Settings → Build Number:** next build number 2000 (see Versioning).
+
+No secrets are needed: the server URL and token are entered in the app. To upload by hand
+instead, use Xcode → Product → Archive → Distribute App → TestFlight & App Store.
