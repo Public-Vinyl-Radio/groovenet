@@ -103,16 +103,14 @@ largest limit. A limit that is too low shows up as an OOM-killed container
 
 ## Pinned and scanned images
 
-Every external base image carries a digest (`python:3.14-slim@sha256:...`), in the
+Every external base image carries a digest (`python:3.15-slim@sha256:...`), in the
 Dockerfiles (`node`, `python`, the Essentia base, and `uv`, which is its own `FROM ... AS uv`
 stage so Dependabot sees it) and for the stock images in compose (`pgvector`, `redis`,
 `alpine`). `check.py` fails an unpinned one. The digests are the multi-arch index, so they
 resolve on amd64 and arm64.
 
-**Updates:** Dependabot's `docker` ecosystem (one entry per Dockerfile directory, now including
-`fingerprint-service`) and `docker-compose` ecosystem bump the tag and digest together, weekly.
-The download worker's Python stays held on 3.13 by the existing `ignore` rule. The `# syntax=`
-line of a Dockerfile is not pinned: Dependabot does not update it.
+**Updates:** Dependabot's `docker` ecosystem (one entry for the web app, one shared by the four
+Python services so a uv or base-image patch bump opens a single PR) and `docker-compose` ecosystem bump the tag and digest together, weekly. The `# syntax=` line of a Dockerfile is not pinned: Dependabot does not update it.
 
 **Scanning:** `.github/workflows/image-scan.yml` builds each image (`webapp`, `webapp-migrate`,
 `essentia-api`, `ga-service`, `download-worker`, `fingerprint-service`) and runs Trivy with
