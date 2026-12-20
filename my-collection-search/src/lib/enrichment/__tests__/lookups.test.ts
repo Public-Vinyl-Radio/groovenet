@@ -59,18 +59,15 @@ describe("cachedLookup", () => {
 
 describe("track lookups", () => {
   it("builds the per-track prompt", () => {
-    const args = trackMetadataArgs(TRACK, "PRE");
+    const args = trackMetadataArgs(TRACK);
     expect(args).toMatchObject({ friend_id: 2, track_id: "t1" });
     expect(args.prompt).toContain("Title: Song");
+    expect(args.prompt).not.toMatch(/JSON/);
   });
 
   it("prefetches each enabled source once, and the step reuses it", async () => {
-    prefetchTrackLookups(
-      TRACK,
-      { llm: true, appleMusic: true, youtube: true, fetchAudio: false },
-      "P",
-    );
-    await lookupTrackMetadata(TRACK, "P");
+    prefetchTrackLookups(TRACK, { llm: true, appleMusic: true, youtube: true, fetchAudio: false });
+    await lookupTrackMetadata(TRACK);
     await lookupAppleMusic(TRACK);
     await lookupYouTube(TRACK);
     expect(fetchTrackMetadata).toHaveBeenCalledTimes(1);
@@ -82,23 +79,25 @@ describe("track lookups", () => {
     expect(fetchYouTubeMusicSearch).toHaveBeenCalledWith({ title: "Song", artist: "Artist" });
   });
 
-  it("skips the AI without a prompt and sources that are off", () => {
-    prefetchTrackLookups(
-      TRACK,
-      { llm: true, appleMusic: false, youtube: false, fetchAudio: false },
-      "",
-    );
+  it("skips sources that are off", () => {
+    prefetchTrackLookups(TRACK, {
+      llm: false,
+      appleMusic: false,
+      youtube: false,
+      fetchAudio: false,
+    });
     expect(fetchTrackMetadata).not.toHaveBeenCalled();
     expect(fetchAppleMusicAISearch).not.toHaveBeenCalled();
   });
 
   it("swallows a prefetch failure", async () => {
     fetchYouTubeMusicSearch.mockRejectedValueOnce(new Error("quota"));
-    prefetchTrackLookups(
-      TRACK,
-      { llm: false, appleMusic: false, youtube: true, fetchAudio: false },
-      "",
-    );
+    prefetchTrackLookups(TRACK, {
+      llm: false,
+      appleMusic: false,
+      youtube: true,
+      fetchAudio: false,
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
     await expect(lookupYouTube(TRACK)).resolves.toEqual({ results: [] });
   });

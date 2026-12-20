@@ -209,7 +209,8 @@ export const providerAlbumMetadataRequestSchema = z.object({
       "The album's tracks, in album order. Sent as one structured call per 15 tracks, with one web search each.",
   }),
   prompt: z.string().optional().meta({
-    description: "The library's enrichment preamble, as the per-track call takes it.",
+    description:
+      "Deprecated and ignored: the server uses the library's saved prompt as the system prompt (#1588). Accepted so a client one release old keeps working; to be removed in a later release.",
   }),
 });
 export const providerAlbumMetadataStatusSchema = z.enum(["ok", "low_confidence", "missing"]);

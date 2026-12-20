@@ -145,7 +145,6 @@ function formatDuration(track: AlbumTrackRow): string {
 
 /** The user prompt for one chunk: the album, its genre context, then the chunk's tracks. */
 export function buildAlbumPrompt(args: {
-  basePrompt: string;
   tracks: AlbumTrackRow[];
   chunk: AlbumTrackRow[];
   context: AlbumGenreContext;
@@ -155,8 +154,6 @@ export function buildAlbumPrompt(args: {
   const albumArtist = first.artist;
   const year = String(first.year ?? "").trim();
   const header = [
-    args.basePrompt.trim(),
-    `Return a JSON object with "needs_search" and "tracks": one entry per track below with track_id, genres, descriptors, notes, artist_match_confidence.`,
     `Album: ${first.album ?? ""}`,
     `Album artist: ${albumArtist}`,
     year && year !== "0" ? `Year: ${year}` : "",
@@ -238,7 +235,6 @@ async function loadContext(
 export async function generateAlbumMetadata(args: {
   friendId: number;
   trackIds: string[];
-  basePrompt?: string;
 }): Promise<AlbumMetadataResult> {
   if (!process.env.OPENAI_API_KEY) {
     throw new TrackMetadataError("Missing OPENAI_API_KEY env variable", 500);
@@ -271,7 +267,6 @@ export async function generateAlbumMetadata(args: {
       const request = {
         systemPrompt: system,
         prompt: buildAlbumPrompt({
-          basePrompt: args.basePrompt ?? "",
           tracks: rows,
           chunk,
           context: loaded.context,

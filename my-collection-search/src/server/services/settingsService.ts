@@ -132,7 +132,8 @@ export class SettingsService {
 
     const prompt = await settingsRepository.findAiPromptByFriendId(friendId);
     if (prompt) {
-      return { prompt, defaultPrompt, isDefault: false };
+      // A saved copy of the current default is the default (#1588).
+      return { prompt, defaultPrompt, isDefault: prompt.trim() === defaultPrompt };
     }
 
     return { prompt: defaultPrompt, defaultPrompt, isDefault: true };

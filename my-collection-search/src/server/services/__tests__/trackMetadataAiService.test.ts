@@ -163,6 +163,7 @@ describe("generateTrackMetadata — result handling", () => {
     await generateTrackMetadata({ prompt: "p", friendId: 7 });
     expect(mockGetPrompt).toHaveBeenCalledWith(7);
     expect(mockCreate.mock.calls[0][0].input[0].content).toMatch(/FRIEND PROMPT/);
+    expect(promptOf()).not.toContain("FRIEND PROMPT");
   });
 });
 

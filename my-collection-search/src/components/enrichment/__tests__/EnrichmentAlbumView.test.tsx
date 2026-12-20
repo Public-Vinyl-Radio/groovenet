@@ -119,14 +119,7 @@ function renderView(
   props: Partial<React.ComponentProps<typeof EnrichmentAlbumView>> = {},
 ) {
   const utils = renderWithProviders(
-    <EnrichmentAlbumView
-      tracks={TRACKS}
-      enrichmentTypes={ALL}
-      aiPrompt="PRE"
-      aiPromptReady
-      onDone={onDone}
-      {...props}
-    />,
+    <EnrichmentAlbumView tracks={TRACKS} enrichmentTypes={ALL} onDone={onDone} {...props} />,
   );
   return { ...utils, onDone };
 }
@@ -161,7 +154,6 @@ describe("EnrichmentAlbumView (#1390)", () => {
     expect(api.fetchAlbumMetadata).toHaveBeenCalledWith({
       friend_id: 1,
       track_ids: ["a1", "a2", "b1"],
-      prompt: "PRE",
     });
     // A confident row collapses; reviewing it shows what the AI filled in.
     await review(user, "a1");
@@ -360,8 +352,7 @@ describe("EnrichmentAlbumView (#1390)", () => {
 
   it("skips every untouched row without a request", async () => {
     const { user, onDone } = renderView(vi.fn(), {
-      enrichmentTypes: { llm: true, appleMusic: false, youtube: false, fetchAudio: false },
-      aiPromptReady: false,
+      enrichmentTypes: { llm: false, appleMusic: false, youtube: false, fetchAudio: false },
     });
     for (const t of TRACKS) {
       await user.click(
@@ -423,13 +414,7 @@ describe("EnrichmentAlbumView (#1390)", () => {
   it("runs its lookups once, even when the tracks are handed in again", async () => {
     const view = (tracks: Track[]) => (
       <React.StrictMode>
-        <EnrichmentAlbumView
-          tracks={tracks}
-          enrichmentTypes={ALL}
-          aiPrompt="PRE"
-          aiPromptReady
-          onDone={vi.fn()}
-        />
+        <EnrichmentAlbumView tracks={tracks} enrichmentTypes={ALL} onDone={vi.fn()} />
       </React.StrictMode>
     );
     const { rerender, user } = renderWithProviders(view(TRACKS));

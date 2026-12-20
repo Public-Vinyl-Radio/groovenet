@@ -319,6 +319,12 @@ describe("SettingsService — AI prompt", () => {
     });
   });
 
+  it("reports a stored copy of the current default as the default (#1588)", async () => {
+    repo.findAiPromptByFriendId.mockResolvedValueOnce("  DEFAULT_PROMPT\n");
+    const res = await settingsService.getAiPrompt(1);
+    expect(res.isDefault).toBe(true);
+  });
+
   it("falls back to the default when the friend has no stored prompt", async () => {
     repo.findAiPromptByFriendId.mockResolvedValueOnce(null);
     const res = await settingsService.getAiPrompt(1);

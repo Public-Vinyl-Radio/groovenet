@@ -56,25 +56,22 @@ type LookupTrack = Pick<
 
 const trackKey = (track: LookupTrack) => `${track.track_id}:${track.friend_id}`;
 
-export function trackMetadataArgs(track: LookupTrack, aiPrompt: string): TrackMetadataArgs {
+export function trackMetadataArgs(track: LookupTrack): TrackMetadataArgs {
   return {
-    prompt: buildTrackMetadataPrompt(
-      {
-        title: track.title,
-        artist: track.artist,
-        album: track.album,
-        year: track.year,
-        duration: track.duration,
-        duration_seconds: track.duration_seconds ?? null,
-        isrc: track.isrc ?? null,
-        release_id: track.release_id ?? null,
-        discogs_url: track.discogs_url ?? null,
-        apple_music_url: track.apple_music_url ?? null,
-        youtube_url: track.youtube_url ?? null,
-        soundcloud_url: track.soundcloud_url ?? null,
-      },
-      aiPrompt,
-    ),
+    prompt: buildTrackMetadataPrompt({
+      title: track.title,
+      artist: track.artist,
+      album: track.album,
+      year: track.year,
+      duration: track.duration,
+      duration_seconds: track.duration_seconds ?? null,
+      isrc: track.isrc ?? null,
+      release_id: track.release_id ?? null,
+      discogs_url: track.discogs_url ?? null,
+      apple_music_url: track.apple_music_url ?? null,
+      youtube_url: track.youtube_url ?? null,
+      soundcloud_url: track.soundcloud_url ?? null,
+    }),
     friend_id: track.friend_id,
     track_id: track.track_id,
   };
@@ -82,12 +79,9 @@ export function trackMetadataArgs(track: LookupTrack, aiPrompt: string): TrackMe
 
 export function lookupTrackMetadata(
   track: LookupTrack,
-  aiPrompt: string,
   run: (args: TrackMetadataArgs) => Promise<TrackMetadataResponse> = fetchTrackMetadata,
 ): Promise<TrackMetadataResponse> {
-  return cachedLookup(`llm:${trackKey(track)}:${aiPrompt}`, () =>
-    run(trackMetadataArgs(track, aiPrompt)),
-  );
+  return cachedLookup(`llm:${trackKey(track)}`, () => run(trackMetadataArgs(track)));
 }
 
 export function lookupAppleMusic(
@@ -109,13 +103,9 @@ export function lookupYouTube(
 }
 
 /** Starts every lookup the step will make for `track`; failures surface when the step awaits them. */
-export function prefetchTrackLookups(
-  track: LookupTrack,
-  types: EnrichmentTypes,
-  aiPrompt: string,
-): void {
+export function prefetchTrackLookups(track: LookupTrack, types: EnrichmentTypes): void {
   const quiet = (promise: Promise<unknown>) => promise.catch(() => {});
-  if (types.llm && aiPrompt) quiet(lookupTrackMetadata(track, aiPrompt));
+  if (types.llm) quiet(lookupTrackMetadata(track));
   if (types.appleMusic) quiet(lookupAppleMusic(track));
   if (types.youtube) quiet(lookupYouTube(track));
 }

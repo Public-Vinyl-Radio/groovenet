@@ -75,7 +75,6 @@ function renderStep(track: Track = TRACK, onSave = vi.fn().mockResolvedValue(und
     <EnrichmentTrackStep
       track={track}
       enrichmentTypes={LLM_ONLY}
-      aiPrompt="Describe this track."
       onSave={onSave}
       onSkip={vi.fn()}
     />,
@@ -95,7 +94,7 @@ describe("EnrichmentTrackStep — AI genres (#374)", () => {
     renderStep();
     await waitFor(() => expect(fetchMetadata).toHaveBeenCalled());
     expect(fetchMetadata.mock.calls[0][0]).toMatchObject({ friend_id: 6, track_id: "t1" });
-    expect(fetchMetadata.mock.calls[0][0].prompt).toMatch(/genres, descriptors, notes/);
+    expect(fetchMetadata.mock.calls[0][0].prompt).not.toMatch(/JSON/);
   });
 
   it("pre-fills the picker and chips with the suggestion, and saves them as enrichment", async () => {
@@ -221,13 +220,7 @@ describe("EnrichmentTrackStep — link sources", () => {
 
   function renderAll(onSave = vi.fn().mockResolvedValue(undefined)) {
     renderWithProviders(
-      <EnrichmentTrackStep
-        track={TRACK}
-        enrichmentTypes={ALL}
-        aiPrompt="p"
-        onSave={onSave}
-        onSkip={vi.fn()}
-      />,
+      <EnrichmentTrackStep track={TRACK} enrichmentTypes={ALL} onSave={onSave} onSkip={vi.fn()} />,
     );
     return onSave;
   }
@@ -268,7 +261,6 @@ describe("EnrichmentTrackStep — link sources", () => {
       <EnrichmentTrackStep
         track={{ ...TRACK, duration_seconds: 100 }}
         enrichmentTypes={ALL}
-        aiPrompt="p"
         onSave={vi.fn()}
         onSkip={vi.fn()}
       />,

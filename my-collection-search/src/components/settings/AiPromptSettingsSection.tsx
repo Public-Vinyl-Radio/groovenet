@@ -15,6 +15,9 @@ export const AI_METADATA_INTRO =
 
 const MIN_ROWS = 8;
 
+/** A `{ "field": … }` block: the format is fixed now, so the model's schema ignores it (#1588). */
+export const hasJsonBlock = (text: string) => /\{[^{}]*"[^"\n]+"\s*:[^{}]*\}/.test(text);
+
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 const clockTime = () =>
@@ -167,9 +170,14 @@ export default function AiPromptSettingsSection(): React.JSX.Element {
       </Flex>
 
       <Text fontSize="sm" color="fg.muted" maxW="60ch">
-        Keep the JSON field names in the prompt as they are: they are what GrooveNet reads back from
-        the model’s reply.
+        The reply’s format is fixed. This prompt guides what goes in it: genres, descriptors and
+        notes.
       </Text>
+      {!isDefault && hasJsonBlock(prompt) && (
+        <Text fontSize="sm" color="fg.muted" maxW="60ch">
+          This prompt still contains a JSON block. It is ignored; the reply’s format is fixed.
+        </Text>
+      )}
     </Flex>
   );
 }
