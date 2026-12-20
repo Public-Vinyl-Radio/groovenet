@@ -418,39 +418,8 @@ struct TracksView: View {
 
     private func trackRow(for track: Track) -> some View {
         NavigationLink(value: track) {
-            HStack(alignment: .top, spacing: 12) {
-                GNCover(url: track.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
-.frame(width: 64, height: 64)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(track.displayTitle)
-                        .font(.gn(.headline))
-                        .lineLimit(2)
-
-                    Text(track.displayArtist)
-                        .font(.gn(.subheadline))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
-
-                    HStack(spacing: 8) {
-                        if let albumName = track.albumName?.trimmingCharacters(in: .whitespacesAndNewlines),
-                           !albumName.isEmpty {
-                            Label(albumName, systemImage: "opticaldisc")
-                        }
-                        if let duration = track.displayDuration {
-                            Label(duration, systemImage: "clock")
-                        }
-                        if isTrackDownloaded(track) {
-                            Label("Offline", systemImage: "checkmark.circle.fill")
-                                .foregroundStyle(Theme.Status.success.foreground)
-                        }
-                    }
-                    .font(.gn(.caption))
-                    .foregroundStyle(Theme.muted)
-                }
-            }
+            TrackRow(track: track, coverURL: track.albumArtURL(relativeTo: appState.normalizedServerURL), isOffline: isTrackDownloaded(track))
         }
-        .padding(.vertical, 4)
         .gnCoverSeparator()
         .contextMenu {
             Button("Play", systemImage: "play.fill") {

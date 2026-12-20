@@ -578,35 +578,7 @@ struct PlaylistDetailView: View {
             NavigationLink {
                 TrackDetailView(track: track)
             } label: {
-                HStack(alignment: .top, spacing: 12) {
-                    GNCover(url: track.albumArtURL(relativeTo: appState.normalizedServerURL), size: .small)
-.frame(width: 56, height: 56)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(track.displayTitle)
-                            .font(.gn(.callout, weight: .semibold))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-
-                        Text(track.displayArtist)
-                            .font(.gn(.subheadline))
-                            .foregroundStyle(Theme.muted)
-                            .lineLimit(1)
-
-                        HStack(spacing: 8) {
-                            if let identifier = track.displayPhysicalIdentifier {
-                                GNLibraryID(text: identifier)
-                            }
-                            if let position = track.displayPosition {
-                                Text(position)
-                            }
-                            if let duration = track.displayDuration {
-                                Text(duration).foregroundStyle(Theme.muted)
-                            }
-                        }
-                        .font(.gn(.caption2)).monospacedDigit()
-                    }
-                }
+                TrackRow(track: track, coverURL: track.albumArtURL(relativeTo: appState.normalizedServerURL))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

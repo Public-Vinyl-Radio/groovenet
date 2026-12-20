@@ -19,6 +19,15 @@ struct Album: Decodable, Identifiable, Hashable {
     let albumNotes: String?
     let purchasePrice: Double?
     let condition: String?
+    /// Whether the record is in the library, on the wantlist or passed on. Absent means owned.
+    let ownership: Ownership
+    let country: String?
+    let catalogNumber: String?
+    /// The year the music first came out, when known; `year` is the pressing's.
+    let originalYear: Int?
+    /// Discogs marketplace numbers; only wanted albums in libraries that track prices carry one.
+    let market: AlbumMarket?
+    let onBandcamp: Bool
 
     var id: String {
         if let releaseID = releaseID?.nonEmpty, let friendID {
@@ -82,6 +91,12 @@ struct Album: Decodable, Identifiable, Hashable {
         case albumNotes = "album_notes"
         case purchasePrice = "purchase_price"
         case condition
+        case ownership
+        case country
+        case catalogNumber = "catalog_number"
+        case originalYear = "original_year"
+        case market
+        case onBandcamp = "on_bandcamp"
     }
 
     init(
@@ -101,7 +116,13 @@ struct Album: Decodable, Identifiable, Hashable {
         albumRating: Double? = nil,
         albumNotes: String? = nil,
         purchasePrice: Double? = nil,
-        condition: String? = nil
+        condition: String? = nil,
+        ownership: Ownership = .owned,
+        country: String? = nil,
+        catalogNumber: String? = nil,
+        originalYear: Int? = nil,
+        market: AlbumMarket? = nil,
+        onBandcamp: Bool = false
     ) {
         self.rawID = rawID
         self.releaseID = releaseID
@@ -120,6 +141,12 @@ struct Album: Decodable, Identifiable, Hashable {
         self.albumNotes = albumNotes
         self.purchasePrice = purchasePrice
         self.condition = condition
+        self.ownership = ownership
+        self.country = country
+        self.catalogNumber = catalogNumber
+        self.originalYear = originalYear
+        self.market = market
+        self.onBandcamp = onBandcamp
     }
 
     init(from decoder: Decoder) throws {
@@ -138,6 +165,12 @@ struct Album: Decodable, Identifiable, Hashable {
         albumNotes = Self.decodeLossyString(forKey: .albumNotes, from: container)
         purchasePrice = Self.decodeLossyDouble(forKey: .purchasePrice, from: container)
         condition = Self.decodeLossyString(forKey: .condition, from: container)
+        ownership = Ownership(serverValue: Self.decodeLossyString(forKey: .ownership, from: container))
+        country = Self.decodeLossyString(forKey: .country, from: container)
+        catalogNumber = Self.decodeLossyString(forKey: .catalogNumber, from: container)
+        originalYear = (try? container.decodeIfPresent(Int.self, forKey: .originalYear)) ?? nil
+        market = (try? container.decodeIfPresent(AlbumMarket.self, forKey: .market)) ?? nil
+        onBandcamp = ((try? container.decodeIfPresent(Bool.self, forKey: .onBandcamp)) ?? nil) ?? false
         physicalIdentifier = Self.decodeLossyString(forKey: .libraryIdentifier, from: container)
             ?? Self.decodeLossyString(forKey: .physicalIdentifier, from: container)
             ?? Self.decodeLossyString(forKey: .physicalIdentifierAlt, from: container)

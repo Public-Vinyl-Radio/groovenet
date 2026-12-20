@@ -44,6 +44,16 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
     public let key: String?
     /// The track's genre tags: its DJ genres, else the raw `local_tags` words.
     public let genreTags: [String]
+    /// The album's ownership as the server sends it (`album_ownership`): "owned", "wanted" or "passed".
+    public let albumOwnership: String?
+    /// The pressing year as stored (`year`, a four-digit string).
+    public let year: String?
+    /// The year the music first came out (`original_year`), when known.
+    public let originalYear: Int?
+    /// Essentia's confidence in `bpm`, 0 to 1 (`bpm_confidence`).
+    public let bpmConfidence: Double?
+    /// Essentia's confidence in `key`, 0 to 1 (`key_confidence`).
+    public let keyConfidence: Double?
 
     public var id: String { trackID }
     public var displayTitle: String { title?.nonEmpty ?? trackID }
@@ -124,6 +134,11 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         case key
         case trackGenres = "track_genres"
         case localTags = "local_tags"
+        case albumOwnership = "album_ownership"
+        case year
+        case originalYear = "original_year"
+        case bpmConfidence = "bpm_confidence"
+        case keyConfidence = "key_confidence"
     }
 
     private struct GenreName: Decodable {
@@ -150,7 +165,12 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         discogsURL: String? = nil,
         youtubeURL: String? = nil,
         key: String? = nil,
-        genreTags: [String] = []
+        genreTags: [String] = [],
+        albumOwnership: String? = nil,
+        year: String? = nil,
+        originalYear: Int? = nil,
+        bpmConfidence: Double? = nil,
+        keyConfidence: Double? = nil
     ) {
         self.trackID = trackID
         self.friendID = friendID
@@ -172,6 +192,11 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         self.youtubeURL = youtubeURL
         self.key = key
         self.genreTags = genreTags
+        self.albumOwnership = albumOwnership
+        self.year = year
+        self.originalYear = originalYear
+        self.bpmConfidence = bpmConfidence
+        self.keyConfidence = keyConfidence
     }
 
     public init(from decoder: Decoder) throws {
@@ -202,6 +227,11 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         discogsURL = Self.decodeOptionalString(forKey: .discogsURL, from: container)
         youtubeURL = Self.decodeOptionalString(forKey: .youtubeURL, from: container)
         key = Self.decodeOptionalString(forKey: .key, from: container)
+        albumOwnership = Self.decodeOptionalString(forKey: .albumOwnership, from: container)
+        year = Self.decodeOptionalString(forKey: .year, from: container)
+        originalYear = (try? container.decodeIfPresent(Int.self, forKey: .originalYear)) ?? nil
+        bpmConfidence = Self.decodeOptionalDouble(forKey: .bpmConfidence, from: container)
+        keyConfidence = Self.decodeOptionalDouble(forKey: .keyConfidence, from: container)
         let genres = ((try? container.decodeIfPresent([GenreName].self, forKey: .trackGenres)) ?? nil) ?? []
         let reconciled = genres.compactMap { $0.name.nonEmpty }
         if !reconciled.isEmpty {
@@ -249,6 +279,11 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
         try container.encodeIfPresent(discogsURL, forKey: .discogsURL)
         try container.encodeIfPresent(youtubeURL, forKey: .youtubeURL)
         try container.encodeIfPresent(key, forKey: .key)
+        try container.encodeIfPresent(albumOwnership, forKey: .albumOwnership)
+        try container.encodeIfPresent(year, forKey: .year)
+        try container.encodeIfPresent(originalYear, forKey: .originalYear)
+        try container.encodeIfPresent(bpmConfidence, forKey: .bpmConfidence)
+        try container.encodeIfPresent(keyConfidence, forKey: .keyConfidence)
         if !genreTags.isEmpty {
             try container.encode(genreTags.joined(separator: ", "), forKey: .localTags)
         }
