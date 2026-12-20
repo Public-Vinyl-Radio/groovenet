@@ -93,9 +93,11 @@ final class AppState: ObservableObject {
     /// The token goes only to the server it was paired with, never to another address the user types.
     func installCredentialProvider() {
         let store = tokenStore
-        let defaults = defaults
+        // UserDefaults is thread-safe; the provider runs off the main actor.
+        nonisolated(unsafe) let defaults = defaults
+        let pairedServerURLKey = Self.pairedServerURLKey
         APICredentials.provider = { url in
-            guard let raw = defaults.string(forKey: Self.pairedServerURLKey),
+            guard let raw = defaults.string(forKey: pairedServerURLKey),
                   let paired = URL(string: raw), ServerOrigin.matches(url, paired) else { return nil }
             return store.read()
         }

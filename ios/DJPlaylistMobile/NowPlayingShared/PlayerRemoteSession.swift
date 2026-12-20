@@ -5,7 +5,7 @@ import NowPlaying
 import Observation
 import os
 
-let lockScreenLog = Logger(subsystem: "groovenet.DJPlaylist-Mobile", category: "lock-screen")
+nonisolated let lockScreenLog = Logger(subsystem: "groovenet.DJPlaylist-Mobile", category: "lock-screen")
 
 /// Finds and loads a session's cover. The extension looks the cover up itself when the
 /// attributes have none, which happens after a skip from the lock screen with the app suspended.

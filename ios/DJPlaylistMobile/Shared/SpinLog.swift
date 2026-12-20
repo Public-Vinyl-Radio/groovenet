@@ -85,7 +85,7 @@ struct ListeningLogDay: Hashable, Identifiable {
 enum SpinLog {
     // MARK: Dates
 
-    static func parse(_ string: String) -> Date? {
+    nonisolated static func parse(_ string: String) -> Date? {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = fractional.date(from: string) { return date }

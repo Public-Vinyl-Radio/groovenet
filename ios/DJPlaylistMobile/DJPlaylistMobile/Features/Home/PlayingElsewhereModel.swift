@@ -156,7 +156,7 @@ final class PlayingElsewhereModel {
         withObservationTracking {
             _ = observer.players
         } onChange: { [weak self] in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 guard let self, current == self.generation, self.observer === observer else { return }
                 self.refresh(observer.players)
                 self.track(observer)

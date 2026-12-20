@@ -66,11 +66,12 @@ final class ArtworkDownscalerTests: XCTestCase {
         XCTAssertNil(ArtworkDownscaler.pixelSize(of: Data("nope".utf8)))
     }
 
-    func testTheSystemAcceptsJPEGDataButNotAThumbnailsCGImage() throws {
+    /// The extension hands the system JPEG data. `ArtworkRepresentation(cgImage:)` used to throw for a
+    /// thumbnail's CGImage; iOS 27 accepts it, so only the path the extension relies on is asserted.
+    func testTheSystemAcceptsAThumbnailsJPEGData() throws {
         let image = try ArtworkDownscaler.downscale(jpeg(width: 800, height: 800), maxPixels: 200)
         let encoded = try ArtworkDownscaler.jpegData(from: image)
         XCTAssertNoThrow(try ArtworkRepresentation(data: encoded))
-        XCTAssertThrowsError(try ArtworkRepresentation(cgImage: image), "why the extension sends JPEG data")
     }
 
     func testBytesThatAreNotAnImageThrow() {
