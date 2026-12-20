@@ -51,7 +51,29 @@ describe("AiPromptSettingsSection", () => {
     await waitFor(() => expect(prompt().value).toContain("Describe the track."));
     expect(prompt().rows).toBeGreaterThanOrEqual(8);
     expect(screen.queryByRole("button", { name: /Save/ })).toBeNull();
-    expect(screen.getByText(/JSON field names/)).toBeTruthy();
+    expect(screen.getByText(/The reply’s format is fixed\. This prompt guides/)).toBeTruthy();
+    expect(screen.queryByText(/still contains a JSON block/)).toBeNull();
+  });
+
+  it("hints that a saved custom prompt's JSON block is ignored", async () => {
+    mocks.fetchAiPromptSettings.mockResolvedValue({
+      prompt: 'Describe it.\n{"genre": "string", "notes": "string"}',
+      defaultPrompt: "Default.",
+      isDefault: false,
+    });
+    renderWithProviders(<AiPromptSettingsSection />);
+    expect(await screen.findByText(/still contains a JSON block/)).toBeTruthy();
+  });
+
+  it("shows no hint for a custom prompt without a JSON block", async () => {
+    mocks.fetchAiPromptSettings.mockResolvedValue({
+      prompt: "Be brief.",
+      defaultPrompt: "Default.",
+      isDefault: false,
+    });
+    renderWithProviders(<AiPromptSettingsSection />);
+    await screen.findByText("Custom");
+    expect(screen.queryByText(/still contains a JSON block/)).toBeNull();
   });
 
   it("saves on blur and offers undo, which restores the default", async () => {

@@ -20,17 +20,20 @@ const post = (body: unknown) =>
 beforeEach(() => mockGenerate.mockReset());
 
 describe("POST /api/providers/openai/album-metadata", () => {
-  it("passes the tracks and preamble through", async () => {
+  it("accepts a request with the deprecated prompt and ignores it (#1588)", async () => {
     const result = { tracks: {}, usage: { model_calls: 1 } };
     mockGenerate.mockResolvedValue(result);
     const res = await post({ friend_id: "2", track_ids: ["a", "b"], prompt: "P" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(result);
-    expect(mockGenerate).toHaveBeenCalledWith({
-      friendId: 2,
-      trackIds: ["a", "b"],
-      basePrompt: "P",
-    });
+    expect(mockGenerate).toHaveBeenCalledWith({ friendId: 2, trackIds: ["a", "b"] });
+  });
+
+  it("accepts a request without a prompt", async () => {
+    mockGenerate.mockResolvedValue({ tracks: {} });
+    const res = await post({ friend_id: 2, track_ids: ["a"] });
+    expect(res.status).toBe(200);
+    expect(mockGenerate).toHaveBeenCalledWith({ friendId: 2, trackIds: ["a"] });
   });
 
   it("rejects bad JSON and an invalid body", async () => {

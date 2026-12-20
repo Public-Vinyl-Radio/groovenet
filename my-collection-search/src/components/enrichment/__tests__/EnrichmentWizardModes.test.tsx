@@ -8,13 +8,11 @@ import { useTrackStore } from "@/stores/trackStore";
 import type { Track } from "@/types/track";
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn() }));
-const { fetchTracksByIds, prefetch, fetchPrompt } = vi.hoisted(() => ({
+const { fetchTracksByIds, prefetch } = vi.hoisted(() => ({
   fetchTracksByIds: vi.fn(),
   prefetch: vi.fn(),
-  fetchPrompt: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav }));
-vi.mock("@/services/internalApi/settings", () => ({ fetchAiPromptSettings: fetchPrompt }));
 vi.mock("@/services/internalApi/tracks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/internalApi/tracks")>()),
   fetchTracksByIds,
@@ -29,13 +27,10 @@ vi.mock("@/components/settings/ApiKeyNotice", () => ({ default: () => null }));
 vi.mock("../EnrichmentAlbumView", () => ({
   default: (props: {
     tracks: Track[];
-    aiPrompt: string;
-    aiPromptReady: boolean;
     onDone: (outcome: Record<string, { saved?: boolean; skipped?: boolean }>) => void;
   }) => (
     <div>
       <p>album view: {props.tracks.map((t) => t.track_id).join(",")}</p>
-      <p>prompt: {props.aiPromptReady ? props.aiPrompt : "pending"}</p>
       <button onClick={() => props.onDone({ "a:1": { saved: true }, "b:1": { skipped: true } })}>
         finish album
       </button>
@@ -51,7 +46,6 @@ const track = (id: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   useTrackStore.setState({ tracks: new Map() });
-  fetchPrompt.mockResolvedValue({ prompt: "PRE" });
   fetchTracksByIds.mockResolvedValue([]);
 });
 
@@ -73,7 +67,6 @@ describe("EnrichmentWizard album mode (#1390)", () => {
     ]);
     expect(await screen.findByText("album view: a,b")).toBeTruthy();
     expect(screen.getByTestId("page-header-meta").textContent).toBe("Album · 2 tracks");
-    expect(await screen.findByText("prompt: PRE")).toBeTruthy();
     expect(prefetch).not.toHaveBeenCalled();
     await user.click(
       within(screen.getByTestId("page-header")).getAllByRole("button", {
@@ -102,14 +95,6 @@ describe("EnrichmentWizard album mode (#1390)", () => {
     const { user } = renderWithProviders(<EnrichmentWizard />);
     await user.click(screen.getByRole("button", { name: /Start Enrichment/ }));
     expect(screen.getByText("Loading tracks...")).toBeTruthy();
-  });
-
-  it("marks the prompt ready even when it fails to load", async () => {
-    fetchPrompt.mockRejectedValue(new Error("x"));
-    useTrackStore.getState().setTracks([track("a"), track("b")]);
-    const { user } = renderWithProviders(<EnrichmentWizard />);
-    await user.click(screen.getByRole("button", { name: /Start Enrichment/ }));
-    expect(await screen.findByText("prompt:")).toBeTruthy();
   });
 });
 

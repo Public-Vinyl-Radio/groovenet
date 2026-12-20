@@ -20,7 +20,6 @@ async function handlePost(req: Request) {
     const result = await generateAlbumMetadata({
       friendId: parsed.data.friend_id,
       trackIds: parsed.data.track_ids,
-      basePrompt: parsed.data.prompt,
     });
     return NextResponse.json(result);
   } catch (error) {

@@ -12,7 +12,6 @@ import { useTrackStore } from "@/stores/trackStore";
 import { useTrack } from "@/hooks/useTrack";
 import { saveTrack, analyzeTrackAsync, fetchTracksByIds } from "@/services/internalApi/tracks";
 import type { Track } from "@/types/track";
-import { fetchAiPromptSettings } from "@/services/internalApi/settings";
 import type { TrackEditFormProps } from "@/components/track-edit/types";
 import ApiKeyNotice from "@/components/settings/ApiKeyNotice";
 import EnrichmentTrackStep from "./EnrichmentTrackStep";
@@ -28,14 +27,12 @@ function CurrentTrackStep({
   trackId,
   friendId,
   enrichmentTypes,
-  aiPrompt,
   onSave,
   onSkip,
 }: {
   trackId: string;
   friendId: number;
   enrichmentTypes: EnrichmentTypes;
-  aiPrompt: string;
   onSave: (changes: Partial<TrackEditFormProps>) => Promise<void>;
   onSkip: () => void;
 }) {
@@ -46,7 +43,6 @@ function CurrentTrackStep({
       key={`${trackId}:${friendId}`}
       track={track}
       enrichmentTypes={enrichmentTypes}
-      aiPrompt={aiPrompt}
       onSave={onSave}
       onSkip={onSkip}
     />
@@ -60,21 +56,8 @@ export default function EnrichmentWizard() {
 
   const [phase, setPhase] = useState<Phase>("setup");
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [aiPrompt, setAiPrompt] = useState("");
-  const [aiPromptReady, setAiPromptReady] = useState(false);
 
-  const friendId = queue[0]?.friendId;
   const albumReleaseId = albumReleaseOf(queue);
-
-  useEffect(() => {
-    if (!friendId) return;
-    fetchAiPromptSettings({ friend_id: friendId })
-      .then((data) => {
-        if (typeof data.prompt === "string") setAiPrompt(data.prompt);
-      })
-      .catch(() => {})
-      .finally(() => setAiPromptReady(true));
-  }, [friendId]);
 
   // Prefetched lookups belong to this session only.
   useEffect(() => () => clearEnrichmentLookups(), []);
@@ -125,9 +108,9 @@ export default function EnrichmentWizard() {
     if (phase !== "enriching" || albumReleaseId) return;
     for (const item of queue.slice(currentIndex + 1, currentIndex + 1 + PREFETCH_AHEAD)) {
       const track = trackMap.get(`${item.trackId}:${item.friendId}`);
-      if (track) prefetchTrackLookups(track, enrichmentTypes, aiPrompt);
+      if (track) prefetchTrackLookups(track, enrichmentTypes);
     }
-  }, [phase, albumReleaseId, queue, currentIndex, trackMap, enrichmentTypes, aiPrompt]);
+  }, [phase, albumReleaseId, queue, currentIndex, trackMap, enrichmentTypes]);
 
   const finishAlbum = (outcome: AlbumEnrichmentOutcome) => {
     for (const [key, result] of Object.entries(outcome)) markResult(key, result);
@@ -358,8 +341,6 @@ export default function EnrichmentWizard() {
             <EnrichmentAlbumView
               tracks={queueTracks as Track[]}
               enrichmentTypes={enrichmentTypes}
-              aiPrompt={aiPrompt}
-              aiPromptReady={aiPromptReady}
               onDone={finishAlbum}
             />
           ) : (
@@ -427,7 +408,6 @@ export default function EnrichmentWizard() {
             trackId={current.trackId}
             friendId={current.friendId}
             enrichmentTypes={enrichmentTypes}
-            aiPrompt={aiPrompt}
             onSave={handleSave}
             onSkip={handleSkip}
           />

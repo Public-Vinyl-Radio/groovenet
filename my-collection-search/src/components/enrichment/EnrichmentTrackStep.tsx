@@ -37,18 +37,11 @@ import { lookupDiscogsVideos, extractDiscogsVideos } from "@/services/internalAp
 interface Props {
   track: Track;
   enrichmentTypes: EnrichmentTypes;
-  aiPrompt: string;
   onSave: (changes: Partial<TrackEditFormProps>) => Promise<void>;
   onSkip: () => void;
 }
 
-export default function EnrichmentTrackStep({
-  track,
-  enrichmentTypes,
-  aiPrompt,
-  onSave,
-  onSkip,
-}: Props) {
+export default function EnrichmentTrackStep({ track, enrichmentTypes, onSave, onSkip }: Props) {
   const { mutateAsync: fetchMetadata } = useTrackMetadataMutation();
   const { mutateAsync: searchYouTube } = useYouTubeMusicSearchMutation();
 
@@ -86,13 +79,13 @@ export default function EnrichmentTrackStep({
 
   // Fire LLM on mount
   useEffect(() => {
-    if (!enrichmentTypes.llm || !aiPrompt || llmFetched) return;
+    if (!enrichmentTypes.llm || llmFetched) return;
     const run = async () => {
       setLlmLoading(true);
       setLlmError(null);
       try {
         // Prefetched while the previous track was reviewed, when there was one (#1390).
-        const data = await lookupTrackMetadata(track, aiPrompt, fetchMetadata);
+        const data = await lookupTrackMetadata(track, fetchMetadata);
         if (data.genres.length > 0) setLlmGenres(data.genres);
         if (data.descriptors.length > 0) setLlmDescriptors(data.descriptors);
         if (data.notes) setLlmNotes(data.notes);

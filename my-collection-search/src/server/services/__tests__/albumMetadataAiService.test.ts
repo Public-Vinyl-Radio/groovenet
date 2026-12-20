@@ -176,13 +176,13 @@ describe("buildAlbumPrompt", () => {
       track(2, { artist: "Guest", duration_seconds: null, duration: "3:10" }),
     ];
     const prompt = buildAlbumPrompt({
-      basePrompt: "PREAMBLE",
       tracks,
       chunk: tracks,
       context: { albumGenres: ["Electronic"], albumStyles: [], releaseGenres: [] },
       albumMeta: { label: "Label", country: "UK" },
     });
-    expect(prompt).toContain("PREAMBLE");
+    expect(prompt).not.toMatch(/JSON/);
+    expect(prompt.startsWith("Album: Album")).toBe(true);
     expect(prompt).toContain("Album: Album");
     expect(prompt).toContain("Year: 1999");
     expect(prompt).toContain("Label: Label");
@@ -198,7 +198,6 @@ describe("buildAlbumPrompt", () => {
       track(1, { year: "0", release_id: null, position: null, duration_seconds: null }),
     ];
     const prompt = buildAlbumPrompt({
-      basePrompt: "",
       tracks,
       chunk: tracks,
       context: { albumGenres: [], albumStyles: [], releaseGenres: [] },
@@ -250,14 +249,15 @@ describe("generateAlbumMetadata", () => {
     const result = await generateAlbumMetadata({
       friendId: 1,
       trackIds: ["100-A1", "100-A2", "100-A1"],
-      basePrompt: "PRE",
     });
     expect(mockCreate).toHaveBeenCalledTimes(1);
     const req = mockCreate.mock.calls[0][0];
     expect(req.tools).toEqual([{ type: "web_search" }]);
     expect(req.max_tool_calls).toBe(1);
     expect(req.input[0].content).toContain("Album rules:");
-    expect(req.input[1].content).toContain("PRE");
+    expect(req.input[1].content).not.toMatch(/JSON/);
+    expect(req.input[0].content).toContain("SYSTEM PROMPT");
+    expect(req.input[1].content).not.toContain("SYSTEM PROMPT");
     expect(Object.keys(result.tracks)).toEqual(["100-A1", "100-A2"]);
     expect(result.tracks["100-A2"].status).toBe("ok");
     expect(result.usage).toEqual({

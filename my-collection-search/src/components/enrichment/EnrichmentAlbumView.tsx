@@ -58,9 +58,7 @@ export type AlbumEnrichmentOutcome = Record<string, { saved?: boolean; skipped?:
 interface Props {
   tracks: Track[];
   enrichmentTypes: EnrichmentTypes;
-  aiPrompt: string;
   /** False until the library's AI preamble has loaded; the AI call waits for it. */
-  aiPromptReady: boolean;
   onDone: (outcome: AlbumEnrichmentOutcome) => void;
 }
 
@@ -517,13 +515,7 @@ function chooseLinkRow(row: AlbumRow, kind: "apple" | "youtube", url: string): A
  * Discogs videos. Confident matches need no click; rows to check are flagged;
  * Save all writes every included track in one request.
  */
-export default function EnrichmentAlbumView({
-  tracks,
-  enrichmentTypes,
-  aiPrompt,
-  aiPromptReady,
-  onDone,
-}: Props) {
+export default function EnrichmentAlbumView({ tracks, enrichmentTypes, onDone }: Props) {
   const [rows, setRows] = useState<AlbumRows>(() => initialRows(tracks, enrichmentTypes));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<Record<string, string>>({});
@@ -538,18 +530,17 @@ export default function EnrichmentAlbumView({
     setRows((current) => ({ ...current, [trackId]: update(current[trackId]) }));
   };
 
-  // One AI call for the whole album, once the library's preamble has loaded.
+  // One AI call for the whole album, (the server adds the library's prompt).
   useEffect(() => {
-    if (!enrichmentTypes.llm || !aiPromptReady || started.current.ai) return;
+    if (!enrichmentTypes.llm || started.current.ai) return;
     started.current.ai = true;
     fetchAlbumMetadata({
       friend_id: first.friend_id,
       track_ids: tracks.map((track) => track.track_id),
-      prompt: aiPrompt,
     })
       .then((result) => setRows((current) => applyAiResult(current, result)))
       .catch(() => setRows((current) => markAiFailed(current)));
-  }, [aiPrompt, aiPromptReady, enrichmentTypes.llm, first, tracks]);
+  }, [enrichmentTypes.llm, first, tracks]);
 
   // Links: the album on Apple Music and the release's Discogs videos, then a
   // per-track search only for what those could not settle.
