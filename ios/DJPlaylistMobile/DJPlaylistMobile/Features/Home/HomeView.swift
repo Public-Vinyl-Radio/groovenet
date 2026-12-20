@@ -273,6 +273,7 @@ private struct ArrivalCover: View {
 }
 
 private struct MonthStats: View {
+    @Environment(\.displayScale) private var displayScale
     let title: String
     let stats: SpinRecapStats
 
@@ -302,7 +303,7 @@ private struct MonthStats: View {
     }
 
     private func rule(vertical: Bool) -> some View {
-        Rectangle().fill(Theme.separator).frame(width: 1 / UIScreen.main.scale)
+        Rectangle().fill(Theme.separator).frame(width: 1 / displayScale)
     }
 
     private func stat(_ label: String, _ value: String) -> some View {

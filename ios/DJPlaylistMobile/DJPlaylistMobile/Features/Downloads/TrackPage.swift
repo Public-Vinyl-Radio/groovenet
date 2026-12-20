@@ -52,7 +52,7 @@ enum TrackPage {
     }
 
     /// "123" for a whole tempo, "123.5" otherwise.
-    static func bpm(_ value: Double) -> String {
+    nonisolated static func bpm(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0 ... 1)).grouping(.never))
     }
 

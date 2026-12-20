@@ -20,7 +20,7 @@ enum SharedSettings {
     static let legacyKeys = [serverURLKey, defaultFriendIDKey, defaultFriendNameKey, autoplayEnabledKey, fontChoiceKey]
 
     /// The App Group suite; plain defaults when the group is unavailable (an unsigned build).
-    static let defaults: UserDefaults = UserDefaults(suiteName: appGroupID) ?? .standard
+    nonisolated(unsafe) static let defaults: UserDefaults = UserDefaults(suiteName: appGroupID) ?? .standard
 
     /// Copies the old keys into the shared suite once, then removes them. A value
     /// already in the suite wins, so a second device state never overwrites it.

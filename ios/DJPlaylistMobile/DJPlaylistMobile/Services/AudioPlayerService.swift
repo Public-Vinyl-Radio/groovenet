@@ -86,6 +86,7 @@ final class AudioPlayerService: ObservableObject {
     private var preparationTask: Task<Void, Never>?
     private var isPlayingOffline = false
     private var interruptionObserver: NSObjectProtocol?
+    private var resumptionObserver: NSObjectProtocol?
     private var wasPlayingBeforeInterruption = false
 
     init(
@@ -247,7 +248,7 @@ final class AudioPlayerService: ObservableObject {
         }
 
         playbackEndedObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
+            forName: AVPlayerItem.didPlayToEndTimeNotification,
             object: nil,
             queue: .main
         ) { [weak self] notification in
@@ -259,7 +260,7 @@ final class AudioPlayerService: ObservableObject {
         }
 
         playbackFailedObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemFailedToPlayToEndTime,
+            forName: AVPlayerItem.failedToPlayToEndTimeNotification,
             object: nil,
             queue: .main
         ) { [weak self] notification in
@@ -689,47 +690,56 @@ final class AudioPlayerService: ObservableObject {
         progress.elapsedTime = targetSeconds
 
         player.seek(to: targetTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 self?.refreshNowPlayingInfo()
             }
         }
     }
 
+    /// The session going inactive because another app took over is the start of an
+    /// interruption; the system later recommends whether to resume.
     private func configureInterruptionHandling() {
+        let session = AVAudioSession.sharedInstance()
         interruptionObserver = NotificationCenter.default.addObserver(
-            forName: AVAudioSession.interruptionNotification,
-            object: AVAudioSession.sharedInstance(),
+            forName: AVAudioSession.didBecomeInactiveNotification,
+            object: session,
             queue: .main
         ) { [weak self] notification in
             MainActor.assumeIsolated {
-                self?.handleInterruption(notification)
+                self?.handleSessionInactive(notification)
+            }
+        }
+        resumptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.resumptionRecommendationNotification,
+            object: session,
+            queue: .main
+        ) { [weak self] notification in
+            MainActor.assumeIsolated {
+                self?.handleResumptionRecommendation(notification)
             }
         }
     }
 
-    private func handleInterruption(_ notification: Notification) {
-        guard let userInfo = notification.userInfo,
-              let typeValue = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
-              let type = AVAudioSession.InterruptionType(rawValue: typeValue) else {
+    private func handleSessionInactive(_ notification: Notification) {
+        guard let context = notification.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext,
+              context.source == .system,
+              context.interruptionContext != nil else {
             return
         }
+        wasPlayingBeforeInterruption = isPlaying
+    }
 
-        switch type {
-        case .began:
-            wasPlayingBeforeInterruption = isPlaying
-        case .ended:
-            guard wasPlayingBeforeInterruption else { return }
-            wasPlayingBeforeInterruption = false
+    private func handleResumptionRecommendation(_ notification: Notification) {
+        guard wasPlayingBeforeInterruption else { return }
+        wasPlayingBeforeInterruption = false
 
-            let options = userInfo[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-            if AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume) {
-                player.play()
-                updatePlaybackState()
-                refreshNowPlayingInfo()
-            }
-        @unknown default:
-            break
+        guard let context = notification.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext,
+              context.recommendation == .shouldResume else {
+            return
         }
+        player.play()
+        updatePlaybackState()
+        refreshNowPlayingInfo()
     }
 
     deinit {
@@ -741,6 +751,9 @@ final class AudioPlayerService: ObservableObject {
         }
         if let interruptionObserver {
             NotificationCenter.default.removeObserver(interruptionObserver)
+        }
+        if let resumptionObserver {
+            NotificationCenter.default.removeObserver(resumptionObserver)
         }
         if let timeObserverToken {
             player.removeTimeObserver(timeObserverToken)
