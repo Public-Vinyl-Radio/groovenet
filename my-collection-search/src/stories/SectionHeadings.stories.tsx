@@ -116,9 +116,9 @@ function Labels() {
 }
 
 const meta: Meta<SchemeArgs> = {
-  title: "Design/Section headings",
   parameters: { layout: "fullscreen" },
   ...schemeControls,
+  title: "Design/Section headings",
   decorators: [
     (Story, { args }) => (
       <Schemes palette={args.palette} mode={args.mode}>
@@ -135,11 +135,11 @@ export const SectionHeadingStory: Story = { name: "SectionHeading", render: () =
 export const SectionLabelStory: Story = { name: "SectionLabel", render: () => <Labels /> };
 export const SectionHeadingPhone: Story = {
   name: "SectionHeading · phone",
-  parameters: { viewport: { defaultViewport: "mobile375" } },
+  globals: { viewport: { value: "mobile375" } },
   render: () => <Headings />,
 };
 export const SectionLabelPhone: Story = {
   name: "SectionLabel · phone",
-  parameters: { viewport: { defaultViewport: "mobile375" } },
+  globals: { viewport: { value: "mobile375" } },
   render: () => <Labels />,
 };

@@ -106,6 +106,6 @@ export const Empty: Story = { render: () => <SpinDetailEmpty /> };
 
 export const PhoneModal: Story = {
   name: "Phone modal",
-  parameters: { viewport: { defaultViewport: "mobile1" } },
   render: (args) => <SpinDetailModal {...args} />,
+  globals: { viewport: { value: "mobile1" } },
 };

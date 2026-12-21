@@ -11,7 +11,7 @@ const meta: Meta<typeof NeedsAttention> = {
 export default meta;
 type Story = StoryObj<typeof NeedsAttention>;
 export const MixedCounts: Story = {};
-export const Phone: Story = { parameters: { viewport: { defaultViewport: "mobile1" } } };
+export const Phone: Story = { globals: { viewport: { value: "mobile1" } } };
 export const AllClear: Story = {
   args: {
     attention: { missing_audio: 0, missing_bpm_or_key: 0, due_for_cleaning: 0, failed_jobs: 0 },

@@ -149,7 +149,7 @@ const meta: Meta<typeof SystemPage> = {
 export default meta;
 type Story = StoryObj<typeof SystemPage>;
 export const Desktop: Story = {};
-export const Phone: Story = { parameters: { viewport: { defaultViewport: "mobile1" } } };
+export const Phone: Story = { globals: { viewport: { value: "mobile1" } } };
 export const CustomSchedule: Story = { parameters: { customCron: true } };
 export const Errors: Story = { parameters: { apiError: true } };
 export const Status: Story = { render: () => <SystemStatus /> };

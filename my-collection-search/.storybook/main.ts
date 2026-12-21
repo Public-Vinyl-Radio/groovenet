@@ -11,11 +11,12 @@ function getAbsolutePath(value: string) {
 const config: StorybookConfig = {
   stories: ["../src/stories/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
   addons: [],
-  framework: getAbsolutePath("@storybook/nextjs-vite"),
+  framework: {
+    name: getAbsolutePath("@storybook/nextjs-vite"),
+    // There is no project-level Vite config; this one only disables publicDir.
+    options: { builder: { viteConfigPath: resolve(__dirname, "vite.config.ts") } },
+  },
   viteFinal: async (config) => {
-    // The Storybook output is served from public/storybook. Disable Vite's
-    // automatic public-dir copy so it does not copy public into its own child.
-    config.publicDir = false;
     config.resolve = config.resolve ?? {};
     config.resolve.alias = {
       ...config.resolve.alias,

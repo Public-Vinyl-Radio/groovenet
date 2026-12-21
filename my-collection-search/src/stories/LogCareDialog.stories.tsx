@@ -80,6 +80,6 @@ export const ApiError: Story = {
 };
 
 export const Phone: Story = {
-  parameters: { viewport: { defaultViewport: "mobile1" } },
   render: () => <Harness />,
+  globals: { viewport: { value: "mobile1" } },
 };

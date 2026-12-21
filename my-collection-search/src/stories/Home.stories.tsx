@@ -63,8 +63,8 @@ const page = (nowPlaying: React.ReactNode) => (
 
 export const WithNowPlaying: Story = {
   name: "Page, a server player playing",
-  parameters: { viewport: { defaultViewport: "desktop" } },
   render: () => page(<NowPlayingCard {...SERVER} />),
+  globals: { viewport: { value: "desktop" } },
 };
 
 export const WithoutNowPlaying: Story = {
@@ -74,8 +74,8 @@ export const WithoutNowPlaying: Story = {
 
 export const Phone: Story = {
   name: "Page, phone",
-  parameters: { viewport: { defaultViewport: "mobile1" } },
   render: () => page(<NowPlayingCard {...SERVER} />),
+  globals: { viewport: { value: "mobile1" } },
 };
 
 export const NowPlayingServer: Story = {
@@ -141,8 +141,8 @@ export const ArrivalsLongCaption: Story = {
 
 export const ArrivalsPhone: Story = {
   name: "New arrivals, phone",
-  parameters: { viewport: { defaultViewport: "mobile1" } },
   render: () => <NewArrivals friendId={1} now={NOW} arrivals={HOME_ARRIVALS} />,
+  globals: { viewport: { value: "mobile1" } },
 };
 
 export const ArrivalsEmpty: Story = {
@@ -169,8 +169,8 @@ export const Playlists: Story = {
 
 export const PlaylistsPhone: Story = {
   name: "Playlists & sets, phone",
-  parameters: { viewport: { defaultViewport: "mobile1" } },
   render: () => <PlaylistsSection now={NOW} playlists={HOME_PLAYLISTS} />,
+  globals: { viewport: { value: "mobile1" } },
 };
 
 export const PlaylistsNoVenue: Story = {

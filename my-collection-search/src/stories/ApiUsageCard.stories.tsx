@@ -48,12 +48,13 @@ const meta: Meta<typeof ApiUsageCard> = {
 export default meta;
 type Story = StoryObj<typeof ApiUsageCard>;
 export const Default: Story = {};
-export const Phone: Story = { parameters: { viewport: { defaultViewport: "mobile1" } } };
+export const Phone: Story = { globals: { viewport: { value: "mobile1" } } };
 export const Loading: Story = { parameters: { loading: true } };
 export const Empty: Story = { parameters: { empty: true } };
 export const Error: Story = { parameters: { apiError: true } };
 export const SingleProvider: Story = { parameters: { shape: "single" } };
 export const QuotaOnly: Story = { parameters: { shape: "quota-only" } };
 export const PhoneSingleProvider: Story = {
-  parameters: { shape: "single", viewport: { defaultViewport: "mobile1" } },
+  parameters: { shape: "single" },
+  globals: { viewport: { value: "mobile1" } },
 };

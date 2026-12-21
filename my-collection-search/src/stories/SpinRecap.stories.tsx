@@ -25,20 +25,20 @@ const noop = () => {};
 
 export const Page: Story = {
   name: "Page, populated",
-  parameters: { viewport: { defaultViewport: "desktop" } },
   render: (args) => (
     <>
       <SpinRecapHeader month={args.month} latest="2026-10" onMonthChange={noop} />
       <SpinRecapView {...args} />
     </>
   ),
+  globals: { viewport: { value: "desktop" } },
 };
 
 export const PagePhone: Story = {
   name: "Page, phone",
   args: { topColumns: false },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
   render: Page.render,
+  globals: { viewport: { value: "mobile1" } },
 };
 
 export const PageEarlierMonth: Story = {

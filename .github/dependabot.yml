@@ -91,6 +91,20 @@ updates:
     cooldown:
       default-days: 14
     groups:
+      # Storybook's packages peer-depend on each other's exact minor
+      # (@storybook/nextjs-vite@X peers storybook@^X), so a single-package bump
+      # fails `npm ci` with ERESOLVE. They must move together, majors included.
+      # Dependabot assigns a dependency to the first matching group, so this one
+      # has to stay above web-npm-minor-patch.
+      storybook:
+        patterns:
+          - storybook
+          - "@storybook/*"
+          - eslint-plugin-storybook
+        update-types:
+          - major
+          - minor
+          - patch
       web-npm-minor-patch:
         update-types:
           - minor
