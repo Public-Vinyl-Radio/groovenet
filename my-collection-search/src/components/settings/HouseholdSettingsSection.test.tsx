@@ -276,4 +276,11 @@ describe("household settings", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
+  it("cancels the New token dialog without creating anything", async () => {
+    const { user } = renderWithProviders(<HouseholdSettingsSection tokens />);
+    await user.click(await screen.findByRole("button", { name: "New token" }));
+    await user.click(dialog().getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mock.createToken).not.toHaveBeenCalled();
+  });
 });
