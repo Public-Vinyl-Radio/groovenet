@@ -15,6 +15,7 @@ import { appearanceScript } from "./appearanceScript";
 import { resolveAppearance } from "./appearanceOverride";
 import { defaultFontChoiceId } from "./fontChoices";
 import { defaultCornerId, resolveCorners } from "./corners";
+import { defaultShadowId, resolveShadows } from "./shadows";
 import { defaultPaletteId } from "./palettes";
 import { paletteGround } from "./palettes/themeColor";
 import {
@@ -70,6 +71,7 @@ const defaultAppearance: Appearance = {
   fonts: { display: defaultFontChoiceId, body: defaultFontChoiceId, label: defaultFontChoiceId },
   customPalette: null,
   corners: defaultCornerId,
+  shadows: defaultShadowId,
 };
 
 // The saved palette and fonts, or the defaults when they can't be read: a
@@ -84,6 +86,7 @@ const readAppearance = cache(async (): Promise<Appearance> => {
       customPalette,
       palette: resolveAppearancePalette(appearance.palette, customPalette),
       corners: resolveCorners(appearance.corners),
+      shadows: resolveShadows(appearance.shadows),
     };
   } catch (err) {
     console.error("Failed to load the saved appearance, using the defaults:", err);
@@ -97,7 +100,7 @@ const readAppearance = cache(async (): Promise<Appearance> => {
 // (localStorage) and applied client-side.
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const appearance = await readAppearance();
-  const { palette, fonts, customPalette, corners } = appearance;
+  const { palette, fonts, customPalette, corners, shadows } = appearance;
   // A Content-Security-Policy that carries a nonce sets it on the request as `x-nonce`.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
@@ -105,6 +108,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       lang="en"
       data-palette={palette}
       data-corners={corners}
+      data-shadows={shadows}
       data-font-display={fonts.display}
       data-font-body={fonts.body}
       data-font-label={fonts.label}

@@ -4,6 +4,7 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import React from "react";
 import { Box, Button, chakra, Flex, Input, SegmentGroup, Spinner, Text } from "@chakra-ui/react";
 import { type CornerId } from "@/app/corners";
+import { type ShadowId } from "@/app/shadows";
 import { fontRoleIds, fontRoles, resolveFontChoice, type FontRoleId } from "@/app/fontChoices";
 import FontRoleSelect from "./FontRoleSelect";
 import { palettes, paletteIds, defaultPaletteId } from "@/app/palettes";
@@ -38,6 +39,11 @@ const SWATCHES = [
 const CORNERS: { value: CornerId; label: string }[] = [
   { value: "square", label: "Square" },
   { value: "rounded", label: "Rounded" },
+];
+
+const SHADOWS: { value: ShadowId; label: string }[] = [
+  { value: "on", label: "On" },
+  { value: "off", label: "Off" },
 ];
 
 /** The preset a new custom palette starts from: the one in use, else the default. */
@@ -171,6 +177,34 @@ function CornersPreview(): React.JSX.Element {
   );
 }
 
+/** A card, a tag and a solid button: what the shadows setting draws or removes. */
+function ShadowsPreview(): React.JSX.Element {
+  return (
+    <Flex
+      direction="column"
+      gap={3}
+      p={3}
+      flex="1"
+      minW="240px"
+      borderWidth="outline"
+      borderColor="border.ink"
+      borderRadius="md"
+      bg="bg.panel"
+      boxShadow="md"
+      data-testid="shadows-preview"
+      aria-hidden
+    >
+      <Text fontWeight="medium">Water No Get Enemy</Text>
+      <Flex gap={2} align="center">
+        <CategoryTag>Afrobeat</CategoryTag>
+        <Button size="sm" colorPalette="accent" tabIndex={-1}>
+          Play
+        </Button>
+      </Flex>
+    </Flex>
+  );
+}
+
 /** This device's appearance over the saved default, and its light/dark choice. */
 export default function AppearanceSettingsSection(): React.JSX.Element {
   const device = useDeviceAppearance();
@@ -236,6 +270,11 @@ export default function AppearanceSettingsSection(): React.JSX.Element {
   const corners = resolved.corners;
   const chooseCorners = (value: CornerId) => {
     if (value !== corners) device.set({ corners: value });
+  };
+
+  const shadows = resolved.shadows;
+  const chooseShadows = (value: ShadowId) => {
+    if (value !== shadows) device.set({ shadows: value });
   };
 
   const setAsDefault = () =>
@@ -390,6 +429,26 @@ export default function AppearanceSettingsSection(): React.JSX.Element {
             <SegmentGroup.Items items={CORNERS} />
           </SegmentGroup.Root>
           <CornersPreview />
+        </Flex>
+      </Part>
+
+      <Part
+        title="Shadows"
+        overridden={isOverridden("shadows")}
+        onReset={() => device.reset({ shadows: null })}
+        help="On draws the hard offset shadows; off removes them everywhere."
+      >
+        <Flex gap={4} align="flex-start" flexWrap="wrap">
+          <SegmentGroup.Root
+            size="sm"
+            value={shadows}
+            aria-label="Shadows"
+            onValueChange={(details) => chooseShadows(details.value as ShadowId)}
+          >
+            <SegmentGroup.Indicator />
+            <SegmentGroup.Items items={SHADOWS} />
+          </SegmentGroup.Root>
+          <ShadowsPreview />
         </Flex>
       </Part>
 

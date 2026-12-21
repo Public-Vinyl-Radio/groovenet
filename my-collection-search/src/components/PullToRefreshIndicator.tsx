@@ -28,7 +28,7 @@ export default function PullToRefreshIndicator({
         placeItems: "center",
         borderRadius: 999,
         background: "var(--chakra-colors-bg, white)",
-        boxShadow: "2px 2px 0 0 var(--gn-shadow)",
+        boxShadow: "var(--chakra-shadows-xs)",
         color: "var(--gn-accent-solid)",
         opacity: visible ? 1 : 0,
         pointerEvents: "none",

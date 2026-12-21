@@ -7,7 +7,7 @@ sidebar:
 
 Open **Settings → Appearance** to change how GrooveNet looks. Each part is labelled with where it applies:
 
-- The **palette**, **corners** and **typefaces** are shared by every device that uses your server (labelled _Every device_).
+- The **palette**, **corners**, **shadows** and **typefaces** are shared by every device that uses your server (labelled _Every device_).
 - **Light, dark or system** is remembered on the device you set it on, so a phone and a laptop can differ (labelled _This device_).
 
 ![Settings, Appearance, with palettes and mode](../../site/src/assets/screenshots/appearance-desktop-light.png)
@@ -39,6 +39,10 @@ The editor shows a live preview, and beside each colour the contrast it makes ag
 ## Corners
 
 **Square** is the default: sharp corners everywhere. **Rounded** softens buttons, inputs, cards, dialogs, menus, tags and the navigation to a 6px radius; round things such as avatars stay round, and the hard shadows follow the new shape. A live preview beside the choice shows a track row, a tag, a search field and a button. The change applies as soon as you pick it and is shared by every device.
+
+## Shadows
+
+**On** is the default: the hard offset shadows under cards, lists, dialogs, menus and solid buttons. **Off** removes them everywhere, and solid buttons no longer shift when pressed. Like the palette, it is shared by every device, and a device can override it.
 
 ## Typefaces
 

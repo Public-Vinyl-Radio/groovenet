@@ -18,6 +18,7 @@ const saved = {
   fonts: { display: "default", body: "default", label: "default" },
   customPalette: null,
   corners: "square",
+  shadows: "on",
 };
 
 beforeEach(() => {
@@ -89,6 +90,7 @@ describe("PUT /api/settings/appearance", () => {
     ["an unknown role", { fonts: { heading: "inter" } }, "Body may only contain"],
     ["unknown corners", { corners: "pill" }, "corners must be one of: square, rounded"],
     ["non-string corners", { corners: 3 }, "corners must be one of: square, rounded"],
+    ["unknown shadows", { shadows: "blur" }, "shadows must be one of: on, off"],
     ["an unknown field", { size: "large" }, "Body may only contain"],
     ["fonts that are not an object", { fonts: "inter" }, "Body may only contain"],
   ])("rejects %s with a message that says what is allowed", async (_label, body, message) => {

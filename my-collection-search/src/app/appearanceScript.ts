@@ -18,6 +18,7 @@
 // It reads `document.currentScript.nonce` and gives the <style> it makes the
 // same one, so it works under a nonce-based Content-Security-Policy.
 import { cornerIds } from "./corners";
+import { shadowIds } from "./shadows";
 import { fontChoiceIdsFor, fontRoleIds, fontRoles } from "./fontChoices";
 import { localFontFamilyPattern } from "./localFont";
 import { customPaletteId, customPaletteStyleId } from "./palettes/custom";
@@ -43,6 +44,7 @@ const config = {
   palettes: [...paletteIds, customPaletteId],
   custom: customPaletteId,
   corners: cornerIds,
+  shadows: shadowIds,
   fonts: Object.fromEntries(
     fontRoleIds.map((role) => [dataKey[role], fontChoiceIdsFor(role)]),
   ) as Record<string, string[]>,
@@ -72,6 +74,7 @@ el.textContent=css;
 var p=o.palette;
 if(typeof p==="string"&&c.palettes.indexOf(p)>=0&&(p!==c.custom||el))d.palette=p;
 if(typeof o.corners==="string"&&c.corners.indexOf(o.corners)>=0)d.corners=o.corners;
+if(typeof o.shadows==="string"&&c.shadows.indexOf(o.shadows)>=0)d.shadows=o.shadows;
 var f=o.fonts;
 if(f&&typeof f==="object"){for(var k in c.fonts){var v=f[k.replace(/^font/,"").toLowerCase()];
 if(typeof v==="string"&&c.fonts[k].indexOf(v)>=0)d[k]=v;}}

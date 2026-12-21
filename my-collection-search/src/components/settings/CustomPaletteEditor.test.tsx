@@ -160,7 +160,7 @@ describe("CustomPaletteEditor", () => {
     );
     // The shadow variables are resolved on the wrapper, so the shadow follows the draft.
     expect(preview.style.getPropertyValue("--chakra-shadows-md")).toBe(
-      "6px 6px 0 0 var(--gn-shadow)",
+      "calc(6px * var(--gn-shadow-scale)) calc(6px * var(--gn-shadow-scale)) 0 0 var(--gn-shadow)",
     );
     expect(preview.style.getPropertyValue("--chakra-colors-bg-panel")).toBe("var(--gn-surface)");
     expect(document.documentElement.style.getPropertyValue("--gn-ground")).toBe("");

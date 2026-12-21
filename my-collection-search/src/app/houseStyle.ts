@@ -1,5 +1,8 @@
 // The retro house style: square corners, 2px outlines, hard offset shadows
-// with no blur, mono labels (#667). Everything that gives the app its shape
+// with no blur, mono labels (#667). Every shadow offset is scaled by
+// `--gn-shadow-scale` (1, or 0 under `[data-shadows="off"]`: the Shadows
+// setting, shadows.ts), so turning them off needs no per-component change.
+// No box-shadow literal may live outside this file (shadowLiterals.test.ts). Everything that gives the app its shape
 // lives in this file, so tuning the look is a one-file change.
 //
 // Provisional until #664 is signed off.
@@ -51,7 +54,11 @@ export const shadowOffsets = {
   md: "6px",
 } as const;
 
-const hard = (offset: string) => `${offset} ${offset} 0 0 var(--gn-shadow)`;
+/** The variable every offset is multiplied by: 1 by default, 0 when the Shadows setting is off. */
+export const shadowScale = "var(--gn-shadow-scale)";
+
+const scaled = (offset: string) => `calc(${offset} * ${shadowScale})`;
+const hard = (offset: string) => `${scaled(offset)} ${scaled(offset)} 0 0 var(--gn-shadow)`;
 
 export const shadows = {
   xs: { value: hard(shadowOffsets.xs) },
@@ -61,7 +68,9 @@ export const shadows = {
   xl: { value: hard(shadowOffsets.md) },
   "2xl": { value: hard(shadowOffsets.md) },
   // The default inner shadow is blurred; a flat inset keeps the rule.
-  inner: { value: `inset ${shadowOffsets.xs} ${shadowOffsets.xs} 0 0 var(--gn-shadow)` },
+  inner: {
+    value: `inset ${scaled(shadowOffsets.xs)} ${scaled(shadowOffsets.xs)} 0 0 var(--gn-shadow)`,
+  },
   pressed: { value: hard(shadowOffsets.pressed) },
 };
 
@@ -109,8 +118,9 @@ const motionSafe = "@media (prefers-reduced-motion: no-preference)";
 
 // Pressing shifts a button down and right by the amount its shadow shrinks
 // (3px to 1px), so it looks pushed into the page. Nothing moves for reduced
-// motion; the darker fill still marks the press.
-const buttonShift = "2px";
+// motion; the darker fill still marks the press. With shadows off there is
+// nothing to shrink into, so the scale takes the shift to 0.
+const buttonShift = scaled("2px");
 
 // Every button variant is labelled in the mono face: the line is action versus
 // content, not variant (#687). A button whose text is data (a playlist's name)

@@ -89,6 +89,18 @@ describe("root layout", () => {
     expect(await render()).toMatch(/^<html [^>]*data-corners="square"/);
   });
 
+  it("server-renders the saved shadows on <html>, defaulting to on", async () => {
+    service.getAppearance.mockResolvedValue(saved({ shadows: "off" }));
+    expect(await render()).toMatch(/^<html [^>]*data-shadows="off"/);
+    service.getAppearance.mockResolvedValue(saved({ shadows: "blur" }));
+    expect(await render()).toMatch(/^<html [^>]*data-shadows="on"/);
+  });
+
+  it("falls back to shadows on when the settings can't be read", async () => {
+    service.getAppearance.mockRejectedValue(new Error("db down"));
+    expect(await render()).toMatch(/^<html [^>]*data-shadows="on"/);
+  });
+
   it("server-renders the saved font of each role on <html>", async () => {
     service.getAppearance.mockResolvedValue(
       saved({ fonts: { display: "barlow-condensed", body: "inter", label: "system" } }),

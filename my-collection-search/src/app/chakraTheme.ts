@@ -85,11 +85,21 @@ export function cornerBlocks(): Record<string, SystemStyleObject> {
   };
 }
 
+// The scale every shadow offset reads (houseStyle.ts): 1 on :root, 0 when the
+// page carries data-shadows="off". Server-rendered, so there is no flash.
+export function shadowBlocks(): Record<string, SystemStyleObject> {
+  return {
+    ":root": { "--gn-shadow-scale": "1" },
+    '[data-shadows="off"]': { "--gn-shadow-scale": "0" },
+  };
+}
+
 const config = defineConfig({
   globalCss: {
     ...paletteBlocks(palettes, defaultPaletteId),
     ...fontBlocks(),
     ...cornerBlocks(),
+    ...shadowBlocks(),
     ...house.globalCss,
   },
   theme: {

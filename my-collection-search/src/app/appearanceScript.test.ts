@@ -12,7 +12,7 @@ const store = (value: unknown) =>
 beforeEach(() => {
   localStorage.clear();
   document.getElementById("gn-custom-palette")?.remove();
-  for (const key of ["palette", "corners", "fontDisplay", "fontBody", "fontLabel"]) {
+  for (const key of ["palette", "corners", "shadows", "fontDisplay", "fontBody", "fontLabel"]) {
     delete html().dataset[key];
   }
   html().dataset.palette = "sleeve";
@@ -44,16 +44,28 @@ describe("the pre-paint script", () => {
       v: 1,
       palette: "riso",
       corners: "rounded",
+      shadows: "off",
       fonts: { display: "zilla-slab", body: "inter", label: "system" },
     });
     run();
     expect(html().dataset).toMatchObject({
       palette: "riso",
       corners: "rounded",
+      shadows: "off",
       fontDisplay: "zilla-slab",
       fontBody: "inter",
       fontLabel: "system",
     });
+  });
+
+  it("applies a stored shadows choice and ignores an unknown one", () => {
+    store({ v: 1, shadows: "off" });
+    run();
+    expect(html().dataset.shadows).toBe("off");
+    delete html().dataset.shadows;
+    store({ v: 1, shadows: "blur" });
+    run();
+    expect(html().dataset.shadows).toBeUndefined();
   });
 
   it("applies the same values the app's own serializer writes", () => {

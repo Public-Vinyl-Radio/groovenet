@@ -37,6 +37,7 @@ beforeEach(() => {
   const { dataset } = document.documentElement;
   dataset.palette = "sleeve";
   dataset.corners = "square";
+  dataset.shadows = "on";
   dataset.fontDisplay = "default";
   dataset.fontBody = "default";
   dataset.fontLabel = "default";
@@ -45,14 +46,16 @@ beforeEach(() => {
     palette: "sleeve",
     fonts: defaults,
     corners: "square",
+    shadows: "on",
   });
   // Like the server: apply what was sent over what was saved.
-  let saved = { palette: "sleeve", fonts: { ...defaults }, corners: "square" };
+  let saved = { palette: "sleeve", fonts: { ...defaults }, corners: "square", shadows: "on" };
   api.updateAppearanceSettings.mockImplementation(async (patch) => {
     saved = {
       palette: patch.palette ?? saved.palette,
       fonts: { ...saved.fonts, ...patch.fonts },
       corners: patch.corners ?? saved.corners,
+      shadows: patch.shadows ?? saved.shadows,
     };
     return saved;
   });
@@ -621,6 +624,23 @@ describe("AppearanceSettingsSection corners and scope", () => {
     await waitFor(() => expect(document.documentElement.dataset.corners).toBe("square"));
   });
 
+  it("applies the chosen shadows to this device and resets them", async () => {
+    const { container, user } = renderWithProviders(<Section />);
+    expect(scope(container, "Shadows")).toBe("Default");
+    await user.click(await screen.findByRole("radio", { name: "Off" }));
+    expect(document.documentElement.dataset.shadows).toBe("off");
+    expect(stored().shadows).toBe("off");
+    expect(scope(container, "Shadows")).toBe("Overridden on this device");
+
+    // Choosing the value already in force writes nothing more.
+    await user.click(screen.getByRole("radio", { name: "Off" }));
+    expect(stored().shadows).toBe("off");
+
+    await user.click(screen.getByRole("button", { name: "Reset shadows to the default" }));
+    await waitFor(() => expect(document.documentElement.dataset.shadows).toBe("on"));
+    expect(screen.getByTestId("shadows-preview")).toBeTruthy();
+  });
+
   it("shows a live preview", async () => {
     renderWithProviders(<Section />);
     expect(await screen.findByTestId("corners-preview")).toBeTruthy();
@@ -631,7 +651,13 @@ describe("AppearanceSettingsSection default for everyone and reset", () => {
   const overrideAll = () => {
     localStorage.setItem(
       appearanceOverrideKey,
-      JSON.stringify({ v: 1, palette: "riso", corners: "rounded", fonts: { body: "inter" } }),
+      JSON.stringify({
+        v: 1,
+        palette: "riso",
+        corners: "rounded",
+        shadows: "off",
+        fonts: { body: "inter" },
+      }),
     );
     reloadAppearanceOverride();
   };
@@ -656,6 +682,7 @@ describe("AppearanceSettingsSection default for everyone and reset", () => {
       expect(api.updateAppearanceSettings).toHaveBeenCalledWith({
         palette: "riso",
         corners: "rounded",
+        shadows: "off",
         fonts: { body: "inter" },
       }),
     );
@@ -691,6 +718,7 @@ describe("AppearanceSettingsSection default for everyone and reset", () => {
 
     await waitFor(() => expect(document.documentElement.dataset.palette).toBe("sleeve"));
     expect(document.documentElement.dataset.corners).toBe("square");
+    expect(document.documentElement.dataset.shadows).toBe("on");
     expect(document.documentElement.dataset.fontBody).toBe("default");
     expect(localStorage.getItem(appearanceOverrideKey)).toBeNull();
   });

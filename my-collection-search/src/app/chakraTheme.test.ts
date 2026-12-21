@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { cornerBlocks, fontBlocks, paletteBlocks, system } from "./chakraTheme";
+import { cornerBlocks, fontBlocks, paletteBlocks, shadowBlocks, system } from "./chakraTheme";
 import { faceVariable, fontChoiceValue, fontRoleIds, fontRoles } from "./fontChoices";
 import { paletteVariableNames, palettes, statusNames } from "./palettes";
 
+const token = (path: string) => system.tokens.getByName(path)?.value;
 const resolved = (name: string) => system.tokens.getByName(`colors.${name}`)?.value;
 
 describe("chakra theme", () => {
@@ -131,9 +132,38 @@ describe("chakra theme", () => {
     });
   });
 
-  describe("house style (#667)", () => {
-    const token = (path: string) => system.tokens.getByName(path)?.value;
+  describe("shadows", () => {
+    it("is scale 1 on :root and 0 under data-shadows=off", () => {
+      expect(shadowBlocks()).toEqual({
+        ":root": { "--gn-shadow-scale": "1" },
+        '[data-shadows="off"]': { "--gn-shadow-scale": "0" },
+      });
+    });
 
+    // Resolve `calc(<n>px * var(--gn-shadow-scale))` at a given scale.
+    const at = (value: string, scale: number) =>
+      value
+        .replace(/calc\((\d+)px \* var\(--gn-shadow-scale\)\)/g, (_, n) => `${Number(n) * scale}px`)
+        .replace(/\b0px\b/g, "0px");
+
+    it.each(["xs", "sm", "md", "lg", "xl", "2xl", "inner", "pressed"])(
+      "makes shadow %s zero when off and the house offset when on",
+      (name) => {
+        const value = String(token(`shadows.${name}`));
+        expect(value).not.toMatch(/\d+px(?! \*)/);
+        expect(at(value, 0)).toMatch(/^(inset )?0px 0px 0 0 var\(--gn-shadow\)$/);
+        expect(at(value, 1)).toMatch(/^(inset )?\d+px \d+px 0 0 var\(--gn-shadow\)$/);
+      },
+    );
+
+    it("keeps today's offsets when on", () => {
+      expect(at(String(token("shadows.sm")), 1)).toBe("3px 3px 0 0 var(--gn-shadow)");
+      expect(at(String(token("shadows.md")), 1)).toBe("6px 6px 0 0 var(--gn-shadow)");
+      expect(at(String(token("shadows.inner")), 1)).toBe("inset 2px 2px 0 0 var(--gn-shadow)");
+    });
+  });
+
+  describe("house style (#667)", () => {
     it("reads every radius from --gn-radius but leaves full for round things", () => {
       for (const name of ["2xs", "xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl"]) {
         expect(token(`radii.${name}`), name).toBe("var(--gn-radius)");
@@ -151,13 +181,15 @@ describe("chakra theme", () => {
     it.each(["xs", "sm", "md", "lg", "xl", "2xl", "pressed"])(
       "makes shadow %s a hard offset with no blur",
       (name) => {
-        expect(token(`shadows.${name}`)).toMatch(/^\d+px \d+px 0 0 var\(--gn-shadow\)$/);
+        expect(token(`shadows.${name}`)).toMatch(
+          /^calc\(\d+px \* var\(--gn-shadow-scale\)\) calc\(\d+px \* var\(--gn-shadow-scale\)\) 0 0 var\(--gn-shadow\)$/,
+        );
       },
     );
 
     it("keeps a smaller compact step than the container step", () => {
-      expect(token("shadows.sm")).toBe("3px 3px 0 0 var(--gn-shadow)");
-      expect(token("shadows.md")).toBe("6px 6px 0 0 var(--gn-shadow)");
+      expect(token("shadows.sm")).toContain("calc(3px * ");
+      expect(token("shadows.md")).toContain("calc(6px * ");
     });
 
     it("points the font tokens at the variables the font choice sets", () => {
@@ -187,7 +219,9 @@ describe("chakra theme", () => {
       expect(solid.borderColor).toBe("border.ink");
       expect(solid.boxShadow).toBe("sm");
       const press = solid._active["@media (prefers-reduced-motion: no-preference)"];
-      expect(press.transform).toBe("translate(2px, 2px)");
+      expect(press.transform).toBe(
+        "translate(calc(2px * var(--gn-shadow-scale)), calc(2px * var(--gn-shadow-scale)))",
+      );
       expect(press.boxShadow).toBe("pressed");
       // Outside the media query nothing moves.
       expect(solid._active.transform).toBeUndefined();

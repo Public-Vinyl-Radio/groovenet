@@ -26,6 +26,7 @@ const APPEARANCE_COLUMNS = [
   "font_label",
   "custom_palette",
   "corners",
+  "shadows",
 ] as const;
 
 type AppearanceColumn = (typeof APPEARANCE_COLUMNS)[number];
@@ -39,6 +40,8 @@ export interface AppearanceRow {
   custom_palette: unknown;
   /** Unvalidated; the service resolves it. */
   corners: string;
+  /** Null until chosen, which means on; the service resolves it. */
+  shadows: string | null;
 }
 
 /** Columns to change; undefined leaves one alone, null resets it. `custom_palette` is JSON text. */
