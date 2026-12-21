@@ -1247,6 +1247,11 @@ Alert banners on the iOS app, per household profile, over direct APNs. Triggers 
 - **Dedupe:** a `dedupe_key` is unique per profile only among rows still waiting.
 - **Test hook:** `POST /api/notifications/test` (owner only), `groovenet notify test "hello"`.
   It shows a real banner: never run it from an agent against a server with APNs.
+- **Triggers (#1578)** live in `triggers.ts`: `download_failed` (from the worker's
+  `POST /api/jobs/{id}/outcome`, terminal failures only) and `wantlist_price` (the hourly market job
+  only, never the album page or CLI refresh). A library's banners go to the profile whose
+  `discogs_username` matches, else the owner. The outbox dedupes only unsent rows, so triggers also
+  check for an earlier row with the key (`alreadyQueued`).
 - Device tokens are credentials: never log them (`redactTokens`).
 
 ## Audio ingest

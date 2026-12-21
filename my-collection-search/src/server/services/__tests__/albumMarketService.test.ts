@@ -25,6 +25,8 @@ vi.mock("@/server/repositories/librarySettingsRepository", () => ({
   librarySettingsRepository: settings,
 }));
 vi.mock("@/server/services/discogsApiClient", () => discogs);
+const triggers = vi.hoisted(() => ({ notifyWantlistPrice: vi.fn() }));
+vi.mock("@/server/notifications/triggers", () => triggers);
 const bandcampService = vi.hoisted(() => ({
   getAlbumBandcamp: vi.fn(),
   runBandcampRefresh: vi.fn(),
@@ -278,6 +280,87 @@ describe("refreshAlbumMarket() (#1396)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("price banners (#1578)", () => {
+  const withSuggestion = (value = 90) =>
+    discogs.getPriceSuggestions.mockResolvedValue({
+      "Very Good Plus (VG+)": { value, currency: "USD" },
+    });
+  const wanted = { ...target, master_id: null, title: "Blue Lines", artist: "Massive Attack" };
+
+  it("hands the scheduled job's refresh result to the notifier, with the VG+ suggestion as the target", async () => {
+    discogs.getMarketplaceStats.mockResolvedValue(stats(2, 80));
+    withSuggestion();
+    const notifyPriceHit = vi.fn().mockResolvedValue(true);
+    await expect(refreshAlbumMarket(wanted, { ...fakeClock().deps, notifyPriceHit })).resolves.toBe(
+      "refreshed",
+    );
+    expect(notifyPriceHit).toHaveBeenCalledWith({
+      releaseId: "100",
+      friendId: 1,
+      title: "Blue Lines",
+      artist: "Massive Attack",
+      lowestPrice: 80,
+      numForSale: 2,
+      currency: "USD",
+      target: { value: 90, currency: "USD" },
+    });
+  });
+
+  it("falls back to the release id as the title, and no target without a suggestion", async () => {
+    discogs.getMarketplaceStats.mockResolvedValue(stats(0, null));
+    discogs.getPriceSuggestions.mockResolvedValue(null);
+    const notifyPriceHit = vi.fn();
+    await refreshAlbumMarket(target, { ...fakeClock().deps, notifyPriceHit });
+    expect(notifyPriceHit).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "100", artist: null, target: null, lowestPrice: null }),
+    );
+  });
+
+  it("never notifies without the scheduled job's callback: the album page's refresh path", async () => {
+    discogs.getMarketplaceStats.mockResolvedValue(stats(2, 10));
+    withSuggestion();
+    repo.getOwnership.mockResolvedValue("wanted");
+    repo.getWantedTarget.mockResolvedValue(wanted);
+    repo.claimRefresh.mockResolvedValue(true);
+    await refreshAlbumMarket(wanted, fakeClock().deps);
+    await requestMarketRefresh("100", 1, fakeClock().deps);
+    await vi.waitFor(() => expect(repo.saveRun).toHaveBeenCalledTimes(2));
+    expect(triggers.notifyWantlistPrice).not.toHaveBeenCalled();
+  });
+
+  it("the scheduled job passes the real notifier", async () => {
+    repo.listDue.mockResolvedValue([wanted]);
+    repo.claimRefresh.mockResolvedValue(true);
+    discogs.getMarketplaceStats.mockResolvedValue(stats(1, 10));
+    withSuggestion();
+    await runMarketRefresh(fakeClock().deps);
+    expect(triggers.notifyWantlistPrice).toHaveBeenCalledWith(
+      expect.objectContaining({ releaseId: "100", lowestPrice: 10 }),
+    );
+  });
+
+  it("keeps the saved refresh when the banner cannot be queued", async () => {
+    discogs.getMarketplaceStats.mockResolvedValue(stats(1, 10));
+    withSuggestion();
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const notifyPriceHit = vi.fn().mockRejectedValue(new Error("db down"));
+    await expect(refreshAlbumMarket(wanted, { ...fakeClock().deps, notifyPriceHit })).resolves.toBe(
+      "refreshed",
+    );
+    expect(repo.markFailed).not.toHaveBeenCalled();
+    expect(err).toHaveBeenCalledWith("[album-market] price banner failed:", "db down");
+  });
+
+  it("does not notify for a refresh that failed", async () => {
+    discogs.getMarketplaceStats.mockRejectedValue(new Error("HTTP 500"));
+    const notifyPriceHit = vi.fn();
+    await expect(refreshAlbumMarket(wanted, { ...fakeClock().deps, notifyPriceHit })).resolves.toBe(
+      "failed",
+    );
+    expect(notifyPriceHit).not.toHaveBeenCalled();
   });
 });
 

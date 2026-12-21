@@ -5,6 +5,8 @@ const jobs = vi.hoisted(() => ({
   markOutcomeReported: vi.fn(),
 }));
 vi.mock("@/server/services/redisJobService", () => ({ redisJobService: jobs }));
+const triggers = vi.hoisted(() => ({ notifyDownloadEnded: vi.fn() }));
+vi.mock("@/server/notifications/triggers", () => triggers);
 
 import { POST } from "../route";
 import { setAnalyticsProvider } from "@/lib/analytics/server";
@@ -87,6 +89,40 @@ describe("POST /api/jobs/{jobId}/outcome", () => {
     expect(analyticsEvents.events.map((e) => [e.event, e.properties])).toEqual([
       ["track_download_failed", { track_id: "trk-1", duration_ms: 63_000, source: "pipeline" }],
     ]);
+  });
+
+  describe("banners (#1578)", () => {
+    it("hands a terminal failure to the banner trigger", async () => {
+      const failed = job({ status: "failed", result: undefined, error: "no region" });
+      jobs.getJobStatus.mockResolvedValue(failed);
+      await report();
+      expect(triggers.notifyDownloadEnded).toHaveBeenCalledWith(failed);
+    });
+
+    it("asks for no banner on a repeated report of the same job", async () => {
+      jobs.getJobStatus.mockResolvedValue(job({ status: "failed", result: undefined }));
+      jobs.markOutcomeReported.mockResolvedValue(false);
+      await report();
+      expect(triggers.notifyDownloadEnded).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["another job type", job({ job_type: "fix-duration", status: "failed" })],
+      ["a job still running", job({ status: "processing" })],
+    ])("asks for no banner for %s", async (_label, record) => {
+      jobs.getJobStatus.mockResolvedValue(record);
+      await report();
+      expect(triggers.notifyDownloadEnded).not.toHaveBeenCalled();
+    });
+
+    it("still reports the outcome when the banner cannot be queued", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      jobs.getJobStatus.mockResolvedValue(job({ status: "failed", result: undefined }));
+      triggers.notifyDownloadEnded.mockRejectedValue(new Error("db down"));
+      const res = await report();
+      expect(await res.json()).toEqual({ reported: true });
+      expect(analyticsEvents.events).toHaveLength(1);
+    });
   });
 
   it("counts a job once, however often the worker reports it", async () => {
