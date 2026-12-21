@@ -18,6 +18,7 @@ struct DJPlaylistMobileApp: App {
 
     @UIApplicationDelegateAdaptor(OfflineDownloadAppDelegate.self) private var appDelegate
     @StateObject private var offlinePlaylists = OfflinePlaylistStore.shared
+    @ObservedObject private var banners = BannerNotifications.shared
 
     init() {
         SharedSettings.migrateLegacyDefaults()
@@ -47,6 +48,7 @@ struct DJPlaylistMobileApp: App {
                 .environmentObject(router)
                 .environmentObject(pairing)
                 .environmentObject(offlinePlaylists)
+                .environmentObject(banners)
                 .environmentObject(audioPlayer)
                 .environmentObject(audioPlayer.progress)
                 .environment(playbackTarget)
@@ -58,12 +60,19 @@ struct DJPlaylistMobileApp: App {
                 // Players need the paired token on this server; anything else leaves the
                 // remembered target in place, locked.
                 .onChange(of: playersKey, initial: true) { _, _ in connectPlayers() }
+                // A new pairing reports the banner token again (#1577); this never asks for
+                // permission, only re-registers when banners are already allowed.
+                .onChange(of: appState.isPaired) { _, _ in
+                    banners.forgetRegistration()
+                    Task { await banners.refresh() }
+                }
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     // An inactive scene can become active again without leaving the foreground.
                     if phase == .background { needsForegroundRefresh = true }
                     // Plays heard offline go up as soon as the app is back.
                     if phase == .active { Task { await PlayLogService.shared.flush() } }
                     if phase == .active { remoteNowPlaying.appBecameActive() }
+                    if phase == .active { Task { await banners.refresh() } }
                     if phase == .active, needsForegroundRefresh {
                         needsForegroundRefresh = false
                         WidgetReload.spins()

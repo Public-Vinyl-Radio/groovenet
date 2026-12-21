@@ -1225,6 +1225,30 @@ matcher. The exception is age, which is the backstop for a worker that died and
 left its record wedged. `GET /api/audio/ingest/retention` reports what the next
 sweep would do without doing it.
 
+## Banner notifications (#1577, epic #1576)
+
+Alert banners on the iOS app, per household profile, over direct APNs. Triggers call
+`enqueueNotification({userId, category, title, body, deepLink?, dedupeKey?})`
+(`src/server/notifications/notificationService.ts`) and nothing else: it inserts a row in the
+`notifications` outbox. Every app process runs `NotificationDrainer` (started in
+`instrumentation.ts`, every 10 s and on each new row; no timer at all without `APNS_*`).
+
+- **Claim:** `notificationRepository.drain` selects due rows `FOR UPDATE SKIP LOCKED` and
+  marks each sent, rescheduled (30 s doubling, at most an hour) or given up (`failed_at`, after
+  6 attempts or with no targets) in the same transaction, so both blue/green colours can drain
+  and each row goes out once. `just notifications-test` races two drainers to prove it.
+- **Targets:** `notification_targets` (`POST`/`DELETE /api/push/alert-tokens`, household-token
+  auth via `householdDeviceRoute`, shared with the lock-screen tokens). Kept apart from
+  `now_playing_push_tokens`. A 410 / `BadDeviceToken` deletes the target; a revoked household
+  token takes its targets out.
+- **Delivery** is behind `Notifier` (`notifier.ts`); `ApnsNotifier` sends through
+  `ApnsClient.send(token, payload, { type: "alert" })` (topic = bundle id, priority 10, 5 when
+  passive). `deep_link` rides beside `aps`; the app routes it through its deep-link handling.
+- **Dedupe:** a `dedupe_key` is unique per profile only among rows still waiting.
+- **Test hook:** `POST /api/notifications/test` (owner only), `groovenet notify test "hello"`.
+  It shows a real banner: never run it from an agent against a server with APNs.
+- Device tokens are credentials: never log them (`redactTokens`).
+
 ## Audio ingest
 
 `POST /api/audio/ingest` is where automatic vinyl play tracking starts (#275):

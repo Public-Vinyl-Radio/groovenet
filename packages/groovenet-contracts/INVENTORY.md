@@ -54,6 +54,7 @@ is closed; #606 owns them (its album half is migrated).
 | PATCH | `/api/albums/{releaseId}/bandcamp` | albumMarket | contracts | Owner only; confirm or reject the Bandcamp match (#1397). |
 | POST | `/api/wantlist` | wantlist | contracts | Owner only; PUT on Discogs, then ingest (#1416). |
 | DELETE | `/api/wantlist/{releaseId}` | wantlist | contracts | Owner only; DELETE on Discogs, then passed (#1416). |
+| POST | `/api/notifications/test` | notifications | contracts | Owner only; queues a test banner for the caller's profile (#1577). |
 | GET | `/api/discogs/artists/{id}/discography` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
 | GET | `/api/discogs/labels/{id}/releases` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
 | GET | `/api/discogs/search` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
@@ -299,6 +300,8 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/players/browser/session` | players | exception | App-only household browser session status; no worker credential in responses. |
 | POST | `/api/push/now-playing-tokens` | players | #552 | iOS lock-screen push token, household token auth (#1550); app-local Zod in `src/api-contract/pushTokens.ts`. |
 | DELETE | `/api/push/now-playing-tokens` | players | #552 | This iPhone's push tokens, all or matching (#1550); app-local Zod in `src/api-contract/pushTokens.ts`. |
+| POST | `/api/push/alert-tokens` | notifications | #552 | iOS banner notification token, household token auth (#1577); app-local Zod in `src/api-contract/pushTokens.ts`. |
+| DELETE | `/api/push/alert-tokens` | notifications | #552 | This iPhone's banner tokens, all or one (#1577); app-local Zod in `src/api-contract/pushTokens.ts`. |
 | POST | `/api/players/browser/session` | players | exception | App-only web passphrase unlock; scoped Secure HttpOnly cookie. |
 | DELETE | `/api/players/browser/session` | players | exception | App-only session logout; leaves server playback running. |
 

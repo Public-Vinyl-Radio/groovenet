@@ -65,6 +65,8 @@ export type {
   BackupHealthResponse,
 } from "@groovenet/contracts";
 
+export type { NotificationTestRequest, NotificationTestResponse } from "@groovenet/contracts";
+
 export type {
   AlbumDeleteResponse,
   AlbumDownloadResult,

@@ -761,6 +761,21 @@ describe("GroovenetClient spin endpoints", () => {
     );
   });
 
+  it("sendTestNotification posts the title and body, or an empty body", async () => {
+    const client = clientReturning({ notification_id: "n1" });
+
+    await client.sendTestNotification({ body: "hello" });
+    await client.sendTestNotification();
+
+    expect(requestMock).toHaveBeenNthCalledWith(1, {
+      method: "POST",
+      url: "/notifications/test",
+      data: { body: "hello" },
+      params: undefined,
+    });
+    expect(requestMock.mock.calls[1][0]).toMatchObject({ url: "/notifications/test", data: {} });
+  });
+
   it("createSpin posts the input as the body", async () => {
     const client = clientReturning({ id: 1 });
     const input: SpinCreateInput = {

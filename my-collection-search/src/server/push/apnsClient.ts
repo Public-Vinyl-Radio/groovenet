@@ -3,7 +3,8 @@ import http2 from "node:http2";
 
 /**
  * APNs over HTTP/2 with token (ES256 JWT) auth, built on Node's own `http2`
- * and `crypto` (#1550). Only the `nowplaying` push type is sent.
+ * and `crypto` (#1550). Sends the lock-screen `nowplaying` push type (#1550)
+ * and `alert` banners (#1577).
  *
  * A device token is a credential: nothing here logs one, and every error text
  * that leaves this module goes through `redactTokens` first (an HTTP/2 error
@@ -16,7 +17,7 @@ export type ApnsConfig = {
   key: KeyObject;
   keyId: string;
   teamId: string;
-  /** The app's bundle id; the push topic adds `.push-type.nowplaying`. */
+  /** The app's bundle id: the topic of alert pushes; `nowplaying` adds `.push-type.nowplaying`. */
   topic: string;
   env: ApnsEnvironment;
 };
@@ -187,6 +188,30 @@ export type PushOutcome = "sent" | "drop" | "failed";
 
 export type NowPlayingPushEvent = "start" | "update" | "end";
 
+/**
+ * Which kind of push to send. `nowplaying` goes to the bundle id plus
+ * `.push-type.nowplaying` at priority 10. `alert` is a banner on the bundle id
+ * itself: priority 10, or 5 for a passive one that may wait for a good moment.
+ */
+export type ApnsPushKind = { type: "nowplaying" } | { type: "alert"; passive?: boolean };
+
+export const NOWPLAYING_PUSH: ApnsPushKind = { type: "nowplaying" };
+
+function kindHeaders(kind: ApnsPushKind, topic: string): Record<string, string> {
+  if (kind.type === "alert") {
+    return {
+      "apns-push-type": "alert",
+      "apns-topic": topic,
+      "apns-priority": kind.passive ? "5" : "10",
+    };
+  }
+  return {
+    "apns-push-type": "nowplaying",
+    "apns-topic": `${topic}${NOWPLAYING_SUFFIX}`,
+    "apns-priority": "10",
+  };
+}
+
 export class ApnsClient {
   private readonly jwt: ApnsJwt;
 
@@ -198,9 +223,17 @@ export class ApnsClient {
     this.jwt = new ApnsJwt(config, now);
   }
 
-  /** Sends one `nowplaying` push. A stale provider token is re-signed and tried once more. */
-  async send(token: string, payload: unknown): Promise<PushOutcome> {
+  /**
+   * Sends one push, `nowplaying` unless `kind` says otherwise. A stale provider
+   * token is re-signed and tried once more.
+   */
+  async send(
+    token: string,
+    payload: unknown,
+    kind: ApnsPushKind = NOWPLAYING_PUSH,
+  ): Promise<PushOutcome> {
     const body = JSON.stringify(payload);
+    const headers = kindHeaders(kind, this.config.topic);
     for (let attempt = 0; ; attempt++) {
       let response: ApnsResponse;
       try {
@@ -208,9 +241,7 @@ export class ApnsClient {
           `/3/device/${token}`,
           {
             authorization: `bearer ${this.jwt.token()}`,
-            "apns-push-type": "nowplaying",
-            "apns-topic": `${this.config.topic}${NOWPLAYING_SUFFIX}`,
-            "apns-priority": "10",
+            ...headers,
             "content-type": "application/json",
           },
           body,
