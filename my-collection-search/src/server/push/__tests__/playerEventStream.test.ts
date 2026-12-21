@@ -110,6 +110,74 @@ describe("followPlayerEvents", () => {
     expect(doFetch).toHaveBeenCalledTimes(4);
   });
 
+  it("closes the old stream before reconnecting when a handler throws (#1605)", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const events: string[] = [];
+    const signals: AbortSignal[] = [];
+    // An open worker stream: it never ends on its own, like the real one.
+    const openStream = (n: number) => {
+      const encoder = new TextEncoder();
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(`event: players\ndata: {"players":[]}\n\n`));
+        },
+        cancel() {
+          events.push(`cancel ${n}`);
+        },
+      });
+    };
+    let n = 0;
+    const doFetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      n += 1;
+      events.push(`fetch ${n}`);
+      signals.push(init!.signal!);
+      return new Response(openStream(n));
+    });
+    const stop = followPlayerEvents(
+      { workerUrl: "http://w", apiKey: "k", fetch: doFetch, retryMs: 1000 },
+      {
+        players: () => {
+          throw new Error("sender broke");
+        },
+        snapshot: () => {},
+      },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(warn).toHaveBeenCalledWith("[now-playing-push] player events: sender broke");
+    expect(signals[0].aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(events).toEqual(["fetch 1", "cancel 1", "fetch 2", "cancel 2"]);
+    stop();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(doFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("releases a refused response's body and copes with a missing one", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const cancelled = vi.fn();
+    const refused = new Response(new ReadableStream<Uint8Array>({ cancel: cancelled }), {
+      status: 503,
+    });
+    const doFetch = vi
+      .fn()
+      .mockResolvedValueOnce(refused)
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValue(new Response(stream([])));
+    const stop = followPlayerEvents(
+      { workerUrl: "http://w", apiKey: "k", fetch: doFetch, retryMs: 1000 },
+      { players: () => {}, snapshot: () => {} },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cancelled).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(console.warn).toHaveBeenLastCalledWith(
+      "[now-playing-push] player events: worker answered 200",
+    );
+    stop();
+  });
+
   it("stays quiet when stopped mid-request", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     let abort: (() => void) | undefined;

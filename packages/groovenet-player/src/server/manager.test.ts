@@ -8,7 +8,7 @@ import type {
 } from "@groovenet/contracts";
 import type { Adoption, PlaybackBackend, PlaybackSource } from "../types.js";
 import type { Track } from "@groovenet/client";
-import { ServerPlayerManager, unknownSpeaker } from "./manager.js";
+import { EVENT_STREAM_LISTENER_CAP, ServerPlayerManager, unknownSpeaker } from "./manager.js";
 import { ServerPlayerError, type PlayerStore, type ServerPlay } from "./store.js";
 import { homeAssistantObserver } from "./observer.js";
 import { OwnToneBackend } from "../ownToneBackend.js";
@@ -155,6 +155,28 @@ async function fixture(
 }
 
 describe("persistent server player manager", () => {
+  it("allows a household's event streams before warning about a listener leak (#1605)", async () => {
+    const { manager } = await fixture();
+    expect(manager.getMaxListeners()).toBe(EVENT_STREAM_LISTENER_CAP);
+    expect(EVENT_STREAM_LISTENER_CAP).toBeGreaterThan(10);
+    const warnings: Error[] = [];
+    const onWarning = (warning: Error) => warnings.push(warning);
+    process.on("warning", onWarning);
+    const listeners = Array.from({ length: EVENT_STREAM_LISTENER_CAP + 1 }, () => () => {});
+    try {
+      for (const listener of listeners.slice(0, EVENT_STREAM_LISTENER_CAP))
+        manager.on("snapshot", listener);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(warnings.filter((w) => w.name === "MaxListenersExceededWarning")).toHaveLength(0);
+      manager.on("snapshot", listeners[EVENT_STREAM_LISTENER_CAP]);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(warnings.filter((w) => w.name === "MaxListenersExceededWarning")).toHaveLength(1);
+    } finally {
+      process.off("warning", onWarning);
+      for (const listener of listeners) manager.off("snapshot", listener);
+    }
+  });
+
   it.each(["unknown", "ambiguous", "blank", "long", "error"])(
     "queues with null output for %s discovery",
     async (kind) => {

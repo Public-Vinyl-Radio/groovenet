@@ -161,6 +161,17 @@ const errorValue = (error: unknown) =>
     : { code: "PLAYER_OPERATION_FAILED", message: "Player operation failed" };
 const clone = <T>(value: T): T => structuredClone(value);
 
+/**
+ * Each open `/events` stream holds one `snapshot` listener (and a per-player
+ * stream one `position` listener). Node's default of 10 is below what a
+ * household reaches without any leak (#1605): one iPhone holds two all-player
+ * streams, its session stream and a position stream per player playing
+ * elsewhere; each browser tab holds one or two; the Brick one; the push
+ * sender one, two while a deploy overlaps the app colours. Two phones, six
+ * tabs, three players: about 30. Not unlimited, so a real leak still warns.
+ */
+export const EVENT_STREAM_LISTENER_CAP = 40;
+
 /** Owns all player lifecycles; no HTTP connection owns a backend. */
 export class ServerPlayerManager extends EventEmitter {
   private players = new Map<string, ServerPlayer>();
@@ -188,6 +199,7 @@ export class ServerPlayerManager extends EventEmitter {
     recovery: OutputRecoveryOptions = {},
   ) {
     super();
+    this.setMaxListeners(EVENT_STREAM_LISTENER_CAP);
     this.recovery = {
       retryWindowMs: recovery.retryWindowMs ?? LOST_OUTPUT_RETRY_WINDOW_MS,
       settleMs: recovery.settleMs ?? LOST_OUTPUT_RETRY_SETTLE_MS,
