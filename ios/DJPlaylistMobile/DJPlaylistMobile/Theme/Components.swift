@@ -163,6 +163,17 @@ extension ButtonStyle where Self == GNPrimaryButtonStyle {
     static var gnPrimary: GNPrimaryButtonStyle { GNPrimaryButtonStyle() }
 }
 
+extension ButtonStyle where Self == GNPressButtonStyle {
+    /// Text that is a button by tint alone: no underline, fades while pressed.
+    static var gnPress: GNPressButtonStyle { GNPressButtonStyle() }
+}
+
+struct GNPressButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.5 : 1)
+    }
+}
+
 extension ButtonStyle where Self == GNCompactButtonStyle {
     /// A small tinted button for a row action.
     static var gnCompact: GNCompactButtonStyle { GNCompactButtonStyle() }

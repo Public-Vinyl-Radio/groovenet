@@ -109,6 +109,12 @@ struct PlaylistService {
         return try await client.fetchTrackDetail(trackID: trackID, friendID: friendID)
     }
 
+    /// The track's local file as ffprobe reads it; 404 when the track has no readable file.
+    func fetchAudioMetadata(trackID: String, friendID: Int) async throws -> AudioMetadataResponse {
+        let encodedTrackID = trackID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? trackID
+        return try await client.request(path: "/api/tracks/\(encodedTrackID)/audio-metadata?friend_id=\(friendID)", method: "GET")
+    }
+
     func fetchPlaylists(forTrackID trackID: String, friendID: Int) async throws -> [Playlist] {
         return try await client.fetchPlaylists(forTrackID: trackID, friendID: friendID)
     }

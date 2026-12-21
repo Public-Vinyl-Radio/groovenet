@@ -6,28 +6,49 @@ final class TrackPageTests: XCTestCase {
     private func track(
         position: String? = "A2", duration: String? = "6:12", bpm: Double? = 122,
         key: String? = "8A", libraryID: String? = "LP-311", genres: [String] = ["Dub Techno"],
-        releaseID: String? = "42", friendID: Int? = 7, audio: String? = "audio/a.m4a"
+        releaseID: String? = "42", friendID: Int? = 7, audio: String? = "audio/a.m4a",
+        ownership: String? = nil, album: String? = "Album", year: String? = nil, originalYear: Int? = nil,
+        discogs: String? = nil, youtube: String? = nil
     ) -> Track {
         Track(
             trackID: "t1", friendID: friendID, releaseID: releaseID, position: position,
-            title: "Title", artist: "Artist", albumName: "Album", physicalIdentifier: libraryID,
+            title: "Title", artist: "Artist", albumName: album, physicalIdentifier: libraryID,
             duration: duration, albumThumbnailURL: nil, localAudioURL: audio, bpm: bpm, embedding: nil,
-            key: key, genreTags: genres
+            discogsURL: discogs, youtubeURL: youtube,
+            key: key, genreTags: genres, albumOwnership: ownership, year: year, originalYear: originalYear
         )
     }
 
     // MARK: Section order
 
     func testSectionsFollowThePageOrder() {
-        XCTAssertEqual(TrackPage.sections(for: track()), [
-            .cover, .titleBlock, .strip, .actions, .genres, .playsWellWith, .playlistsAndLinks, .technical,
+        XCTAssertEqual(TrackPage.sections(for: track(discogs: "https://www.discogs.com/release/1")), [
+            .cover, .titleBlock, .actions, .strip, .genres, .playsWellWith, .playlists, .links, .file,
         ])
     }
 
-    func testGenresDropOutWhenTheTrackHasNone() {
-        XCTAssertEqual(TrackPage.sections(for: track(genres: [])), [
-            .cover, .titleBlock, .strip, .actions, .playsWellWith, .playlistsAndLinks, .technical,
+    func testGenresLinksAndFileDropOutWhenTheTrackHasNone() {
+        XCTAssertEqual(TrackPage.sections(for: track(genres: [], audio: nil)), [
+            .cover, .titleBlock, .actions, .strip, .playsWellWith, .playlists,
         ])
+        XCTAssertEqual(TrackPage.sections(for: track(audio: "  ")).contains(.file), false)
+    }
+
+    func testInPlaylistsHidesWhenTheTrackIsInNone() {
+        XCTAssertFalse(TrackPage.sections(for: track(), inPlaylists: false).contains(.playlists))
+    }
+
+    func testLinksNeedAUsableURL() {
+        XCTAssertFalse(TrackPage.hasLinks(track()))
+        XCTAssertFalse(TrackPage.hasLinks(track(youtube: "not a url")))
+        XCTAssertTrue(TrackPage.hasLinks(track(discogs: "https://www.discogs.com/release/1")))
+    }
+
+    func testAlbumYearLineUsesTheOriginalYearElseThePressing() {
+        XCTAssertEqual(TrackPage.albumYearLine(for: track()), "Album")
+        XCTAssertEqual(TrackPage.albumYearLine(for: track(year: "2019")), "Album · 2019")
+        XCTAssertEqual(TrackPage.albumYearLine(for: track(year: "2019", originalYear: 1971)), "Album · 1971")
+        XCTAssertNil(TrackPage.albumYearLine(for: track(album: nil)))
     }
 
     // MARK: Strip
@@ -62,20 +83,22 @@ final class TrackPageTests: XCTestCase {
         XCTAssertEqual(TrackPage.bpm(1234), "1234")
     }
 
-    // MARK: Technical
-
-    func testTechnicalRowsHoldTheIDsAndTheAudioFile() {
-        XCTAssertEqual(TrackPage.technicalRows(for: track()), [
-            TrackTechnicalRow(label: "Track ID", value: "t1"),
-            TrackTechnicalRow(label: "Release ID", value: "42"),
-            TrackTechnicalRow(label: "Friend ID", value: "7"),
-            TrackTechnicalRow(label: "Audio file", value: "audio/a.m4a"),
-        ])
+    func testWantedTrackHasATagInsteadOfAnID() {
+        let wanted = track(libraryID: nil, ownership: "wanted")
+        let cell = TrackPage.strip(for: wanted)[0]
+        XCTAssertEqual(cell.ownership, .wanted)
+        XCTAssertEqual(cell.accessibilityText, "ID Wanted")
+        XCTAssertEqual(TrackPage.strip(for: track(libraryID: nil))[0].ownership, nil)
+        XCTAssertEqual(TrackPage.strip(for: track(libraryID: nil))[0].accessibilityText, "ID unknown")
+        XCTAssertNil(TrackPage.strip(for: track(ownership: "owned"))[0].ownership)
     }
 
-    func testTechnicalRowsLeaveOutEmptyValues() {
-        let rows = TrackPage.technicalRows(for: track(releaseID: nil, friendID: nil, audio: "  "))
-        XCTAssertEqual(rows.map(\.label), ["Track ID"])
+    func testKeyCellCarriesTheCamelotCodeAndName() {
+        let cell = TrackPage.strip(for: track(key: "A major"))[4]
+        XCTAssertEqual(cell.camelot, "11B")
+        XCTAssertEqual(cell.keyName, "A major")
+        XCTAssertEqual(TrackPage.strip(for: track(key: "8A"))[4].keyName, nil)
+        XCTAssertNil(TrackPage.strip(for: track(key: nil))[4].camelot)
     }
 
     // MARK: Plays well with
