@@ -50,7 +50,8 @@ export function recordUsageEvent(event: TelemetryEvent, now: Date = new Date()):
     source: isAi ? "pipeline" : event.source,
     outcome: event.outcome,
     count: 1,
-    error_count: event.outcome === "ok" ? 0 : 1,
+    // A status the caller expects (`not_found`) is a handled answer, not a failure (#1558).
+    error_count: event.outcome === "ok" || event.outcome === "not_found" ? 0 : 1,
     total_ms: event.ms,
     max_ms: event.ms,
     tokens_in: isAi ? event.tokens_in : 0,

@@ -12,7 +12,15 @@ import aiPricesFile from "./aiPrices.json";
  * path cannot reach the logs. Telemetry never throws into the caller.
  */
 
-export type Outcome = "ok" | "error" | "rate_limited" | "timeout";
+/**
+ * `not_found` is a status the caller declared it expects (`expectedStatuses`),
+ * such as a 404 for a release that is gone. It is handled, so it is neither an
+ * error in the logs nor an error in the usage rollup.
+ */
+export type Outcome = "ok" | "error" | "rate_limited" | "timeout" | "not_found";
+
+/** Severity for the log line: an expected or healthy outcome is info, not error. */
+export type OutboundLevel = "info" | "warn" | "error";
 
 export interface OutboundEvent {
   evt: "outbound";
@@ -25,6 +33,7 @@ export interface OutboundEvent {
   status: number;
   status_class: string;
   outcome: Outcome;
+  level: OutboundLevel;
   ms: number;
   /** Provider rate-limit headroom, when it reports one (Discogs). */
   ratelimit_remaining?: number;
@@ -86,9 +95,15 @@ export function statusClass(status: number): string {
   return status >= 100 && status < 600 ? `${Math.floor(status / 100)}xx` : "none";
 }
 
-export function outcomeFor(status: number): Outcome {
+export function outcomeFor(status: number, expectedStatuses: readonly number[] = []): Outcome {
   if (status === 429) return "rate_limited";
+  if (expectedStatuses.includes(status) && !(status >= 200 && status < 400)) return "not_found";
   return status >= 200 && status < 400 ? "ok" : "error";
+}
+
+export function levelFor(outcome: Outcome): OutboundLevel {
+  if (outcome === "error" || outcome === "timeout") return "error";
+  return outcome === "rate_limited" ? "warn" : "info";
 }
 
 function isTimeout(error: unknown): boolean {
@@ -113,6 +128,12 @@ export interface OutboundMeta {
   request?: Request;
   /** Provider quota units this call spends (YouTube search = 100). */
   units?: number;
+  /**
+   * Statuses the caller handles as a normal answer (a 404 for a release that
+   * is gone). They record as `not_found` and log at info level. 429 is never
+   * expected: it is always `rate_limited`.
+   */
+  expectedStatuses?: readonly number[];
 }
 
 function rateLimitRemaining(res: Response): number | undefined {
@@ -158,17 +179,20 @@ export async function outboundFetch(
       status: 0,
       status_class: "none",
       outcome: isTimeout(error) ? "timeout" : "error",
+      level: "error",
       ms: Date.now() - started,
     });
     throw error;
   }
   try {
     const remaining = rateLimitRemaining(res);
+    const outcome = outcomeFor(res.status, meta.expectedStatuses);
     emit({
       ...base,
       status: res.status,
       status_class: statusClass(res.status),
-      outcome: outcomeFor(res.status),
+      outcome,
+      level: levelFor(outcome),
       ms: Date.now() - started,
       ...(remaining === undefined ? {} : { ratelimit_remaining: remaining }),
     });

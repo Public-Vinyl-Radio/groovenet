@@ -3,7 +3,7 @@ import { z } from "zod";
 // Outbound API and AI usage rollup (#1519). Counts are kept per hour in
 // Postgres; hourly rows older than 90 days are compacted into daily rows.
 
-export const USAGE_OUTCOMES = ["ok", "error", "rate_limited", "timeout"] as const;
+export const USAGE_OUTCOMES = ["ok", "error", "rate_limited", "timeout", "not_found"] as const;
 export const usageOutcomeSchema = z.enum(USAGE_OUTCOMES);
 export const USAGE_GROUP_BY = ["provider", "op", "source", "provider_op"] as const;
 export const usageGroupBySchema = z.enum(USAGE_GROUP_BY);

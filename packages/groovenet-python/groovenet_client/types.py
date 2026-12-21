@@ -166,7 +166,7 @@ class UsageBucket(TypedDict):
     provider: str
     op: str
     source: str
-    outcome: Literal["ok", "error", "rate_limited", "timeout"]
+    outcome: Literal["ok", "error", "rate_limited", "timeout", "not_found"]
     count: int
     error_count: NotRequired[int]
     total_ms: NotRequired[float]
