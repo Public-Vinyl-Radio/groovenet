@@ -19,21 +19,39 @@ function walk(dir: string): string[] {
   });
 }
 
-// A box-shadow / boxShadow value written with a length, or the shadow colour.
-const literal = /box-?shadow["']?\s*[:=]\s*\{?\s*["'`][^"'`]*(?:\d+px|--gn-shadow\b)/i;
+// Every box-shadow / boxShadow value written out, in a string or in CSS.
+const values = /box-?shadow["']?\s*[:=]\s*\{?\s*["'`]?([^"'`;}]*)/gi;
+
+// An offset shadow: the shadow colour, or a non-zero x or y offset. A ring with
+// no offset (`0 0 0 1px var(--ink)`, a border stand-in) is unaffected by the setting.
+function isOffsetShadow(value: string): boolean {
+  if (value.includes("--gn-shadow")) return true;
+  const [x, y] = value
+    .replace(/^\s*inset\s+/, "")
+    .trim()
+    .split(/\s+/);
+  return [x, y].some((length) => length !== undefined && /^-?(\d*\.)?\d*[1-9]\d*px$/.test(length));
+}
+
+const hasLiteral = (source: string) =>
+  [...source.matchAll(values)].some((match) => isOffsetShadow(match[1]));
 
 describe("shadow literals", () => {
   it("has no box-shadow literal outside houseStyle.ts", () => {
     const offenders = walk(root)
       .filter((file) => !allowed.has(relative(root, file)))
-      .filter((file) => literal.test(readFileSync(file, "utf8")))
+      .filter((file) => hasLiteral(readFileSync(file, "utf8")))
       .map((file) => relative(root, file));
     expect(offenders).toEqual([]);
   });
 
   it("does recognise a literal", () => {
-    expect(literal.test('boxShadow: "2px 2px 0 0 var(--gn-shadow)"')).toBe(true);
-    expect(literal.test('boxShadow="md"')).toBe(false);
-    expect(literal.test("box-shadow: var(--chakra-shadows-md);")).toBe(false);
+    expect(hasLiteral('boxShadow: "2px 2px 0 0 var(--gn-shadow)"')).toBe(true);
+    expect(hasLiteral('boxShadow="3px 0 0 0 red"')).toBe(true);
+    expect(hasLiteral("box-shadow: inset 0 2px 0 0 red;")).toBe(true);
+    expect(hasLiteral("box-shadow: none;")).toBe(false);
+    expect(hasLiteral('boxShadow="md"')).toBe(false);
+    expect(hasLiteral("box-shadow: var(--chakra-shadows-md);")).toBe(false);
+    expect(hasLiteral('boxShadow: "0 0 0 1px var(--chakra-colors-border-ink)"')).toBe(false);
   });
 });
