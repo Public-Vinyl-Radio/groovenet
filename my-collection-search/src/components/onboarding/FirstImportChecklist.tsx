@@ -35,7 +35,7 @@ export default function FirstImportChecklist() {
       borderRadius="md"
       boxShadow="md"
       bg="bg.panel"
-      mr="6px"
+      mr="var(--gn-shadow-room)"
       p={{ base: 4, md: 5 }}
     >
       <SectionHeading

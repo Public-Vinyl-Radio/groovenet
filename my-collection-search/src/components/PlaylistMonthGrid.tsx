@@ -24,8 +24,8 @@ export default function PlaylistMonthGrid({
       columns={list ? 1 : PLAYLIST_GRID_COLUMNS}
       gap={{ base: 3, md: 5 }}
       alignItems="start"
-      pr="6px"
-      pb="6px"
+      pr="var(--gn-shadow-room)"
+      pb="var(--gn-shadow-room)"
     >
       {children}
     </SimpleGrid>

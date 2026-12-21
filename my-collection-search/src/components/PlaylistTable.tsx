@@ -263,7 +263,7 @@ export default function PlaylistTable({
 }) {
   return (
     <Box
-      mr="6px"
+      mr="var(--gn-shadow-room)"
       mb="6px"
       borderWidth="outline"
       borderRadius="md"

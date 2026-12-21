@@ -28,7 +28,7 @@ const heading = {
 export default function AlbumTable({ children }: { children: React.ReactNode }) {
   return (
     // The padding leaves room for the block's 6px hard shadow.
-    <Box pr="6px" pb="6px">
+    <Box pr="var(--gn-shadow-room)" pb="var(--gn-shadow-room)">
       <Box
         overflowX="auto"
         borderWidth="outline"

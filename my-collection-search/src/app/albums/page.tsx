@@ -348,7 +348,12 @@ function AlbumsPageContent() {
         ) : (
           <>
             {/* Another pressing of a wanted album was bought (#1387); nothing when none. */}
-            <Box pr="6px" pb="6px" mb={3} _empty={{ display: "none" }}>
+            <Box
+              pr="var(--gn-shadow-room)"
+              pb="var(--gn-shadow-room)"
+              mb={3}
+              _empty={{ display: "none" }}
+            >
               <AlbumPromotionNotice friendId={currentUserFriend.id} />
             </Box>
             <AlbumFiltersModal

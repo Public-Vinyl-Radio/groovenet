@@ -89,8 +89,9 @@ export function cornerBlocks(): Record<string, SystemStyleObject> {
 // page carries data-shadows="off". Server-rendered, so there is no flash.
 export function shadowBlocks(): Record<string, SystemStyleObject> {
   return {
-    ":root": { "--gn-shadow-scale": "1" },
-    '[data-shadows="off"]': { "--gn-shadow-scale": "0" },
+    // `--gn-shadow-room` is what a container reserves beside its largest (md) shadow.
+    ":root": { "--gn-shadow-scale": "1", "--gn-shadow-room": "6px" },
+    '[data-shadows="off"]': { "--gn-shadow-scale": "0", "--gn-shadow-room": "0px" },
   };
 }
 

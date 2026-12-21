@@ -23,7 +23,7 @@ export default function NeedsAttention({
       borderWidth="outline"
       borderColor="border.ink"
       boxShadow="md"
-      mr="6px"
+      mr="var(--gn-shadow-room)"
       borderRadius="md"
       overflow="clip"
     >

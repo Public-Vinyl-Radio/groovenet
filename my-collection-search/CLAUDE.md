@@ -293,6 +293,9 @@ an invalid value the browser drops, so it fails silently.
   `appearance_settings.shadows` column where null means on, `shadowBlocks` in
   `chakraTheme.ts`, server-rendered on `<html>` next to `data-corners`). So off
   needs no per-component change; a new shadow is a token, never a literal.
+  **Room for the shadow:** a block that reserves space on its right or bottom for its
+  6px shadow (`pr`, `mr`, `pb`) uses `var(--gn-shadow-room)` (6px, or 0 when off), never
+  a `6px` literal, so blocks stay centred with shadows off.
 - **Player (#792):** solid `bg` surfaces, never artwork behind text. Transport is
   `TransportStrip` (`components/player/TransportControls.tsx`): previous,
   play-pause and next as one outlined row of keys with one hard shadow, the
@@ -433,7 +436,7 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
   (`keepPreviousData`), `PlaylistViewer` is keyed by playlist so skeletons are for the first load
   of a playlist only, and an added `Track` goes into the store so its row draws at once.
 - **Track cards** (`TrackResult`, the default `layout`; #722): the container is a 2px
-  `border.ink` outline with `shadow-md`, so a grid of them needs `padding: 0 6px 6px 0`
+  `border.ink` outline with `shadow-md`, so a grid of them needs `padding: 0 var(--gn-shadow-room) var(--gn-shadow-room) 0`
   and a 20px gap (14px between stacked cards; the title is in the Body face; the card carries `mb: 14px`, a caller with
   a row gap tops it up). Artwork is 120px on desktop and 64px on a phone; the corner
   menu is an `xs` outline button on desktop and an absolutely positioned 44px target on a

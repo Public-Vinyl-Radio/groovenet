@@ -197,7 +197,7 @@ export default function ChoresOverview({ progress }: { progress: RecordCareProgr
       templateColumns={{ base: "minmax(0, 1fr)", md: "minmax(0, 3fr) minmax(0, 2fr)" }}
       gap={{ base: "10px", md: 0 }}
       p={{ base: 3, md: 0 }}
-      mr="6px"
+      mr="var(--gn-shadow-room)"
       borderWidth="outline"
       borderRadius="md"
       borderColor="border.ink"

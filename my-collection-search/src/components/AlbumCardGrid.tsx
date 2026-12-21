@@ -20,8 +20,8 @@ export default function AlbumCardGrid({ children, ...props }: GridProps) {
       templateColumns={{ base: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }}
       columnGap={5}
       rowGap={{ base: 0, md: "6px" }}
-      pr="6px"
-      pb="6px"
+      pr="var(--gn-shadow-room)"
+      pb="var(--gn-shadow-room)"
       {...props}
     >
       {children}

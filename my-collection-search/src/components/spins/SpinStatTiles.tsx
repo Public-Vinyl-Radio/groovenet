@@ -44,7 +44,7 @@ export default function SpinStatTiles({
       overflow="hidden"
       borderColor="border.ink"
       boxShadow={framed ? "md" : inset ? "none" : { base: "none", md: "md" }}
-      mr={framed ? "6px" : inset ? 0 : { md: "6px" }}
+      mr={framed ? "var(--gn-shadow-room)" : inset ? 0 : { md: "var(--gn-shadow-room)" }}
     >
       {STATS.map(([label, key], index) => {
         const stat = stats?.[key];

@@ -132,7 +132,7 @@ export default function PlaylistPhoneList({
             as="ul"
             listStyleType="none"
             m={0}
-            mr="6px"
+            mr="var(--gn-shadow-room)"
             mb="6px"
             p={0}
             borderWidth="outline"

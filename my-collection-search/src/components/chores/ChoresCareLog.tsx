@@ -303,7 +303,7 @@ export default function ChoresCareLog({
 
   return (
     // The page's CARE LOG tab names this column.
-    <Stack gap={3} pr="6px">
+    <Stack gap={3} pr="var(--gn-shadow-room)">
       {thisMonth && (
         <Text fontFamily="mono" fontSize="11px" letterSpacing="0.06em" color="fg.muted">
           {thisMonthLine(thisMonth)}

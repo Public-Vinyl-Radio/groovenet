@@ -135,16 +135,17 @@ describe("chakra theme", () => {
   describe("shadows", () => {
     it("is scale 1 on :root and 0 under data-shadows=off", () => {
       expect(shadowBlocks()).toEqual({
-        ":root": { "--gn-shadow-scale": "1" },
-        '[data-shadows="off"]': { "--gn-shadow-scale": "0" },
+        ":root": { "--gn-shadow-scale": "1", "--gn-shadow-room": "6px" },
+        '[data-shadows="off"]': { "--gn-shadow-scale": "0", "--gn-shadow-room": "0px" },
       });
     });
 
     // Resolve `calc(<n>px * var(--gn-shadow-scale))` at a given scale.
     const at = (value: string, scale: number) =>
-      value
-        .replace(/calc\((\d+)px \* var\(--gn-shadow-scale\)\)/g, (_, n) => `${Number(n) * scale}px`)
-        .replace(/\b0px\b/g, "0px");
+      value.replace(
+        /calc\((\d+)px \* var\(--gn-shadow-scale\)\)/g,
+        (_, n) => `${Number(n) * scale}px`,
+      );
 
     it.each(["xs", "sm", "md", "lg", "xl", "2xl", "inner", "pressed"])(
       "makes shadow %s zero when off and the house offset when on",

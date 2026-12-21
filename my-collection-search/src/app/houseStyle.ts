@@ -357,7 +357,7 @@ export const roleRecipes = {
     },
     variants: {
       active: {
-        true: { pr: "6px", borderColor: "border.ink", bg: "bg.subtle" },
+        true: { pr: "var(--gn-shadow-room)", borderColor: "border.ink", bg: "bg.subtle" },
         false: {},
       },
     },
@@ -560,14 +560,14 @@ const container: SystemStyleObject = {
 
 // The centred modal (`RetroDialog`, #735): an ink scrim under a 4px halftone dot
 // pattern instead of a blur, and a scale-in that is quick and absent for
-// reduced motion. The positioner leaves 22px on the right for the 6px shadow
+// reduced motion. The positioner leaves 16px plus the shadow's room on the right
 // and keeps clear of the notch and home indicator.
 export const retroDialog = {
   positioner: {
     pt: "calc(env(safe-area-inset-top, 0px) + 16px)",
     pb: "calc(env(safe-area-inset-bottom, 0px) + 16px)",
     pl: "16px",
-    pr: "22px",
+    pr: "calc(16px + var(--gn-shadow-room))",
   },
   backdrop: {
     bg: "color-mix(in srgb, var(--gn-ink) 38%, transparent)",

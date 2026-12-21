@@ -274,7 +274,7 @@ export function NewArrivals({ arrivals, friendId, loading, error, now }: Props) 
       as="section"
       aria-labelledby="home-new-arrivals-heading"
       aria-busy={loading || (!arrivals && !error) || undefined}
-      mr={{ md: "6px" }}
+      mr={{ md: "var(--gn-shadow-room)" }}
       borderWidth="outline"
       borderRadius="md"
       borderColor="border.ink"
