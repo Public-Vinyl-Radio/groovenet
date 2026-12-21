@@ -158,6 +158,17 @@ describe("ApnsClient", () => {
     expect(calls[1].headers).toMatchObject({ "apns-push-type": "alert", "apns-priority": "5" });
   });
 
+  it("sends apns-collapse-id on an alert only when given one", async () => {
+    const { transport, calls } = fake({ status: 200 }, { status: 200 }, { status: 200 });
+    const client = new ApnsClient(config(), transport);
+    await client.send(TOKEN, {}, { type: "alert", collapseId: "download_failed:1" });
+    await client.send(TOKEN, {}, { type: "alert" });
+    await client.send(TOKEN, {}, { type: "nowplaying" });
+    expect(calls[0].headers["apns-collapse-id"]).toBe("download_failed:1");
+    expect(calls[1].headers).not.toHaveProperty("apns-collapse-id");
+    expect(calls[2].headers).not.toHaveProperty("apns-collapse-id");
+  });
+
   it("drops tokens APNs rejects for good", async () => {
     const { transport } = fake(
       { status: 410, reason: "Unregistered" },

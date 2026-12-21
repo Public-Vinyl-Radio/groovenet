@@ -13,6 +13,7 @@ import type { PushOutcome } from "@/server/push/apnsClient";
 import { NotificationDrainer } from "@/server/notifications/notificationService";
 import type { BannerMessage, Notifier } from "@/server/notifications/notifier";
 import { albumForTrack, alreadyQueued, profileForLibrary } from "@/server/notifications/triggers";
+import { enqueueNotification } from "@/server/notifications/notificationService";
 import { notificationRepository as repo } from "../notificationRepository";
 
 const enabled = process.env.RUN_DB_TESTS === "1";
@@ -82,6 +83,7 @@ beforeEach(async () => {
   if (!enabled) return;
   await dbQuery("DELETE FROM notifications WHERE user_id = $1", [userId]);
   await dbQuery("DELETE FROM notification_targets WHERE user_id = $1", [userId]);
+  await dbQuery("DELETE FROM notification_preferences WHERE user_id = $1", [userId]);
   await dbQuery("UPDATE api_tokens SET revoked_at = NULL WHERE user_id = $1", [userId]);
 });
 
@@ -127,6 +129,39 @@ describe("notification targets", () => {
     await repo.registerTarget(target(extra.rows[0].id, hex("c")));
     await dbQuery("DELETE FROM api_tokens WHERE id = $1", [extra.rows[0].id]);
     expect(await repo.countTargets(userId)).toBe(0);
+  });
+});
+
+describe("preferences (#1579)", () => {
+  dbTest("start empty, upsert idempotently and cascade with the profile", async () => {
+    expect(await repo.getPreferences(userId)).toEqual({});
+    await repo.setPreferences(userId, [{ category: "download_failed", enabled: false }]);
+    await repo.setPreferences(userId, [
+      { category: "download_failed", enabled: false },
+      { category: "wantlist_price", enabled: true },
+    ]);
+    expect(await repo.getPreferences(userId)).toEqual({
+      download_failed: false,
+      wantlist_price: true,
+    });
+    await repo.setPreferences(userId, [{ category: "download_failed", enabled: true }]);
+    expect((await repo.getPreferences(userId)).download_failed).toBe(true);
+  });
+
+  dbTest("enqueueNotification creates no row for a category that is off", async () => {
+    await repo.setPreferences(userId, [{ category: "download_failed", enabled: false }]);
+    const input = { userId, title: "T", body: "B" };
+    expect(await enqueueNotification({ ...input, category: "download_failed" })).toMatchObject({
+      created: false,
+      skipped: true,
+    });
+    expect((await enqueueNotification({ ...input, category: "wantlist_price" })).created).toBe(
+      true,
+    );
+    const { rows } = await dbQuery("SELECT category FROM notifications WHERE user_id = $1", [
+      userId,
+    ]);
+    expect(rows).toEqual([{ category: "wantlist_price" }]);
   });
 });
 

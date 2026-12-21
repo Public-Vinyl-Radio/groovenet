@@ -1252,6 +1252,19 @@ Alert banners on the iOS app, per household profile, over direct APNs. Triggers 
   only, never the album page or CLI refresh). A library's banners go to the profile whose
   `discogs_username` matches, else the owner. The outbox dedupes only unsent rows, so triggers also
   check for an earlier row with the key (`alreadyQueued`).
+- **Categories and preferences (#1579):** one registry, `NOTIFICATION_CATEGORIES` in
+  `@groovenet/contracts` (`notifications.ts`): id, label, description, `default`, `interruptionLevel`
+  (`active` or `passive`; nothing time-sensitive), `configurable`, `collapsesByKey`. The API, web and
+  iOS Settings and the payload builder all read it; **a new category is added there only** and starts
+  off (`default: false`) until opted in. `test` is always on and not listed; an unregistered category is
+  off. Choices live in `notification_preferences` (user, category, enabled; no row = the default), read
+  and written through `GET`/`PUT /api/notifications/preferences` (cookie or household token, so the web
+  and the iOS app share state). `enqueueNotification` creates **no row** for a category the profile has
+  off (`skipped: true`), so switching it back on delivers no backlog.
+- **Payload (#1579):** `thread-id` = category; `interruption-level` from the registry (`test` is
+  passive: priority 5, no sound); `apns-collapse-id` for categories with `collapsesByKey`
+  (`download_failed`, per album, from its dedupe key; hashed to sha-256 hex over 64 bytes); never a
+  `badge`. The app clears any badge when it becomes active. `groovenet notify prefs [category on|off]`.
 - Device tokens are credentials: never log them (`redactTokens`).
 
 ## Audio ingest

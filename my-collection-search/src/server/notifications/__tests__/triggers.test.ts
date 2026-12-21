@@ -156,9 +156,10 @@ describe("notifyDownloadEnded() (#1578)", () => {
       .mockResolvedValueOnce({ rows: [album] }) // albumForTrack
       .mockResolvedValueOnce({ rows: [{ id: "user-9" }] }) // profileForLibrary
       .mockResolvedValueOnce({ rows: [] }) // alreadyQueued
+      .mockResolvedValueOnce({ rows: [] }) // preferences: none chosen
       .mockResolvedValueOnce({ rows: [{ id: "n" }] }); // enqueue insert
     await expect(notifyDownloadEnded(failed())).resolves.toBe(true);
-    const insert = db.dbQuery.mock.calls[3];
+    const insert = db.dbQuery.mock.calls[4];
     expect(insert[0]).toContain("INSERT INTO notifications");
     expect(insert[1][0]).toBe("user-9");
   });
@@ -261,6 +262,7 @@ describe("notifyWantlistPrice() (#1578)", () => {
     db.dbQuery
       .mockResolvedValueOnce({ rows: [{ id: "user-9" }] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] }) // preferences
       .mockResolvedValueOnce({ rows: [{ id: "n" }] });
     await expect(notifyWantlistPrice(hit())).resolves.toBe(true);
   });

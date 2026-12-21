@@ -72,7 +72,7 @@ struct DJPlaylistMobileApp: App {
                     // Plays heard offline go up as soon as the app is back.
                     if phase == .active { Task { await PlayLogService.shared.flush() } }
                     if phase == .active { remoteNowPlaying.appBecameActive() }
-                    if phase == .active { Task { await banners.refresh() } }
+                    if phase == .active { Task { await banners.appBecameActive() } }
                     if phase == .active, needsForegroundRefresh {
                         needsForegroundRefresh = false
                         WidgetReload.spins()

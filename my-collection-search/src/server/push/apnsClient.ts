@@ -191,9 +191,11 @@ export type NowPlayingPushEvent = "start" | "update" | "end";
 /**
  * Which kind of push to send. `nowplaying` goes to the bundle id plus
  * `.push-type.nowplaying` at priority 10. `alert` is a banner on the bundle id
- * itself: priority 10, or 5 for a passive one that may wait for a good moment.
+ * itself: priority 10, or 5 for a passive one that may wait for a good moment, with an
+ * optional `apns-collapse-id` (at most 64 bytes) so a repeat replaces the banner on screen.
  */
-export type ApnsPushKind = { type: "nowplaying" } | { type: "alert"; passive?: boolean };
+export type ApnsPushKind =
+  { type: "nowplaying" } | { type: "alert"; passive?: boolean; collapseId?: string };
 
 export const NOWPLAYING_PUSH: ApnsPushKind = { type: "nowplaying" };
 
@@ -203,6 +205,8 @@ function kindHeaders(kind: ApnsPushKind, topic: string): Record<string, string> 
       "apns-push-type": "alert",
       "apns-topic": topic,
       "apns-priority": kind.passive ? "5" : "10",
+      // A later banner with the same id replaces the earlier one (#1579).
+      ...(kind.collapseId ? { "apns-collapse-id": kind.collapseId } : {}),
     };
   }
   return {

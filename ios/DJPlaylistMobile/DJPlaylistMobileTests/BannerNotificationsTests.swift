@@ -119,12 +119,12 @@ final class BannerNotificationsTests: XCTestCase {
         XCTAssertEqual(registrations, 1)
     }
 
-    func testEnableAsksForAlertSoundAndBadgeThenRegisters() async {
+    func testEnableAsksForAlertAndSoundButNotBadgeThenRegisters() async {
         let center = FakeCenter(status: .notDetermined)
         var registrations = 0
         let banners = BannerNotifications(center: center, registerRemote: { registrations += 1 }, sink: sink())
         await banners.enable()
-        XCTAssertEqual(center.requested, [[.alert, .sound, .badge]])
+        XCTAssertEqual(center.requested, [[.alert, .sound]])
         XCTAssertEqual(banners.status, .on)
         XCTAssertEqual(registrations, 1)
     }
@@ -172,6 +172,106 @@ final class BannerNotificationsTests: XCTestCase {
         banners.opened(deepLink: "groovenet://settings")
         XCTAssertEqual(banners.openedURL, URL(string: "groovenet://settings"))
         XCTAssertEqual(DeepLink.parse(try XCTUnwrap(banners.openedURL)), .settings)
+    }
+
+    // MARK: Preferences (#1579)
+
+    private func preferencesService(json: String, status: Int = 200) -> NotificationPreferencesService {
+        let log = log!
+        log.status = status
+        return NotificationPreferencesService(credentials: PairedCredentials(defaults: defaults, store: store)) { request in
+            log.add(request)
+            let response = HTTPURLResponse(url: request.url!, statusCode: log.status, httpVersion: nil, headerFields: nil)!
+            return (Data(json.utf8), response)
+        }
+    }
+
+    private let listJSON = """
+    {"preferences":[
+      {"category":"download_failed","label":"Failed downloads","description":"A download failed.","enabled":true,"default":true},
+      {"category":"wantlist_price","label":"Wantlist price hits","description":"A price hit.","enabled":false,"default":true}
+    ]}
+    """
+
+    func testReadsAndWritesPreferencesWithTheHouseholdToken() async throws {
+        let service = preferencesService(json: listJSON)
+        let list = try await service.fetch()
+        XCTAssertEqual(list.map(\.category), ["download_failed", "wantlist_price"])
+        XCTAssertEqual(list.map(\.enabled), [true, false])
+        let get = try XCTUnwrap(log.requests.first)
+        XCTAssertEqual(get.url?.absoluteString, "https://groovenet.example.ts.net/api/notifications/preferences")
+        XCTAssertEqual(get.httpMethod, "GET")
+        XCTAssertEqual(get.value(forHTTPHeaderField: "Authorization"), "Bearer HOUSEHOLD")
+
+        _ = try await service.update(category: "wantlist_price", enabled: true)
+        let put = log.requests[1]
+        XCTAssertEqual(put.httpMethod, "PUT")
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(put.httpBody)) as? [String: [[String: Any]]])
+        XCTAssertEqual(sent["preferences"]?.first?["category"] as? String, "wantlist_price")
+        XCTAssertEqual(sent["preferences"]?.first?["enabled"] as? Bool, true)
+    }
+
+    func testPreferencesFailWhenNotPairedOrRefused() async {
+        let refused = preferencesService(json: "{}", status: 500)
+        do { _ = try await refused.fetch(); XCTFail("expected a failure") } catch {
+            XCTAssertEqual(error as? NotificationPreferencesService.Failure, .http(500))
+        }
+        store.delete()
+        do { _ = try await preferencesService(json: listJSON).fetch(); XCTFail("expected a failure") } catch {
+            XCTAssertEqual(error as? NotificationPreferencesService.Failure, .notPaired)
+        }
+    }
+
+    func testLoadsPreferencesAndKeepsThemWhenARefreshFails() async {
+        let banners = BannerNotifications(
+            center: FakeCenter(status: .authorized), registerRemote: {}, sink: sink(),
+            preferencesService: preferencesService(json: listJSON), clearBadgeCount: {}
+        )
+        await banners.loadPreferences()
+        XCTAssertEqual(banners.preferences.count, 2)
+        XCTAssertNil(banners.preferencesError)
+        log.status = 503
+        await banners.loadPreferences()
+        XCTAssertEqual(banners.preferences.count, 2)
+        XCTAssertNotNil(banners.preferencesError)
+    }
+
+    func testASwitchGoesBackWhenTheServerRefuses() async {
+        let service = preferencesService(json: listJSON)
+        let banners = BannerNotifications(
+            center: FakeCenter(status: .authorized), registerRemote: {}, sink: sink(),
+            preferencesService: service, clearBadgeCount: {}
+        )
+        await banners.loadPreferences()
+        log.status = 500
+        await banners.setPreference(category: "wantlist_price", enabled: true)
+        XCTAssertEqual(banners.preferences.first { $0.category == "wantlist_price" }?.enabled, false)
+        XCTAssertNotNil(banners.preferencesError)
+        // An unknown category changes nothing and asks nothing.
+        let count = log.requests.count
+        await banners.setPreference(category: "nope", enabled: true)
+        XCTAssertEqual(log.requests.count, count)
+        // A good save takes the server's list.
+        log.status = 200
+        await banners.setPreference(category: "download_failed", enabled: false)
+        XCTAssertNil(banners.preferencesError)
+    }
+
+    func testPreferenceErrorsSayWhy() {
+        XCTAssertTrue(BannerNotifications.message(for: NotificationPreferencesService.Failure.notPaired).contains("Pair"))
+        XCTAssertTrue(BannerNotifications.message(for: Offline()).contains("reach"))
+    }
+
+    func testBecomingActiveClearsTheBadgeAndRefreshes() async {
+        var cleared = 0
+        var registrations = 0
+        let banners = BannerNotifications(
+            center: FakeCenter(status: .authorized), registerRemote: { registrations += 1 }, sink: sink(),
+            clearBadgeCount: { cleared += 1 }
+        )
+        await banners.appBecameActive()
+        XCTAssertEqual(cleared, 1)
+        XCTAssertEqual(registrations, 1)
     }
 
     func testShowsBannersInTheForeground() {

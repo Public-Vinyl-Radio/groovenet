@@ -230,6 +230,23 @@ export async function updateOpenDataSettings(
   });
 }
 
+/** Banner categories the current profile receives (#1579). */
+export async function fetchNotificationPreferences(): Promise<
+  import("@groovenet/contracts").NotificationPreferencesResponse
+> {
+  return http("/api/notifications/preferences", { cache: "no-store" });
+}
+export async function updateNotificationPreference(
+  category: string,
+  enabled: boolean,
+): Promise<import("@groovenet/contracts").NotificationPreferencesResponse> {
+  return http("/api/notifications/preferences", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ preferences: [{ category, enabled }] }),
+  });
+}
+
 /** Local-model fact extraction (#1334): the setting, the model, and why it can't run. */
 export async function fetchLocalModelSettings(): Promise<
   import("@groovenet/contracts").LocalModelSettings

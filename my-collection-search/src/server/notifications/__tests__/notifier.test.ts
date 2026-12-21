@@ -26,6 +26,12 @@ describe("apnsAlertPayload", () => {
     });
   });
 
+  it("never carries a badge", () => {
+    for (const passive of [false, true]) {
+      expect(apnsAlertPayload({ ...message, passive }).aps).not.toHaveProperty("badge");
+    }
+  });
+
   it("makes a passive one silent and leaves out a missing link", () => {
     const payload = apnsAlertPayload({ ...message, deepLink: null, passive: true });
     expect(payload.aps).toEqual({
@@ -46,8 +52,14 @@ describe("ApnsNotifier", () => {
     expect(client.send).toHaveBeenCalledWith(
       TOKEN,
       apnsAlertPayload({ ...message, passive: true }),
-      { type: "alert", passive: true },
+      { type: "alert", passive: true, collapseId: undefined },
     );
+    await notifier.send(TOKEN, { ...message, collapseId: "download_failed:1" });
+    expect(client.send).toHaveBeenLastCalledWith(TOKEN, apnsAlertPayload(message), {
+      type: "alert",
+      passive: undefined,
+      collapseId: "download_failed:1",
+    });
     notifier.close();
     expect(client.close).toHaveBeenCalled();
   });

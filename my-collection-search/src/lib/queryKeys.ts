@@ -35,6 +35,7 @@ export const queryKeys = {
   recentAlbums: (friendId?: number) => ["albums", "recent", friendId ?? null] as const,
   integrations: () => ["settings", "integrations"] as const,
   openData: () => ["settings", "open-data"] as const,
+  notificationPreferences: () => ["settings", "notifications"] as const,
   localModel: () => ["settings", "local-model"] as const,
   appearance: () => ["settings", "appearance"] as const,
   defaultLibrary: () => ["settings", "default-library"] as const,

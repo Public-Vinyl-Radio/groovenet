@@ -15,6 +15,16 @@ struct NotificationsSettingsSection: View {
             switch banners.status {
             case .on:
                 LabeledContent("Notifications", value: "On")
+                ForEach(banners.preferences) { preference in
+                    Toggle(isOn: binding(for: preference)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(preference.label)
+                            Text(preference.description)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             case .denied:
                 Button("Turn On in iOS Settings") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
@@ -32,10 +42,20 @@ struct NotificationsSettingsSection: View {
         } header: {
             GNSectionHeader("Notifications")
         } footer: {
-            GNSectionFooter(Self.footer(status: banners.status, isPaired: appState.isPaired))
+            GNSectionFooter(banners.preferencesError ?? Self.footer(status: banners.status, isPaired: appState.isPaired))
         }
         .listRowBackground(Theme.surface)
-        .task { await banners.refresh() }
+        .task {
+            await banners.refresh()
+            if appState.isPaired { await banners.loadPreferences() }
+        }
+    }
+
+    private func binding(for preference: NotificationPreference) -> Binding<Bool> {
+        Binding(
+            get: { preference.enabled },
+            set: { enabled in Task { await banners.setPreference(category: preference.category, enabled: enabled) } }
+        )
     }
 
     static func footer(status: BannerNotifications.Status, isPaired: Bool) -> String {

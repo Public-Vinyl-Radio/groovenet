@@ -29,17 +29,24 @@ final class BannerNotifications: ObservableObject {
         case unknown, notDetermined, on, denied
     }
 
-    static let authorizationOptions: UNAuthorizationOptions = [.alert, .sound, .badge]
+    /// No badge (#1579): the server sends none, so the app doesn't ask for it either.
+    static let authorizationOptions: UNAuthorizationOptions = [.alert, .sound]
     /// Banners show while the app is open too.
     nonisolated static let foregroundPresentation: UNNotificationPresentationOptions = [.banner, .sound, .list]
 
     @Published private(set) var status = Status.unknown
     /// A banner's link, waiting for the root view to route it.
     @Published var openedURL: URL?
+    /// The paired profile's banner categories, as the server has them; empty until loaded.
+    @Published private(set) var preferences: [NotificationPreference] = []
+    /// Why the categories couldn't be read or saved, for the Settings footer.
+    @Published private(set) var preferencesError: String?
 
     private let center: NotificationAuthorizing
     private let registerRemote: () -> Void
     private let sink: ServerAlertTokenSink
+    private let preferencesService: NotificationPreferencesService
+    private let clearBadgeCount: () -> Void
     /// The server, household token and device token last reported, so a foreground doesn't
     /// send the same registration again. A new pairing or token changes it.
     private var lastReported: String?
@@ -47,11 +54,15 @@ final class BannerNotifications: ObservableObject {
     init(
         center: NotificationAuthorizing = UNUserNotificationCenter.current(),
         registerRemote: @escaping () -> Void = { UIApplication.shared.registerForRemoteNotifications() },
-        sink: ServerAlertTokenSink = ServerAlertTokenSink()
+        sink: ServerAlertTokenSink = ServerAlertTokenSink(),
+        preferencesService: NotificationPreferencesService = NotificationPreferencesService(),
+        clearBadgeCount: @escaping () -> Void = { UNUserNotificationCenter.current().setBadgeCount(0) }
     ) {
         self.center = center
         self.registerRemote = registerRemote
         self.sink = sink
+        self.preferencesService = preferencesService
+        self.clearBadgeCount = clearBadgeCount
     }
 
     static func status(for authorization: UNAuthorizationStatus) -> Status {
@@ -67,6 +78,45 @@ final class BannerNotifications: ObservableObject {
     func refresh() async {
         status = Self.status(for: await center.currentAuthorizationStatus())
         if status == .on { registerRemote() }
+    }
+
+    /// The app became active: re-read the permission, and clear any badge (#1579). The server
+    /// sends none, but a badge left by an earlier build or a stray push shouldn't linger.
+    func appBecameActive() async {
+        clearBadgeCount()
+        await refresh()
+    }
+
+    /// Reads the profile's categories from the server. Keeps the last list when it can't.
+    func loadPreferences() async {
+        do {
+            preferences = try await preferencesService.fetch()
+            preferencesError = nil
+        } catch {
+            preferencesError = Self.message(for: error)
+            bannerLog.error("notification preferences read failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Switches one category. The switch moves at once and goes back if the server refuses.
+    func setPreference(category: String, enabled: Bool) async {
+        guard let index = preferences.firstIndex(where: { $0.category == category }) else { return }
+        let before = preferences
+        preferences[index].enabled = enabled
+        do {
+            preferences = try await preferencesService.update(category: category, enabled: enabled)
+            preferencesError = nil
+        } catch {
+            preferences = before
+            preferencesError = Self.message(for: error)
+            bannerLog.error("notification preferences save failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    static func message(for error: Error) -> String {
+        error as? NotificationPreferencesService.Failure == .notPaired
+            ? "Pair this iPhone to change notification settings."
+            : "Couldn't reach the server. Try again."
     }
 
     /// Asks for permission: called from the Settings row only.
