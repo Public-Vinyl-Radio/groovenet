@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.8.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-cli-v4.7.1...groovenet-cli-v4.8.0) (2026-12-21)
+
+
+### Features
+
+* **notifications:** banner notification plumbing and test command ([#1606](https://github.com/Public-Vinyl-Radio/groovenet/issues/1606)) ([02d956d](https://github.com/Public-Vinyl-Radio/groovenet/commit/02d956d2ff1938306050e9fd6efc64dd969261af))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/client bumped from ^4.8.0 to ^4.9.0
+    * @groovenet/contracts bumped from 1.19.0 to 1.20.0
+    * @groovenet/player bumped from 0.2.8 to 0.2.9
+
 ## [4.7.1](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-cli-v4.7.0...groovenet-cli-v4.7.1) (2026-12-21)
 
 

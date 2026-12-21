@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.9](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.8...v0.4.9) (2026-12-21)
+
+
+### Features
+
+* **appearance:** split Labels into Labels and Data fonts, and shorter font lists ([#1607](https://github.com/Public-Vinyl-Radio/groovenet/issues/1607)) ([140af97](https://github.com/Public-Vinyl-Radio/groovenet/commit/140af97e5b29edc6b46952a295fc6a0641f61cbd))
+* **notifications:** banner notification plumbing and test command ([#1606](https://github.com/Public-Vinyl-Radio/groovenet/issues/1606)) ([02d956d](https://github.com/Public-Vinyl-Radio/groovenet/commit/02d956d2ff1938306050e9fd6efc64dd969261af))
+* **notifications:** banners for failed downloads and wantlist price hits ([#1609](https://github.com/Public-Vinyl-Radio/groovenet/issues/1609)) ([ae28a76](https://github.com/Public-Vinyl-Radio/groovenet/commit/ae28a7621261f302645be9f31609e923c94bc0ca))
+
+
+### Bug Fixes
+
+* **players:** send APNs pushes to production for TestFlight builds ([#1611](https://github.com/Public-Vinyl-Radio/groovenet/issues/1611)) ([00460bb](https://github.com/Public-Vinyl-Radio/groovenet/commit/00460bb254dc28998884ef61a059d72168371117))
+
 ## [0.4.8](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.7...v0.4.8) (2026-12-21)
 
 

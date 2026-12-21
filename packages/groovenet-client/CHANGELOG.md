@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.9.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.8.0...groovenet-client-v4.9.0) (2026-12-21)
+
+
+### Features
+
+* **appearance:** split Labels into Labels and Data fonts, and shorter font lists ([#1607](https://github.com/Public-Vinyl-Radio/groovenet/issues/1607)) ([140af97](https://github.com/Public-Vinyl-Radio/groovenet/commit/140af97e5b29edc6b46952a295fc6a0641f61cbd))
+* **notifications:** banner notification plumbing and test command ([#1606](https://github.com/Public-Vinyl-Radio/groovenet/issues/1606)) ([02d956d](https://github.com/Public-Vinyl-Radio/groovenet/commit/02d956d2ff1938306050e9fd6efc64dd969261af))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/contracts bumped from 1.19.0 to 1.20.0
+
 ## [4.8.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.7.0...groovenet-client-v4.8.0) (2026-12-21)
 
 
