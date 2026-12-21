@@ -60,11 +60,24 @@ const failure = (title: string) => (error: unknown) =>
     description: error instanceof Error ? error.message : "Unknown error",
   });
 
+/** The wantlist action for the viewer, or null when none applies. */
+function useWantlistAction(ownership: AlbumOwnership | null | undefined, friendId: number) {
+  const { data: household } = useHousehold();
+  const { data: libraries } = useLibrariesQuery();
+  const library = libraries?.results.find((l) => l.id === friendId);
+  return wantlistActionFor({
+    isOwnerProfile: Boolean(household?.current?.is_owner),
+    isAccountLibrary: library ? library.is_account : null,
+    ownership,
+  });
+}
+
 /**
- * "Add to my wantlist" / "Remove from wantlist" on an album page (#1416). Both
- * change the owner's real Discogs account, so removing asks first.
+ * "Remove from wantlist" for the album's ⋮ menu (#1446). It changes the owner's
+ * real Discogs account, so the item asks first. The dialog is returned for the
+ * page to render outside the menu, so it survives the menu closing.
  */
-export default function WantlistActions({
+export function useWantlistRemove({
   releaseId,
   friendId,
   ownership,
@@ -73,48 +86,16 @@ export default function WantlistActions({
   friendId: number;
   ownership: AlbumOwnership | null | undefined;
 }) {
-  const { data: household } = useHousehold();
-  const { data: libraries } = useLibrariesQuery();
-  const add = useAddToWantlist();
+  const action = useWantlistAction(ownership, friendId);
   const remove = useRemoveFromWantlist();
   const [confirming, setConfirming] = React.useState(false);
+  if (action !== "remove") return { onRemoveFromWantlist: undefined, dialog: null };
 
-  const library = libraries?.results.find((l) => l.id === friendId);
-  const action = wantlistActionFor({
-    isOwnerProfile: Boolean(household?.current?.is_owner),
-    isAccountLibrary: library ? library.is_account : null,
-    ownership,
-  });
-  if (!action) return null;
-
-  if (action === "add") {
-    return (
-      <Box data-testid="wantlist-actions" display="flex" alignItems="center" gap={3}>
-        <Button
-          size="sm"
-          variant="outline"
-          loading={add.isPending}
-          onClick={() =>
-            add.mutate(
-              { releaseId },
-              {
-                onSuccess: (result) => toaster.create(addToast(result)),
-                onError: failure("Couldn't add to your wantlist"),
-              },
-            )
-          }
-        >
-          Add to my wantlist
-        </Button>
-      </Box>
-    );
-  }
-
-  return (
-    <Box data-testid="wantlist-actions" display="flex" alignItems="center" gap={3}>
-      <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
-        Remove from wantlist
-      </Button>
+  return {
+    // The phone modal closes right after this runs; open the dialog once that
+    // close has committed, or the modal library discards it.
+    onRemoveFromWantlist: () => void window.setTimeout(() => setConfirming(true), 0),
+    dialog: (
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -139,6 +120,45 @@ export default function WantlistActions({
           )
         }
       />
+    ),
+  };
+}
+
+/**
+ * "Add to my wantlist" on an album page (#1416). It changes the owner's real
+ * Discogs account. Removing lives in the ⋮ menu (`useWantlistRemove`).
+ */
+export default function WantlistActions({
+  releaseId,
+  friendId,
+  ownership,
+}: {
+  releaseId: string;
+  friendId: number;
+  ownership: AlbumOwnership | null | undefined;
+}) {
+  const action = useWantlistAction(ownership, friendId);
+  const add = useAddToWantlist();
+  if (action !== "add") return null;
+
+  return (
+    <Box data-testid="wantlist-actions" display="flex" alignItems="center" gap={3}>
+      <Button
+        size="sm"
+        variant="outline"
+        loading={add.isPending}
+        onClick={() =>
+          add.mutate(
+            { releaseId },
+            {
+              onSuccess: (result) => toaster.create(addToast(result)),
+              onError: failure("Couldn't add to your wantlist"),
+            },
+          )
+        }
+      >
+        Add to my wantlist
+      </Button>
     </Box>
   );
 }

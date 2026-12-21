@@ -115,6 +115,17 @@ describe("SectionLabel", () => {
     expect(screen.getByRole("link", { name: "All →" }).getAttribute("href")).toBe("/albums");
   });
 
+  it("puts the full caption in a title so a truncated one can be read (#1446)", () => {
+    renderWithProviders(
+      <SectionLabel variant="header" meta={<span>short</span>} metaTitle="the whole caption">
+        New arrivals
+      </SectionLabel>,
+    );
+    expect(screen.getByText("short").parentElement!.getAttribute("title")).toBe(
+      "the whole caption",
+    );
+  });
+
   it("renders a card header row at level 3 with no meta or link", () => {
     renderWithProviders(
       <SectionLabel variant="header" level={3}>

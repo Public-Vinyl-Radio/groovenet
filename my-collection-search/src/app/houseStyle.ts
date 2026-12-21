@@ -415,7 +415,7 @@ export const sectionRecipes = {
         // The label inside a linked bar; the bar itself is `sectionBar`.
         bar: {},
         // The label inside a card header row; the row is `sectionHeader`.
-        header: { fontSize: { base: "11px", md: "12px" }, order: 1 },
+        header: { fontSize: { base: "11px", md: "12px" }, order: 1, flexShrink: 0 },
       },
     },
     defaultVariants: { variant: "overline" },
@@ -447,8 +447,14 @@ export const sectionRecipes = {
       textTransform: "uppercase",
       color: "fg.muted",
       order: { base: 3, md: 2 },
-      flexBasis: { base: "100%", md: "auto" },
+      // From md the meta gives way: it takes the room left between the title and
+      // the link, on one line, and ends in an ellipsis (#1446). A phone puts it
+      // on its own wrapped line.
+      flex: { base: "0 0 100%", md: "1 1 0" },
       minW: 0,
+      overflow: { base: "visible", md: "hidden" },
+      textOverflow: { base: "clip", md: "ellipsis" },
+      whiteSpace: { base: "normal", md: "nowrap" },
       pb: { base: 2, md: 0 },
       mt: { base: "-6px", md: 0 },
     },
@@ -461,6 +467,7 @@ export const sectionRecipes = {
       alignItems: "center",
       minH: "44px",
       ml: "auto",
+      flexShrink: 0,
       order: { base: 2, md: 3 },
       fontSize: { base: "11px", md: "12px" },
       color: "fg",

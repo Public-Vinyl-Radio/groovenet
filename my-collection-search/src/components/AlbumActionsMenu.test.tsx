@@ -32,6 +32,43 @@ describe("AlbumActionsMenu delete action (#511)", () => {
   });
 });
 
+describe("AlbumActionsMenu remove from wantlist (#1446)", () => {
+  it("lists Remove from wantlist in the desktop Discogs group when a handler is given", async () => {
+    const { user } = renderWithProviders(
+      <AlbumActionsMenu
+        discogsUrl="https://discogs.com/release/1"
+        onRemoveFromWantlist={vi.fn()}
+      />,
+    );
+    await user.click(screen.getAllByRole("button", { name: "Album actions", hidden: true })[1]);
+    expect(
+      await screen.findByRole("menuitem", { name: /Remove from wantlist/, hidden: true }),
+    ).toBeTruthy();
+  });
+
+  it("omits it without a handler", async () => {
+    const { user } = renderWithProviders(
+      <AlbumActionsMenu discogsUrl="https://discogs.com/release/1" />,
+    );
+    await user.click(screen.getAllByRole("button", { name: "Album actions", hidden: true })[1]);
+    await screen.findByRole("menuitem", { name: /View on Discogs/, hidden: true });
+    expect(
+      screen.queryByRole("menuitem", { name: /Remove from wantlist/, hidden: true }),
+    ).toBeNull();
+  });
+
+  it("runs it from the phone modal's Discogs group", async () => {
+    setViewportWidth(400);
+    const onRemove = vi.fn();
+    const { user } = renderWithProviders(<AlbumActionsMenu onRemoveFromWantlist={onRemove} />);
+    await user.click(screen.getByRole("button", { name: "Album actions" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Discogs")).toBeTruthy();
+    await user.click(within(dialog).getByText("Remove from wantlist"));
+    expect(onRemove).toHaveBeenCalled();
+  });
+});
+
 describe("AlbumActionsMenu phone modal (#751)", () => {
   const open = async (ui: React.ReactElement) => {
     setViewportWidth(400);

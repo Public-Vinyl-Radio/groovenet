@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { formatDate, formatRelativeShort, formatDateWithRelative } from "../date";
+import {
+  formatDate,
+  formatRelativeShort,
+  formatDateWithRelative,
+  formatRelativeLong,
+} from "../date";
 
 // ─── formatDate ───────────────────────────────────────────────────────────────
 
@@ -117,5 +122,24 @@ describe("formatDateWithRelative", () => {
     // For invalid input both formatDate and formatRelativeShort return ""
     // formatDateWithRelative returns date (which is "") since rel is ""
     expect(formatDateWithRelative("not-a-date")).toBe("");
+  });
+});
+
+describe("formatRelativeLong (#1446)", () => {
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  it.each([
+    ["2026-12-20T09:45:00Z", "2 hours ago"],
+    ["2026-12-20T11:59:30Z", "30 seconds ago"],
+    ["2026-12-20T11:30:00Z", "30 minutes ago"],
+    ["2026-12-18T12:00:00Z", "2 days ago"],
+    ["2026-10-01T12:00:00Z", "2 months ago"],
+    ["2024-12-20T12:00:00Z", "2 years ago"],
+    ["2026-12-23T12:00:00Z", "in 3 days"],
+  ])("reads %s as %s", (iso, words) => {
+    expect(formatRelativeLong(iso, now)).toBe(words);
+  });
+  it("returns nothing for an invalid date and defaults the clock to now", () => {
+    expect(formatRelativeLong("nope")).toBe("");
+    expect(formatRelativeLong(new Date())).toBe("now");
   });
 });

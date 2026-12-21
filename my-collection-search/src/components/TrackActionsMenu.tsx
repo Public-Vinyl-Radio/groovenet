@@ -6,6 +6,7 @@ import React, { useContext, useRef, useState } from "react";
 import { Button, Menu, Portal, Box, Icon, Link } from "@chakra-ui/react";
 import {
   FiCode,
+  FiDisc,
   FiDownload,
   FiEdit,
   FiFileText,
@@ -27,6 +28,7 @@ import NextLink from "next/link";
 
 import type { Track } from "@/types/track";
 import { menuDivider } from "@/components/ui/action-menu-primitives";
+import SpinFormDialog from "@/components/spins/SpinFormDialog";
 import ConfirmDialog from "@/components/records/ConfirmDialog";
 import TrackActionsModal, { openInActions } from "@/components/TrackActionsModal";
 import { usePlaybackPlayer } from "@/providers/PlaybackTargetProvider";
@@ -129,6 +131,9 @@ export default function TrackActionsMenu({
   const [defaultUploadLoading, setDefaultUploadLoading] = useState(false);
   const [defaultRemoveLoading, setDefaultRemoveLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [logSpinOpen, setLogSpinOpen] = useState(false);
+  // Manual spins are logged against the track's release (#1446).
+  const canLogSpin = Boolean(track.release_id) && track.friend_id != null;
 
   const refreshTrack = () => {
     if (track.friend_id != null) {
@@ -377,6 +382,16 @@ export default function TrackActionsMenu({
           library={[
             ...(hideEdit ? [] : [{ label: "Edit track", href: editHref }]),
             { label: "Enrich track", onClick: handleEnrich },
+            // The phone sheet closes right after this runs; open the dialog once
+            // that close has committed, or the modal library discards it.
+            ...(canLogSpin
+              ? [
+                  {
+                    label: "Log spin…",
+                    onClick: () => void window.setTimeout(() => setLogSpinOpen(true), 0),
+                  },
+                ]
+              : []),
             ...(onOpenFileInfo && hasAudio
               ? [{ label: "File info", onClick: onOpenFileInfo }]
               : []),
@@ -456,6 +471,11 @@ export default function TrackActionsMenu({
                 <Menu.Item onSelect={handleEnrich} value="enrich">
                   <FiZap /> Enrich Track
                 </Menu.Item>
+                {canLogSpin && (
+                  <Menu.Item onSelect={() => setLogSpinOpen(true)} value="log-spin">
+                    <FiDisc /> Log Spin…
+                  </Menu.Item>
+                )}
                 {onOpenFileInfo && hasAudio && (
                   <Menu.Item onSelect={onOpenFileInfo} value="file-info">
                     File info
@@ -571,6 +591,17 @@ export default function TrackActionsMenu({
 
       {playlistDialog}
       {nameDialog}
+
+      {logSpinOpen && canLogSpin && (
+        <SpinFormDialog
+          open
+          onOpenChange={setLogSpinOpen}
+          releaseId={track.release_id as string}
+          friendId={track.friend_id as number}
+          albumTitle={track.album}
+          initialTrackRefs={[{ track_id: track.track_id, friend_id: track.friend_id as number }]}
+        />
+      )}
 
       <ConfirmDialog
         open={deleteConfirmOpen}

@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { retentionArgs } from "@/lib/backupRetention";
 import { backupPolicyService } from "@/server/services/backupPolicyService";
 import { backupStatusService } from "@/server/services/backupStatusService";
 import { createBackup } from "@/server/services/databaseBackupService";
@@ -108,34 +109,6 @@ function acquireBackupRunLock(): (() => void) | null {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
   };
-}
-
-function retentionArgs(preset: BackupRetentionPreset): string[] {
-  if (preset === "aggressive") {
-    return ["--keep-hourly", "24", "--keep-daily", "7"];
-  }
-  if (preset === "archive") {
-    return [
-      "--keep-daily",
-      "30",
-      "--keep-weekly",
-      "26",
-      "--keep-monthly",
-      "24",
-      "--keep-yearly",
-      "5",
-    ];
-  }
-  return [
-    "--keep-hourly",
-    "48",
-    "--keep-daily",
-    "30",
-    "--keep-weekly",
-    "12",
-    "--keep-monthly",
-    "12",
-  ];
 }
 
 function parseCronField(field: string, value: number): boolean {

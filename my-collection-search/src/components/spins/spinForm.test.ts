@@ -77,6 +77,30 @@ describe("initialSpinFormState", () => {
     });
   });
 
+  it("starts a new spin by tracks with the given tracks ticked (#1446)", () => {
+    const now = new Date(2026, 8, 27, 13, 5);
+    expect(
+      initialSpinFormState(undefined, now, [
+        { track_id: "t1", friend_id: 7 },
+        { track_id: "a:b", friend_id: 7 },
+      ]),
+    ).toMatchObject({ selectionMode: "tracks", sideKeys: [], trackKeys: ["t1:7", "a:b:7"] });
+    // An empty list is the same as none.
+    expect(initialSpinFormState(undefined, now, [])).toMatchObject({
+      selectionMode: "sides",
+      trackKeys: [],
+    });
+  });
+
+  it("ignores starting tracks when editing a spin", () => {
+    const state = initialSpinFormState(
+      spin({ selection_mode: "sides", side_keys: ["A"] }),
+      undefined,
+      [{ track_id: "t9", friend_id: 7 }],
+    );
+    expect(state).toMatchObject({ selectionMode: "sides", sideKeys: ["A"], trackKeys: [] });
+  });
+
   it("fills a side spin from its sides", () => {
     const state = initialSpinFormState(
       spin({

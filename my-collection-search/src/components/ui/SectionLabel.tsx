@@ -42,6 +42,8 @@ export type SectionLabelProps =
       variant: "header";
       /** Muted text after the label; wraps to a second line on a phone. */
       meta?: React.ReactNode;
+      /** The meta as plain text, for a `title` tooltip when it truncates from `md` up. */
+      metaTitle?: string;
       /** The trailing link, e.g. "All →". */
       link?: { href: string; label: string };
     } & Omit<FlexProps, "children" | "id">);
@@ -85,6 +87,7 @@ export function SectionLabel(props: SectionLabelProps) {
   if (variant === "header") {
     const {
       meta,
+      metaTitle,
       link,
       level: _level,
       id: _id,
@@ -97,7 +100,7 @@ export function SectionLabel(props: SectionLabelProps) {
         <LabelRoot as={tagFor(level)} id={id} variant="header">
           {children}
         </LabelRoot>
-        {meta && <HeaderMeta>{meta}</HeaderMeta>}
+        {meta && <HeaderMeta title={metaTitle}>{meta}</HeaderMeta>}
         {link && <HeaderLink href={link.href}>{link.label}</HeaderLink>}
       </HeaderRoot>
     );

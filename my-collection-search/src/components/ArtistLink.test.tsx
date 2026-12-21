@@ -5,7 +5,12 @@ import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/renderWithProviders";
 import type { ArtistCreditRef } from "@/api-contract/schemas";
-import ArtistLink, { artistHref, artistPageHref, splitArtistCredits } from "./ArtistLink";
+import ArtistLink, {
+  artistHref,
+  artistPageHref,
+  soleArtistSlug,
+  splitArtistCredits,
+} from "./ArtistLink";
 
 const credit = (
   id: number,
@@ -254,5 +259,29 @@ describe("ArtistLink", () => {
     expect(document.activeElement).toBe(screen.getByRole("link", { name: "A" }));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("link", { name: "B" }));
+  });
+});
+
+describe("soleArtistSlug (#1446)", () => {
+  it("is the slug when the credits name one linkable artist", () => {
+    expect(soleArtistSlug("Orlando Julius", [credit(1, "Orlando Julius", 0)])).toBe(
+      "orlando-julius",
+    );
+    // A `(12)`-style disambiguation suffix still resolves, as the link does.
+    expect(soleArtistSlug("Orlando Julius (2)", [credit(1, "Orlando Julius", 0)])).toBe(
+      "orlando-julius",
+    );
+  });
+
+  it("is null for several credits, placeholders, no credits or none loaded", () => {
+    expect(
+      soleArtistSlug("A & B", [credit(1, "A", 0, { joiner: "&" }), credit(2, "B", 1)]),
+    ).toBeNull();
+    expect(
+      soleArtistSlug("Various", [credit(1, "Various", 0, { is_placeholder: true })]),
+    ).toBeNull();
+    expect(soleArtistSlug("Nobody", [])).toBeNull();
+    expect(soleArtistSlug("Nobody")).toBeNull();
+    expect(soleArtistSlug("Nobody", null)).toBeNull();
   });
 });

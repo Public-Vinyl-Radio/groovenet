@@ -9,6 +9,7 @@ import {
   FiEdit,
   FiFileText,
   FiImage,
+  FiMinusCircle,
   FiMoreVertical,
   FiPlay,
   FiPlus,
@@ -44,6 +45,8 @@ export interface AlbumActionsMenuProps {
   onChangeArtwork?: () => void;
   discogsUrl?: string;
   onViewRawDiscogs?: () => void;
+  /** Take a wanted album off the Discogs wantlist (#1446); owner profile only. */
+  onRemoveFromWantlist?: () => void;
   editAlbumHref?: string;
   /** Permanently delete the album and its tracks (#511). */
   onDeleteAlbum?: () => void;
@@ -72,6 +75,7 @@ export default function AlbumActionsMenu({
   onChangeArtwork,
   discogsUrl,
   onViewRawDiscogs,
+  onRemoveFromWantlist,
   editAlbumHref,
   onDeleteAlbum,
   prominent = false,
@@ -114,6 +118,9 @@ export default function AlbumActionsMenu({
   const discogs: ModalAction[] = [
     ...(discogsUrl ? [{ label: "View on Discogs", href: discogsUrl, external: true }] : []),
     ...(onViewRawDiscogs ? [{ label: "View raw Discogs file", onClick: onViewRawDiscogs }] : []),
+    ...(onRemoveFromWantlist
+      ? [{ label: "Remove from wantlist", onClick: onRemoveFromWantlist }]
+      : []),
   ];
   const danger: ModalAction[] = onDeleteAlbum
     ? [{ label: "Delete album", onClick: onDeleteAlbum }]
@@ -121,7 +128,7 @@ export default function AlbumActionsMenu({
 
   const hasAlbumActions =
     !!onPlayAlbum || !!onDownloadMissing || !!onEnrichAlbum || !!onLogCare || !!onChangeArtwork;
-  const hasDiscogs = !!discogsUrl || !!onViewRawDiscogs;
+  const hasDiscogs = !!discogsUrl || !!onViewRawDiscogs || !!onRemoveFromWantlist;
   const hasEdit = !!editAlbumHref;
   const hasDelete = !!onDeleteAlbum;
 
@@ -241,6 +248,11 @@ export default function AlbumActionsMenu({
               {onViewRawDiscogs && (
                 <Menu.Item value="discogs-raw" onSelect={onViewRawDiscogs}>
                   <FiFileText /> View Raw Discogs File
+                </Menu.Item>
+              )}
+              {onRemoveFromWantlist && (
+                <Menu.Item value="remove-wantlist" onSelect={onRemoveFromWantlist}>
+                  <FiMinusCircle /> Remove from wantlist
                 </Menu.Item>
               )}
               {hasDiscogs && hasEdit && menuDivider}

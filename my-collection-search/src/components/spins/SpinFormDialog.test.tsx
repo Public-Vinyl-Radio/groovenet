@@ -63,3 +63,34 @@ it("marks a spin of every side as a full album (#963)", async () => {
   await user.click(await within(dialog).findByRole("button", { name: "Select all sides" }));
   expect(await within(dialog).findByText("Full album")).toBeTruthy();
 });
+
+it("opens by tracks with the given track ticked when started from one (#1446)", async () => {
+  albums.structure.mockResolvedValue({
+    sides: [
+      {
+        side_key: "A",
+        side_label: "Side A",
+        ordinal: 0,
+        track_count: 2,
+        tracks: [
+          { track_id: "t1", friend_id: 1, position: "A1", title: "One", artist: "X" },
+          { track_id: "t2", friend_id: 1, position: "A2", title: "Two", artist: "X" },
+        ],
+      },
+    ],
+  });
+  renderWithProviders(
+    <SpinFormDialog
+      open
+      onOpenChange={vi.fn()}
+      releaseId="1"
+      friendId={1}
+      albumTitle="Infame"
+      initialTrackRefs={[{ track_id: "t2", friend_id: 1 }]}
+    />,
+  );
+  const dialog = await screen.findByRole("dialog");
+  expect(await within(dialog).findByText("1 track selected")).toBeTruthy();
+  const boxes = within(dialog).getAllByRole("checkbox", { hidden: true }) as HTMLInputElement[];
+  expect(boxes.map((box) => box.checked)).toEqual([false, true]);
+});

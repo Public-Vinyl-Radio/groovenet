@@ -3,8 +3,8 @@
 import React from "react";
 import NextLink from "next/link";
 import { SectionLabel } from "@/components/ui/SectionLabel";
-import { Box, Flex, Link, Text } from "@chakra-ui/react";
-import { MetaTag, StatusTag } from "@/components/ui/RoleTags";
+import { Box, Flex, Link, RatingGroup, Text } from "@chakra-ui/react";
+import { StatusTag } from "@/components/ui/RoleTags";
 import type { HomeResponse } from "@/services/internalApi/home";
 import Artwork from "@/components/player/Artwork";
 import AlbumResult from "@/components/AlbumResult";
@@ -42,10 +42,31 @@ function Chip({ rating, compact }: { rating: number | null; compact?: boolean })
       </StatusTag>
     );
   }
+  // A rating is a reading, not a label: plain stars with no outline (#1446), the
+  // filled ones in ink and the empty ones muted, drawn by the same RatingGroup
+  // the album and track cards use. Read-only, announced as "Rated N of 5".
   return (
-    <MetaTag role="img" aria-label={chip.description} size={size} flexShrink={0}>
-      {chip.label}
-    </MetaTag>
+    <RatingGroup.Root
+      readOnly
+      value={Math.min(Math.round(rating ?? 0), 5)}
+      count={5}
+      size={compact ? "xs" : "sm"}
+      role="img"
+      aria-label={chip.description}
+      flexShrink={0}
+      css={{
+        "& [data-part='item-control']": { color: "var(--chakra-colors-fg-muted)" },
+        "& [data-part='item-control'][data-highlighted]": { color: "var(--chakra-colors-fg)" },
+      }}
+    >
+      <RatingGroup.Control>
+        {[1, 2, 3, 4, 5].map((index) => (
+          <RatingGroup.Item key={index} index={index}>
+            <RatingGroup.ItemIndicator />
+          </RatingGroup.Item>
+        ))}
+      </RatingGroup.Control>
+    </RatingGroup.Root>
   );
 }
 
@@ -264,6 +285,7 @@ export function NewArrivals({ arrivals, friendId, loading, error, now }: Props) 
         variant="header"
         id="home-new-arrivals-heading"
         link={{ href: ALL_ARRIVALS_HREF, label: "All →" }}
+        metaTitle={showCaption ? arrivalsCaption(unrated, windowDays, "desktop") : undefined}
         meta={
           showCaption ? (
             <>

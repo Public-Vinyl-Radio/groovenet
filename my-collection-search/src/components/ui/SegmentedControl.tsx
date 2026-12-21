@@ -19,6 +19,8 @@ type CommonProps = {
   alignSelf?: ConditionalValue<string>;
   /** Cell side padding, for strips whose labels are tight on a phone. */
   cellPx?: ConditionalValue<number | string>;
+  /** Disable every segment (toggle buttons only), e.g. while a save is in flight. */
+  disabled?: boolean;
 };
 
 export type SegmentedControlProps = CommonProps &
@@ -51,6 +53,7 @@ export function SegmentedControl({
   items,
   framed = false,
   cellPx,
+  disabled,
   tabs = false,
   value,
   onValueChange,
@@ -103,6 +106,7 @@ export function SegmentedControl({
           variant={value === item.value ? "solid" : "ghost"}
           colorPalette="neutral"
           aria-pressed={value === item.value}
+          disabled={disabled}
           onClick={() => onValueChange?.(item.value)}
           {...cell(index)}
         >

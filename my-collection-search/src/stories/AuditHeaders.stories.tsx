@@ -259,7 +259,6 @@ function PageVariants() {
           onRate={noop}
           onPlay={noop}
           onAddToPlaylist={noop}
-          onLogSpin={noop}
           onChangeArtwork={noop}
           isMobile={isMobile}
         />

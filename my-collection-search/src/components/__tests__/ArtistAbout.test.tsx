@@ -22,7 +22,12 @@ const about: About = {
   discogs_url: "https://www.discogs.com/artist/7",
   fetched_at: null,
 };
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  // jsdom has no object URLs; the upload preview needs them.
+  URL.createObjectURL = vi.fn(() => "blob:preview");
+  URL.revokeObjectURL = vi.fn();
+});
 const render = (data?: About | null) =>
   renderWithProviders(<ArtistAbout name="Artist" slug="artist" about={data} friendId={6} />);
 describe("artist image and bio", () => {
@@ -251,6 +256,36 @@ describe("open sources (#1333)", () => {
     await userEvent.click(await screen.findByRole("radio", { name: "No image", hidden: true }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(m.chooseArtistImage).toHaveBeenCalledWith("artist", "none"));
+  });
+  it("shows the chosen upload's name and a preview, and a placeholder before one is chosen", async () => {
+    render(open);
+    fireEvent.click(screen.getByRole("button", { name: "Edit artist" }));
+    expect(await screen.findByText("No file chosen")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Upload image"), {
+      target: { files: [new File(["x"], "portrait.png", { type: "image/png" })] },
+    });
+    expect(await screen.findByText("portrait.png")).toBeTruthy();
+    expect(screen.getByText("Choose another")).toBeTruthy();
+    expect(URL.createObjectURL).toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Upload image"), { target: { files: [] } });
+    expect(await screen.findByText("No file chosen")).toBeTruthy();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
+  });
+  it("lists each image as one labelled card, Your upload included", async () => {
+    render({ ...open, images: [manual, discogs, commons] });
+    fireEvent.click(screen.getByRole("button", { name: "Edit artist" }));
+    for (const name of ["Your upload", "Discogs", "Wikimedia Commons", "Automatic", "No image"]) {
+      expect(await screen.findByRole("radio", { name, hidden: true })).toBeTruthy();
+    }
+  });
+  it("pads the form and offers Cancel, which closes without saving", async () => {
+    render(open);
+    fireEvent.click(screen.getByRole("button", { name: "Edit artist" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Discogs", hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(m.chooseArtistImage).not.toHaveBeenCalled();
+    expect(m.updateArtistBio).not.toHaveBeenCalled();
   });
   it("offers to replace an existing upload", async () => {
     render({ ...open, images: [manual, commons] });
