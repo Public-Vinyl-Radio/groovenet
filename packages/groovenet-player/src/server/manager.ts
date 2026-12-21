@@ -84,17 +84,31 @@ export const LOST_OUTPUT_RETRY_WINDOW_MS = 30_000;
  * the lounge receiver), and a flapping receiver should not be retried mid-flap.
  */
 export const LOST_OUTPUT_RETRY_SETTLE_MS = 5_000;
-/** Polling while a retry is still possible, then slower until the watch ends. */
+/** Polling while a retry is still possible, then slower until the watch window ends. */
 export const LOST_OUTPUT_POLL_MS = 1_000;
 export const LOST_OUTPUT_SLOW_POLL_MS = 5_000;
-/** After this the worker stops polling; a device listing still notices a return. */
 export const LOST_OUTPUT_WATCH_MS = 10 * 60_000;
+/**
+ * After the watch window the worker keeps polling at this rate for as long as
+ * the loss stays open, including a loss restored after a restart (#1574).
+ */
+export const LOST_OUTPUT_LATE_POLL_MS = 60_000;
+/**
+ * A loss whose output was never seen missing is back once the output has been
+ * listed, and selectable, this long. OwnTone can free a device and list it
+ * again between two polls, and nothing in /api/outputs tells a re-added device
+ * from one that never left: its id comes from the mDNS record and its
+ * selection and volume are restored from OwnTone's speaker table (#1574).
+ */
+export const LOST_OUTPUT_BACK_SETTLE_MS = 60_000;
 export interface OutputRecoveryOptions {
   retryWindowMs?: number;
   settleMs?: number;
   pollMs?: number;
   slowPollMs?: number;
   watchMs?: number;
+  latePollMs?: number;
+  backSettleMs?: number;
 }
 type LossReason = OutputFailureReason | "engine_timeout";
 const LOSS_DETAIL: Record<LossReason, string> = {
@@ -131,6 +145,7 @@ interface Loss {
   retryRevision?: number;
   /** Seen missing, unanswered or refused since the loss: a listing is then a return. */
   gone: boolean;
+  /** Since when the output has been listed and selectable, without a break. */
   listedSince: number | null;
   acting: boolean;
   timer?: NodeJS.Timeout;
@@ -179,6 +194,8 @@ export class ServerPlayerManager extends EventEmitter {
       pollMs: recovery.pollMs ?? LOST_OUTPUT_POLL_MS,
       slowPollMs: recovery.slowPollMs ?? LOST_OUTPUT_SLOW_POLL_MS,
       watchMs: recovery.watchMs ?? LOST_OUTPUT_WATCH_MS,
+      latePollMs: recovery.latePollMs ?? LOST_OUTPUT_LATE_POLL_MS,
+      backSettleMs: recovery.backSettleMs ?? LOST_OUTPUT_BACK_SETTLE_MS,
     };
   }
 
@@ -231,6 +248,9 @@ export class ServerPlayerManager extends EventEmitter {
       player.assigned_output = null;
       player.state.status = "stopped";
       player.state.checkpoint = true;
+      // A speaker already back needs no notice once restored to a stopped
+      // checkpoint, which itself means "press play" (#1574).
+      if (player.state.error?.output?.back_at) player.state.error = null;
       const restored = await this.store.save(player, saved.revision);
       this.players.set(player.id, restored);
       // A restored loss is still reported and watched, but never retried.
@@ -341,9 +361,11 @@ export class ServerPlayerManager extends EventEmitter {
     const runtime = this.runtimes.get(id);
     const backend = runtime?.backend ?? this.engine(player).create();
     try {
-      const outputs = await backend.listDevices();
-      this.rememberNames(outputs);
-      this.noteOutputs(id, outputs);
+      const listed = await backend.listDevices();
+      this.rememberNames(listed);
+      this.noteOutputs(id, listed);
+      // Whether OwnTone would accept an output is the watch's concern, not the API's.
+      const outputs = listed.map(({ selectable, ...output }) => (void selectable, output));
       const nameCounts = new Map<string, number>();
       for (const output of outputs)
         nameCounts.set(output.name, (nameCounts.get(output.name) ?? 0) + 1);
@@ -898,10 +920,14 @@ export class ServerPlayerManager extends EventEmitter {
   private watch(id: string): void {
     const loss = this.losses.get(id);
     if (!loss || loss.timer || this.stopping) return;
+    // Never stops while the loss is open: a command, a return or shutdown ends it.
     const elapsed = Date.now() - Date.parse(loss.lostAt);
-    if (!(elapsed <= this.recovery.watchMs)) return;
     const delay =
-      elapsed < this.recovery.retryWindowMs ? this.recovery.pollMs : this.recovery.slowPollMs;
+      elapsed < this.recovery.retryWindowMs
+        ? this.recovery.pollMs
+        : elapsed <= this.recovery.watchMs
+          ? this.recovery.slowPollMs
+          : this.recovery.latePollMs;
     loss.timer = setTimeout(() => {
       loss.timer = undefined;
       void this.pollLoss(id, loss);
@@ -949,14 +975,20 @@ export class ServerPlayerManager extends EventEmitter {
       loss.listedSince = null;
       return;
     }
-    // Never seen gone: a listing proves nothing, so the loss message stands,
-    // though it can now name the speaker.
+    const now = Date.now();
+    // Listed but refused (busy, needs authorization) is neither gone nor back.
+    loss.listedSince = listed.selectable === false ? null : (loss.listedSince ?? now);
+    // Never seen gone: one listing proves nothing, since OwnTone may have
+    // re-added the device unseen or never dropped it. Listed and selectable for
+    // the settle period means back; never a retry, which needs a seen return.
     if (!loss.gone) {
-      if (!output.name && listed.name) this.act(loss, () => this.nameLoss(id, loss, listed.name));
+      if (loss.listedSince !== null && now - loss.listedSince >= this.recovery.backSettleMs)
+        this.act(loss, () => this.markBack(id, loss, listed.name));
+      else if (!output.name && listed.name)
+        this.act(loss, () => this.nameLoss(id, loss, listed.name));
       return;
     }
-    const now = Date.now();
-    loss.listedSince ??= now;
+    if (loss.listedSince === null) return;
     const retry =
       loss.retryRevision !== undefined &&
       !loss.retried &&

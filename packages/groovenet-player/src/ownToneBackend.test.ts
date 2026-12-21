@@ -257,7 +257,7 @@ describe("OwnToneBackend", () => {
       "player/play",
     ]);
     expect(await f.backend.listDevices()).toEqual([
-      { id: "speaker/1", name: "Lounge", description: "AirPlay" },
+      { id: "speaker/1", name: "Lounge", description: "AirPlay", selectable: true },
     ]);
     await f.backend.close();
   });
@@ -375,15 +375,18 @@ describe("OwnToneBackend", () => {
     expect(f.requests.every((r) => r.method === "GET")).toBe(true);
   });
 
-  it.each(["busy", "requires_auth", "needs_auth_key", "missing"])(
+  it.each(["busy", "prevent_playback", "requires_auth", "needs_auth_key", "missing"])(
     "reports unavailable output: %s",
     async (kind) => {
       const f = fixture();
       if (kind === "missing") f.outputs.length = 0;
-      else f.outputs[0]![kind as "busy" | "requires_auth" | "needs_auth_key"] = true;
+      else (f.outputs[0] as Record<string, unknown>)[kind] = true;
+      // Listed but refused: the lost-output watch must not call it back (#1574).
+      if (kind !== "missing")
+        expect((await f.backend.listDevices())[0]).toMatchObject({ selectable: false });
       await expect(f.backend.load(source)).rejects.toMatchObject({
         code:
-          kind === "busy"
+          kind === "busy" || kind === "prevent_playback"
             ? "DEVICE_BUSY"
             : kind === "missing"
               ? "DEVICE_UNAVAILABLE"

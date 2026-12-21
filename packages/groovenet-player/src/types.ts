@@ -22,6 +22,11 @@ export interface AudioDevice {
   id: string;
   name: string;
   description?: string;
+  /**
+   * False when the engine lists the output but would refuse it right now
+   * (busy, needs authorization). Absent when the backend cannot tell.
+   */
+  selectable?: boolean;
 }
 
 export interface PlaybackSource {

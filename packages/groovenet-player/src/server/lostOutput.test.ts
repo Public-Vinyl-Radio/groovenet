@@ -7,6 +7,8 @@ import type { Track } from "@groovenet/client";
 import type { AudioDevice, PlaybackBackend, PlaybackSource } from "../types.js";
 import { PlayerError } from "../types.js";
 import {
+  LOST_OUTPUT_BACK_SETTLE_MS,
+  LOST_OUTPUT_LATE_POLL_MS,
   LOST_OUTPUT_RETRY_SETTLE_MS,
   LOST_OUTPUT_RETRY_WINDOW_MS,
   LOST_OUTPUT_WATCH_MS,
@@ -33,9 +35,9 @@ class Engine {
   drop() {
     this.outputs = this.outputs.filter((output) => output.id !== LOUNGE);
   }
-  restore() {
+  restore(extra: Partial<AudioDevice> = {}) {
     this.drop();
-    this.outputs.push({ id: LOUNGE, name: NAME });
+    this.outputs.push({ id: LOUNGE, name: NAME, ...extra });
   }
 }
 
@@ -177,6 +179,12 @@ function failLoads(f: Fixture, error: PlayerError) {
   });
 }
 const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const listings = (f: Fixture) =>
+  f.backends.reduce((total, backend) => total + backend.listDevices.mock.calls.length, 0);
+const disconnected = () =>
+  new PlayerError("DEVICE_UNAVAILABLE", "OwnTone output was disconnected or deselected", {
+    reason: "disconnected",
+  });
 const errorOf = (f: Fixture) => f.manager.get("lounge").state.error;
 
 /** Playing on the lounge, then OwnTone reports output_lost. */
@@ -598,18 +606,63 @@ describe("one retry on a quick return", () => {
 });
 
 describe("watching and restarts", () => {
-  it("stops polling after the watch period; a device listing still notices the return", async () => {
+  it("keeps polling, slowly, after the watch window; a late return only says back", async () => {
     const f = await fixture();
     await lose(f);
     await tick(LOST_OUTPUT_WATCH_MS + 10_000);
-    const listings = f.backends.reduce((n, b) => n + b.listDevices.mock.calls.length, 0);
-    await tick(60_000);
-    expect(f.backends.reduce((n, b) => n + b.listDevices.mock.calls.length, 0)).toBe(listings);
+    const before = listings(f);
+    await tick(10 * LOST_OUTPUT_LATE_POLL_MS);
+    // About one listing a minute, for as long as the loss is open.
+    expect(listings(f) - before).toBe(10);
+    expect(errorOf(f)?.output?.back_at).toBeNull();
+    f.engine.restore();
+    await tick(LOST_OUTPUT_LATE_POLL_MS);
+    expect(errorOf(f)?.message).toBe("Lounge Room Audio is back — press play to resume.");
+    // A late return never plays on its own.
+    expect(loads(f)).toBe(1);
+    expect(f.recovery.map((event) => event.action)).toEqual(["back"]);
+    expect(f.manager.get("lounge").state.status).toBe("error");
+    // Once back, the watch ends and leaves no timer behind.
+    const back = listings(f);
+    await tick(10 * LOST_OUTPUT_LATE_POLL_MS);
+    expect(listings(f)).toBe(back);
+    expect(vi.getTimerCount()).toBe(0);
+    await f.manager.shutdown();
+  });
+
+  it("a device listing still notices a return between polls", async () => {
+    const f = await fixture();
+    await lose(f);
+    await tick(LOST_OUTPUT_WATCH_MS + 10_000);
     f.engine.restore();
     const devices = await f.manager.devices("lounge");
     expect(devices.map((device) => device.id)).toContain(LOUNGE);
     await tick(0);
     expect(errorOf(f)?.message).toBe("Lounge Room Audio is back — press play to resume.");
+    await f.manager.shutdown();
+  });
+
+  it("keeps the error of an output that really stays gone, polling every minute", async () => {
+    const f = await fixture();
+    await lose(f);
+    await tick(2 * 60 * 60_000);
+    expect(errorOf(f)?.output).toMatchObject({ id: LOUNGE, back_at: null });
+    expect(errorOf(f)?.message).toContain("went away during playback");
+    expect(vi.getTimerCount()).toBe(1);
+    await f.manager.shutdown();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops the slow watch once someone uses the player", async () => {
+    const f = await fixture();
+    await lose(f);
+    await tick(LOST_OUTPUT_WATCH_MS + 10_000);
+    await f.manager.command("lounge", { type: "stop" } as never);
+    expect(errorOf(f)).toBeNull();
+    const before = listings(f);
+    await tick(10 * LOST_OUTPUT_LATE_POLL_MS);
+    expect(listings(f)).toBe(before);
+    expect(vi.getTimerCount()).toBe(0);
     await f.manager.shutdown();
   });
 
@@ -642,6 +695,122 @@ describe("watching and restarts", () => {
     await tick(LOST_OUTPUT_RETRY_SETTLE_MS + 1000);
     expect(errorOf(f)).toBeNull();
     expect(f.recovery).toEqual([]);
+    await f.manager.shutdown();
+  });
+});
+
+describe("a return no poll saw (#1574)", () => {
+  it("says back once an output freed and re-listed between two polls stays listed", async () => {
+    const f = await fixture();
+    await f.manager.devices("lounge");
+    await f.play();
+    // OwnTone frees the device and lists it again within one poll interval.
+    f.engine.drop();
+    playingBackend(f).emit("error", disconnected());
+    f.engine.restore();
+    await tick(0);
+    expect(errorOf(f)?.output).toMatchObject({ reason: "disconnected", back_at: null });
+    await tick(LOST_OUTPUT_BACK_SETTLE_MS - 1000);
+    expect(errorOf(f)?.output?.back_at).toBeNull();
+    await tick(6000);
+    expect(errorOf(f)?.message).toBe("Lounge Room Audio is back — press play to resume.");
+    // No gap was seen, so this is never the automatic retry, even inside its window.
+    expect(loads(f)).toBe(1);
+    expect(f.recovery.map((event) => event.action)).toEqual(["back"]);
+    expect(vi.getTimerCount()).toBe(0);
+    await f.manager.shutdown();
+  });
+
+  it("restarts the settle period when the output is listed but refused", async () => {
+    const f = await fixture();
+    await lose(f, { dropped: false });
+    await tick(LOST_OUTPUT_BACK_SETTLE_MS - 10_000);
+    f.engine.restore({ selectable: false }); // another sender took it
+    await tick(20_000);
+    expect(errorOf(f)?.output?.back_at).toBeNull();
+    f.engine.restore();
+    await tick(LOST_OUTPUT_BACK_SETTLE_MS - 10_000);
+    expect(errorOf(f)?.output?.back_at).toBeNull();
+    await tick(20_000);
+    expect(errorOf(f)?.output?.back_at).toEqual(expect.any(String));
+    expect(loads(f)).toBe(1);
+    await f.manager.shutdown();
+  });
+
+  it("does not retry, or say back, while a returned output is listed but refused", async () => {
+    const f = await fixture();
+    await lose(f);
+    await tick(1000); // seen missing
+    f.engine.restore({ selectable: false });
+    await tick(LOST_OUTPUT_RETRY_SETTLE_MS + 5000);
+    expect(errorOf(f)?.output?.back_at).toBeNull();
+    expect(loads(f)).toBe(1);
+    f.engine.restore();
+    await tick(LOST_OUTPUT_RETRY_SETTLE_MS + 2000);
+    expect(loads(f)).toBe(2);
+    await f.manager.shutdown();
+  });
+
+  it("clears a loss older than the watch window that a restart restored", async () => {
+    const f = await fixture();
+    await lose(f, { dropped: false });
+    await tick(30_000); // still listed, unproven
+    await f.manager.shutdown();
+    // The deploy comes two days later; the output was re-added long ago.
+    vi.setSystemTime(Date.now() + 2 * 24 * 60 * 60_000);
+    const restarted = await fixture({ store: f.store, engine: f.engine, create: false });
+    expect(errorOf(restarted)?.output?.back_at).toBeNull();
+    await tick(LOST_OUTPUT_LATE_POLL_MS);
+    expect(errorOf(restarted)?.output?.back_at).toBeNull();
+    await tick(LOST_OUTPUT_LATE_POLL_MS);
+    expect(errorOf(restarted)?.message).toBe("Lounge Room Audio is back — press play to resume.");
+    expect(loads(restarted)).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    await restarted.manager.shutdown();
+  });
+
+  it("plays from a back notice with no assigned output, clearing it", async () => {
+    const f = await fixture();
+    await lose(f);
+    await tick(LOST_OUTPUT_RETRY_WINDOW_MS + 1000);
+    f.engine.restore();
+    await tick(LOST_OUTPUT_LATE_POLL_MS);
+    expect(f.manager.get("lounge")).toMatchObject({
+      assigned_output: null,
+      state: { error: { output: { back_at: expect.any(String) } } },
+    });
+    await f.play();
+    expect(f.manager.get("lounge")).toMatchObject({
+      assigned_output: LOUNGE,
+      state: { status: "playing", error: null },
+    });
+    await f.manager.shutdown();
+  });
+
+  it("drops a back notice when a restart restores the player", async () => {
+    const f = await fixture();
+    await lose(f);
+    await tick(LOST_OUTPUT_RETRY_WINDOW_MS + 1000);
+    f.engine.restore();
+    await tick(LOST_OUTPUT_LATE_POLL_MS);
+    expect(errorOf(f)?.output?.back_at).toEqual(expect.any(String));
+    await f.manager.shutdown();
+    const restarted = await fixture({ store: f.store, engine: f.engine, create: false });
+    expect(restarted.manager.get("lounge")).toMatchObject({
+      assigned_output: null,
+      state: { status: "stopped", checkpoint: true, error: null },
+    });
+    expect(vi.getTimerCount()).toBe(0);
+    await restarted.play();
+    expect(restarted.manager.get("lounge").state.status).toBe("playing");
+    await restarted.manager.shutdown();
+  });
+
+  it("does not expose whether an output is selectable through the device listing", async () => {
+    const f = await fixture();
+    f.engine.restore({ selectable: false });
+    const devices = await f.manager.devices("lounge");
+    expect(devices.find((device) => device.id === LOUNGE)).not.toHaveProperty("selectable");
     await f.manager.shutdown();
   });
 });

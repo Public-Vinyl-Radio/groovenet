@@ -293,7 +293,17 @@ export class OwnToneBackend extends EventEmitter implements PlaybackBackend {
 
   listDevices(): Promise<AudioDevice[]> {
     return this.serial(async () =>
-      (await this.outputs()).map(({ id, name, type }) => ({ id, name, description: type })),
+      (await this.outputs()).map((output) => ({
+        id: output.id,
+        name: output.name,
+        description: output.type,
+        selectable: !(
+          output.busy ||
+          output.prevent_playback ||
+          output.requires_auth ||
+          output.needs_auth_key
+        ),
+      })),
     );
   }
 

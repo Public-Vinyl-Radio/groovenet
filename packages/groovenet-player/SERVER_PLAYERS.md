@@ -517,12 +517,28 @@ failures of the same output keep the first `lost_at`. OwnTone's log lines
 `detail` is the nearest signal the API gives; read the engine log for the rest.
 
 While a loss is open the worker **lists** outputs, read-only, every second
-during the retry window, then every 5 s, for 10 minutes; after that, any device
-listing (the web and TUI fetch one with each snapshot) still notices a return.
-It never selects an output while watching. Once the output has been seen
-missing, unanswered or refused and is then listed again, the error reads
-"Lounge Room Audio is back — press play to resume." with `back_at` set. A
-listing that was never interrupted proves nothing, so the loss message stays.
+during the retry window, then every 5 s until 10 minutes after the loss, then
+every 60 s for as long as the loss stays open, including a loss restored after
+a worker restart (#1574). Any device listing (the web and TUI fetch one with
+each snapshot) also counts. It never selects an output while watching. The
+error reads "Lounge Room Audio is back — press play to resume." with `back_at`
+set once either:
+
+- the output was seen missing, unanswered or refused and is then listed
+  again, or
+- it was never seen missing but has stayed listed **and selectable** (not
+  busy, not needing authorization) for `LOST_OUTPUT_BACK_SETTLE_MS` (60 s).
+  OwnTone can free a device when its mDNS record drops and list it again
+  between two polls, and `/api/outputs` shows nothing that tells a re-added
+  device from one that never left: the id comes from the mDNS record and
+  `selected` and volume are restored from OwnTone's speaker table. `connected`
+  is true only while streaming, so it is false on every idle output.
+
+A late return only updates the message; it never plays. The watch ends once the
+speaker is back or anyone sends a command. A back notice lasts until a command
+or a worker restart: restoring resets the player to a stopped checkpoint, which
+already means "press play", so the notice is dropped then. `play` reclaims the
+output from a back notice even though `assigned_output` is null.
 
 **Play reclaims the remembered output.** After a loss `assigned_output` is
 null and `desired_output` is kept. `play` and `resume` first list outputs once:
@@ -547,6 +563,7 @@ retry if anyone sent a command since the loss, the loss happened while paused,
 or the worker already retried for this player since the last command, so a
 flapping receiver gets one retry, not a loop. A failed retry reports "Tried once
 more after … came back; it failed again." and its return only says "is back".
+A return that no poll saw go away never retries: it only says "is back".
 The worker logs `Player recovery {"action":"back"|"retry"|"retry_failed",…}`.
 
 ### Busy commands
@@ -584,6 +601,10 @@ The 2026-11-20 lounge failure, end to end:
 | Worker             | `Player error {"code":"PLAYBACK_INTERRUPTED","output":{"reason":"output_lost",…}}`         |
 | Worker, on play    | `ENGINE_TIMEOUT` (OwnTone stuck on the receiver), then `DEVICE_UNAVAILABLE` (`not_listed`) |
 | Worker, on return  | `Player recovery {"action":"back"}` or `{"action":"retry"}`                                |
+
+The engines run OwnTone at `loglevel = warning` (`server/engine-entrypoint.sh`),
+so session teardowns and RTSP errors around a drop are logged. At `log` a drop
+left only `player: BUG! Freeing device with active session?` (#1574).
 
 **Where each log lives.** From the production checkout on the Docker host,
 with the Compose command from [Deployment](#deployment) (`-p dj-playlist` plus

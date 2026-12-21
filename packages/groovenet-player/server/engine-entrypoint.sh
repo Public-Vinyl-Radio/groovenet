@@ -26,7 +26,7 @@ general {
  db_path = "/var/cache/owntone/library.db"
  cache_dir = "/var/cache/owntone"
  logfile = "/dev/stderr"
- loglevel = log
+ loglevel = warning
  trusted_networks = { "localhost" }
  websocket_port = $PLAYER_ENGINE_WS_PORT
  speaker_autoselect = no
