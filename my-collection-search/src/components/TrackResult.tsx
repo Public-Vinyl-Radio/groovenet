@@ -964,7 +964,7 @@ export default function TrackResult({
                 data-testid="track-list-position"
                 fontSize="xs"
                 color="fg.subtle"
-                fontFamily="label"
+                fontFamily="data"
                 fontVariantNumeric="tabular-nums"
                 flexShrink={0}
                 title={`Position ${listPosition}`}
@@ -973,7 +973,14 @@ export default function TrackResult({
               </Text>
             )}
             {track.position && !track.library_identifier && (
-              <Text as="span" fontSize="xs" color="fg.subtle" fontFamily="label" flexShrink={0}>
+              <Text
+                as="span"
+                fontSize="xs"
+                color="fg.subtle"
+                fontFamily="data"
+                fontVariantNumeric="tabular-nums"
+                flexShrink={0}
+              >
                 {track.position}
               </Text>
             )}
@@ -1209,7 +1216,8 @@ export default function TrackResult({
             {track.library_identifier && (
               <Text
                 as="span"
-                fontFamily="label"
+                fontFamily="data"
+                fontVariantNumeric="tabular-nums"
                 fontWeight="bold"
                 letterSpacing="0.05em"
                 color="accent.fg"
@@ -1223,7 +1231,7 @@ export default function TrackResult({
               </Text>
             )}
             {track.position && (
-              <Text as="span" fontFamily="label" fontWeight="500">
+              <Text as="span" fontFamily="data" fontVariantNumeric="tabular-nums" fontWeight="500">
                 {track.position}
               </Text>
             )}
@@ -1293,7 +1301,8 @@ export default function TrackResult({
                 position="relative"
                 alignItems="center"
                 flexShrink={0}
-                fontFamily="label"
+                fontFamily="data"
+                fontVariantNumeric="tabular-nums"
                 fontWeight="bold"
                 color="fg"
                 aria-label={`Rated ${localRating} of 5, change rating`}

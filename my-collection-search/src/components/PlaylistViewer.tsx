@@ -645,7 +645,13 @@ const PlaylistViewerPage = ({ playlistId }: { playlistId?: number }) => {
           {displayName}
         </Text>
         {meta && (
-          <Text fontFamily="label" fontSize="13px" lineHeight="20px" color="fg.muted">
+          <Text
+            fontFamily="data"
+            fontVariantNumeric="tabular-nums"
+            fontSize="13px"
+            lineHeight="20px"
+            color="fg.muted"
+          >
             {meta}
           </Text>
         )}

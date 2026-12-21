@@ -39,7 +39,14 @@ export function GenreBarRows({
               >
                 <Box bg="fg" h="full" w={`${(genre.track_count / largest) * 100}%`} />
               </Box>
-              <Text minW="4ch" flexShrink={0} textAlign="end" fontFamily="label" color="fg.muted">
+              <Text
+                minW="4ch"
+                flexShrink={0}
+                textAlign="end"
+                fontFamily="data"
+                fontVariantNumeric="tabular-nums"
+                color="fg.muted"
+              >
                 {genre.track_count.toLocaleString()}
               </Text>
             </NextLink>
@@ -93,7 +100,12 @@ export function GenreCrate({
         {title}
       </SectionHeading>
       {count !== undefined && (
-        <Text fontFamily="label" fontWeight="semibold" fontSize="sm">
+        <Text
+          fontFamily="data"
+          fontVariantNumeric="tabular-nums"
+          fontWeight="semibold"
+          fontSize="sm"
+        >
           {count.toLocaleString()}
         </Text>
       )}

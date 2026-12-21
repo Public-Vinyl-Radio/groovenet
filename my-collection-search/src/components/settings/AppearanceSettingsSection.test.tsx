@@ -27,7 +27,7 @@ function Section() {
   return <AppearanceSettingsSection />;
 }
 
-const defaults = { display: "default", body: "default", label: "default" };
+const defaults = { display: "default", body: "default", label: "default", data: "default" };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -41,6 +41,7 @@ beforeEach(() => {
   dataset.fontDisplay = "default";
   dataset.fontBody = "default";
   dataset.fontLabel = "default";
+  dataset.fontData = "default";
   document.documentElement.className = "";
   api.fetchAppearanceSettings.mockResolvedValue({
     palette: "sleeve",
@@ -68,6 +69,11 @@ const shown = (role: string) => trigger(role).textContent;
 /** Open a role's select and pick an option by its exact label. */
 const pick = async (user: UserEvent, role: string, name: string) => {
   await user.click(trigger(role));
+  // A choice outside the short list sits behind "More fonts…".
+  await screen.findAllByRole("option");
+  if (!screen.queryByRole("option", { name })) {
+    await user.click(await screen.findByRole("option", { name: "More fonts…" }));
+  }
   await user.click(await screen.findByRole("option", { name }));
   // Ark hands focus back to the trigger once the list has closed; a test that
   // focuses a field before then has the focus taken from it mid-keystroke.
@@ -198,6 +204,7 @@ describe("AppearanceSettingsSection typography", () => {
   it("lists every registered choice in groups, each in its own face", async () => {
     const { user } = renderWithProviders(<Section />);
     await user.click(await screen.findByRole("combobox", { name: "Body font" }));
+    await user.click(await screen.findByRole("option", { name: "More fonts…" }));
 
     for (const choice of fontRoles.body.choices) {
       expect(await screen.findByRole("option", { name: choice.label })).toBeTruthy();
@@ -222,13 +229,15 @@ describe("AppearanceSettingsSection typography", () => {
 
   it("offers Maple Mono for Body and Labels but not Display", async () => {
     const { user } = renderWithProviders(<Section />);
-    for (const role of ["Body", "Labels"]) {
+    for (const role of ["Body", "Labels", "Data"]) {
       await user.click(await screen.findByRole("combobox", { name: `${role} font` }));
+      await user.click(await screen.findByRole("option", { name: "More fonts…" }));
       expect(await screen.findByRole("option", { name: "Maple Mono" })).toBeTruthy();
       await user.keyboard("{Escape}");
     }
     await user.click(screen.getByRole("combobox", { name: "Display font" }));
-    await screen.findByRole("option", { name: "Zilla Slab" });
+    await user.click(await screen.findByRole("option", { name: "More fonts…" }));
+    await screen.findByRole("option", { name: "Iosevka Charon" });
     expect(screen.queryByRole("option", { name: "Maple Mono" })).toBeNull();
   });
 
@@ -237,7 +246,8 @@ describe("AppearanceSettingsSection typography", () => {
     await screen.findByRole("combobox", { name: "Body font" });
     expect(screen.getByTestId("font-preview-display").textContent).toMatch(/^Page titles/);
     expect(screen.getByTestId("font-preview-body").textContent).toMatch(/^Interface text/);
-    expect(screen.getByTestId("font-preview-label").textContent).toBe("LP-342 · BUTTON");
+    expect(screen.getByTestId("font-preview-label").textContent).toBe("BUTTON · TAGS · NAV");
+    expect(screen.getByTestId("font-preview-data").textContent).toMatch(/^LP-342/);
 
     await pick(user, "Body", "Maple Mono");
     expect(screen.getByTestId("font-preview-body").style.fontFamily).toContain("--face-maple-mono");
@@ -254,6 +264,65 @@ describe("AppearanceSettingsSection typography", () => {
     expect(stored().fonts).toEqual({ body: "maple-mono" });
     expect(shown("Body")).toBe("Maple Mono");
     expect(api.updateAppearanceSettings).not.toHaveBeenCalled();
+  });
+
+  it("opens on the featured short list, with More fonts… and the device option after it", async () => {
+    const { user } = renderWithProviders(<Section />);
+    await user.click(await screen.findByRole("combobox", { name: "Data font" }));
+    const names = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(names).toEqual([
+      "Same as Labels",
+      "IBM Plex Mono",
+      "JetBrains Mono",
+      "Space Mono",
+      "System mono",
+      "More fonts…",
+      "Font on this device…",
+    ]);
+    expect(document.querySelectorAll('[data-part="item-group-label"]')).toHaveLength(1);
+
+    await user.click(screen.getByRole("option", { name: "More fonts…" }));
+    expect(await screen.findByRole("option", { name: "Maple Mono" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "More fonts…" })).toBeNull();
+    const heads = [...document.querySelectorAll('[data-part="item-group-label"]')];
+    expect(heads.map((g) => g.textContent)).toEqual([
+      "Default",
+      "Mono",
+      "Slab",
+      "System",
+      "This device",
+    ]);
+  });
+
+  it("shows a saved choice outside the short list as selected, in the short list", async () => {
+    localStorage.setItem(
+      appearanceOverrideKey,
+      JSON.stringify({ v: 1, fonts: { data: "maple-mono" } }),
+    );
+    reloadAppearanceOverride();
+    const { user } = renderWithProviders(<Section />);
+    await waitFor(() => expect(shown("Data")).toBe("Maple Mono"));
+    await user.click(trigger("Data"));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((o) => o.textContent)).toContain("Maple Mono");
+    expect(options.length).toBeLessThan(10);
+    expect(screen.getByRole("option", { name: "Maple Mono" }).getAttribute("data-state")).toBe(
+      "checked",
+    );
+    expect(screen.getByRole("option", { name: "More fonts…" })).toBeTruthy();
+  });
+
+  it("splits Data from Labels when a face is chosen, and resets it alone", async () => {
+    const { user } = renderWithProviders(<Section />);
+    await waitFor(() => expect(shown("Data")).toBe("Same as Labels"));
+    await pick(user, "Data", "JetBrains Mono");
+    expect(document.documentElement.dataset.fontData).toBe("jetbrains-mono");
+    expect(document.documentElement.dataset.fontLabel).toBe("default");
+    expect(stored().fonts).toEqual({ data: "jetbrains-mono" });
+
+    await user.click(screen.getByRole("button", { name: "Reset data font to the default" }));
+    await waitFor(() => expect(shown("Data")).toBe("Same as Labels"));
+    expect(document.documentElement.dataset.fontData).toBe("default");
   });
 
   it("selects with the keyboard", async () => {

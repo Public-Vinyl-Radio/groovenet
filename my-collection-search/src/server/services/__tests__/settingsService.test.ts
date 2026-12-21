@@ -49,12 +49,13 @@ describe("appearance", () => {
     font_display: null,
     font_body: null,
     font_label: null,
+    font_data: null,
     custom_palette: null,
     corners: "square",
     shadows: null,
     ...over,
   });
-  const defaults = { display: "default", body: "default", label: "default" };
+  const defaults = { display: "default", body: "default", label: "default", data: "default" };
 
   it("reads the saved palette and fonts, a null font being the default", async () => {
     repo.findAppearance.mockResolvedValueOnce(row({ palette: "riso", font_body: "inter" }));
@@ -130,6 +131,25 @@ describe("appearance", () => {
       { font_body: "inter", font_label: null },
       "sleeve",
     );
+  });
+
+  it("reads and saves the Data font, with null meaning Same as Labels", async () => {
+    repo.findAppearance.mockResolvedValueOnce(row({ font_data: "jetbrains-mono" }));
+    await expect(settingsService.getAppearance()).resolves.toMatchObject({
+      fonts: { ...defaults, data: "jetbrains-mono" },
+    });
+    repo.findAppearance.mockResolvedValueOnce(row({ font_data: "retired" }));
+    await expect(settingsService.getAppearance()).resolves.toMatchObject({
+      fonts: defaults,
+    });
+
+    repo.upsertAppearance.mockResolvedValueOnce(row({ font_data: "dm-mono" }));
+    await settingsService.updateAppearance({ fonts: { data: "dm-mono" } });
+    expect(repo.upsertAppearance).toHaveBeenLastCalledWith({ font_data: "dm-mono" }, "sleeve");
+
+    repo.upsertAppearance.mockResolvedValueOnce(row());
+    await settingsService.updateAppearance({ fonts: { data: "default" } });
+    expect(repo.upsertAppearance).toHaveBeenLastCalledWith({ font_data: null }, "sleeve");
   });
 
   describe("custom palette", () => {

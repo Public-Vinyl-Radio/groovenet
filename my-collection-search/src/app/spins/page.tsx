@@ -56,7 +56,13 @@ function DayHeading({ day }: { day: ListeningLogDay }) {
       level={3}
       meta={day.date}
       actions={
-        <Text fontFamily="label" fontSize="xs" letterSpacing="0.06em" color="fg.muted">
+        <Text
+          fontFamily="data"
+          fontVariantNumeric="tabular-nums"
+          fontSize="xs"
+          letterSpacing="0.06em"
+          color="fg.muted"
+        >
           {countLabel(day.spinCount, "SPIN")} · {countLabel(day.recordCount, "RECORD")}
         </Text>
       }

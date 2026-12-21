@@ -57,7 +57,14 @@ function ArtistRow({ artist, first }: { artist: ArtistListItem; first: boolean }
               </Text>
             )}
           </Box>
-          <Text fontFamily="label" fontSize="sm" color="fg.muted" flexShrink={0} textAlign="right">
+          <Text
+            fontFamily="data"
+            fontVariantNumeric="tabular-nums"
+            fontSize="sm"
+            color="fg.muted"
+            flexShrink={0}
+            textAlign="right"
+          >
             {artistCountsLabel(artist)}
           </Text>
         </NextLink>

@@ -428,6 +428,67 @@
           "face": "maple-mono"
         }
       ]
+    },
+    "data": {
+      "label": "Data",
+      "fallback": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+      "choices": [
+        {
+          "id": "plex-mono",
+          "label": "IBM Plex Mono",
+          "face": "plex-mono"
+        },
+        {
+          "id": "jetbrains-mono",
+          "label": "JetBrains Mono",
+          "face": "jetbrains-mono"
+        },
+        {
+          "id": "space-mono",
+          "label": "Space Mono",
+          "face": "space-mono"
+        },
+        {
+          "id": "iosevka",
+          "label": "Iosevka",
+          "face": "iosevka"
+        },
+        {
+          "id": "iosevka-charon-mono",
+          "label": "Iosevka Charon Mono",
+          "face": "iosevka-charon-mono"
+        },
+        {
+          "id": "martian-mono",
+          "label": "Martian Mono",
+          "face": "martian-mono"
+        },
+        {
+          "id": "monaspace-xenon",
+          "label": "Monaspace Xenon",
+          "face": "monaspace-xenon"
+        },
+        {
+          "id": "commit-mono",
+          "label": "Commit Mono",
+          "face": "commit-mono"
+        },
+        {
+          "id": "courier-prime",
+          "label": "Courier Prime",
+          "face": "courier-prime"
+        },
+        {
+          "id": "dm-mono",
+          "label": "DM Mono",
+          "face": "dm-mono"
+        },
+        {
+          "id": "maple-mono",
+          "label": "Maple Mono",
+          "face": "maple-mono"
+        }
+      ]
     }
   },
   "faces": {

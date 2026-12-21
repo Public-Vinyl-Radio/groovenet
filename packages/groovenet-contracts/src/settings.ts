@@ -119,16 +119,35 @@ export const appearanceLabelFontSchema = z.enum([
   "system",
 ]);
 
+// Data's `default` is "Same as Labels"; the rest are the mono faces.
+export const appearanceDataFontSchema = z.enum([
+  "default",
+  "plex-mono",
+  "jetbrains-mono",
+  "space-mono",
+  "iosevka",
+  "iosevka-charon-mono",
+  "martian-mono",
+  "monaspace-xenon",
+  "commit-mono",
+  "courier-prime",
+  "dm-mono",
+  "maple-mono",
+  "system",
+]);
+
 export const appearanceFontsShape = {
   display: appearanceDisplayFontSchema,
   body: appearanceBodyFontSchema,
   label: appearanceLabelFontSchema,
+  data: appearanceDataFontSchema,
 };
 
 export const APPEARANCE_FONT_CHOICES = {
   display: appearanceDisplayFontSchema.options,
   body: appearanceBodyFontSchema.options,
   label: appearanceLabelFontSchema.options,
+  data: appearanceDataFontSchema.options,
 };
 
 const hexColour = () =>

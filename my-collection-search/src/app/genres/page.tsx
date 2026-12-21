@@ -87,7 +87,12 @@ function GenreRows({ entries, depth = 0 }: { entries: CountedGenreNode[]; depth?
         >
           <NextLink href={entryHref(entry)}>
             <Text fontWeight={depth === 0 ? "semibold" : "normal"}>{entry.node.name}</Text>
-            <Text fontFamily="label" fontSize="sm" color="fg.muted">
+            <Text
+              fontFamily="data"
+              fontVariantNumeric="tabular-nums"
+              fontSize="sm"
+              color="fg.muted"
+            >
               {entry.count.toLocaleString()}
             </Text>
           </NextLink>
@@ -166,7 +171,12 @@ function GenreMix({ entries }: { entries: CountedGenreNode[] }) {
                   borderColor="border.ink"
                 />
                 <Text flex={1}>{entry.node.name}</Text>
-                <Text fontFamily="label" fontSize="xs" color="fg.muted">
+                <Text
+                  fontFamily="data"
+                  fontVariantNumeric="tabular-nums"
+                  fontSize="xs"
+                  color="fg.muted"
+                >
                   {entry.count.toLocaleString()}
                 </Text>
               </NextLink>

@@ -45,7 +45,14 @@ export default function GenreBpmSpread({ stats }: { stats: GenrePageResponse["st
               />
             ))}
           </Box>
-          <Flex justify="space-between" fontFamily="label" fontSize="xs" color="fg.muted" mt={2}>
+          <Flex
+            justify="space-between"
+            fontFamily="data"
+            fontVariantNumeric="tabular-nums"
+            fontSize="xs"
+            color="fg.muted"
+            mt={2}
+          >
             <Text>{first}</Text>
             <Text>{last} BPM</Text>
           </Flex>

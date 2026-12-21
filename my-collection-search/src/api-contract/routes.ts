@@ -344,7 +344,7 @@ const ALBUM_ARTWORK_STATE_REF = { $ref: "#/components/schemas/AlbumArtworkState"
 
 const appearanceExample = {
   palette: "sleeve",
-  fonts: { display: "default", body: "default", label: "default" },
+  fonts: { display: "default", body: "default", label: "default", data: "default" },
   customPalette: null,
   corners: "square",
   shadows: "on",

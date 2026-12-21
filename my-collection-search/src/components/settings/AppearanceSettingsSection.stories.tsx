@@ -6,7 +6,7 @@ import { appearanceOverrideKey } from "@/app/appearanceOverride";
 import { reloadAppearanceOverride } from "@/lib/appearanceOverrideStore";
 import AppearanceSettingsSection from "./AppearanceSettingsSection";
 
-const savedFonts = { display: "default", body: "default", label: "default" };
+const savedFonts = { display: "default", body: "default", label: "default", data: "default" };
 
 /** A story's saved default and this device's own override, which the stories seed in storage. */
 function seed(fonts: Record<string, string>, override?: object) {
@@ -41,7 +41,7 @@ const meta: Meta<typeof AppearanceSettingsSection> = {
       const client = new QueryClient();
       client.setQueryData(queryKeys.appearance(), {
         palette: "sleeve",
-        fonts: { display: "default", body: "default", label: "default" },
+        fonts: { display: "default", body: "default", label: "default", data: "default" },
         customPalette: null,
         corners: "square",
       });

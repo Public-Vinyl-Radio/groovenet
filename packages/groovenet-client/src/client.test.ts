@@ -1235,7 +1235,7 @@ describe("GroovenetClient appearance settings", () => {
 
 describe("GroovenetClient appearance fonts", () => {
   it("updateAppearanceSettings sends only what changed", async () => {
-    const fonts = { display: "default", body: "inter", label: "default" };
+    const fonts = { display: "default", body: "inter", label: "default", data: "default" };
     const client = clientReturning({ palette: "sleeve", fonts });
 
     await expect(client.updateAppearanceSettings({ fonts: { body: "inter" } })).resolves.toEqual({

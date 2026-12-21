@@ -99,7 +99,13 @@ function Stat({ label, value }: { label: string; value: string }) {
       <Text as="dt" fontFamily="label" fontSize="xs" color="fg.muted" textTransform="uppercase">
         {label}
       </Text>
-      <Text as="dd" fontFamily="label" fontSize={{ base: "xl", md: "2xl" }} fontWeight="bold">
+      <Text
+        as="dd"
+        fontFamily="data"
+        fontVariantNumeric="tabular-nums"
+        fontSize={{ base: "xl", md: "2xl" }}
+        fontWeight="bold"
+      >
         {value}
       </Text>
     </Box>

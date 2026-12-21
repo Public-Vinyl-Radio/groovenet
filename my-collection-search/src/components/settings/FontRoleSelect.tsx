@@ -31,32 +31,63 @@ import {
 
 /** The select's value for "Font on this device…"; no choice id can be this. */
 export const LOCAL_FONT_VALUE = "__local__";
+/** The select's value for "More fonts…", which expands the list instead of choosing. */
+export const MORE_FONTS_VALUE = "__more__";
 
 /** What each role's live preview line says. */
 const previews: Record<FontRoleId, { text: string; css: React.CSSProperties }> = {
   display: { text: "Page titles and section headings", css: { fontSize: "18px", fontWeight: 600 } },
   body: { text: "Interface text, track titles and notes", css: { fontSize: "14px" } },
   label: {
-    text: "LP-342 · BUTTON",
+    text: "BUTTON · TAGS · NAV",
     css: { fontSize: "12px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" },
   },
+  data: {
+    text: "LP-342 · A1 · 111 BPM · 9A · 3:42",
+    css: { fontSize: "12px", fontVariantNumeric: "tabular-nums" },
+  },
 };
+
+type GroupKind = FontKind | "featured" | "more" | "local";
 
 interface Item {
   value: string;
   label: string;
-  kind: FontKind | "local";
+  kind: GroupKind;
 }
 
-/** A role's choices, grouped by kind in picker order, then the device's own font. */
-function groupItems(role: FontRoleId): { kind: FontKind | "local"; items: Item[] }[] {
+interface Group {
+  kind: GroupKind;
+  items: Item[];
+}
+
+/**
+ * A role's choices for the list. Collapsed it is the featured short list (plus
+ * the current choice when that is not featured, so it still shows as selected),
+ * then "More fonts…". Expanded it is every choice, grouped by kind in picker
+ * order. "Font on this device…" closes both.
+ */
+function groupItems(role: FontRoleId, expanded: boolean, current: string): Group[] {
   const choices = fontRoles[role].choices as readonly FontChoice[];
-  const groups: { kind: FontKind | "local"; items: Item[] }[] = fontKinds.map((kind) => ({
+  const item = (choice: FontChoice, kind: GroupKind): Item => ({
+    value: choice.id,
+    label: choice.label,
     kind,
-    items: choices
-      .filter((choice) => choice.kind === kind)
-      .map((choice) => ({ value: choice.id, label: choice.label, kind })),
-  }));
+  });
+  const groups: Group[] = expanded
+    ? fontKinds.map((kind) => ({
+        kind,
+        items: choices.filter((choice) => choice.kind === kind).map((choice) => item(choice, kind)),
+      }))
+    : [
+        {
+          kind: "featured",
+          items: choices
+            .filter((choice) => choice.featured || choice.id === current)
+            .map((choice) => item(choice, "featured")),
+        },
+        { kind: "more", items: [{ value: MORE_FONTS_VALUE, label: "More fonts…", kind: "more" }] },
+      ];
   groups.push({
     kind: "local",
     items: [{ value: LOCAL_FONT_VALUE, label: "Font on this device…", kind: "local" }],
@@ -64,13 +95,23 @@ function groupItems(role: FontRoleId): { kind: FontKind | "local"; items: Item[]
   return groups.filter((group) => group.items.length > 0);
 }
 
+/** A group's heading; the short list and its trailing actions have none. */
+const groupHeading = (kind: GroupKind) =>
+  kind === "local"
+    ? "This device"
+    : kind in fontKindLabels
+      ? fontKindLabels[kind as FontKind]
+      : null;
+
 /** The `font-family` an item renders in. */
 const itemFamily = (role: FontRoleId, item: Item, localFamily?: string) =>
-  item.value === LOCAL_FONT_VALUE
-    ? localFamily
-      ? localFontStack(role, localFamily)
-      : undefined
-    : fontChoiceFamily(role, item.value);
+  item.value === MORE_FONTS_VALUE
+    ? undefined
+    : item.value === LOCAL_FONT_VALUE
+      ? localFamily
+        ? localFontStack(role, localFamily)
+        : undefined
+      : fontChoiceFamily(role, item.value);
 
 interface Props {
   role: FontRoleId;
@@ -95,7 +136,12 @@ export default function FontRoleSelect({
   onChooseLocal,
 }: Props): React.JSX.Element {
   const { label } = fontRoles[role];
-  const groups = React.useMemo(() => groupItems(role), [role]);
+  // "More fonts…" expands the list in place; the select stays open for it.
+  const [expanded, setExpanded] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
+  // Picking "More fonts…" would close the list as any pick does; this keeps it open.
+  const keepOpen = React.useRef(false);
+  const groups = React.useMemo(() => groupItems(role, expanded, choice), [role, expanded, choice]);
   const collection = React.useMemo(
     () =>
       createListCollection<Item>({
@@ -120,10 +166,23 @@ export default function FontRoleSelect({
         value={[value]}
         maxW={{ md: "360px" }}
         positioning={{ sameWidth: true }}
+        open={open}
+        onOpenChange={({ open: next }) => {
+          if (!next && keepOpen.current) {
+            keepOpen.current = false;
+            return;
+          }
+          setOpen(next);
+        }}
         lazyMount
         unmountOnExit
         onValueChange={({ value: next }) => {
           const picked = next[0] as string;
+          if (picked === MORE_FONTS_VALUE) {
+            keepOpen.current = true;
+            setExpanded(true);
+            return;
+          }
           if (picked === LOCAL_FONT_VALUE) {
             setChoosing(true);
             return;
@@ -149,9 +208,9 @@ export default function FontRoleSelect({
             <Select.Content maxH="60vh">
               {groups.map((group) => (
                 <Select.ItemGroup key={group.kind}>
-                  <Select.ItemGroupLabel>
-                    {group.kind === "local" ? "This device" : fontKindLabels[group.kind]}
-                  </Select.ItemGroupLabel>
+                  {groupHeading(group.kind) ? (
+                    <Select.ItemGroupLabel>{groupHeading(group.kind)}</Select.ItemGroupLabel>
+                  ) : null}
                   {group.items.map((item) => (
                     <Select.Item item={item} key={item.value} minH={{ base: "44px", md: "auto" }}>
                       <Select.ItemText style={{ fontFamily: itemFamily(role, item, localFamily) }}>
@@ -327,7 +386,7 @@ export function LocalFontPanel({
           {present === false ? (
             <Text color="fg.error" fontSize="xs" mt={1} role="alert">
               &ldquo;{family}&rdquo; doesn&apos;t look installed on this device, so text will use
-              the default {role === "label" ? "monospace" : "sans-serif"} font.
+              the default {role === "label" || role === "data" ? "monospace" : "sans-serif"} font.
             </Text>
           ) : null}
         </>

@@ -52,6 +52,7 @@ const FONT_COLUMNS = {
   display: "font_display",
   body: "font_body",
   label: "font_label",
+  data: "font_data",
 } as const satisfies Record<FontRoleId, keyof AppearanceRow>;
 
 function toAppearance(row: AppearanceRow | null): Appearance {
