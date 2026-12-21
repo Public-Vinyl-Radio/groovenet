@@ -68,7 +68,12 @@ export async function generateViewport(): Promise<Viewport> {
 
 const defaultAppearance: Appearance = {
   palette: defaultPaletteId,
-  fonts: { display: defaultFontChoiceId, body: defaultFontChoiceId, label: defaultFontChoiceId },
+  fonts: {
+    display: defaultFontChoiceId,
+    body: defaultFontChoiceId,
+    label: defaultFontChoiceId,
+    data: defaultFontChoiceId,
+  },
   customPalette: null,
   corners: defaultCornerId,
   shadows: defaultShadowId,
@@ -112,6 +117,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       data-font-display={fonts.display}
       data-font-body={fonts.body}
       data-font-label={fonts.label}
+      data-font-data={fonts.data}
       className={fontClassName}
       suppressHydrationWarning
     >

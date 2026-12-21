@@ -15,7 +15,7 @@ const saved = {
   palette: "riso",
   corners: "rounded",
   shadows: "off",
-  fonts: { display: "zilla-slab", body: "inter", label: "system" },
+  fonts: { display: "zilla-slab", body: "inter", label: "system", data: "jetbrains-mono" },
   customPalette: null,
 };
 const stored = (value: unknown) => JSON.stringify({ v: 1, ...(value as object) });
@@ -72,6 +72,20 @@ describe("parseAppearanceOverride", () => {
     });
   });
 
+  it("keeps a Data font and a local Data family, and drops another role's id", () => {
+    expect(parseAppearanceOverride(stored({ fonts: { data: "maple-mono" } }))).toEqual({
+      fonts: { data: "maple-mono" },
+    });
+    expect(parseAppearanceOverride(stored({ fonts: { data: "inter" } }))).toEqual({});
+    // The local font wins for the role, with the same name check as the others.
+    expect(
+      parseAppearanceOverride(
+        stored({ fonts: { data: "maple-mono" }, localFonts: { data: "Berkeley Mono" } }),
+      ),
+    ).toEqual({ localFonts: { data: "Berkeley Mono" } });
+    expect(parseAppearanceOverride(stored({ localFonts: { data: 'Evil"; }' } }))).toEqual({});
+  });
+
   it("accepts an already-parsed object", () => {
     expect(parseAppearanceOverride({ v: 1, corners: "square" })).toEqual({ corners: "square" });
   });
@@ -97,7 +111,12 @@ describe("resolveAppearance", () => {
     expect(resolved.palette).toBe("mono");
     expect(resolved.corners).toBe("square");
     expect(resolved.shadows).toBe("on");
-    expect(resolved.fonts).toEqual({ display: "default", body: "plex-mono", label: "default" });
+    expect(resolved.fonts).toEqual({
+      display: "default",
+      body: "plex-mono",
+      label: "default",
+      data: "default",
+    });
   });
 
   it("keeps an override over a changed saved default", () => {

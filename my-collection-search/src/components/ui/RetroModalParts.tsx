@@ -251,7 +251,8 @@ export function PositionStepper({
           <FiArrowUp />
         </chakra.button>
         <Text
-          fontFamily="label"
+          fontFamily="data"
+          fontVariantNumeric="tabular-nums"
           fontSize="14px"
           minW="64px"
           textAlign="center"

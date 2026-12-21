@@ -116,7 +116,7 @@ test.beforeAll(async ({ request }) => {
   original = (await res.json()) as Appearance;
   await putAppearance(request, {
     palette: PALETTE,
-    fonts: { display: "default", body: "default", label: "default" },
+    fonts: { display: "default", body: "default", label: "default", data: "default" },
   });
 });
 

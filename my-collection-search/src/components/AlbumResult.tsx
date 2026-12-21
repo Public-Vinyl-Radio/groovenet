@@ -294,7 +294,8 @@ function FullAlbumResult({
   const libraryId = resolvedAlbum.library_identifier ? (
     <Text
       as="span"
-      fontFamily="label"
+      fontFamily="data"
+      fontVariantNumeric="tabular-nums"
       fontWeight="bold"
       letterSpacing="0.05em"
       color="accent.fg"
@@ -473,7 +474,8 @@ function FullAlbumResult({
           overflow="hidden"
           mt={{ base: "6px", md: 2 }}
           h={TRACK_CARD_META_LINE_H}
-          fontFamily="label"
+          fontFamily="data"
+          fontVariantNumeric="tabular-nums"
           fontSize="xs"
           lineHeight="16px"
           color="fg.muted"

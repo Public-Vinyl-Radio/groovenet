@@ -24,6 +24,7 @@ const APPEARANCE_COLUMNS = [
   "font_display",
   "font_body",
   "font_label",
+  "font_data",
   "custom_palette",
   "corners",
   "shadows",
@@ -36,6 +37,8 @@ export interface AppearanceRow {
   font_display: string | null;
   font_body: string | null;
   font_label: string | null;
+  /** Null until chosen, which means "Same as Labels". */
+  font_data: string | null;
   /** Unvalidated JSON; the service parses it. */
   custom_palette: unknown;
   /** Unvalidated; the service resolves it. */

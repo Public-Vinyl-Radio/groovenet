@@ -12,9 +12,10 @@ export const monoFallback = `ui-monospace, SFMono-Regular, Menlo, Consolas, mono
 const systemSans = `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
 
 /** How the picker groups choices, in display order. */
-export const fontKinds = ["sans", "mono", "slab", "system"] as const;
+export const fontKinds = ["inherit", "sans", "mono", "slab", "system"] as const;
 export type FontKind = (typeof fontKinds)[number];
 export const fontKindLabels: Record<FontKind, string> = {
+  inherit: "Default",
   sans: "Sans",
   mono: "Mono",
   slab: "Slab",
@@ -31,6 +32,11 @@ export interface FontChoice {
   face?: string;
   /** The stack, for a system choice. */
   stack?: string;
+  /**
+   * In the picker's short list. The rest sit behind "More fonts…", but stay
+   * valid to save, and a saved one that isn't featured still shows as selected.
+   */
+  featured?: boolean;
 }
 
 export interface FontRole {
@@ -38,14 +44,17 @@ export interface FontRole {
   /** What the role covers, for the picker. */
   description: string;
   /** The variable the theme's font token reads. */
-  variable: "--gn-font-heading" | "--gn-font-body" | "--gn-font-label";
+  variable: "--gn-font-heading" | "--gn-font-body" | "--gn-font-label" | "--gn-font-data";
   /** Appended after the chosen face, and used if its variable is missing. */
   fallback: string;
-  /** The first choice is the default. */
+  /**
+   * The first choice is the default. Each role features 3–6 choices, the
+   * default among them (`fontChoices.test.ts`).
+   */
   choices: readonly FontChoice[];
 }
 
-// Mono faces offered for both Labels and Body, after JetBrains Mono. Each is
+// Mono faces offered for Labels, Body and Data, after JetBrains Mono. Each is
 // self-contained (its own localFont, files and licence), so dropping one is a
 // delete here, in fonts.ts and under fonts/.
 const extraMonoChoices = [
@@ -65,6 +74,12 @@ const extraMonoChoices = [
   { id: "maple-mono", kind: "mono", label: "Maple Mono", face: "maple-mono" },
 ] as const satisfies readonly FontChoice[];
 
+/** The shared mono faces, with the named ones in a role's short list. */
+const monoChoices = (...featured: string[]) =>
+  extraMonoChoices.map((choice) =>
+    featured.includes(choice.id) ? { ...choice, featured: true as const } : choice,
+  );
+
 export const fontRoles = {
   display: {
     label: "Display",
@@ -72,12 +87,24 @@ export const fontRoles = {
     variable: "--gn-font-heading",
     fallback: sansFallback,
     choices: [
-      { id: "default", kind: "sans", label: "IBM Plex Sans", face: "plex-sans" },
-      { id: "barlow-condensed", kind: "sans", label: "Barlow Condensed", face: "barlow-condensed" },
-      { id: "zilla-slab", kind: "slab", label: "Zilla Slab", face: "zilla-slab" },
-      { id: "space-grotesk", kind: "sans", label: "Space Grotesk", face: "space-grotesk" },
+      { id: "default", kind: "sans", label: "IBM Plex Sans", face: "plex-sans", featured: true },
+      {
+        id: "barlow-condensed",
+        kind: "sans",
+        label: "Barlow Condensed",
+        face: "barlow-condensed",
+        featured: true,
+      },
+      { id: "zilla-slab", kind: "slab", label: "Zilla Slab", face: "zilla-slab", featured: true },
+      {
+        id: "space-grotesk",
+        kind: "sans",
+        label: "Space Grotesk",
+        face: "space-grotesk",
+        featured: true,
+      },
       { id: "iosevka-charon", kind: "sans", label: "Iosevka Charon", face: "iosevka-charon" },
-      { id: "system", kind: "system", label: "System", stack: systemSans },
+      { id: "system", kind: "system", label: "System", stack: systemSans, featured: true },
     ],
   },
   body: {
@@ -86,28 +113,72 @@ export const fontRoles = {
     variable: "--gn-font-body",
     fallback: sansFallback,
     choices: [
-      { id: "default", kind: "sans", label: "IBM Plex Sans", face: "plex-sans" },
-      { id: "inter", kind: "sans", label: "Inter", face: "inter" },
-      { id: "space-grotesk", kind: "sans", label: "Space Grotesk", face: "space-grotesk" },
+      { id: "default", kind: "sans", label: "IBM Plex Sans", face: "plex-sans", featured: true },
+      { id: "inter", kind: "sans", label: "Inter", face: "inter", featured: true },
+      {
+        id: "space-grotesk",
+        kind: "sans",
+        label: "Space Grotesk",
+        face: "space-grotesk",
+        featured: true,
+      },
       { id: "iosevka-charon", kind: "sans", label: "Iosevka Charon", face: "iosevka-charon" },
       // The Labels role's mono faces, offered for body text too (same files).
       { id: "plex-mono", kind: "mono", label: "IBM Plex Mono", face: "plex-mono" },
-      { id: "jetbrains-mono", kind: "mono", label: "JetBrains Mono", face: "jetbrains-mono" },
-      ...extraMonoChoices,
+      {
+        id: "jetbrains-mono",
+        kind: "mono",
+        label: "JetBrains Mono",
+        face: "jetbrains-mono",
+        featured: true,
+      },
+      ...monoChoices(),
       { id: "system-mono", kind: "system", label: "System mono", stack: monoFallback },
-      { id: "system", kind: "system", label: "System", stack: systemSans },
+      { id: "system", kind: "system", label: "System", stack: systemSans, featured: true },
     ],
   },
   label: {
     label: "Labels",
-    description: "Buttons, tags, overlines, navigation and IDs such as LP-342.",
+    description: "Buttons, tags, navigation and section labels.",
     variable: "--gn-font-label",
     fallback: monoFallback,
     choices: [
-      { id: "default", kind: "mono", label: "IBM Plex Mono", face: "plex-mono" },
-      { id: "jetbrains-mono", kind: "mono", label: "JetBrains Mono", face: "jetbrains-mono" },
-      ...extraMonoChoices,
-      { id: "system", kind: "system", label: "System mono", stack: monoFallback },
+      { id: "default", kind: "mono", label: "IBM Plex Mono", face: "plex-mono", featured: true },
+      {
+        id: "jetbrains-mono",
+        kind: "mono",
+        label: "JetBrains Mono",
+        face: "jetbrains-mono",
+        featured: true,
+      },
+      ...monoChoices("space-mono", "martian-mono"),
+      { id: "system", kind: "system", label: "System mono", stack: monoFallback, featured: true },
+    ],
+  },
+  data: {
+    label: "Data",
+    description: "IDs, numbers, BPM and key, times and file paths.",
+    variable: "--gn-font-data",
+    fallback: monoFallback,
+    choices: [
+      // Follows the Labels face until a face is chosen, so an upgrade changes nothing.
+      {
+        id: "default",
+        kind: "inherit",
+        label: "Same as Labels",
+        stack: `var(--gn-font-label, ${monoFallback})`,
+        featured: true,
+      },
+      { id: "plex-mono", kind: "mono", label: "IBM Plex Mono", face: "plex-mono", featured: true },
+      {
+        id: "jetbrains-mono",
+        kind: "mono",
+        label: "JetBrains Mono",
+        face: "jetbrains-mono",
+        featured: true,
+      },
+      ...monoChoices("space-mono"),
+      { id: "system", kind: "system", label: "System mono", stack: monoFallback, featured: true },
     ],
   },
 } as const satisfies Record<string, FontRole>;

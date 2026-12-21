@@ -29,7 +29,12 @@ import { appearanceOverrideKey, appearanceOverrideVersion } from "./appearanceOv
 /** What a stored `customCss` must look like to reach a <style>. */
 export const customCssPattern = String.raw`^(?::root\[data-palette="custom"\](?:\.dark)?\{(?:--gn-[a-z0-9-]+:#[0-9a-fA-F]{6};)+\})+$`;
 
-const dataKey = { display: "fontDisplay", body: "fontBody", label: "fontLabel" } as const;
+const dataKey = {
+  display: "fontDisplay",
+  body: "fontBody",
+  label: "fontLabel",
+  data: "fontData",
+} as const;
 
 const config = {
   family: localFontFamilyPattern,

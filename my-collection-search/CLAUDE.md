@@ -530,10 +530,13 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
   the chip reads "No similar genres" instead (#899). Give a chip `count` where the data already
   has one (genre chips take the facet counts); the label becomes "Genre · 41". Don't
   add a count query for it.
-- **Type:** three user-selectable roles, each with a curated list in the
+- **Type:** four user-selectable roles, each with a curated list in the
   registry `src/app/fontChoices.ts`: **Display** (the `heading` token: page
-  titles, section headings), **Body** (`body`: UI text) and **Labels** (`label`:
-  buttons, tags, overlines, nav, IDs such as LP-342). **Display is for page titles
+  titles, section headings), **Body** (`body`: UI text), **Labels** (`label`:
+  buttons, tags and chips, tabs, navigation, overlines and section strips) and
+  **Data** (`data`: IDs such as LP-342, numbers and counts, BPM and key, times,
+  the player meta line, file paths, code and prompts). Words are Labels; numbers
+  and IDs are Data, with `fontVariantNumeric: "tabular-nums"`. **Display is for page titles
   (`PageHeader.Title`) and section headings (`SectionHeading`) only**: anything repeated
   in a list (card, row and tile titles) uses Body and gets its hierarchy from weight and
   size, so a Display or Body choice never makes a grid read as headlines. Each role lists a curated
@@ -548,12 +551,22 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
   `isFontChoiceId`, `resolveFontChoice(role, value)` (unknown, missing or
   another role's id is the default) and `fontChoiceIdsFor(role)` derive from it,
   and so do the `PUT /api/settings/appearance` validation, the OpenAPI enums,
-  the Settings → Appearance → Typography picker and the CSS. `fontFamily="mono"`
-  (IDs, paths) is not a role: it is always IBM Plex Mono.
-  - **Scheme:** `layout.tsx` renders `data-font-display|body|label` on `<html>`
+  the Settings → Appearance → Typography picker and the CSS.
+  - **Data and the `mono` token:** Data's `default` is **"Same as Labels"**
+    (`var(--gn-font-label)`), so an install is consistent on upgrade and the Labels
+    and Data faces never show as two different monospaces; choosing a face splits
+    them. The `mono` token is an alias of `data` (`var(--gn-font-data)`), so
+    existing `fontFamily="mono"` call sites follow the Data choice and are left
+    alone; new code says `fontFamily="data"`. There is no hard-coded IBM Plex Mono.
+  - **Featured choices:** a choice with `featured: true` is in the picker's short
+    list (3–6 per role, the default among them, `fontChoices.test.ts`). The rest sit
+    behind **More fonts…**, which expands the full grouped list in place. No choice
+    is removed and the API accepts every id; a saved or overridden choice that isn't
+    featured is added to the short list so it still shows as selected.
+  - **Scheme:** `layout.tsx` renders `data-font-display|body|label|data` on `<html>`
     next to `data-palette` (from the shared `appearance_settings` row, nullable
-    `font_*` columns, null = default), so there is no flash. `chakraTheme.ts`
-    (`fontBlocks`) emits `[data-font-<role>="<id>"] { --gn-font-heading|body|label: ... }`
+    `font_*` columns, null = default; `font_data` is additive for blue/green, #1477), so there is no flash. `chakraTheme.ts`
+    (`fontBlocks`) emits `[data-font-<role>="<id>"] { --gn-font-heading|body|label|data: ... }`
     per choice, with each role's default also on `:root`, so a missing or unknown
     attribute still gets the default. The font tokens read those variables.
   - **Cascade rule:** `fonts.ts` loads every face through `next/font/local`
@@ -571,7 +584,7 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
     `preload: false` and a metric-matched `adjustFontFallback`; list it in the
     role's `choices` in `fontChoices.ts`. `fonts.test.ts` checks the faces match
     the registry and that files and licences exist. Check it in Storybook (the
-    toolbar has Display/Body/Labels font switchers) and in the app at 390px: buttons, chips, tags,
+    toolbar has Display/Body/Labels/Data font switchers) and in the app at 390px: buttons, chips, tags,
     tabs and track rows must hold. Inputs use 16px text so iOS doesn't zoom.
   - **Picker (#1294):** each role is one Chakra `Select` (`FontRoleSelect`): options in
     their own face, grouped by each choice's `kind` (`sans | mono | slab | system`, required

@@ -3,7 +3,7 @@ import { customFromPreset } from "@/app/palettes/custom";
 import { appearanceSettingsPutBodySchema, appearanceSettingsResponseSchema } from "./schemas";
 
 const custom = customFromPreset("sleeve");
-const fonts = { display: "default", body: "default", label: "default" };
+const fonts = { display: "default", body: "default", label: "default", data: "default" };
 
 describe("appearance schemas", () => {
   it("keeps the original bodies working", () => {

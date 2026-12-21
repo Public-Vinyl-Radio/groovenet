@@ -83,7 +83,7 @@ describe("settings contracts", () => {
   it("validates appearance responses and per-role fonts", () => {
     const settings = {
       palette: "custom",
-      fonts: { display: "zilla-slab", body: "inter", label: "system" },
+      fonts: { display: "zilla-slab", body: "inter", label: "system", data: "plex-mono" },
       customPalette,
       corners: "rounded",
       shadows: "off",
@@ -92,7 +92,7 @@ describe("settings contracts", () => {
     expect(
       appearanceSettingsSchema.safeParse({
         ...settings,
-        fonts: { display: "inter", body: "inter", label: "system" },
+        fonts: { display: "inter", body: "inter", label: "system", data: "plex-mono" },
       }).success,
     ).toBe(false);
     for (const body of ["plex-mono", "jetbrains-mono", "system-mono"]) {
@@ -107,6 +107,9 @@ describe("settings contracts", () => {
         fonts: { ...settings.fonts, body: "zilla-slab" },
       }).success,
     ).toBe(false);
+    expect(APPEARANCE_FONT_CHOICES.data[0]).toBe("default");
+    expect(APPEARANCE_FONT_CHOICES.data).toContain("plex-mono");
+    expect(APPEARANCE_FONT_CHOICES.data).not.toContain("system-mono");
     expect(APPEARANCE_PALETTE_IDS).toContain("sleeve");
     expect(APPEARANCE_CORNERS).toEqual(["square", "rounded"]);
     expect(APPEARANCE_FONT_CHOICES.body).toEqual([

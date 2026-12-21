@@ -99,11 +99,15 @@ export const borderWidths = {
 // `data-font-<role>` attribute (fontChoices.ts, emitted by chakraTheme.ts), so
 // a face changes without touching the theme. The fallback stacks match the
 // metrics of the loaded fonts closely enough to avoid layout shift while they
-// swap in. `mono` (IDs, paths) is not a role: it is always Plex Mono.
+// swap in. `data` is the Data role (IDs, numbers, BPM and key, times, paths): it
+// follows Labels until a face is chosen. `mono` is the same token under its old
+// name, so existing `fontFamily="mono"` call sites follow the Data choice too;
+// new code says `data`.
 export const fonts = {
   heading: { value: `var(--gn-font-heading), ${sansFallback}` },
   body: { value: `var(--gn-font-body), ${sansFallback}` },
-  mono: { value: `var(--face-plex-mono, ${monoFallback}), ${monoFallback}` },
+  mono: { value: `var(--gn-font-data), ${monoFallback}` },
+  data: { value: `var(--gn-font-data), ${monoFallback}` },
   label: { value: `var(--gn-font-label), ${monoFallback}` },
 };
 
@@ -263,7 +267,12 @@ export const roleRecipes = {
           bg: "status.success.subtle",
           borderColor: "status.success.border",
         },
-        id: { color: "accent.fg", borderColor: "accent.border", fontWeight: "semibold" },
+        id: {
+          fontFamily: "data",
+          color: "accent.fg",
+          borderColor: "accent.border",
+          fontWeight: "semibold",
+        },
         raw: { fontFamily: "mono", textTransform: "none", letterSpacing: "0" },
       },
     },
@@ -312,6 +321,8 @@ export const roleRecipes = {
     base: {
       ...tagBase,
       justifyContent: "center",
+      // A bare number is Data, not a label.
+      fontFamily: "data",
       bg: "bg.muted",
       color: "fg.muted",
       borderColor: "border",

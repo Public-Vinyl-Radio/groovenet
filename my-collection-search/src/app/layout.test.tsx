@@ -31,7 +31,7 @@ import RootLayout, { generateViewport, metadata } from "./layout";
 
 const saved = (overrides: Record<string, unknown> = {}) => ({
   palette: "sleeve",
-  fonts: { display: "default", body: "default", label: "default" },
+  fonts: { display: "default", body: "default", label: "default", data: "default" },
   customPalette: null,
   ...overrides,
 });
@@ -103,12 +103,20 @@ describe("root layout", () => {
 
   it("server-renders the saved font of each role on <html>", async () => {
     service.getAppearance.mockResolvedValue(
-      saved({ fonts: { display: "barlow-condensed", body: "inter", label: "system" } }),
+      saved({
+        fonts: {
+          display: "barlow-condensed",
+          body: "inter",
+          label: "system",
+          data: "jetbrains-mono",
+        },
+      }),
     );
     const html = await render();
     expect(html).toMatch(/^<html [^>]*data-font-display="barlow-condensed"/);
     expect(html).toMatch(/^<html [^>]*data-font-body="inter"/);
     expect(html).toMatch(/^<html [^>]*data-font-label="system"/);
+    expect(html).toMatch(/^<html [^>]*data-font-data="jetbrains-mono"/);
   });
 
   it("renders any registered palette the setting names", async () => {

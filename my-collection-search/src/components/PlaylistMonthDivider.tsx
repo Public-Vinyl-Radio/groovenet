@@ -14,7 +14,8 @@ export default function PlaylistMonthDivider({ group }: { group: PlaylistMonthGr
       meta={
         <Text
           data-testid="month-count"
-          fontFamily="label"
+          fontFamily="data"
+          fontVariantNumeric="tabular-nums"
           fontSize="xs"
           letterSpacing="0.06em"
           color="fg.muted"

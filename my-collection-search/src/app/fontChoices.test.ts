@@ -9,13 +9,49 @@ import {
   fontRoleIds,
   fontRoles,
   isFontChoiceId,
+  type FontChoice,
   monoFallback,
   resolveFontChoice,
 } from "./fontChoices";
 
 describe("font registry", () => {
-  it("offers display, body and labels", () => {
-    expect(fontRoleIds).toEqual(["display", "body", "label"]);
+  it("offers display, body, labels and data", () => {
+    expect(fontRoleIds).toEqual(["display", "body", "label", "data"]);
+  });
+
+  it.each(fontRoleIds)("features 3 to 6 choices for %s, the default among them", (role) => {
+    const featured = (fontRoles[role].choices as readonly FontChoice[]).filter((c) => c.featured);
+    expect(featured.length).toBeGreaterThanOrEqual(3);
+    expect(featured.length).toBeLessThanOrEqual(6);
+    expect(featured.map((c) => c.id)).toContain(defaultFontChoiceId);
+  });
+
+  it("defaults Data to the Labels face and keeps the mono faces after it", () => {
+    expect(fontRoles.data.choices[0]).toMatchObject({
+      id: "default",
+      label: "Same as Labels",
+      stack: expect.stringContaining("var(--gn-font-label"),
+    });
+    expect(fontChoiceValue("data", "default")).toBe(`var(--gn-font-label, ${monoFallback})`);
+    expect(fontChoiceValue("data", "plex-mono")).toBe(
+      `var(--face-plex-mono, ${fontRoles.data.fallback})`,
+    );
+    expect(fontRoles.data.variable).toBe("--gn-font-data");
+    expect(fontChoiceIdsFor("data")).toEqual([
+      "default",
+      "plex-mono",
+      "jetbrains-mono",
+      "space-mono",
+      "iosevka",
+      "iosevka-charon-mono",
+      "martian-mono",
+      "monaspace-xenon",
+      "commit-mono",
+      "courier-prime",
+      "dm-mono",
+      "maple-mono",
+      "system",
+    ]);
   });
 
   it.each(fontRoleIds)(

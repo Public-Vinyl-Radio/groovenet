@@ -266,7 +266,8 @@ function GenreContent({
               </Text>
               <Text
                 as="dd"
-                fontFamily="label"
+                fontFamily="data"
+                fontVariantNumeric="tabular-nums"
                 fontSize={{ base: "xl", md: "2xl" }}
                 fontWeight="bold"
                 overflowWrap="anywhere"
@@ -298,7 +299,12 @@ function GenreContent({
             {!isDesktop && (
               <Stack gap={2}>
                 {viewToggle}
-                <Text color="fg.muted" fontFamily="label" fontSize="xs">
+                <Text
+                  color="fg.muted"
+                  fontFamily="data"
+                  fontVariantNumeric="tabular-nums"
+                  fontSize="xs"
+                >
                   {counts.tracks_total.toLocaleString()} tracks ·{" "}
                   {counts.albums_total.toLocaleString()} albums
                 </Text>
@@ -430,7 +436,12 @@ function GenreContent({
                 <Box ref={sentinelRef} h="1px" data-testid="genre-results-sentinel" />
               ) : (
                 <Stack align="start" gap={2}>
-                  <Text color="fg.muted" fontFamily="label" fontSize="xs">
+                  <Text
+                    color="fg.muted"
+                    fontFamily="data"
+                    fontVariantNumeric="tabular-nums"
+                    fontSize="xs"
+                  >
                     Showing {refs.length.toLocaleString()} of {total.toLocaleString()}
                   </Text>
                   <Button minH="44px" loading={results.isFetchingNextPage} onClick={loadMore}>

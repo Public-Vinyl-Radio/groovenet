@@ -455,8 +455,8 @@ export default function AppearanceSettingsSection(): React.JSX.Element {
         overridden={fontRoleIds.some((role) => isOverridden(`font:${role}`))}
         onReset={() =>
           device.reset({
-            fonts: { display: null, body: null, label: null },
-            localFonts: { display: null, body: null, label: null },
+            fonts: { display: null, body: null, label: null, data: null },
+            localFonts: { display: null, body: null, label: null, data: null },
           })
         }
         help="System uses the font your device already has."

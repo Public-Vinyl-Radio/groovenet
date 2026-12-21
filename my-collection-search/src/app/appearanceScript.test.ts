@@ -12,13 +12,21 @@ const store = (value: unknown) =>
 beforeEach(() => {
   localStorage.clear();
   document.getElementById("gn-custom-palette")?.remove();
-  for (const key of ["palette", "corners", "shadows", "fontDisplay", "fontBody", "fontLabel"]) {
+  for (const key of [
+    "palette",
+    "corners",
+    "shadows",
+    "fontDisplay",
+    "fontBody",
+    "fontLabel",
+    "fontData",
+  ]) {
     delete html().dataset[key];
   }
   html().dataset.palette = "sleeve";
   html().dataset.corners = "square";
   html().dataset.fontBody = "default";
-  for (const prop of ["--gn-font-heading", "--gn-font-body", "--gn-font-label"]) {
+  for (const prop of ["--gn-font-heading", "--gn-font-body", "--gn-font-label", "--gn-font-data"]) {
     html().style.removeProperty(prop);
   }
 });
@@ -56,6 +64,16 @@ describe("the pre-paint script", () => {
       fontBody: "inter",
       fontLabel: "system",
     });
+  });
+
+  it("applies a stored Data font before first paint, and ignores another role's id", () => {
+    store({ v: 1, fonts: { data: "jetbrains-mono" } });
+    run();
+    expect(html().dataset.fontData).toBe("jetbrains-mono");
+    delete html().dataset.fontData;
+    store({ v: 1, fonts: { data: "inter" } });
+    run();
+    expect(html().dataset.fontData).toBeUndefined();
   });
 
   it("applies a stored shadows choice and ignores an unknown one", () => {
@@ -210,9 +228,17 @@ describe("a font installed on this device", () => {
   it("sets the role's variable to the quoted family and its generic stack", () => {
     store({
       v: 1,
-      localFonts: { display: "Futura PT", body: "Berkeley Mono", label: "Fira Code" },
+      localFonts: {
+        display: "Futura PT",
+        body: "Berkeley Mono",
+        label: "Fira Code",
+        data: "Berkeley Mono",
+      },
     });
     run();
+    expect(prop("--gn-font-data")).toBe(
+      '"Berkeley Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+    );
     expect(prop("--gn-font-heading")).toBe('"Futura PT", "Helvetica Neue", Arial, sans-serif');
     expect(prop("--gn-font-body")).toBe('"Berkeley Mono", "Helvetica Neue", Arial, sans-serif');
     expect(prop("--gn-font-label")).toBe(

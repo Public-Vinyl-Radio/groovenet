@@ -6,7 +6,12 @@ import { fontClassName } from "@/app/fonts";
 import { cornerIds, defaultCornerId } from "@/app/corners";
 import { fontRoleIds, fontRoles, type FontRoleId } from "@/app/fontChoices";
 
-const fontDataKey = { display: "fontDisplay", body: "fontBody", label: "fontLabel" } as const;
+const fontDataKey = {
+  display: "fontDisplay",
+  body: "fontBody",
+  label: "fontLabel",
+  data: "fontData",
+} as const;
 
 function StoryProviders({
   children,

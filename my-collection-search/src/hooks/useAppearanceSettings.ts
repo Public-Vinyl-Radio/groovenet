@@ -48,6 +48,7 @@ const fontDataKey = {
   display: "fontDisplay",
   body: "fontBody",
   label: "fontLabel",
+  data: "fontData",
 } as const;
 
 /**

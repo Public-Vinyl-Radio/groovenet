@@ -197,7 +197,19 @@ describe("chakra theme", () => {
       expect(token("fonts.heading")).toMatch(/^var\(--gn-font-heading\), /);
       expect(token("fonts.body")).toMatch(/^var\(--gn-font-body\), /);
       expect(token("fonts.label")).toMatch(/^var\(--gn-font-label\), /);
-      expect(token("fonts.mono")).toContain("var(--face-plex-mono");
+      expect(token("fonts.data")).toMatch(/^var\(--gn-font-data\), /);
+    });
+
+    it("reads the mono token from the Data variable, which defaults to the Labels face", () => {
+      expect(token("fonts.mono")).toBe(token("fonts.data"));
+      const blocks = fontBlocks();
+      expect(blocks[':root, [data-font-data="default"]']).toEqual({
+        "--gn-font-data":
+          "var(--gn-font-label, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)",
+      });
+      expect(blocks['[data-font-data="plex-mono"]']).toEqual({
+        "--gn-font-data": expect.stringContaining("--face-plex-mono"),
+      });
     });
 
     it("rings default-palette controls in the palette's focus colour", () => {

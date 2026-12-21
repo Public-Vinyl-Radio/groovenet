@@ -15,7 +15,7 @@ const put = (body: string) =>
 
 const saved = {
   palette: "sleeve",
-  fonts: { display: "default", body: "default", label: "default" },
+  fonts: { display: "default", body: "default", label: "default", data: "default" },
   customPalette: null,
   corners: "square",
   shadows: "on",
@@ -64,6 +64,17 @@ describe("PUT /api/settings/appearance", () => {
     expect(service.updateAppearance).toHaveBeenCalledWith({
       fonts: { body: "inter", display: "barlow-condensed" },
     });
+  });
+
+  it("accepts a Data font, and names the ids it takes when one is wrong", async () => {
+    service.updateAppearance.mockResolvedValue(saved);
+    const ok = await put(JSON.stringify({ fonts: { data: "maple-mono" } }));
+    expect(ok.status).toBe(200);
+    expect(service.updateAppearance).toHaveBeenCalledWith({ fonts: { data: "maple-mono" } });
+
+    const bad = await put(JSON.stringify({ fonts: { data: "inter" } }));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toMatch(/^fonts\.data must be one of: default, plex-mono/);
   });
 
   it("accepts an empty body as no change", async () => {
