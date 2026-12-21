@@ -8,7 +8,8 @@
  * at about one a second (Discogs allows 60 a minute), through the shared
  * Discogs client, which retries a 429 after Retry-After.
  *
- * Two triggers, never a page view: an hourly job refreshes albums whose summary
+ * Two triggers, never a page view (and only the hourly job queues a price
+ * banner, #1578; the album page's Refresh, which the CLI shares, does not): an hourly job refreshes albums whose summary
  * is older than `DISCOGS_MARKET_REFRESH_DAYS` (7), and the album page asks for
  * one on demand. Both end in `refreshAlbumMarket`, which checks the setting
  * again before the first request. The same hourly tick then runs the Bandcamp
@@ -39,6 +40,7 @@ import {
 } from "@/server/repositories/albumMarketRepository";
 import { librarySettingsRepository } from "@/server/repositories/librarySettingsRepository";
 import { getAlbumBandcamp, runBandcampRefresh } from "@/server/services/albumBandcampService";
+import { notifyWantlistPrice, type PriceHit } from "@/server/notifications/triggers";
 import {
   getMarketplaceStats,
   getMasterVersions,
@@ -65,6 +67,8 @@ export function marketRefreshIntervalDays(raw = process.env.DISCOGS_MARKET_REFRE
 export type MarketDeps = {
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
+  /** Queue a banner for a price at or under the VG+ suggestion (#1578). Only the scheduled job sets it. */
+  notifyPriceHit?: (hit: PriceHit) => Promise<unknown>;
 };
 
 export type RefreshOutcome = "refreshed" | "disabled" | "rate_limited" | "failed";
@@ -75,7 +79,10 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 let lastRequestAt = 0;
 
 /** Wait out the pace gap, then run `fn`. */
-async function paced<T>(deps: Required<MarketDeps>, fn: () => Promise<T>): Promise<T> {
+async function paced<T>(
+  deps: Required<Omit<MarketDeps, "notifyPriceHit">>,
+  fn: () => Promise<T>,
+): Promise<T> {
   const gap = lastRequestAt + MARKET_PACE_MS - deps.now().getTime();
   if (gap > 0) await deps.sleep(gap);
   lastRequestAt = deps.now().getTime();
@@ -87,7 +94,7 @@ export function resetMarketPacing(): void {
   lastRequestAt = 0;
 }
 
-function withDefaults(deps: MarketDeps): Required<MarketDeps> {
+function withDefaults(deps: MarketDeps): Required<Omit<MarketDeps, "notifyPriceHit">> {
   return { sleep: deps.sleep ?? wait, now: deps.now ?? (() => new Date()) };
 }
 
@@ -165,6 +172,23 @@ export async function refreshAlbumMarket(
       pressings_checked: markets.length,
     };
     await albumMarketRepository.saveRun(releaseId, friendId, snapshots, summary);
+    if (deps.notifyPriceHit) {
+      try {
+        await deps.notifyPriceHit({
+          releaseId,
+          friendId,
+          title: target.title ?? releaseId,
+          artist: target.artist ?? null,
+          lowestPrice: thisPressing.lowest_price,
+          numForSale: thisPressing.num_for_sale,
+          currency: thisPressing.currency,
+          target: vgPlus,
+        });
+      } catch (error) {
+        // The refresh is saved; a banner that could not be queued waits for the next run.
+        console.error("[album-market] price banner failed:", errorMessage(error));
+      }
+    }
     return "refreshed";
   } catch (error) {
     const rateLimited = (error as { status?: number }).status === 429;
@@ -190,7 +214,10 @@ export async function runMarketRefresh(deps: MarketDeps = {}): Promise<MarketRun
   const due = await albumMarketRepository.listDue(marketRefreshIntervalDays(), MARKET_BATCH_SIZE);
   for (const target of due) {
     if (!(await albumMarketRepository.claimRefresh(target.release_id, target.friend_id))) continue;
-    const outcome = await refreshAlbumMarket(target, deps);
+    const outcome = await refreshAlbumMarket(target, {
+      notifyPriceHit: (hit) => notifyWantlistPrice(hit),
+      ...deps,
+    });
     if (outcome === "refreshed") result.refreshed += 1;
     else if (outcome === "failed") result.failed += 1;
     else if (outcome === "rate_limited") {

@@ -118,6 +118,8 @@ describe("album market repository (#1396)", () => {
         release_id: id("a"),
         friend_id: friend,
         master_id: "777",
+        title: `Title ${id("a")}`,
+        artist: "A",
       });
       expect((await repo.getWantedTarget(id("b"), friend))?.master_id).toBeNull();
       expect(await repo.getWantedTarget(id("owned"), friend)).toBeNull();

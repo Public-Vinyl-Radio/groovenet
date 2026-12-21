@@ -12,6 +12,7 @@ import { dbPool, dbQuery } from "@/lib/serverDb";
 import type { PushOutcome } from "@/server/push/apnsClient";
 import { NotificationDrainer } from "@/server/notifications/notificationService";
 import type { BannerMessage, Notifier } from "@/server/notifications/notifier";
+import { albumForTrack, alreadyQueued, profileForLibrary } from "@/server/notifications/triggers";
 import { notificationRepository as repo } from "../notificationRepository";
 
 const enabled = process.env.RUN_DB_TESTS === "1";
@@ -242,5 +243,76 @@ describe("the outbox", () => {
     );
     expect(rows[0].n).toBe(0);
     console.info(`[notifications-test] blue sent ${blue.sent.length}, green ${green.sent.length}`);
+  });
+});
+
+describe("trigger lookups (#1578)", () => {
+  const USERNAME = "notify1578-library";
+  let friendId = 0;
+  let albumId = 0;
+
+  beforeAll(async () => {
+    if (!enabled) return;
+    await dbQuery("DELETE FROM tracks WHERE username = $1", [USERNAME]);
+    await dbQuery("DELETE FROM albums WHERE release_id = 'notify1578'");
+    await dbQuery("DELETE FROM friends WHERE username = $1", [USERNAME]);
+    await dbQuery("UPDATE users SET discogs_username = $2 WHERE id = $1", [userId, USERNAME]);
+    friendId = (
+      await dbQuery<{ id: number }>("INSERT INTO friends (username) VALUES ($1) RETURNING id", [
+        USERNAME,
+      ])
+    ).rows[0].id;
+    albumId = (
+      await dbQuery<{ id: number }>(
+        `INSERT INTO albums (release_id, friend_id, title, artist, ownership)
+         VALUES ('notify1578', $1, 'Blue Lines', 'Massive Attack', 'owned') RETURNING id`,
+        [friendId],
+      )
+    ).rows[0].id;
+    await dbQuery(
+      `INSERT INTO tracks (track_id, username, friend_id, title, artist, release_id)
+       VALUES ('notify1578-t', $1, $2, 'Safe From Harm', 'Massive Attack', 'notify1578')`,
+      [USERNAME, friendId],
+    );
+  });
+
+  afterAll(async () => {
+    if (!enabled) return;
+    await dbQuery("DELETE FROM tracks WHERE username = $1", [USERNAME]);
+    await dbQuery("DELETE FROM albums WHERE release_id = 'notify1578'");
+    await dbQuery("DELETE FROM friends WHERE username = $1", [USERNAME]);
+  });
+
+  dbTest("a library goes to the profile with its Discogs username", async () => {
+    expect(await profileForLibrary(friendId)).toBe(userId);
+  });
+
+  dbTest("finds the album of a track, scoped to its library", async () => {
+    expect(await albumForTrack("notify1578-t", friendId)).toMatchObject({
+      id: albumId,
+      release_id: "notify1578",
+      title: "Blue Lines",
+    });
+    expect(await albumForTrack("notify1578-t", friendId + 1000)).toBeNull();
+  });
+
+  dbTest("remembers a key after its row was sent, within a window or forever", async () => {
+    expect(await alreadyQueued(userId, "k-1578", null)).toBe(false);
+    const { id } = await repo.enqueue({
+      userId,
+      category: "test",
+      title: "T",
+      body: "B",
+      dedupeKey: "k-1578",
+    });
+    await dbQuery("UPDATE notifications SET sent_at = now() WHERE id = $1", [id]);
+    expect(await alreadyQueued(userId, "k-1578", null)).toBe(true);
+    expect(await alreadyQueued(userId, "k-1578", 6)).toBe(true);
+    await dbQuery(
+      "UPDATE notifications SET created_at = now() - interval '7 hours' WHERE id = $1",
+      [id],
+    );
+    expect(await alreadyQueued(userId, "k-1578", 6)).toBe(false);
+    expect(await alreadyQueued(userId, "k-1578", null)).toBe(true);
   });
 });

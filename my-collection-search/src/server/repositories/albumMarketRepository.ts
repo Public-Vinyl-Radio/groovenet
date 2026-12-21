@@ -111,6 +111,9 @@ export type MarketTarget = {
   release_id: string;
   friend_id: number;
   master_id: string | null;
+  /** For the price banner (#1578). */
+  title?: string | null;
+  artist?: string | null;
 };
 
 const num = (value: string | number | null): number | null =>
@@ -151,7 +154,7 @@ export class AlbumMarketRepository {
   /** The wanted album a refresh would look up, with its master; null when it isn't wanted. */
   async getWantedTarget(releaseId: string, friendId: number): Promise<MarketTarget | null> {
     const { rows } = await dbQuery<MarketTarget>(
-      `SELECT a.release_id, a.friend_id, f.master_id::text AS master_id
+      `SELECT a.release_id, a.friend_id, f.master_id::text AS master_id, a.title, a.artist
        FROM albums a
        LEFT JOIN album_release_facts f ON f.album_id = a.id
        WHERE a.release_id = $1 AND a.friend_id = $2 AND a.ownership = 'wanted'`,
@@ -167,7 +170,7 @@ export class AlbumMarketRepository {
    */
   async listDue(intervalDays: number, limit: number): Promise<MarketTarget[]> {
     const { rows } = await dbQuery<MarketTarget>(
-      `SELECT a.release_id, a.friend_id, f.master_id::text AS master_id
+      `SELECT a.release_id, a.friend_id, f.master_id::text AS master_id, a.title, a.artist
        FROM albums a
        JOIN library_settings s ON s.friend_id = a.friend_id AND s.track_market
        LEFT JOIN album_release_facts f ON f.album_id = a.id

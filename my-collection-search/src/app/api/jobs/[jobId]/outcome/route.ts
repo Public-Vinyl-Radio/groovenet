@@ -1,6 +1,7 @@
 import type { JobOutcomeResponse } from "@groovenet/contracts";
 import { NextResponse } from "next/server";
 import { analytics } from "@/lib/analytics/server";
+import { notifyDownloadEnded } from "@/server/notifications/triggers";
 import { redisJobService, type JobStatus } from "@/server/services/redisJobService";
 
 const DOWNLOADERS = ["gamdl", "yt-dlp"] as const;
@@ -72,6 +73,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ job
         { track_id: job.track_id, duration_ms: durationMs(job) },
         { request },
       );
+    }
+    // A terminal failure, or a download whose analysis failed, is a banner (#1578).
+    // After the once-only claim above, so a repeated report queues nothing.
+    try {
+      await notifyDownloadEnded(job);
+    } catch (error) {
+      console.error("Could not queue the download banner:", error);
     }
     return NextResponse.json(reported(true));
   } catch (error) {
