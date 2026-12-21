@@ -43,6 +43,23 @@ vi.mock("@/services/internalApi/tracks", () => ({
 }));
 vi.mock("@/components/ui/toaster", () => ({ toaster: { create: mocks.toast } }));
 
+vi.mock("@/components/spins/SpinFormDialog", () => ({
+  default: (props: {
+    open: boolean;
+    releaseId: string;
+    friendId: number;
+    albumTitle?: string;
+    initialTrackRefs?: { track_id: string; friend_id: number }[];
+    onOpenChange: (open: boolean) => void;
+  }) => (
+    <div role="dialog" aria-label="Log spin">
+      {props.releaseId}:{props.friendId}:{props.albumTitle}:
+      {props.initialTrackRefs?.map((r) => `${r.track_id}@${r.friend_id}`).join(",")}
+      <button onClick={() => props.onOpenChange(false)}>Close spin</button>
+    </div>
+  ),
+}));
+
 import TrackActionsMenu from "./TrackActionsMenu";
 import { useTrackStore } from "@/stores/trackStore";
 import { TrackCardContext, TrackRowContext } from "./trackCardContext";
@@ -644,5 +661,42 @@ describe("TrackActionsMenu add to playlist", () => {
   it("is optional", () => {
     setup(trackMinimal);
     expect(() => act(() => mocks.dialogOptions?.onAdded?.(trackMinimal, 12))).not.toThrow();
+  });
+});
+
+describe("TrackActionsMenu Log spin (#1446)", () => {
+  const onRelease = { ...trackWithEverything, release_id: "rel9", album: "Blue Lines" } as Track;
+
+  it("is not offered for a track with no release", async () => {
+    const { user, menuButton } = setup(trackWithEverything);
+    await user.click(menuButton);
+    await screen.findByRole("menuitem", { name: /Enrich Track/, hidden: true });
+    expect(screen.queryByRole("menuitem", { name: /Log Spin/, hidden: true })).toBeNull();
+  });
+
+  it("opens the spin form for the track's release with the track already selected", async () => {
+    const { user, menuButton } = setup(onRelease);
+    expect(screen.queryByRole("dialog", { name: "Log spin" })).toBeNull();
+    await chooseMenuItem(user, menuButton, /Log Spin/);
+    const dialog = await screen.findByRole("dialog", { name: "Log spin" });
+    expect(dialog.textContent).toContain("rel9:7:Blue Lines:t1@7");
+    await user.click(within(dialog).getByRole("button", { name: "Close spin" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Log spin" })).toBeNull());
+  });
+
+  it("is in the phone sheet's Library group", async () => {
+    renderWithProviders(<TrackActionsMenu track={onRelease} />);
+    const user = (await import("@testing-library/user-event")).default.setup();
+    await user.click(screen.getAllByRole("button", { name: "Track actions", hidden: true })[0]);
+    await user.click(await screen.findByText("Log spin…"));
+    expect(await screen.findByRole("dialog", { name: "Log spin" })).toBeTruthy();
+  });
+
+  it("is absent from the phone sheet for a track with no release", async () => {
+    renderWithProviders(<TrackActionsMenu track={trackWithEverything} />);
+    const user = (await import("@testing-library/user-event")).default.setup();
+    await user.click(screen.getAllByRole("button", { name: "Track actions", hidden: true })[0]);
+    await screen.findByText("Playlist");
+    expect(screen.queryByText("Log spin…")).toBeNull();
   });
 });

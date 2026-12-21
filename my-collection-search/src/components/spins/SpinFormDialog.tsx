@@ -42,6 +42,8 @@ type Props = {
   albumTitle?: string;
   /** The spin to edit; omit to log a new one. */
   spin?: SpinListItem;
+  /** Create mode only: tracks to start selected, as "By tracks" (#1446). */
+  initialTrackRefs?: { track_id: string; friend_id: number }[];
 };
 
 function toggle(values: string[], value: string): string[] {
@@ -55,6 +57,7 @@ export default function SpinFormDialog({
   friendId,
   albumTitle,
   spin,
+  initialTrackRefs,
 }: Props) {
   const isEdit = Boolean(spin);
   const title = isEdit ? "Edit Vinyl Spin" : "Log Vinyl Spin";
@@ -62,13 +65,15 @@ export default function SpinFormDialog({
 
   // The form resets each time it opens — blank for a new spin, filled from the
   // spin being edited — and `initial` is what an edit is diffed against.
-  const [initial, setInitial] = React.useState<SpinFormState>(() => initialSpinFormState(spin));
+  const [initial, setInitial] = React.useState<SpinFormState>(() =>
+    initialSpinFormState(spin, undefined, initialTrackRefs),
+  );
   const [form, setForm] = React.useState<SpinFormState>(initial);
   const [wasOpen, setWasOpen] = React.useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      const fresh = initialSpinFormState(spin);
+      const fresh = initialSpinFormState(spin, undefined, initialTrackRefs);
       setInitial(fresh);
       setForm(fresh);
     }

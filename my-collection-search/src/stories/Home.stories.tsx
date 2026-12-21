@@ -1,3 +1,4 @@
+import { Box } from "@chakra-ui/react";
 import React from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import HomeHeader from "@/components/home/HomeHeader";
@@ -125,6 +126,16 @@ export const Arrivals: Story = {
         ),
       }}
     />
+  ),
+};
+
+/** A long caption (many unrated) at a narrow card: All → stays on the title's line and the caption truncates (#1446). */
+export const ArrivalsLongCaption: Story = {
+  name: "New arrivals, long caption",
+  render: () => (
+    <Box maxW="640px">
+      <NewArrivals friendId={1} now={NOW} arrivals={{ ...HOME_ARRIVALS, unrated_count: 1234 }} />
+    </Box>
   ),
 };
 

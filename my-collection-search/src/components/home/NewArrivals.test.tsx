@@ -60,9 +60,12 @@ describe("NewArrivals", () => {
     expect(rows[0].textContent).toContain("ADDED 9 DAYS AGO");
     expect(rows[1].textContent).toContain("1 PLAY");
     expect(rows[3].textContent).toContain("6 PLAYS");
-    expect(rows[3].textContent).toContain("★★★★☆");
+    // Plain stars, not a glyph string in a tag (#1446): four of five are filled.
+    expect(rows[3].textContent).not.toContain("★");
+    const stars = within(rows[3]).getByRole("img", { name: "Rated 4 of 5", hidden: true });
+    expect(stars.querySelectorAll("[data-part='item'][data-highlighted]")).toHaveLength(4);
+    expect(stars.querySelectorAll("[data-part='item']")).toHaveLength(5);
     // The stars have a text alternative; the unrated chip is text already.
-    expect(within(rows[3]).getByRole("img", { name: "Rated 4 of 5", hidden: true })).toBeTruthy();
     expect(within(rows[0]).queryByRole("img", { name: /Rated/, hidden: true })).toBeNull();
     expect(within(lists()[phone]).getAllByText("Unrated")).toHaveLength(3);
   });

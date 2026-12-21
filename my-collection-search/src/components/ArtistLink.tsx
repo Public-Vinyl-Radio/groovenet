@@ -117,6 +117,16 @@ export function splitArtistCredits(artist: string, credits: ArtistCreditRef[]): 
   return segments;
 }
 
+/**
+ * The artist page slug when the credits name exactly one linkable artist and
+ * nothing else (#1446); several credits, or only placeholders, have none.
+ */
+export function soleArtistSlug(artist: string, credits?: ArtistCreditRef[] | null): string | null {
+  if (!credits) return null;
+  const segments = splitArtistCredits(artist, credits);
+  return segments.length === 1 && segments[0].credit ? segments[0].credit.slug : null;
+}
+
 const render = (children: ArtistLinkProps["children"], text: string) =>
   typeof children === "function" ? children(text) : text;
 

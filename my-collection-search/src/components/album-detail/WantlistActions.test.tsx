@@ -24,7 +24,7 @@ vi.mock("@/hooks/useWantlist", () => ({
 }));
 vi.mock("@/components/ui/toaster", () => ({ toaster: { create: mocks.toast } }));
 
-import WantlistActions, { addToast, wantlistActionFor } from "./WantlistActions";
+import WantlistActions, { addToast, useWantlistRemove, wantlistActionFor } from "./WantlistActions";
 
 const added = (outcome: "added" | "restored" | "unchanged" | "not_imported", error = null) => ({
   release_id: "9",
@@ -111,10 +111,69 @@ describe("WantlistActions (#1416)", () => {
     );
   });
 
-  it("confirms before removing a wanted album, and cancelling sends nothing", async () => {
+  it("has no Remove button: removing lives in the album's ⋮ menu (#1446)", () => {
+    view(1, "wanted");
+    expect(screen.queryByRole("button", { name: "Remove from wantlist" })).toBeNull();
+    expect(screen.queryByTestId("wantlist-actions")).toBeNull();
+  });
+
+  it("offers Add again on a passed album", async () => {
+    view(1, "passed");
+    expect(screen.getByRole("button", { name: "Add to my wantlist" })).toBeTruthy();
+  });
+});
+
+describe("useWantlistRemove (#1446)", () => {
+  function Harness({
+    friendId,
+    ownership,
+  }: {
+    friendId: number;
+    ownership: "owned" | "wanted" | "passed";
+  }) {
+    const { onRemoveFromWantlist, dialog } = useWantlistRemove({
+      releaseId: "9",
+      friendId,
+      ownership,
+    });
+    return (
+      <>
+        {onRemoveFromWantlist ? (
+          <button onClick={onRemoveFromWantlist}>Remove item</button>
+        ) : (
+          <span>no item</span>
+        )}
+        {dialog}
+      </>
+    );
+  }
+  const view = (friendId: number, ownership: "owned" | "wanted" | "passed") =>
+    renderWithProviders(<Harness friendId={friendId} ownership={ownership} />);
+
+  it("offers the item only for a wanted album on the owner profile", () => {
+    view(1, "wanted");
+    expect(screen.getByRole("button", { name: "Remove item" })).toBeTruthy();
+  });
+
+  it.each([
+    ["an owned album", 1, "owned"],
+    ["a passed album", 1, "passed"],
+    ["a friend's library", 2, "wanted"],
+  ] as const)("offers nothing for %s", (_label, friendId, ownership) => {
+    view(friendId, ownership);
+    expect(screen.getByText("no item")).toBeTruthy();
+  });
+
+  it("offers nothing to a non-owner profile", () => {
+    mocks.owner = false;
+    view(1, "wanted");
+    expect(screen.getByText("no item")).toBeTruthy();
+  });
+
+  it("confirms first, and cancelling sends nothing", async () => {
     const { user } = view(1, "wanted");
-    await user.click(screen.getByRole("button", { name: "Remove from wantlist" }));
-    expect(screen.getByText("Remove from wantlist?")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Remove item" }));
+    expect(await screen.findByText("Remove from wantlist?")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(mocks.remove).not.toHaveBeenCalled();
   });
@@ -122,8 +181,8 @@ describe("WantlistActions (#1416)", () => {
   it("removes once confirmed and toasts", async () => {
     mocks.remove.mockResolvedValue({ release_id: "9", outcome: "removed", ownership: "passed" });
     const { user } = view(1, "wanted");
-    await user.click(screen.getByRole("button", { name: "Remove from wantlist" }));
-    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(screen.getByRole("button", { name: "Remove item" }));
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith({ releaseId: "9" }));
     await waitFor(() =>
       expect(mocks.toast).toHaveBeenCalledWith(
@@ -135,18 +194,13 @@ describe("WantlistActions (#1416)", () => {
   it("keeps the prompt open and toasts when the removal fails", async () => {
     mocks.remove.mockRejectedValue(new Error("Discogs: down"));
     const { user } = view(1, "wanted");
-    await user.click(screen.getByRole("button", { name: "Remove from wantlist" }));
-    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(screen.getByRole("button", { name: "Remove item" }));
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
     await waitFor(() =>
       expect(mocks.toast).toHaveBeenCalledWith(
         expect.objectContaining({ type: "error", description: "Discogs: down" }),
       ),
     );
     expect(screen.getByText("Remove from wantlist?")).toBeTruthy();
-  });
-
-  it("offers Add again on a passed album", async () => {
-    view(1, "passed");
-    expect(screen.getByRole("button", { name: "Add to my wantlist" })).toBeTruthy();
   });
 });

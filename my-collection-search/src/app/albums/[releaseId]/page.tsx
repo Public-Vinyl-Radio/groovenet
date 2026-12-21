@@ -19,11 +19,12 @@ import AboutTheAlbum from "@/components/album-detail/AboutTheAlbum";
 import AlbumExtractedFacts from "@/components/album-detail/AlbumExtractedFacts";
 import YourCopy from "@/components/album-detail/YourCopy";
 import WhereToBuy from "@/components/album-detail/WhereToBuy";
-import WantlistActions from "@/components/album-detail/WantlistActions";
+import WantlistActions, { useWantlistRemove } from "@/components/album-detail/WantlistActions";
+import AlbumActionsMenu from "@/components/AlbumActionsMenu";
+import { artistPageHref, soleArtistSlug } from "@/components/ArtistLink";
 import AlbumPromotionNotice from "@/components/album-promotion/AlbumPromotionNotice";
 import { useAlbumYourCopyQuery } from "@/hooks/useAlbumYourCopyQuery";
 import AlbumSpinPanel from "@/components/spins/AlbumSpinPanel";
-import SpinFormDialog from "@/components/spins/SpinFormDialog";
 import AlbumRecordCarePanel from "@/components/records/AlbumRecordCarePanel";
 import TrackActionsMenu from "@/components/TrackActionsMenu";
 import { usePlaybackPlayer } from "@/providers/PlaybackTargetProvider";
@@ -54,7 +55,6 @@ function AlbumDetailContent() {
   const [rating, setRating] = React.useState(0);
 
   const isMobile = useBreakpointValue({ base: true, md: false }) ?? true;
-  const [logSpinOpen, setLogSpinOpen] = React.useState(false);
   const { openForTracks, playlistDialog, nameDialog } = useAddToPlaylistDialog();
   const spinsQuery = useAlbumSpins(releaseId, friendId);
   const album = React.useMemo(
@@ -116,7 +116,18 @@ function AlbumDetailContent() {
     editAlbumHref: `/albums/${releaseId}/edit?friend_id=${friendId}`,
     onDeleted: () => router.push("/albums"),
   });
-  const menu = albumActions.menu;
+  const wantlistRemove = useWantlistRemove({
+    releaseId,
+    friendId,
+    ownership: album.ownership,
+  });
+  const artistSlug = soleArtistSlug(album.artist, album.artists);
+  const menu = (
+    <AlbumActionsMenu
+      {...albumActions.menuProps}
+      onRemoveFromWantlist={wantlistRemove.onRemoveFromWantlist}
+    />
+  );
   usePaletteScope({
     id: "album",
     label: "Album",
@@ -182,7 +193,14 @@ function AlbumDetailContent() {
             { label: "Albums", href: "/albums" },
             ...(isMobile
               ? []
-              : [{ label: album.artist, href: `/albums?q=${encodeURIComponent(album.artist)}` }]),
+              : [
+                  {
+                    label: album.artist,
+                    // One linkable credit goes to the artist page; several, or only
+                    // placeholders (Various), stay plain text rather than a search.
+                    href: artistSlug ? artistPageHref(artistSlug) : undefined,
+                  },
+                ]),
             { label: album.title },
           ]}
         />
@@ -209,7 +227,7 @@ function AlbumDetailContent() {
         <AlbumPromotionNotice friendId={friendId} releaseId={releaseId} />
       </Box>
 
-      {/* Add to or remove from the Discogs wantlist (#1416); owner profile only. */}
+      {/* Add to the Discogs wantlist (#1416); owner profile only. Remove is in the ⋮ menu. */}
       <Box mb={{ base: 6, md: 8 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
         <WantlistActions releaseId={releaseId} friendId={friendId} ownership={album.ownership} />
       </Box>
@@ -225,7 +243,6 @@ function AlbumDetailContent() {
           onRate={handleRate}
           onPlay={albumActions.menuProps.onPlayAlbum}
           onAddToPlaylist={() => openForTracks(tracks, album.title)}
-          onLogSpin={() => setLogSpinOpen(true)}
           onChangeArtwork={() => albumActions.menuProps.onChangeArtwork?.()}
           isMobile={isMobile}
         />
@@ -278,7 +295,7 @@ function AlbumDetailContent() {
         pb="6px"
         css={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 480px), 1fr))" }}
       >
-        <AlbumSpinPanel releaseId={releaseId} friendId={friendId} albumTitle={album.title} />
+        <AlbumSpinPanel releaseId={releaseId} friendId={friendId} />
         {(album.ownership ?? "owned") === "owned" && (
           <AlbumRecordCarePanel
             releaseId={releaseId}
@@ -288,16 +305,10 @@ function AlbumDetailContent() {
         )}
       </Box>
 
-      <SpinFormDialog
-        open={logSpinOpen}
-        onOpenChange={setLogSpinOpen}
-        releaseId={releaseId}
-        friendId={friendId}
-        albumTitle={album.title}
-      />
       {playlistDialog}
       {nameDialog}
       {albumActions.dialogs}
+      {wantlistRemove.dialog}
     </PageContainer>
   );
 }

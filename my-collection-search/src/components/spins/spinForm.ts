@@ -32,12 +32,18 @@ export function parseTrackKey(key: string): { track_id: string; friend_id: numbe
 }
 
 /** A blank form for logging a spin, or one filled from the spin being edited. */
-export function initialSpinFormState(spin?: SpinListItem, now: Date = new Date()): SpinFormState {
+export function initialSpinFormState(
+  spin?: SpinListItem,
+  now: Date = new Date(),
+  initialTrackRefs?: { track_id: string; friend_id: number }[],
+): SpinFormState {
   if (!spin) {
+    const preselected = initialTrackRefs?.length ? initialTrackRefs : null;
     return {
-      selectionMode: "sides",
+      // Tracks to start from (#1446) mean a by-track spin with those ticked.
+      selectionMode: preselected ? "tracks" : "sides",
       sideKeys: [],
-      trackKeys: [],
+      trackKeys: preselected ? preselected.map((ref) => trackKey(ref.track_id, ref.friend_id)) : [],
       playedAtInput: formatDateTimeLocalInput(now),
       note: "",
       contextType: "",

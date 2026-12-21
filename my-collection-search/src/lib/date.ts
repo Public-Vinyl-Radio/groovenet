@@ -38,3 +38,26 @@ export function formatDateWithRelative(input: string | number | Date): string {
   const rel = formatRelativeShort(input);
   return rel ? `${date} • ${rel}` : date;
 }
+
+const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 365 * 24 * 3600],
+  ["month", 30 * 24 * 3600],
+  ["day", 24 * 3600],
+  ["hour", 3600],
+  ["minute", 60],
+];
+
+/** Formats a timestamp as relative words like '2 hours ago' or 'in 3 days' (#1446). */
+export function formatRelativeLong(
+  input: string | number | Date,
+  now: number = Date.now(),
+): string {
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return "";
+  const seconds = Math.round((d.getTime() - now) / 1000);
+  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  for (const [unit, size] of RELATIVE_UNITS) {
+    if (Math.abs(seconds) >= size) return format.format(Math.trunc(seconds / size), unit);
+  }
+  return format.format(seconds, "second");
+}

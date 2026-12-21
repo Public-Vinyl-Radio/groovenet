@@ -9,6 +9,7 @@ import {
   Input,
   NativeSelect,
   Spinner,
+  Stack,
   Switch,
   Text,
 } from "@chakra-ui/react";
@@ -25,7 +26,9 @@ import {
   type BackupStatus,
   type BackupStatusResponse,
 } from "@/services/internalApi/settings";
-import { BACKUP_RETENTION_PRESETS } from "@/types/backup";
+import { BACKUP_RETENTION_PRESETS, type BackupRetentionPreset } from "@/types/backup";
+import { describeRetention } from "@/lib/backupRetention";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import SystemRow from "./SystemRow";
 import { nextScheduledRun, schedulePreset, SCHEDULE_PRESETS } from "./backupSchedule";
 
@@ -377,36 +380,26 @@ export default function SystemBackups() {
               </Flex>
             </SystemRow>
             <SystemRow label="Keep" help="How many old snapshots to hold on to.">
-              <Flex
-                role="group"
-                aria-label="Retention preset"
-                borderWidth="outline"
-                borderRadius="md"
-                borderColor="border.ink"
-                overflow="hidden"
-              >
-                {BACKUP_RETENTION_PRESETS.map((preset, index) => (
-                  <Button
-                    key={preset}
-                    flex={{ base: 1, md: "initial" }}
-                    fontSize="xs"
-                    px={{ base: 2, md: 4 }}
-                    variant="outline"
-                    h="44px"
-                    borderWidth="0"
-                    borderRadius="0"
-                    borderInlineStartWidth={index > 0 ? "outline" : "0"}
-                    borderColor="border.ink"
-                    bg={policy.retention_preset === preset ? "fg" : "bg"}
-                    color={policy.retention_preset === preset ? "bg" : "fg"}
-                    aria-pressed={policy.retention_preset === preset}
-                    disabled={saving}
-                    onClick={() => void save({ ...policy, retention_preset: preset })}
-                  >
-                    {preset.toUpperCase()}
-                  </Button>
-                ))}
-              </Flex>
+              <Stack gap={2} align={{ base: "stretch", md: "flex-start" }}>
+                <SegmentedControl
+                  framed
+                  aria-label="Retention preset"
+                  w={{ base: "100%", md: "fit-content" }}
+                  value={policy.retention_preset}
+                  disabled={saving}
+                  items={BACKUP_RETENTION_PRESETS.map((preset) => ({
+                    value: preset,
+                    label: preset[0].toUpperCase() + preset.slice(1),
+                  }))}
+                  cellPx={4}
+                  onValueChange={(preset) =>
+                    void save({ ...policy, retention_preset: preset as BackupRetentionPreset })
+                  }
+                />
+                <Text fontSize="xs" color="fg.muted">
+                  {describeRetention(policy.retention_preset)}
+                </Text>
+              </Stack>
             </SystemRow>
             <TargetRow
               name="remote"

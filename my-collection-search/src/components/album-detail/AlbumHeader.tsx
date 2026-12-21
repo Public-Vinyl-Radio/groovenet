@@ -4,7 +4,7 @@ import Cover from "@/components/Cover";
 import React from "react";
 import { Box, Button, Flex, Popover, RatingGroup, Text } from "@chakra-ui/react";
 import { FaPlay } from "react-icons/fa";
-import { FiDisc, FiFileText, FiPlus } from "react-icons/fi";
+import { FiFileText, FiPlus } from "react-icons/fi";
 import ArtistLink from "@/components/ArtistLink";
 import { OwnershipTag } from "@/components/OwnershipTag";
 import { GenreBadgeList } from "@/components/GenreBadge";
@@ -34,7 +34,6 @@ type Props = {
   onRate: (value: number) => void;
   onPlay?: () => void;
   onAddToPlaylist: () => void;
-  onLogSpin: () => void;
   onChangeArtwork: () => void;
   /** The overflow menu; the page decides where it sits on a phone. */
   menu?: React.ReactNode;
@@ -127,7 +126,6 @@ export default function AlbumHeader({
   onRate,
   onPlay,
   onAddToPlaylist,
-  onLogSpin,
   onChangeArtwork,
   menu,
   isMobile,
@@ -312,9 +310,6 @@ export default function AlbumHeader({
                   <Button variant="outline" onClick={onAddToPlaylist} disabled={noTracks}>
                     <FiPlus /> Add to playlist
                   </Button>
-                  <Button variant="outline" onClick={onLogSpin}>
-                    <FiDisc /> Log spin
-                  </Button>
                   {menu}
                 </Flex>
               )}
@@ -324,23 +319,18 @@ export default function AlbumHeader({
           {isMobile && (
             <>
               {badges}
-              <Flex direction="column" gap="10px" data-testid="album-actions-below">
-                {onPlay && <PlayButton onPlay={onPlay} disabled={noTracks} minH="44px" />}
-                <Flex gap="10px">
-                  <Button
-                    variant="outline"
-                    onClick={onAddToPlaylist}
-                    disabled={noTracks}
-                    minH="44px"
-                    flex={1}
-                    px={2}
-                  >
-                    <FiPlus /> Playlist
-                  </Button>
-                  <Button variant="outline" onClick={onLogSpin} minH="44px" flex={1} px={2}>
-                    <FiDisc /> Log spin
-                  </Button>
-                </Flex>
+              <Flex gap="10px" data-testid="album-actions-below">
+                {onPlay && <PlayButton onPlay={onPlay} disabled={noTracks} minH="44px" flex={1} />}
+                <Button
+                  variant="outline"
+                  onClick={onAddToPlaylist}
+                  disabled={noTracks}
+                  minH="44px"
+                  flex={1}
+                  px={2}
+                >
+                  <FiPlus /> Playlist
+                </Button>
               </Flex>
             </>
           )}

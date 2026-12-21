@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, fireEvent, act } from "@testing-library/react";
+import { screen, waitFor, fireEvent, act, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 const api = vi.hoisted(() => ({
   fetchBackupPolicy: vi.fn(),
@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/services/internalApi/settings", () => api);
 vi.mock("@/components/settings/DatabaseBackups", () => ({ default: () => "Local backup list" }));
 import SystemBackups from "./SystemBackups";
+import { describeRetention } from "@/lib/backupRetention";
 const policy = {
   enabled: true,
   provider: "restic-b2",
@@ -209,13 +210,25 @@ describe("with a local disk configured", () => {
     await waitFor(() => expect(api.fetchBackupStatus).toHaveBeenCalledTimes(2));
   });
 });
-it.each(["AGGRESSIVE", "ARCHIVE"])("saves retention %s", async (name) => {
+it.each(["Aggressive", "Archive"])("saves retention %s", async (name) => {
   const { user } = renderWithProviders(<SystemBackups />);
   await user.click(await screen.findByRole("button", { name }));
   await screen.findByText("SAVED ·");
   expect(api.updateBackupPolicy).toHaveBeenCalledWith(
     expect.objectContaining({ retention_preset: name.toLowerCase() }),
   );
+});
+it("shows the retention picker as one segmented control that says what the preset keeps", async () => {
+  const { user } = renderWithProviders(<SystemBackups />);
+  const picker = await screen.findByRole("group", { name: "Retention preset" });
+  const cells = within(picker).getAllByRole("button");
+  expect(cells.map((c) => c.textContent)).toEqual(["Aggressive", "Balanced", "Archive"]);
+  expect(
+    within(picker).getByRole("button", { name: "Balanced" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(screen.getByText(describeRetention("balanced"))).toBeTruthy();
+  await user.click(within(picker).getByRole("button", { name: "Archive" }));
+  expect(await screen.findByText(describeRetention("archive"))).toBeTruthy();
 });
 it("maps presets to cron, and only saves custom cron on blur", async () => {
   const { user } = renderWithProviders(<SystemBackups />);

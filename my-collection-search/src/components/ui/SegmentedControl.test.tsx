@@ -57,4 +57,23 @@ describe("SegmentedControl", () => {
     await user.click(screen.getByRole("tab", { name: "Beta" }));
     expect(screen.getByRole("tab", { name: "Beta" }).getAttribute("aria-selected")).toBe("true");
   });
+
+  it("disables every segment while saving (#1446)", async () => {
+    const onValueChange = vi.fn();
+    const { user } = renderWithProviders(
+      <SegmentedControl
+        framed
+        disabled
+        aria-label="Pick"
+        items={items}
+        value="a"
+        onValueChange={onValueChange}
+      />,
+    );
+    for (const name of ["Alpha", "Beta", "Gamma"]) {
+      expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+    }
+    await user.click(screen.getByRole("button", { name: "Beta" }));
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
 });

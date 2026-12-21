@@ -35,6 +35,7 @@ friends             list | add
 profiles            list | show | create --from <preset> [--use] | use [--surface] | delete
 fingerprint-library (no subcommands — scope flags)
 vinyl               status | detections | ingests | aggregate
+spins               log <track_id> [--friend-id] [--at] [--medium vinyl|digital]   (manual spin, #1446)
 sets                derive | review | show
 system              orphans [--scan] (read-only audio-volume orphan report)
 usage               [--since 24h|7d|30d] [--by provider|op|source] [--ai]   (API calls and AI spend, #1521)

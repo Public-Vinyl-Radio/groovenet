@@ -49,7 +49,6 @@ function renderHeader(props: Partial<React.ComponentProps<typeof AlbumHeader>> =
     onRate: vi.fn(),
     onPlay: vi.fn(),
     onAddToPlaylist: vi.fn(),
-    onLogSpin: vi.fn(),
     onChangeArtwork: vi.fn(),
   };
   const view = renderWithProviders(
@@ -149,16 +148,16 @@ describe("AlbumHeader", () => {
   });
 
   it("runs the card's actions", async () => {
-    const { user, onPlay, onAddToPlaylist, onLogSpin, onChangeArtwork } = renderHeader();
+    const { user, onPlay, onAddToPlaylist, onChangeArtwork } = renderHeader();
     await user.click(screen.getByRole("button", { name: /Play album/ }));
     await user.click(screen.getByRole("button", { name: /Add to playlist/ }));
-    await user.click(screen.getByRole("button", { name: /Log spin/ }));
     await user.click(screen.getByRole("button", { name: "Change cover art" }));
     expect(onPlay).toHaveBeenCalled();
     expect(onAddToPlaylist).toHaveBeenCalled();
-    expect(onLogSpin).toHaveBeenCalled();
     expect(onChangeArtwork).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Album actions" })).toBeTruthy();
+    // Spins are logged by detection, the track menu or the CLI, not from the card (#1446).
+    expect(screen.queryByRole("button", { name: /Log spin/ })).toBeNull();
   });
 
   it("rates the album", async () => {
@@ -187,15 +186,17 @@ describe("AlbumHeader", () => {
     expect(screen.queryByText("VG+")).toBeNull();
   });
 
-  it("stacks the phone's actions below, with Playlist and Log spin as equal buttons", async () => {
-    const { user, onAddToPlaylist, onLogSpin } = renderHeader({ isMobile: true, rating: 4 });
+  it("puts the phone's Play and Playlist side by side below the card", async () => {
+    const { user, onPlay, onAddToPlaylist } = renderHeader({ isMobile: true, rating: 4 });
     const below = within(screen.getByTestId("album-actions-below"));
     expect(screen.queryByTestId("album-actions-card")).toBeNull();
     expect(screen.queryByText("Not rated")).toBeNull();
     await user.click(below.getByRole("button", { name: /Playlist/ }));
-    await user.click(below.getByRole("button", { name: /Log spin/ }));
+    await user.click(below.getByRole("button", { name: /Play album/ }));
     expect(onAddToPlaylist).toHaveBeenCalled();
-    expect(onLogSpin).toHaveBeenCalled();
+    expect(onPlay).toHaveBeenCalled();
+    expect(below.getAllByRole("button")).toHaveLength(2);
+    expect(below.queryByRole("button", { name: /Log spin/ })).toBeNull();
   });
 });
 

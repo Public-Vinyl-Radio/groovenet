@@ -42,10 +42,6 @@ vi.mock("@/hooks/useAlbumSpins", () => ({
 const yourCopy = vi.hoisted(() => ({ current: { data: undefined } as { data: unknown } }));
 vi.mock("@/hooks/useAlbumYourCopyQuery", () => ({ useAlbumYourCopyQuery: () => yourCopy.current }));
 vi.mock("@/components/album-detail/YourCopy", () => ({ default: () => null }));
-vi.mock("@/components/spins/SpinFormDialog", () => ({
-  default: (props: { open: boolean }) =>
-    props.open ? <div role="dialog" aria-label="Log spin" /> : null,
-}));
 vi.mock("@/components/TrackActionsMenu", () => ({
   default: (props: { track: { title: string } }) => (
     <button aria-label={`Actions for ${props.track.title}`}>menu</button>
@@ -321,6 +317,61 @@ describe("album page layout (#727)", () => {
     expect(screen.getByText("A 3:00 · B 4:00")).toBeTruthy();
   });
 
+  describe("artist breadcrumb (#1446)", () => {
+    const credit = (id: number, slug: string, name: string, extra = {}) => ({
+      id,
+      name,
+      slug,
+      is_placeholder: false,
+      role: "primary",
+      position: id,
+      credited_as: name,
+      joiner: "&",
+      ...extra,
+    });
+    const crumb = async () => {
+      const trail = await screen.findByTestId("page-header-breadcrumbs");
+      return within(trail).queryByText(String(album.current.artist));
+    };
+
+    it("links a single credited artist to their artist page", async () => {
+      album.current = {
+        ...base,
+        artist: "Orlando Julius",
+        artists: [credit(0, "orlando-julius", "Orlando Julius")],
+      };
+      renderWithProviders(<AlbumDetailPage />);
+      expect((await crumb())!.closest("a")!.getAttribute("href")).toBe("/artists/orlando-julius");
+    });
+
+    it("keeps several credits as plain text, not a search", async () => {
+      album.current = {
+        ...base,
+        artist: "Hugh Masekela & Herb Alpert",
+        artists: [
+          credit(0, "hugh-masekela", "Hugh Masekela"),
+          credit(1, "herb-alpert", "Herb Alpert"),
+        ],
+      };
+      renderWithProviders(<AlbumDetailPage />);
+      expect((await crumb())!.closest("a")).toBeNull();
+    });
+
+    it("keeps a placeholder artist and an album without credits as plain text", async () => {
+      album.current = {
+        ...base,
+        artist: "Various",
+        artists: [credit(0, "various", "Various", { is_placeholder: true })],
+      };
+      const { unmount } = renderWithProviders(<AlbumDetailPage />);
+      expect((await crumb())!.closest("a")).toBeNull();
+      unmount();
+      album.current = { ...base, artist: "Unknown Artist" };
+      renderWithProviders(<AlbumDetailPage />);
+      expect((await crumb())!.closest("a")).toBeNull();
+    });
+  });
+
   it("plays the album, a side and a track", async () => {
     const { user } = renderWithProviders(<AlbumDetailPage />);
     await user.click(await screen.findByRole("button", { name: /Play album/ }));
@@ -339,14 +390,12 @@ describe("album page layout (#727)", () => {
     });
   });
 
-  it("adds the whole album to a playlist and opens the spin form", async () => {
+  it("adds the whole album to a playlist; the card has no Log spin button (#1446)", async () => {
     const { user } = renderWithProviders(<AlbumDetailPage />);
     await user.click(await screen.findByRole("button", { name: /Add to playlist/ }));
     expect(openForTracks).toHaveBeenCalledWith(tracks, "Blue Lines");
     expect(screen.getByTestId("playlist-dialog")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: /Log spin/ }));
-    expect(await screen.findByRole("dialog", { name: "Log spin" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Log spin/ })).toBeNull();
   });
 
   it("saves a rating", async () => {
