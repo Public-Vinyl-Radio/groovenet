@@ -273,9 +273,7 @@ export default function AppearanceSettingsSection(): React.JSX.Element {
   };
 
   const shadows = resolved.shadows;
-  const chooseShadows = (value: ShadowId) => {
-    if (value !== shadows) device.set({ shadows: value });
-  };
+  const chooseShadows = (value: ShadowId) => device.set({ shadows: value });
 
   const setAsDefault = () =>
     device.setAsDefault({

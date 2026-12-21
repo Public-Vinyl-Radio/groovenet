@@ -632,10 +632,6 @@ describe("AppearanceSettingsSection corners and scope", () => {
     expect(stored().shadows).toBe("off");
     expect(scope(container, "Shadows")).toBe("Overridden on this device");
 
-    // Choosing the value already in force writes nothing more.
-    await user.click(screen.getByRole("radio", { name: "Off" }));
-    expect(stored().shadows).toBe("off");
-
     await user.click(screen.getByRole("button", { name: "Reset shadows to the default" }));
     await waitFor(() => expect(document.documentElement.dataset.shadows).toBe("on"));
     expect(screen.getByTestId("shadows-preview")).toBeTruthy();
