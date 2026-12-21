@@ -4,13 +4,14 @@ import {
   appearanceSettingsResponseSchema,
 } from "@/api-contract/schemas";
 import { cornerIds } from "@/app/corners";
+import { shadowIds } from "@/app/shadows";
 import { fontChoiceIdsFor, fontRoleIds } from "@/app/fontChoices";
 import { paletteIds } from "@/app/palettes";
 import { customColourKeys } from "@/app/palettes/custom";
 import { AppearanceRequestError } from "@/server/appearanceRequestError";
 import { settingsService } from "@/server/services/settingsService";
 
-/** The app-wide palette, corners and fonts. Light/dark is per device and never reaches the server. */
+/** The app-wide palette, corners, shadows and fonts. Light/dark is per device and never reaches the server. */
 export async function GET() {
   try {
     const result = await settingsService.getAppearance();
@@ -35,13 +36,15 @@ export async function PUT(request: Request) {
     const error =
       path === "corners"
         ? `corners must be one of: ${cornerIds.join(", ")}`
-        : path === "palette"
-          ? `palette must be one of: ${[...paletteIds, "custom"].join(", ")} (custom needs a customPalette)`
-          : path?.startsWith("customPalette")
-            ? `customPalette must be null or { base: a preset id, light and dark: { ${customColourKeys.join(", ")} } } with every colour as #rrggbb`
-            : role
-              ? `fonts.${role} must be one of: ${fontChoiceIdsFor(role).join(", ")}`
-              : `Body may only contain palette, customPalette, corners and fonts.{${fontRoleIds.join(",")}}`;
+        : path === "shadows"
+          ? `shadows must be one of: ${shadowIds.join(", ")}`
+          : path === "palette"
+            ? `palette must be one of: ${[...paletteIds, "custom"].join(", ")} (custom needs a customPalette)`
+            : path?.startsWith("customPalette")
+              ? `customPalette must be null or { base: a preset id, light and dark: { ${customColourKeys.join(", ")} } } with every colour as #rrggbb`
+              : role
+                ? `fonts.${role} must be one of: ${fontChoiceIdsFor(role).join(", ")}`
+                : `Body may only contain palette, customPalette, corners, shadows and fonts.{${fontRoleIds.join(",")}}`;
     return NextResponse.json({ error }, { status: 400 });
   }
 

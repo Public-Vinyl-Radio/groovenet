@@ -68,8 +68,13 @@ export const appearanceCornersSchema = z
   .enum(["square", "rounded"])
   .meta({ description: "Corner style: `square` (default) or `rounded`." });
 
+export const appearanceShadowsSchema = z.enum(["on", "off"]).meta({
+  description: "Shadows: `on` (default) draws the hard offset shadows, `off` removes them.",
+});
+
 export const APPEARANCE_PALETTE_IDS = appearancePaletteIdSchema.options;
 export const APPEARANCE_CORNERS = appearanceCornersSchema.options;
+export const APPEARANCE_SHADOWS = appearanceShadowsSchema.options;
 
 // Each role accepts only its own faces, so a slab can't be set as the body font.
 export const appearanceDisplayFontSchema = z.enum([
@@ -170,6 +175,7 @@ export const appearanceSettingsSchema = z.object({
   fonts: appearanceFontsSchema,
   customPalette: appearanceCustomPaletteSchema.nullable(),
   corners: appearanceCornersSchema,
+  shadows: appearanceShadowsSchema,
 });
 
 // Every field is optional and only the ones sent change, so `{ palette }` still
@@ -184,6 +190,7 @@ export const appearanceSettingsUpdateObjectSchema = z
         "Replaces the saved custom palette; null deletes it (and falls back to the default palette if it was in use).",
     }),
     corners: appearanceCornersSchema.optional(),
+    shadows: appearanceShadowsSchema.optional(),
   })
   .strict();
 
@@ -334,6 +341,7 @@ export type RecommendationSettingsUpdate = z.infer<typeof recommendationSettings
 export type RecommendationSettings = z.infer<typeof recommendationSettingsSchema>;
 export type AppearancePaletteId = z.infer<typeof appearancePaletteSchema>;
 export type AppearanceCorners = z.infer<typeof appearanceCornersSchema>;
+export type AppearanceShadows = z.infer<typeof appearanceShadowsSchema>;
 export type AppearanceFonts = z.infer<typeof appearanceFontsSchema>;
 export type AppearanceFontRole = keyof AppearanceFonts;
 export type AppearanceCustomPalette = z.infer<typeof appearanceCustomPaletteSchema>;

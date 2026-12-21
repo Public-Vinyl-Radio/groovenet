@@ -54,6 +54,12 @@ describe("appearance schemas", () => {
     expect(appearanceSettingsPutBodySchema.safeParse({ corners: "pill" }).success).toBe(false);
   });
 
+  it("accepts on or off shadows and nothing else", () => {
+    for (const shadows of ["on", "off"])
+      expect(appearanceSettingsPutBodySchema.safeParse({ shadows }).success).toBe(true);
+    expect(appearanceSettingsPutBodySchema.safeParse({ shadows: "blur" }).success).toBe(false);
+  });
+
   it("responds with the palette inputs or null", () => {
     expect(
       appearanceSettingsResponseSchema.parse({
@@ -61,6 +67,7 @@ describe("appearance schemas", () => {
         fonts,
         customPalette: custom,
         corners: "square",
+        shadows: "on",
       }).customPalette,
     ).toEqual(custom);
     expect(
@@ -69,6 +76,7 @@ describe("appearance schemas", () => {
         fonts,
         customPalette: null,
         corners: "rounded",
+        shadows: "off",
       }).customPalette,
     ).toBeNull();
   });
@@ -84,6 +92,7 @@ describe("appearance schemas", () => {
       fonts,
       customPalette: old,
       corners: "square",
+      shadows: "on",
     });
     expect(response.customPalette?.light.outline).toBe(custom.light.ink);
     expect(response.customPalette?.dark.outline).toBe(custom.dark.ink);

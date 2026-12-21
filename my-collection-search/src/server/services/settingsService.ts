@@ -19,6 +19,7 @@ import {
 } from "@/app/palettes/custom";
 import { getDefaultTrackMetadataPrompt } from "@/lib/serverPrompts";
 import { resolveCorners, type CornerId } from "@/app/corners";
+import { resolveShadows, type ShadowId } from "@/app/shadows";
 import { AppearanceRequestError } from "@/server/appearanceRequestError";
 import { friendRepository } from "@/server/repositories/friendRepository";
 import type { GamdlSettings, GamdlSettingsUpdate } from "@/types/gamdl";
@@ -35,6 +36,7 @@ export interface Appearance {
   /** The saved custom palette's inputs, or null when none is saved or the stored JSON is invalid. */
   customPalette: CustomPalette | null;
   corners: CornerId;
+  shadows: ShadowId;
 }
 
 export interface AppearanceUpdate {
@@ -43,6 +45,7 @@ export interface AppearanceUpdate {
   /** Replaces the saved custom palette; null deletes it. */
   customPalette?: CustomPalette | null;
   corners?: CornerId;
+  shadows?: ShadowId;
 }
 
 const FONT_COLUMNS = {
@@ -58,6 +61,7 @@ function toAppearance(row: AppearanceRow | null): Appearance {
     palette: resolveAppearancePalette(row?.palette, customPalette),
     customPalette,
     corners: resolveCorners(row?.corners),
+    shadows: resolveShadows(row?.shadows),
     fonts: Object.fromEntries(
       fontRoleIds.map((role) => [role, resolveFontChoice(role, row?.[FONT_COLUMNS[role]])]),
     ) as FontSelection,
@@ -92,6 +96,7 @@ export class SettingsService {
     const patch: AppearancePatch = {};
     if (update.palette !== undefined) patch.palette = update.palette;
     if (update.corners !== undefined) patch.corners = update.corners;
+    if (update.shadows !== undefined) patch.shadows = update.shadows;
     if (update.customPalette !== undefined) {
       patch.custom_palette = update.customPalette && JSON.stringify(update.customPalette);
     }

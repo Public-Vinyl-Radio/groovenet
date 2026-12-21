@@ -88,6 +88,17 @@ describe("appearance", () => {
     expect(params).toEqual(["sleeve", "rounded"]);
   });
 
+  it("writes the shadows column and reads it back", async () => {
+    dbQuery.mockResolvedValueOnce({ rows: [row] });
+
+    await makeRepo().upsertAppearance({ shadows: "off" }, "sleeve");
+    const [sql, params] = dbQuery.mock.calls[0];
+    expect(sql).toContain("shadows = EXCLUDED.shadows");
+    expect(sql).toContain("RETURNING palette");
+    expect(sql).toContain("corners, shadows");
+    expect(params).toEqual(["sleeve", "off"]);
+  });
+
   it("writes and clears the custom palette column", async () => {
     dbQuery.mockResolvedValue({ rows: [row] });
 
@@ -96,7 +107,7 @@ describe("appearance", () => {
     const [first, second] = dbQuery.mock.calls;
     expect(first[0]).toContain("custom_palette = EXCLUDED.custom_palette");
     expect(first[0]).toContain(
-      "RETURNING palette, font_display, font_body, font_label, custom_palette, corners",
+      "RETURNING palette, font_display, font_body, font_label, custom_palette, corners, shadows",
     );
     expect(first[1]).toEqual(["sleeve", '{"base":"riso"}']);
     expect(second[1]).toEqual(["sleeve", null]);

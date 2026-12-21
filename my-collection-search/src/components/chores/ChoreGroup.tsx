@@ -244,7 +244,7 @@ export default function ChoreGroup({
       overflow="clip"
       borderColor="border.ink"
       boxShadow="md"
-      mr="6px"
+      mr="var(--gn-shadow-room)"
       bg="bg"
     >
       <Flex

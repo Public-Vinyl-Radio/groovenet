@@ -553,6 +553,7 @@ export type {
   AiPromptSettingsUpdate,
   AiPromptSettingsUpdateResponse,
   AppearanceCorners,
+  AppearanceShadows,
   AppearanceCustomColours,
   AppearanceCustomPalette,
   AppearanceFontRole,

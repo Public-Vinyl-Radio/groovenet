@@ -187,7 +187,7 @@ export function PlaylistsSection({ playlists, loading, error, now }: Props) {
       as="section"
       aria-labelledby="home-playlists-heading"
       aria-busy={loading || (!playlists && !error) || undefined}
-      mr="6px"
+      mr="var(--gn-shadow-room)"
       borderWidth="outline"
       borderRadius="md"
       borderColor="border.ink"

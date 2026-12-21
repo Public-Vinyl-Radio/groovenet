@@ -14,6 +14,7 @@ import { customFromPreset } from "./palettes/custom";
 const saved = {
   palette: "riso",
   corners: "rounded",
+  shadows: "off",
   fonts: { display: "zilla-slab", body: "inter", label: "system" },
   customPalette: null,
 };
@@ -64,6 +65,13 @@ describe("parseAppearanceOverride", () => {
     expect(parseAppearanceOverride(stored({ customPalette: bad })).customPalette).toBeUndefined();
   });
 
+  it("keeps a valid shadows value and drops an invalid one", () => {
+    expect(parseAppearanceOverride(stored({ shadows: "off" }))).toEqual({ shadows: "off" });
+    expect(parseAppearanceOverride(stored({ shadows: "blur", corners: "square" }))).toEqual({
+      corners: "square",
+    });
+  });
+
   it("accepts an already-parsed object", () => {
     expect(parseAppearanceOverride({ v: 1, corners: "square" })).toEqual({ corners: "square" });
   });
@@ -74,6 +82,7 @@ describe("resolveAppearance", () => {
     expect(resolveAppearance(saved)).toEqual({
       palette: "riso",
       corners: "rounded",
+      shadows: "off",
       fonts: saved.fonts,
       localFonts: {},
       customPalette: null,
@@ -87,6 +96,7 @@ describe("resolveAppearance", () => {
     );
     expect(resolved.palette).toBe("mono");
     expect(resolved.corners).toBe("square");
+    expect(resolved.shadows).toBe("on");
     expect(resolved.fonts).toEqual({ display: "default", body: "plex-mono", label: "default" });
   });
 
@@ -133,6 +143,16 @@ describe("mergeOverride and serialize", () => {
     expect(o.fonts).toBeUndefined();
   });
 
+  it("sets, overrides and clears shadows", () => {
+    let o = mergeOverride(emptyOverride, { shadows: "off" });
+    expect(o).toEqual({ shadows: "off" });
+    expect(isEmptyOverride(o)).toBe(false);
+    expect(resolveAppearance({}, o).shadows).toBe("off");
+    expect(resolveAppearance({ shadows: "off" }, { shadows: "on" }).shadows).toBe("on");
+    o = mergeOverride(o, { shadows: null });
+    expect(isEmptyOverride(o)).toBe(true);
+  });
+
   it("sets and clears a custom palette", () => {
     const custom = customFromPreset("sleeve");
     const o = mergeOverride(emptyOverride, { customPalette: custom });
@@ -155,9 +175,10 @@ describe("mergeOverride and serialize", () => {
       overriddenFields({
         customPalette: customFromPreset("sleeve"),
         corners: "square",
+        shadows: "off",
         fonts: { label: "system" },
       }),
-    ).toEqual(["palette", "corners", "font:label"]);
+    ).toEqual(["palette", "corners", "shadows", "font:label"]);
   });
 });
 

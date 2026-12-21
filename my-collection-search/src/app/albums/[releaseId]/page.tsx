@@ -223,16 +223,26 @@ function AlbumDetailContent() {
       </PageHeader>
 
       {/* A pending promotion naming this album, as wanted or bought (#1387). */}
-      <Box mb={{ base: 6, md: 8 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+      <Box
+        mb={{ base: 6, md: 8 }}
+        pr="var(--gn-shadow-room)"
+        pb="var(--gn-shadow-room)"
+        _empty={{ display: "none" }}
+      >
         <AlbumPromotionNotice friendId={friendId} releaseId={releaseId} />
       </Box>
 
       {/* Add to the Discogs wantlist (#1416); owner profile only. Remove is in the ⋮ menu. */}
-      <Box mb={{ base: 6, md: 8 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+      <Box
+        mb={{ base: 6, md: 8 }}
+        pr="var(--gn-shadow-room)"
+        pb="var(--gn-shadow-room)"
+        _empty={{ display: "none" }}
+      >
         <WantlistActions releaseId={releaseId} friendId={friendId} ownership={album.ownership} />
       </Box>
 
-      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px">
+      <Box mb={{ base: 8, md: 10 }} pr="var(--gn-shadow-room)" pb="var(--gn-shadow-room)">
         <AlbumHeader
           album={album}
           tracks={tracks}
@@ -248,7 +258,7 @@ function AlbumDetailContent() {
         />
       </Box>
 
-      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px">
+      <Box mb={{ base: 8, md: 10 }} pr="var(--gn-shadow-room)" pb="var(--gn-shadow-room)">
         <AlbumTracklist
           sides={sides}
           albumArtist={album.artist}
@@ -260,12 +270,22 @@ function AlbumDetailContent() {
       </Box>
 
       {/* Open-data context (#1371); renders nothing until the album has some. */}
-      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+      <Box
+        mb={{ base: 8, md: 10 }}
+        pr="var(--gn-shadow-room)"
+        pb="var(--gn-shadow-room)"
+        _empty={{ display: "none" }}
+      >
         <AboutTheAlbum releaseId={releaseId} friendId={friendId} />
       </Box>
 
       {/* Discogs prices for a wanted album (#1396); nothing for any other ownership. */}
-      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+      <Box
+        mb={{ base: 8, md: 10 }}
+        pr="var(--gn-shadow-room)"
+        pb="var(--gn-shadow-room)"
+        _empty={{ display: "none" }}
+      >
         <WhereToBuy
           releaseId={releaseId}
           friendId={friendId}
@@ -274,25 +294,40 @@ function AlbumDetailContent() {
       </Box>
 
       {/* Local-model facts (#1334), each citing its passage; nothing until extracted. */}
-      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+      <Box
+        mb={{ base: 8, md: 10 }}
+        pr="var(--gn-shadow-room)"
+        pb="var(--gn-shadow-room)"
+        _empty={{ display: "none" }}
+      >
         <AlbumExtractedFacts releaseId={releaseId} friendId={friendId} />
       </Box>
 
       {/* Renders nothing for a release with no credits, notes or companies. */}
-      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+      <Box
+        mb={{ base: 8, md: 10 }}
+        pr="var(--gn-shadow-room)"
+        pb="var(--gn-shadow-room)"
+        _empty={{ display: "none" }}
+      >
         <AboutThisRecord releaseId={releaseId} friendId={friendId} />
       </Box>
 
       {/* Renders nothing for a record with no history. */}
-      <Box mb={{ base: 8, md: 10 }} pr="6px" pb="6px" _empty={{ display: "none" }}>
+      <Box
+        mb={{ base: 8, md: 10 }}
+        pr="var(--gn-shadow-room)"
+        pb="var(--gn-shadow-room)"
+        _empty={{ display: "none" }}
+      >
         <YourCopy releaseId={releaseId} friendId={friendId} />
       </Box>
 
       <Box
         display="grid"
         gap={{ base: 8, md: 8 }}
-        pr="6px"
-        pb="6px"
+        pr="var(--gn-shadow-room)"
+        pb="var(--gn-shadow-room)"
         css={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 480px), 1fr))" }}
       >
         <AlbumSpinPanel releaseId={releaseId} friendId={friendId} />

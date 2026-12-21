@@ -33,7 +33,7 @@ function List({ label, children }: { label: string; children: React.ReactNode })
       listStyleType="none"
       m={0}
       p={0}
-      mr="6px"
+      mr="var(--gn-shadow-room)"
       borderWidth="outline"
       borderRadius="md"
       borderColor="border.ink"
@@ -75,7 +75,7 @@ function Row({
 /** The page already has its heading; the section's one action sits at the end. */
 function SectionBar({ action }: { action: { label: string; onClick: () => void } }) {
   return (
-    <Flex justify="flex-end" mr="6px">
+    <Flex justify="flex-end" mr="var(--gn-shadow-room)">
       <Button variant="outline" h="44px" {...buttonLabel} onClick={action.onClick}>
         {action.label}
       </Button>

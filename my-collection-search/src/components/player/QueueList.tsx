@@ -37,7 +37,7 @@ const SectionLabel = ({ children }: { children: React.ReactNode }) => (
 
 function Divider({ label, count }: { label: string; count: number }) {
   return (
-    <Flex align="center" gap="10px" px="16px" pt="18px" pb="6px">
+    <Flex align="center" gap="10px" px="16px" pt="18px" pb="var(--gn-shadow-room)">
       <SectionLabel>{label}</SectionLabel>
       <Box flex="1" h="1px" bg="border" />
       <Text as="span" fontFamily="mono" fontSize="11px" color="fg.muted">
@@ -257,7 +257,7 @@ export default function QueueList({
     <Box pb="16px">
       {current && (
         <>
-          <Box px="16px" pt="12px" pb="6px">
+          <Box px="16px" pt="12px" pb="var(--gn-shadow-room)">
             <SectionLabel>NOW PLAYING</SectionLabel>
           </Box>
           <Flex

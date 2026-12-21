@@ -1,4 +1,4 @@
-// A device's own appearance: palette, corners, custom palette and fonts kept in
+// A device's own appearance: palette, corners, shadows, custom palette and fonts kept in
 // localStorage over the saved (server) setting, which stays the default. Plain
 // data and functions with no React, so the pre-paint script, the hook and the
 // tests share one definition.
@@ -8,6 +8,7 @@
 // `parseCustomPalette`, the same checks the API applies, and an invalid field is
 // dropped alone so one bad value doesn't take the others with it.
 import { cornerIds, resolveCorners, type CornerId } from "./corners";
+import { resolveShadows, shadowIds, type ShadowId } from "./shadows";
 import {
   fontRoleIds,
   isFontChoiceId,
@@ -37,6 +38,7 @@ export type RoleFonts = { [R in FontRoleId]: FontRoleChoice<R> };
 export interface AppearanceOverride {
   palette?: AppearancePaletteId;
   corners?: CornerId;
+  shadows?: ShadowId;
   /** This device's own custom palette (not the saved one). */
   customPalette?: CustomPalette;
   fonts?: Partial<RoleFonts>;
@@ -51,6 +53,7 @@ export interface AppearanceOverride {
 export interface ResolvedAppearance {
   palette: AppearancePaletteId;
   corners: CornerId;
+  shadows: ShadowId;
   customPalette: CustomPalette | null;
   /** The choice the role falls back to; a local font, when set, draws over it. */
   fonts: RoleFonts;
@@ -61,6 +64,7 @@ export interface ResolvedAppearance {
 export interface AppearanceOverridePatch {
   palette?: AppearancePaletteId | null;
   corners?: CornerId | null;
+  shadows?: ShadowId | null;
   customPalette?: CustomPalette | null;
   fonts?: { [R in FontRoleId]?: FontRoleChoice<R> | null };
   localFonts?: { [R in FontRoleId]?: string | null };
@@ -94,6 +98,7 @@ export function parseAppearanceOverride(raw: unknown): AppearanceOverride {
     override.palette = stored.palette as AppearancePaletteId;
   }
   if (cornerIds.some((id) => id === stored.corners)) override.corners = stored.corners as CornerId;
+  if (shadowIds.some((id) => id === stored.shadows)) override.shadows = stored.shadows as ShadowId;
 
   const storedFonts = stored.fonts;
   if (storedFonts && typeof storedFonts === "object" && !Array.isArray(storedFonts)) {
@@ -124,6 +129,7 @@ export function parseAppearanceOverride(raw: unknown): AppearanceOverride {
 export const isEmptyOverride = (override: AppearanceOverride) =>
   override.palette === undefined &&
   override.corners === undefined &&
+  override.shadows === undefined &&
   override.customPalette === undefined &&
   Object.keys(override.fonts ?? {}).length === 0 &&
   Object.keys(override.localFonts ?? {}).length === 0;
@@ -142,6 +148,10 @@ export function mergeOverride(
   if (patch.corners !== undefined) {
     if (patch.corners === null) delete next.corners;
     else next.corners = patch.corners;
+  }
+  if (patch.shadows !== undefined) {
+    if (patch.shadows === null) delete next.shadows;
+    else next.shadows = patch.shadows;
   }
   if (patch.customPalette !== undefined) {
     if (patch.customPalette === null) delete next.customPalette;
@@ -191,6 +201,7 @@ export function resolveAppearance(
   saved: {
     palette?: unknown;
     corners?: unknown;
+    shadows?: unknown;
     customPalette?: unknown;
     fonts?: Partial<Record<FontRoleId, unknown>>;
   },
@@ -211,6 +222,7 @@ export function resolveAppearance(
   return {
     palette: resolveAppearancePalette(overridePalette ?? savedPalette, customPalette),
     corners: override.corners ?? resolveCorners(saved.corners),
+    shadows: override.shadows ?? resolveShadows(saved.shadows),
     customPalette,
     fonts,
     localFonts: { ...override.localFonts },
@@ -218,7 +230,7 @@ export function resolveAppearance(
 }
 
 /** Which fields this device overrides, for the "Overridden on this device" hints. */
-export type OverriddenField = "palette" | "corners" | `font:${FontRoleId}`;
+export type OverriddenField = "palette" | "corners" | "shadows" | `font:${FontRoleId}`;
 
 export function overriddenFields(override: AppearanceOverride): OverriddenField[] {
   const fields: OverriddenField[] = [];
@@ -226,6 +238,7 @@ export function overriddenFields(override: AppearanceOverride): OverriddenField[
     fields.push("palette");
   }
   if (override.corners !== undefined) fields.push("corners");
+  if (override.shadows !== undefined) fields.push("shadows");
   for (const role of fontRoleIds) {
     if (override.fonts?.[role] !== undefined || override.localFonts?.[role] !== undefined) {
       fields.push(`font:${role}`);

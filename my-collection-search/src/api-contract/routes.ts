@@ -347,6 +347,7 @@ const appearanceExample = {
   fonts: { display: "default", body: "default", label: "default" },
   customPalette: null,
   corners: "square",
+  shadows: "on",
 };
 
 const playlistsListExample = [
@@ -6072,6 +6073,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
                 value: { fonts: { body: "inter" } },
               },
               cornersOnly: { summary: "Round the corners", value: { corners: "rounded" } },
+              shadowsOff: { summary: "Turn the shadows off", value: { shadows: "off" } },
               paletteOnly: { summary: "Change the palette only", value: { palette: "riso" } },
               custom: {
                 summary: "Save a custom palette and use it",

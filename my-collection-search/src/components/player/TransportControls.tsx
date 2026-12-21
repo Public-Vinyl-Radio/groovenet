@@ -98,7 +98,7 @@ export function TransportStrip({
       borderColor="border.ink"
       boxShadow={s.shadow}
       // The shadow is outside the box; keep it inside the column.
-      mr={size === "lg" ? "6px" : undefined}
+      mr={size === "lg" ? "var(--gn-shadow-room)" : undefined}
     >
       <Key
         aria-label="Previous"

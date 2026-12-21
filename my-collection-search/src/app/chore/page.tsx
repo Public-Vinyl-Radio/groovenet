@@ -76,7 +76,7 @@ function Notice({ role, children }: { role?: "alert"; children: React.ReactNode 
       align="center"
       justify="center"
       px={4}
-      mr="6px"
+      mr="var(--gn-shadow-room)"
       borderWidth="outline"
       borderRadius="md"
       borderStyle="dashed"
@@ -562,7 +562,7 @@ function ChorePageContent() {
             <Box
               data-testid="chores-overview-loading"
               h={{ base: "200px", md: "150px" }}
-              mr="6px"
+              mr="var(--gn-shadow-room)"
               bg="bg.muted"
               borderWidth="outline"
               borderRadius="md"
@@ -573,7 +573,7 @@ function ChorePageContent() {
             size="sm"
             variant="outline"
             h="48px"
-            mr="6px"
+            mr="var(--gn-shadow-room)"
             boxShadow="sm"
             display={{ base: "flex", md: "none" }}
             onClick={pullAction.onClick}

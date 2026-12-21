@@ -2,9 +2,11 @@ import {
   APPEARANCE_CORNERS,
   APPEARANCE_FONT_CHOICES,
   APPEARANCE_PALETTE_IDS,
+  APPEARANCE_SHADOWS,
 } from "@groovenet/contracts";
 import { describe, expect, it } from "vitest";
 import { cornerIds } from "@/app/corners";
+import { shadowIds } from "@/app/shadows";
 import { fontChoiceIdsFor, fontRoleIds } from "@/app/fontChoices";
 import { paletteIds } from "@/app/palettes";
 import { appearanceSettingsPutBodySchema } from "../schemas";
@@ -18,6 +20,10 @@ describe("appearance ids shared with @groovenet/contracts", () => {
 
   it("lists the app's corner styles", () => {
     expect([...APPEARANCE_CORNERS]).toEqual([...cornerIds]);
+  });
+
+  it("lists the app's shadow settings", () => {
+    expect([...APPEARANCE_SHADOWS]).toEqual([...shadowIds]);
   });
 
   it("lists the app's font roles and the faces each accepts", () => {

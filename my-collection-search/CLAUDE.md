@@ -251,7 +251,7 @@ an invalid value the browser drops, so it fails silently.
     scopes the draft by setting `--gn-*` inline on its wrapper, so the page is
     untouched until Save. Catppuccin/Nord presets (#689), Classic (#672),
     import/export and several saved palettes are out of scope.
-- **Per-device appearance (#1251):** the saved palette, corners, custom palette
+- **Per-device appearance (#1251):** the saved palette, corners, shadows, custom palette
   and fonts are the _default_; each device may override any field in one
   versioned localStorage key (`gn-appearance`, `src/app/appearanceOverride.ts`).
   Resolution per field: override, then saved, then built-in default; an invalid
@@ -282,10 +282,20 @@ an invalid value the browser drops, so it fails silently.
   A child flush against a rounded outline uses `innerRadius` (`src/app/corners.ts`)
   or the frame clips (`overflow="clip"`): a strip, row, band or image with its own
   fill otherwise paints over the border's inner curve at the corners.
-- **Shadow:** hard offsets, no blur, never a literal. `boxShadow="sm"` (3px) for
+- **Shadow:** hard offsets, no blur, never a literal (`shadowLiterals.test.ts`
+  fails on a `box-shadow` literal outside `houseStyle.ts`). `boxShadow="sm"` (3px) for
   compact controls, `md` (6px) for containers: cards, dialogs, popovers, menus,
   drawers, the list block. They read `--gn-shadow`, which a palette must keep
   opaque (`palettes.test.ts` checks it). Hover is a background step, never a lift.
+  Every offset is `calc(<offset> * var(--gn-shadow-scale))`, and the solid
+  button's press shift is scaled the same way: the scale is 1, and 0 under
+  `data-shadows="off"` (the Shadows setting: `src/app/shadows.ts`, the nullable
+  `appearance_settings.shadows` column where null means on, `shadowBlocks` in
+  `chakraTheme.ts`, server-rendered on `<html>` next to `data-corners`). So off
+  needs no per-component change; a new shadow is a token, never a literal.
+  **Room for the shadow:** a block that reserves space on its right or bottom for its
+  6px shadow (`pr`, `mr`, `pb`) uses `var(--gn-shadow-room)` (6px, or 0 when off), never
+  a `6px` literal, so blocks stay centred with shadows off.
 - **Player (#792):** solid `bg` surfaces, never artwork behind text. Transport is
   `TransportStrip` (`components/player/TransportControls.tsx`): previous,
   play-pause and next as one outlined row of keys with one hard shadow, the
@@ -426,7 +436,7 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
   (`keepPreviousData`), `PlaylistViewer` is keyed by playlist so skeletons are for the first load
   of a playlist only, and an added `Track` goes into the store so its row draws at once.
 - **Track cards** (`TrackResult`, the default `layout`; #722): the container is a 2px
-  `border.ink` outline with `shadow-md`, so a grid of them needs `padding: 0 6px 6px 0`
+  `border.ink` outline with `shadow-md`, so a grid of them needs `padding: 0 var(--gn-shadow-room) var(--gn-shadow-room) 0`
   and a 20px gap (14px between stacked cards; the title is in the Body face; the card carries `mb: 14px`, a caller with
   a row gap tops it up). Artwork is 120px on desktop and 64px on a phone; the corner
   menu is an `xs` outline button on desktop and an absolutely positioned 44px target on a

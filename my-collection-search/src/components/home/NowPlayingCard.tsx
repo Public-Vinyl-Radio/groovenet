@@ -164,7 +164,7 @@ export function NowPlayingCard({
       overflow="clip"
       borderColor="border.ink"
       boxShadow="md"
-      mr="6px"
+      mr="var(--gn-shadow-room)"
       flexShrink={0}
     >
       <SectionLabel

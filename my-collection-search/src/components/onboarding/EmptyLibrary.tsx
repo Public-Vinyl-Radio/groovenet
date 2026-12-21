@@ -51,7 +51,7 @@ export default function EmptyLibrary() {
       borderRadius="md"
       boxShadow="md"
       bg="bg.panel"
-      mr="6px"
+      mr="var(--gn-shadow-room)"
       mt={3}
       p={{ base: 4, md: 6 }}
     >

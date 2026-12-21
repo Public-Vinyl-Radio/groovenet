@@ -220,7 +220,7 @@ function SpinsPageContent() {
           <Stack as="section" key={day.key} gap={3.5} aria-label={`${day.label} ${day.date}`}>
             <DayHeading day={day} />
             {day.sessions.map((session) => (
-              <Box key={session.key} mr="6px" mb="6px">
+              <Box key={session.key} mr="var(--gn-shadow-room)" mb="var(--gn-shadow-room)">
                 <ListeningSessionCard
                   session={session}
                   selectedKey={selection?.play.key}
@@ -286,8 +286,8 @@ function SpinsPageContent() {
             as="aside"
             aria-label="Spin detail"
             display={{ base: "none", xl: "block" }}
-            pr="6px"
-            pb="6px"
+            pr="var(--gn-shadow-room)"
+            pb="var(--gn-shadow-room)"
             position="sticky"
             top={4}
             alignSelf="start"

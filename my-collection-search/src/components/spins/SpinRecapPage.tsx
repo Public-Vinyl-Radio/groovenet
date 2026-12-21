@@ -125,7 +125,7 @@ export function SpinRecapView({ month, recap, friendId, topColumns, dustyCrates 
       <Grid
         templateColumns={{ base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" }}
         gap={{ base: 7, lg: 10 }}
-        pr="6px"
+        pr="var(--gn-shadow-room)"
       >
         <RecapSplit month={month} recap={recap} />
         <RecapGenreMix month={month} previousMonth={previousMonth} recap={recap} />
@@ -134,7 +134,7 @@ export function SpinRecapView({ month, recap, friendId, topColumns, dustyCrates 
       <Grid
         templateColumns={{ base: "minmax(0, 1fr)", lg: "minmax(0, 3fr) minmax(0, 2fr)" }}
         gap={{ base: 7, lg: 10 }}
-        pr="6px"
+        pr="var(--gn-shadow-room)"
       >
         <RecapHeatmap recap={recap} />
         <RecapBpmSpread recap={recap} />

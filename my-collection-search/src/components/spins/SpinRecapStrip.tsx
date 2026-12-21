@@ -45,7 +45,7 @@ export default function SpinRecapStrip({ month, current, recap }: Props) {
       overflow="hidden"
       borderColor="border.ink"
       boxShadow={{ base: "md", md: "none" }}
-      mr={{ base: "6px", md: 0 }}
+      mr={{ base: "var(--gn-shadow-room)", md: 0 }}
     >
       <SectionLabel
         variant="bar"
@@ -68,7 +68,7 @@ export default function SpinRecapStrip({ month, current, recap }: Props) {
         gap={{ base: 3, md: 8 }}
         p={{ base: 3, md: 0 }}
         pt={{ md: 4.5 }}
-        pr={{ md: "6px" }}
+        pr={{ md: "var(--gn-shadow-room)" }}
         borderTopWidth={{ base: "outline", md: 0 }}
         borderColor="border.ink"
       >

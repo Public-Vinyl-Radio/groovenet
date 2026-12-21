@@ -86,6 +86,7 @@ describe("settings contracts", () => {
       fonts: { display: "zilla-slab", body: "inter", label: "system" },
       customPalette,
       corners: "rounded",
+      shadows: "off",
     };
     expect(appearanceSettingsSchema.parse(settings)).toEqual(settings);
     expect(
@@ -204,6 +205,7 @@ describe("settings contracts", () => {
       "fonts",
       "customPalette",
       "corners",
+      "shadows",
     ]);
     expect(Object.keys(schemas.GamdlActionResponse)).toContain("anyOf");
   });

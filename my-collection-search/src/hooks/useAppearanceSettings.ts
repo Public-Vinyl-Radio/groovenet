@@ -18,6 +18,7 @@ import {
   updateAppearanceOverride,
 } from "@/lib/appearanceOverrideStore";
 import { resolveCorners } from "@/app/corners";
+import { resolveShadows } from "@/app/shadows";
 import { fontRoleIds, fontRoles, resolveFontChoice, type FontRoleId } from "@/app/fontChoices";
 import { localFontStack } from "@/app/localFont";
 import {
@@ -35,7 +36,7 @@ import {
 } from "@/services/internalApi/settings";
 
 /**
- * A change to the palette, corners and/or some fonts; what isn't named stays as it is.
+ * A change to the palette, corners, shadows and/or some fonts; what isn't named stays as it is.
  * A custom palette here is always whole (`outline` included); only an API request may omit it.
  */
 export type AppearancePatch = Omit<UpdateAppearanceSettingsBody, "customPalette"> & {
@@ -68,11 +69,12 @@ export function applyCustomPaletteStyle(custom: CustomPalette | null) {
   el.textContent = customPaletteCss(custom);
 }
 
-/** Point the page at a palette, corners and/or fonts now; the server-rendered attributes only matter on load. */
+/** Point the page at a palette, corners, shadows and/or fonts now; the server-rendered attributes only matter on load. */
 export function applyAppearance(patch: AppearancePatch) {
   const { dataset } = document.documentElement;
   if (patch.palette) dataset.palette = patch.palette;
   if (patch.corners) dataset.corners = patch.corners;
+  if (patch.shadows) dataset.shadows = patch.shadows;
   for (const role of fontRoleIds) {
     const choice = patch.fonts?.[role];
     if (choice) dataset[fontDataKey[role]] = choice;
@@ -99,6 +101,7 @@ function snapshot(patch: AppearancePatch, custom: CustomPalette | null): Appeara
   const previous: AppearancePatch = {};
   if (patch.palette) previous.palette = resolveAppearancePalette(dataset.palette, custom);
   if (patch.corners) previous.corners = resolveCorners(dataset.corners);
+  if (patch.shadows) previous.shadows = resolveShadows(dataset.shadows);
   for (const role of fontRoleIds) {
     if (!patch.fonts?.[role]) continue;
     previous.fonts = {
@@ -119,6 +122,7 @@ const merge = (
   ),
   fonts: { ...settings.fonts, ...patch.fonts },
   corners: patch.corners ?? settings.corners,
+  shadows: patch.shadows ?? settings.shadows,
   customPalette: customAfter(settings, patch),
 });
 
@@ -201,6 +205,7 @@ function clearingPatch(patch: AppearancePatch): AppearanceOverridePatch {
   const clear: AppearanceOverridePatch = {};
   if (patch.palette) clear.palette = null;
   if (patch.corners) clear.corners = null;
+  if (patch.shadows) clear.shadows = null;
   if (patch.customPalette) clear.customPalette = null;
   for (const role of fontRoleIds) {
     if (patch.fonts?.[role]) clear.fonts = { ...clear.fonts, [role]: null };
@@ -213,6 +218,7 @@ export function overrideAsDefaultPatch(override: AppearanceOverride): Appearance
   const patch: AppearancePatch = {};
   if (override.palette) patch.palette = override.palette;
   if (override.corners) patch.corners = override.corners;
+  if (override.shadows) patch.shadows = override.shadows;
   if (override.customPalette) patch.customPalette = override.customPalette;
   if (override.fonts && Object.keys(override.fonts).length > 0) patch.fonts = { ...override.fonts };
   return patch;

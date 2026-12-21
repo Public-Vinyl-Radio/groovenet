@@ -82,7 +82,7 @@ export default function CareHistoryPage() {
   } else {
     const { items, total } = logQuery.data!;
     body = (
-      <Stack gap="14px" maxW="640px" pr="6px" pb={6}>
+      <Stack gap="14px" maxW="640px" pr="var(--gn-shadow-room)" pb={6}>
         {items.length === 0 && (
           <Text fontSize="15px" color="fg.muted">
             Nothing logged yet.

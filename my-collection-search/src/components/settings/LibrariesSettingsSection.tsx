@@ -621,7 +621,7 @@ export default function LibrariesSettingsSection() {
       </Box>
 
       <Box
-        mr="6px"
+        mr="var(--gn-shadow-room)"
         borderWidth="outline"
         borderRadius="md"
         overflow="clip"

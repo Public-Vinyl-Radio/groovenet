@@ -51,6 +51,7 @@ describe("appearance", () => {
     font_label: null,
     custom_palette: null,
     corners: "square",
+    shadows: null,
     ...over,
   });
   const defaults = { display: "default", body: "default", label: "default" };
@@ -62,6 +63,7 @@ describe("appearance", () => {
       fonts: { ...defaults, body: "inter" },
       customPalette: null,
       corners: "square",
+      shadows: "on",
     });
   });
 
@@ -72,6 +74,7 @@ describe("appearance", () => {
       fonts: defaults,
       customPalette: null,
       corners: "square",
+      shadows: "on",
     });
   });
 
@@ -84,6 +87,7 @@ describe("appearance", () => {
       fonts: defaults,
       customPalette: null,
       corners: "square",
+      shadows: "on",
     });
   });
 
@@ -94,6 +98,7 @@ describe("appearance", () => {
       fonts: defaults,
       customPalette: null,
       corners: "square",
+      shadows: "on",
     });
     expect(repo.upsertAppearance).toHaveBeenCalledWith({ palette: "riso" }, "sleeve");
   });
@@ -103,6 +108,15 @@ describe("appearance", () => {
     await expect(settingsService.getAppearance()).resolves.toMatchObject({ corners: "rounded" });
     repo.findAppearance.mockResolvedValueOnce(row({ corners: "pill" }));
     await expect(settingsService.getAppearance()).resolves.toMatchObject({ corners: "square" });
+
+    repo.findAppearance.mockResolvedValueOnce(row({ shadows: "off" }));
+    await expect(settingsService.getAppearance()).resolves.toMatchObject({ shadows: "off" });
+    repo.findAppearance.mockResolvedValueOnce(row({ shadows: "blur" }));
+    await expect(settingsService.getAppearance()).resolves.toMatchObject({ shadows: "on" });
+
+    repo.upsertAppearance.mockResolvedValueOnce(row({ shadows: "off" }));
+    await settingsService.updateAppearance({ shadows: "off" });
+    expect(repo.upsertAppearance).toHaveBeenCalledWith({ shadows: "off" }, "sleeve");
 
     repo.upsertAppearance.mockResolvedValueOnce(row({ corners: "rounded" }));
     await settingsService.updateAppearance({ corners: "rounded" });

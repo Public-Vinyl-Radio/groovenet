@@ -88,7 +88,7 @@ export function SettingsDrillList({ summaries }: { summaries: SettingsSummaries 
               as="ul"
               listStyleType="none"
               m={0}
-              mr="6px"
+              mr="var(--gn-shadow-room)"
               p={0}
               borderWidth="outline"
               borderRadius="md"

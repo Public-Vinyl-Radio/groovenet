@@ -41,7 +41,7 @@ export default function ChoresSelectionBar({
       display={{ base: hasSelection ? "flex" : "none", md: "flex" }}
       minH={{ base: "auto", md: "60px" }}
       mx={{ base: -4, md: 0 }}
-      mr={{ md: "6px" }}
+      mr={{ md: "var(--gn-shadow-room)" }}
       px={{ base: 4, md: 0 }}
       pl={{ md: 4 }}
       pr={{ md: 2 }}

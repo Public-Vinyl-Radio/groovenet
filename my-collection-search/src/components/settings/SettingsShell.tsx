@@ -166,7 +166,11 @@ export default function SettingsShell({ section }: { section: SettingsSectionId 
                 ) : null}
               </Box>
               {desktopFrame?.desktopAction ? (
-                <Box display={{ base: "none", md: "block" }} mr="6px" flexShrink={0}>
+                <Box
+                  display={{ base: "none", md: "block" }}
+                  mr="var(--gn-shadow-room)"
+                  flexShrink={0}
+                >
                   {desktopFrame.desktopAction}
                 </Box>
               ) : null}
