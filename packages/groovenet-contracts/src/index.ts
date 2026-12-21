@@ -40,5 +40,6 @@ export * from "./usage.js";
 export * from "./storage.js";
 export * from "./vinylIngest.js";
 export * from "./setDerivation.js";
+export * from "./notifications.js";
 
 export * from "./artistReview.js";

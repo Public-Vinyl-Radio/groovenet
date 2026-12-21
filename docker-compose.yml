@@ -75,6 +75,13 @@ services:
       # private addresses only; the host's Ollama is host.docker.internal.
       OLLAMA_URL: ${OLLAMA_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      # APNs for iOS banner notifications (#1577); unset = no banners sent. The
+      # players override passes the same values for the lock screen (#1550).
+      APNS_KEY: ${APNS_KEY:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_TOPIC: ${APNS_TOPIC:-}
+      APNS_ENV: ${APNS_ENV:-}
     # Docker Desktop provides this name; on Linux it maps to the host's bridge address.
     extra_hosts: ["host.docker.internal:host-gateway"]
 

@@ -51,8 +51,8 @@ final class AppState: ObservableObject {
     private let defaults: UserDefaults
 
     private let tokenStore: TokenStore
-    /// Deletes this iPhone's lock-screen push tokens on the server (#1550), given the server
-    /// and token that unpairing is about to forget.
+    /// Deletes this iPhone's lock-screen (#1550) and banner (#1577) push tokens on the server,
+    /// given the server and token that unpairing is about to forget.
     private let unregisterPushTokens: @Sendable (URL, String) async -> Void
     private var rejectionObserver: NSObjectProtocol?
 
@@ -64,6 +64,7 @@ final class AppState: ObservableObject {
         installCredentials: Bool = true,
         unregisterPushTokens: @escaping @Sendable (URL, String) async -> Void = { server, token in
             await ServerPushTokenSink().unregister(pairing: (server, token))
+            await ServerAlertTokenSink().unregister(pairing: (server, token))
         }
     ) {
         let defaults = defaults ?? SharedSettings.defaults

@@ -853,6 +853,11 @@ jobs:
         env:
           DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
 
+      - name: Run banner notification outbox integration tests
+        run: npm run test:notifications
+        env:
+          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
+
       - name: Run Explore results integration tests
         run: npm run test:explore-results
         env:

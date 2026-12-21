@@ -76,6 +76,11 @@ export async function register() {
     // colour during a deploy.
     const { startNowPlayingPush } = await import("@/server/push/nowPlayingPushService");
     startNowPlayingPush();
+
+    // Banner notifications (#1577): delivers the outbox. Off, with no timer,
+    // without APNS_*. Both colours run it; SKIP LOCKED claims send each row once.
+    const { startNotificationDrainer } = await import("@/server/notifications/notificationService");
+    startNotificationDrainer();
   }
 
   if (process.env.NEXT_RUNTIME === "edge") {

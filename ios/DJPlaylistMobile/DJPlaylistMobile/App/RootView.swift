@@ -4,6 +4,7 @@ struct RootView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var router: DeepLinkRouter
     @EnvironmentObject private var pairing: PairingModel
+    @EnvironmentObject private var banners: BannerNotifications
 
     var body: some View {
         Group {
@@ -24,6 +25,14 @@ struct RootView: View {
                     pairing.errorMessage = "That pairing link is missing its server or token."
                 }
             } else if let link = DeepLink.parse(url, serverURL: appState.normalizedServerURL) {
+                router.pending = link
+            }
+        }
+        // A tapped banner's link (#1577) goes the same way as an opened URL.
+        .onChange(of: banners.openedURL, initial: true) { _, url in
+            guard let url else { return }
+            banners.openedURL = nil
+            if let link = DeepLink.parse(url, serverURL: appState.normalizedServerURL) {
                 router.pending = link
             }
         }

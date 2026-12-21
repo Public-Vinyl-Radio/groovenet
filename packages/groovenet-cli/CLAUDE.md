@@ -38,6 +38,7 @@ vinyl               status | detections | ingests | aggregate
 spins               log <track_id> [--friend-id] [--at] [--medium vinyl|digital]   (manual spin, #1446)
 sets                derive | review | show
 system              orphans [--scan] (read-only audio-volume orphan report)
+notify              test ["message"] [--title]   (test banner to your profile's iPhones, #1577)
 usage               [--since 24h|7d|30d] [--by provider|op|source] [--ai]   (API calls and AI spend, #1521)
 artists             list | show | albums | reconcile [--dry-run]
                     review (interactive or action flags)
@@ -576,6 +577,15 @@ default. `--performance` chooses another performance, `--at` supplies a single
 timestamp for a playlist without one, and `--derivation` uses the matched set
 offsets while omitting planned entries that were not played. Re-running the
 same playlist/performance or playlist/timestamp is idempotent.
+
+## notify (#1577)
+
+`notify test ["message"]` queues a test banner for the calling profile through
+`POST /api/notifications/test` (owner profile only); the message is the body,
+`--title` the title, both defaulting on the server. It exits 1 when the banner
+can't arrive (no APNs key on the server, or no registered device) and says which.
+It shows a real banner on a real phone: never run it from an agent against a
+server with APNs configured.
 
 ## profiles
 

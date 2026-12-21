@@ -41,6 +41,8 @@ struct SettingsView: View {
 
                 PairingSettingsSection()
 
+                NotificationsSettingsSection()
+
                 Section {
                     Picker("Default Library", selection: $appState.defaultFriendID) {
                         Text("All Libraries")

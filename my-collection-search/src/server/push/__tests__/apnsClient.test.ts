@@ -145,6 +145,19 @@ describe("ApnsClient", () => {
     expect(transport.close).toHaveBeenCalled();
   });
 
+  it("sends an alert to the bundle id, at priority 5 when passive", async () => {
+    const { transport, calls } = fake({ status: 200 }, { status: 200 });
+    const client = new ApnsClient(config(), transport);
+    expect(await client.send(TOKEN, { aps: { alert: "hi" } }, { type: "alert" })).toBe("sent");
+    expect(await client.send(TOKEN, {}, { type: "alert", passive: true })).toBe("sent");
+    expect(calls[0].headers).toMatchObject({
+      "apns-push-type": "alert",
+      "apns-topic": "groovenet.DJPlaylist-Mobile",
+      "apns-priority": "10",
+    });
+    expect(calls[1].headers).toMatchObject({ "apns-push-type": "alert", "apns-priority": "5" });
+  });
+
   it("drops tokens APNs rejects for good", async () => {
     const { transport } = fake(
       { status: 410, reason: "Unregistered" },

@@ -223,6 +223,8 @@ import type {
   OptimizedPlaylist,
   RankingApplied,
   RankingRef,
+  NotificationTestRequest,
+  NotificationTestResponse,
 } from "./types.js";
 
 export interface GroovenetClientConfig {
@@ -1065,6 +1067,17 @@ export class GroovenetClient {
       cursor: query.cursor,
     };
     return this.request<SpinListResponse>("GET", "/spins", undefined, params);
+  }
+
+  /**
+   * Queues a test banner for the calling profile's iPhones (#1577, owner only).
+   * Returns once it is queued; delivery follows within seconds when the server
+   * has APNs (`delivery: "apns"`) and the profile has a device (`targets`).
+   */
+  async sendTestNotification(
+    input: NotificationTestRequest = {},
+  ): Promise<NotificationTestResponse> {
+    return this.request<NotificationTestResponse>("POST", "/notifications/test", input);
   }
 
   async createSpin(input: SpinCreateInput): Promise<SpinCreateResponse> {
