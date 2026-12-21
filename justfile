@@ -2,6 +2,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # Recipes CI does not run live in just/*.just; `import` keeps their names unchanged.
 import "just/integration-tests.just"
+import "just/pr-screenshots.just"
 
 app_dir := env_var_or_default("APP_DIR", "my-collection-search")
 buildkit_env := env_var_or_default("BUILDKIT_ENV", "DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1")

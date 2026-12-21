@@ -304,6 +304,15 @@ jobs:
           --test-reporter-destination=packages/groovenet-client/coverage/deploy-pick.lcov
           scripts/deploy-pick.test.mjs
 
+      - name: Test PR screenshot upload with coverage
+        run: >-
+          node --test --experimental-test-coverage
+          --test-coverage-include=scripts/pr-screenshots.mjs
+          --test-reporter=spec --test-reporter=lcov
+          --test-reporter-destination=stdout
+          --test-reporter-destination=packages/groovenet-client/coverage/pr-screenshots.lcov
+          scripts/pr-screenshots.test.mjs
+
       - name: Upload client coverage to Codecov
         uses: codecov/codecov-action@v7
         env:
@@ -331,6 +340,16 @@ jobs:
         with:
           files: packages/groovenet-client/coverage/deploy-pick.lcov
           flags: deploy-pick
+          disable_search: true
+          fail_ci_if_error: false
+
+      - name: Upload PR screenshot coverage to Codecov
+        uses: codecov/codecov-action@v7
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        with:
+          files: packages/groovenet-client/coverage/pr-screenshots.lcov
+          flags: pr-screenshots
           disable_search: true
           fail_ci_if_error: false
 
