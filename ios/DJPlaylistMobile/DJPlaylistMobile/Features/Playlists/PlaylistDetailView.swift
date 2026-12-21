@@ -14,6 +14,8 @@ struct PlaylistDetailView: View {
 
     @State private var tracks: [Track] = []
     @State private var isLoadingTracks = false
+    /// Bumped by every load, so a slower, older load can never replace a newer list.
+    @State private var loadGeneration = 0
     @State private var errorMessage: String?
     @State private var showSimilarVibes = false
     @State private var similarVibesTrack: Track?
@@ -65,7 +67,9 @@ struct PlaylistDetailView: View {
             } else {
                 List {
                     Section {
-                        ForEach(tracks) { track in
+                        // Keyed by slot, not track id: a track can sit in a playlist twice, and
+                        // duplicate ids let SwiftUI draw rows out of order (#1618).
+                        ForEach(Array(tracks.enumerated()), id: \.offset) { _, track in
                             trackRow(for: track)
                                 .gnCoverSeparator()
                                 .gnRow()
@@ -198,16 +202,21 @@ struct PlaylistDetailView: View {
     private func loadTracks() async {
         guard let service else { return }
 
+        loadGeneration += 1
+        let generation = loadGeneration
         isLoadingTracks = true
-        defer { isLoadingTracks = false }
+        defer { if generation == loadGeneration { isLoadingTracks = false } }
 
         do {
             let fetchedTracks = try await service.fetchTracks(for: playlist.id)
+            // A cancelled or superseded load leaves the list as it is.
+            guard generation == loadGeneration, !Task.isCancelled else { return }
             tracks = fetchedTracks
             originalTrackOrder = trackOrderIDs(for: fetchedTracks)
         } catch is CancellationError {
             return
         } catch {
+            guard generation == loadGeneration else { return }
             errorMessage = error.localizedDescription
         }
     }

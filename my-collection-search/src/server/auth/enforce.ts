@@ -2,10 +2,14 @@ import { NextResponse } from "next/server";
 import { bearerIdentity, cookieIdentity } from "./currentUser";
 import type { TokenScope } from "@/types/user";
 
+/** POSTs that only read: a body too long for a query string, never a write (#1618). */
+const READ_ONLY_POSTS = new Set(["POST /api/tracks/batch"]);
+
 /** Deliberately exact: ingest credentials cannot administer indexing or read the library. */
 export function scopeAllows(scope: TokenScope, method: string, path: string): boolean {
   if (scope === "write") return true;
-  if (scope === "read") return ["GET", "HEAD", "OPTIONS"].includes(method);
+  if (scope === "read")
+    return ["GET", "HEAD", "OPTIONS"].includes(method) || READ_ONLY_POSTS.has(`${method} ${path}`);
   return (
     (method === "POST" && path === "/api/audio/ingest") ||
     (method === "POST" && /^\/api\/audio\/ingest\/[^/]+\/(?:claim|result)$/.test(path)) ||
