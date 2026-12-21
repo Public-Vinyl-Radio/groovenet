@@ -63,15 +63,25 @@ export function followPlayerEvents(
   const base = options.workerUrl.endsWith("/") ? options.workerUrl : `${options.workerUrl}/`;
 
   const run = async () => {
+    // One connection per attempt, always released before the next one opens:
+    // a handler that throws mid-stream must not leave the old body open on the
+    // worker while the retry opens another (#1605).
+    const attempt = new AbortController();
+    const stopAttempt = () => attempt.abort();
+    controller.signal.addEventListener("abort", stopAttempt, { once: true });
+    let release: (() => Promise<void>) | undefined;
     try {
       const response = await doFetch(new URL("players/events", base), {
         headers: { Authorization: `Bearer ${options.apiKey}`, Accept: "text/event-stream" },
-        signal: controller.signal,
+        signal: attempt.signal,
         redirect: "error",
         cache: "no-store",
       });
-      if (!response.ok || !response.body) throw new Error(`worker answered ${response.status}`);
-      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      const body = response.body;
+      release = () => body?.cancel() ?? Promise.resolve();
+      if (!response.ok || !body) throw new Error(`worker answered ${response.status}`);
+      const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+      release = () => reader.cancel();
       let buffer = "";
       while (true) {
         const { done, value } = await reader.read();
@@ -79,10 +89,14 @@ export function followPlayerEvents(
         buffer = parseSse(buffer + value, (event, data) => dispatch(handlers, event, data));
       }
     } catch (error) {
-      if (controller.signal.aborted) return;
-      console.warn(
-        `[now-playing-push] player events: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      if (!controller.signal.aborted)
+        console.warn(
+          `[now-playing-push] player events: ${error instanceof Error ? error.message : String(error)}`,
+        );
+    } finally {
+      controller.signal.removeEventListener("abort", stopAttempt);
+      attempt.abort();
+      await release?.().catch(() => undefined);
     }
     if (controller.signal.aborted) return;
     retry = setTimeout(() => void run(), retryMs);

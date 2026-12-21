@@ -44,6 +44,9 @@ export function playerHttpServer(manager: ServerPlayerManager, key: string) {
   if (key.length < 32) throw new Error("PLAYER_API_KEY must contain at least 32 characters");
   const instance = randomUUID();
   let sequence = 0;
+  // Open `/events` streams, for `/health` and a log line at each new high (#1605).
+  const streams = { all: 0, player: 0 };
+  let mostStreams = 0;
   const server = createServer((request, response) => {
     void (async () => {
       if (!authorized(request.headers.authorization, key)) {
@@ -52,7 +55,7 @@ export function playerHttpServer(manager: ServerPlayerManager, key: string) {
       }
       const path = new URL(request.url ?? "/", "http://worker").pathname;
       if (request.method === "GET" && path === "/health") {
-        json(response, 200, { status: "ok", instance });
+        json(response, 200, { status: "ok", instance, event_streams: { ...streams } });
         return;
       }
       if (request.method === "GET" && path === "/engines") {
@@ -130,7 +133,17 @@ export function playerHttpServer(manager: ServerPlayerManager, key: string) {
           if (!response.destroyed && !response.write(": heartbeat\n\n")) response.destroy();
         }, 15000);
         heartbeat.unref();
+        const kind = id === null ? "all" : "player";
+        streams[kind] += 1;
+        const open = streams.all + streams.player;
+        if (open > mostStreams) {
+          mostStreams = open;
+          console.log(
+            `Player event streams: ${open} open (${streams.all} all-players, ${streams.player} per-player), the most since start`,
+          );
+        }
         const cleanup = () => {
+          streams[kind] -= 1;
           clearInterval(heartbeat);
           manager.off("snapshot", send);
           manager.off("position", position);

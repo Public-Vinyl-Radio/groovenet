@@ -148,6 +148,40 @@ describe("private player worker HTTP API", () => {
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ code: "ENGINE_UNAVAILABLE" });
   });
+  it("counts open event streams on /health and logs each new high (#1605)", async () => {
+    const f = await fixture();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const health = async () =>
+      ((await (await f.request("/health")).json()) as { event_streams: unknown }).event_streams;
+    try {
+      expect(await health()).toEqual({ all: 0, player: 0 });
+      const open = async (path: string) => {
+        const controller = new AbortController();
+        const response = await f.request(path, { signal: controller.signal });
+        await response.body!.getReader().read();
+        return controller;
+      };
+      const all = [await open("/players/events"), await open("/players/events")];
+      const lounge = await open("/players/lounge/events");
+      expect(await health()).toEqual({ all: 2, player: 1 });
+      expect(f.manager.listenerCount("snapshot")).toBe(3);
+      expect(log.mock.calls.map(([line]) => line)).toEqual([
+        "Player event streams: 1 open (1 all-players, 0 per-player), the most since start",
+        "Player event streams: 2 open (2 all-players, 0 per-player), the most since start",
+        "Player event streams: 3 open (2 all-players, 1 per-player), the most since start",
+      ]);
+      for (const controller of [...all, lounge]) controller.abort();
+      await vi.waitFor(async () => expect(await health()).toEqual({ all: 0, player: 0 }));
+      expect(f.manager.listenerCount("snapshot")).toBe(0);
+      const again = await open("/players/events");
+      expect(await health()).toEqual({ all: 1, player: 0 });
+      expect(log).toHaveBeenCalledTimes(3);
+      again.abort();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("streams lightweight positions only for the requested player", async () => {
     const f = await fixture();
     const controller = new AbortController();
