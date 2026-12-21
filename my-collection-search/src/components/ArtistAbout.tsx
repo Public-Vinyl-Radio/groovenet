@@ -331,9 +331,7 @@ export default function ArtistAbout({
             </Text>
             <RadioGroup.Root
               value={choice}
-              onValueChange={(details) =>
-                setChoice((details.value ?? "auto") as ArtistImageChoice | "auto")
-              }
+              onValueChange={(details) => setChoice(details.value as ArtistImageChoice | "auto")}
               disabled={!!file}
             >
               <Box

@@ -48,7 +48,7 @@ function Chip({ rating, compact }: { rating: number | null; compact?: boolean })
   return (
     <RatingGroup.Root
       readOnly
-      value={Math.min(Math.round(rating ?? 0), 5)}
+      value={Math.min(Math.round(Number(rating)), 5)}
       count={5}
       size={compact ? "xs" : "sm"}
       role="img"

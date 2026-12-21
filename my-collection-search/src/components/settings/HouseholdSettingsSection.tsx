@@ -112,7 +112,7 @@ function ProfileDialog({
   return (
     <FormDialog
       open
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={() => onClose()}
       title={user ? "Edit profile" : "Add profile"}
       busy={mutation.isPending}
       primary={{
@@ -256,12 +256,7 @@ function TokenDialog({
 
   if (secret) {
     return (
-      <FormDialog
-        open
-        onOpenChange={(open) => !open && onClose()}
-        title="Token created"
-        cancelLabel="Done"
-      >
+      <FormDialog open onOpenChange={() => onClose()} title="Token created" cancelLabel="Done">
         <Text>Copy this token now. It is shown only once.</Text>
         <Flex gap={2}>
           <Input
@@ -309,7 +304,7 @@ function TokenDialog({
   return (
     <FormDialog
       open
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={() => onClose()}
       title="New token"
       busy={create.isPending}
       primary={{ label: "Create token", onClick: submit, disabled: !name.trim() }}
@@ -472,20 +467,22 @@ function TokensList({
           onCreated={onChanged}
         />
       )}
-      <ConfirmDialog
-        open={!!revoking}
-        onOpenChange={(open) => !open && setRevoking(null)}
-        title="Revoke token?"
-        confirmLabel="Revoke"
-        pending={revoke.isPending}
-        body={
-          <Text fontSize="sm">
-            {revoking ? `${revoking.name} (${profileOf(revoking) ?? "unknown profile"})` : ""} stops
-            working at once. A phone or CLI using it will need a new token.
-          </Text>
-        }
-        onConfirm={() => revoke.mutateAsync(revoking!.id).then(() => undefined)}
-      />
+      {revoking && (
+        <ConfirmDialog
+          open
+          onOpenChange={() => setRevoking(null)}
+          title="Revoke token?"
+          confirmLabel="Revoke"
+          pending={revoke.isPending}
+          body={
+            <Text fontSize="sm">
+              {`${revoking.name} (${profileOf(revoking) ?? "unknown profile"})`} stops working at
+              once. A phone or CLI using it will need a new token.
+            </Text>
+          }
+          onConfirm={() => revoke.mutateAsync(revoking.id).then(() => undefined)}
+        />
+      )}
     </VStack>
   );
 }

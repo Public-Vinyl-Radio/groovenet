@@ -21,6 +21,14 @@ const other = { id: "other", name: "Sam", is_owner: false, tailscale_login: "sam
 const tokens = [
   { id: "t1", user_id: "owner", name: "CLI", scope: "read", last_used_at: null, revoked_at: null },
   {
+    id: "t4",
+    user_id: "gone",
+    name: "Orphan",
+    scope: "read",
+    last_used_at: null,
+    revoked_at: null,
+  },
+  {
     id: "t3",
     user_id: "other",
     name: "Phone",
@@ -234,5 +242,38 @@ describe("household settings", () => {
       expect(screen.getByRole("alert", { hidden: true }).textContent).toBe("Cannot revoke"),
     );
     expect(screen.getByRole("alertdialog")).toBeTruthy();
+  });
+  it("does not submit an empty or already-pending profile or token form", async () => {
+    mock.create.mockReturnValue(new Promise(() => {}));
+    mock.createToken.mockReturnValue(new Promise(() => {}));
+    const { user, unmount } = renderWithProviders(<HouseholdSettingsSection />);
+    await user.click(await screen.findByRole("button", { name: "Add profile" }));
+    const name = dialog().getByRole("textbox", { name: "Profile name" });
+    await user.type(name, "{Enter}");
+    expect(mock.create).not.toHaveBeenCalled();
+    await user.type(name, "Guest{Enter}{Enter}");
+    expect(mock.create).toHaveBeenCalledTimes(1);
+    unmount();
+    const second = renderWithProviders(<HouseholdSettingsSection tokens />);
+    await second.user.click(await screen.findByRole("button", { name: "New token" }));
+    const token = dialog().getByRole("textbox", { name: "Token name" });
+    await second.user.type(token, "{Enter}");
+    expect(mock.createToken).not.toHaveBeenCalled();
+    await second.user.type(token, "Agent{Enter}{Enter}");
+    expect(mock.createToken).toHaveBeenCalledTimes(1);
+  });
+  it("names a token whose profile is gone when asking to revoke it", async () => {
+    const { user } = renderWithProviders(<HouseholdSettingsSection tokens />);
+    await user.click(await screen.findByRole("button", { name: "Revoke Orphan" }));
+    expect(confirm().getByText(/Orphan \(unknown profile\) stops working/)).toBeTruthy();
+  });
+  it("closes the created-token dialog with Escape too", async () => {
+    mock.createToken.mockResolvedValue({ token: "secret" });
+    const { user } = renderWithProviders(<HouseholdSettingsSection tokens />);
+    await user.click(await screen.findByRole("button", { name: "New token" }));
+    await user.type(dialog().getByRole("textbox", { name: "Token name" }), "Agent{Enter}");
+    await screen.findByRole("textbox", { name: "New API token" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
