@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.19.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-contracts-v1.18.0...groovenet-contracts-v1.19.0) (2026-12-21)
+
+
+### Features
+
+* **appearance:** a Shadows setting to turn the offset shadows off ([#1602](https://github.com/Public-Vinyl-Radio/groovenet/issues/1602)) ([788e94a](https://github.com/Public-Vinyl-Radio/groovenet/commit/788e94a189893fc800eaf96479dc6caabbf33a4b))
+* **players:** APNs pushes for the iOS lock-screen session ([#1557](https://github.com/Public-Vinyl-Radio/groovenet/issues/1557)) ([0c45093](https://github.com/Public-Vinyl-Radio/groovenet/commit/0c45093bb28b227ce0c1918202cf9840b0609469))
+
+
+### Bug Fixes
+
+* **enrichment:** send the AI metadata prompt once, with a default written for structured output ([#1590](https://github.com/Public-Vinyl-Radio/groovenet/issues/1590)) ([2918c15](https://github.com/Public-Vinyl-Radio/groovenet/commit/2918c15d0d8219795b121509ab8aabe0e7d9153c))
+
 ## [1.18.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-contracts-v1.17.0...groovenet-contracts-v1.18.0) (2026-12-18)
 
 

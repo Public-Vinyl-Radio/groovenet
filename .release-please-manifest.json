@@ -1,7 +1,7 @@
 {
-  ".": "0.4.7",
-  "packages/groovenet-client": "4.7.0",
-  "packages/groovenet-player": "0.2.7",
-  "packages/groovenet-cli": "4.7.0",
-  "packages/groovenet-contracts": "1.18.0"
+  ".": "0.4.8",
+  "packages/groovenet-client": "4.8.0",
+  "packages/groovenet-player": "0.2.8",
+  "packages/groovenet-cli": "4.7.1",
+  "packages/groovenet-contracts": "1.19.0"
 }

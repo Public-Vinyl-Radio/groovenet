@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.7.1](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-cli-v4.7.0...groovenet-cli-v4.7.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ui:** small UX fixes (batch 15) ([#1601](https://github.com/Public-Vinyl-Radio/groovenet/issues/1601)) ([547cd87](https://github.com/Public-Vinyl-Radio/groovenet/commit/547cd87753db822d913a701c30568fb9b75bfb8d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/client bumped from ^4.7.0 to ^4.8.0
+    * @groovenet/contracts bumped from 1.18.0 to 1.19.0
+    * @groovenet/player bumped from 0.2.7 to 0.2.8
+
 ## [4.7.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-cli-v4.6.0...groovenet-cli-v4.7.0) (2026-12-18)
 
 
