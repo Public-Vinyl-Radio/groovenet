@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.8](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-player-v0.2.7...groovenet-player-v0.2.8) (2026-12-21)
+
+
+### Bug Fixes
+
+* **player:** clear a lost output's error once the speaker is back ([#1603](https://github.com/Public-Vinyl-Radio/groovenet/issues/1603)) ([05db202](https://github.com/Public-Vinyl-Radio/groovenet/commit/05db202e139415b725587677933a5de14662377c))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/client bumped from ^4.7.0 to ^4.8.0
+    * @groovenet/contracts bumped from 1.18.0 to 1.19.0
+
 ## [0.2.7](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-player-v0.2.6...groovenet-player-v0.2.7) (2026-12-18)
 
 

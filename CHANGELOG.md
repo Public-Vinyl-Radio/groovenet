@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.8](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.7...v0.4.8) (2026-12-21)
+
+
+### Features
+
+* **appearance:** a Shadows setting to turn the offset shadows off ([#1602](https://github.com/Public-Vinyl-Radio/groovenet/issues/1602)) ([788e94a](https://github.com/Public-Vinyl-Radio/groovenet/commit/788e94a189893fc800eaf96479dc6caabbf33a4b))
+* **ios:** album and track rows with ownership, and a better search ([#1598](https://github.com/Public-Vinyl-Radio/groovenet/issues/1598)) ([e85bd95](https://github.com/Public-Vinyl-Radio/groovenet/commit/e85bd95437ffbfb6fa26ca4936b707d7e0672b22))
+* **ios:** iOS-native track page with file details ([#1600](https://github.com/Public-Vinyl-Radio/groovenet/issues/1600)) ([f51997f](https://github.com/Public-Vinyl-Radio/groovenet/commit/f51997f695b981f2f79f34988e275eeeb4f1390c))
+* **ios:** SF type rule, cleaner Settings and small UX fixes ([#1596](https://github.com/Public-Vinyl-Radio/groovenet/issues/1596)) ([2ba5161](https://github.com/Public-Vinyl-Radio/groovenet/commit/2ba5161421124b346cd69e257281adf8606bf65f))
+* **players:** APNs pushes for the iOS lock-screen session ([#1557](https://github.com/Public-Vinyl-Radio/groovenet/issues/1557)) ([0c45093](https://github.com/Public-Vinyl-Radio/groovenet/commit/0c45093bb28b227ce0c1918202cf9840b0609469))
+
+
+### Bug Fixes
+
+* **enrichment:** send the AI metadata prompt once, with a default written for structured output ([#1590](https://github.com/Public-Vinyl-Radio/groovenet/issues/1590)) ([2918c15](https://github.com/Public-Vinyl-Radio/groovenet/commit/2918c15d0d8219795b121509ab8aabe0e7d9153c))
+* **ios:** make the app icon opaque for App Store Connect ([#1575](https://github.com/Public-Vinyl-Radio/groovenet/issues/1575)) ([33f53f5](https://github.com/Public-Vinyl-Radio/groovenet/commit/33f53f5b6db6bad706737f7c1b91ba3451d84a83))
+* **player:** clear a lost output's error once the speaker is back ([#1603](https://github.com/Public-Vinyl-Radio/groovenet/issues/1603)) ([05db202](https://github.com/Public-Vinyl-Radio/groovenet/commit/05db202e139415b725587677933a5de14662377c))
+* **ui:** small UX fixes (batch 15) ([#1601](https://github.com/Public-Vinyl-Radio/groovenet/issues/1601)) ([547cd87](https://github.com/Public-Vinyl-Radio/groovenet/commit/547cd87753db822d913a701c30568fb9b75bfb8d))
+
 ## [0.4.7](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.6...v0.4.7) (2026-12-18)
 
 

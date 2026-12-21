@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.8.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.7.0...groovenet-client-v4.8.0) (2026-12-21)
+
+
+### Features
+
+* **appearance:** a Shadows setting to turn the offset shadows off ([#1602](https://github.com/Public-Vinyl-Radio/groovenet/issues/1602)) ([788e94a](https://github.com/Public-Vinyl-Radio/groovenet/commit/788e94a189893fc800eaf96479dc6caabbf33a4b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/contracts bumped from 1.18.0 to 1.19.0
+
 ## [4.7.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.6.0...groovenet-client-v4.7.0) (2026-12-18)
 
 
