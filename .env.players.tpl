@@ -8,9 +8,11 @@ PLAYER_ENGINE_C_PASSWORD=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM
 APNS_KEY=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/APNS_KEY
 APNS_KEY_ID=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/APNS_KEY_ID
 APNS_TEAM_ID=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/APNS_TEAM_ID
-# sandbox for Xcode builds; production for TestFlight / App Store.
 APNS_TOPIC=groovenet.DJPlaylist-Mobile
-APNS_ENV=sandbox
+# production for TestFlight / App Store builds, which is how the owner's phone gets the app
+# (since #1597). Xcode-installed builds use sandbox tokens and won't get pushes until
+# per-token environments land (#1610).
+APNS_ENV=production
 PLAYER_LAN_INTERFACE=enp170s0
 PLAYER_AUDIO_MOUNT=music_data
 # Optional HA settings are inherited from the calling environment and rendered when set:
