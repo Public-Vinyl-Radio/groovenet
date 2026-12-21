@@ -232,6 +232,12 @@ enum TrackConfidence {
 extension Track {
     var rowOwnership: Ownership { Ownership(serverValue: albumOwnership) }
 
+    /// The row's title: an entry whose details never loaded says so instead of showing its raw id (#1618).
+    var rowTitle: String { isUnavailable ? "Track unavailable" : displayTitle }
+
+    /// The row's artist line; an unavailable entry has none.
+    var rowArtist: String? { isUnavailable ? nil : displayArtist }
+
     var displayYear: Int? { RowYear.display(year: year, originalYear: originalYear) }
 
     /// "Album (Year)"; nil when the album is unnamed.
@@ -246,6 +252,8 @@ extension Track {
     var metaItems: [TrackMetaItem] {
         var items: [TrackMetaItem] = []
         if let id = displayPhysicalIdentifier { items.append(.libraryID(id)) }
+        // An unavailable entry shows only what identifies the record: its library ID, when known.
+        if isUnavailable { return items }
         if let position = displayPosition { items.append(.position(position)) }
         if let duration = displayDuration { items.append(.duration(duration)) }
         if let bpm, bpm > 0 {
@@ -263,7 +271,8 @@ extension Track {
 
     /// Title, artist, then "Wanted" first, then the album and the meta.
     func rowAccessibilityLabel(offline: Bool) -> String {
-        var parts = [displayTitle, displayArtist]
+        var parts = [rowTitle]
+        if let rowArtist { parts.append(rowArtist) }
         if let label = rowOwnership.tagLabel { parts.append(label) }
         if let albumLine { parts.append(albumLine) }
         for item in metaItems {

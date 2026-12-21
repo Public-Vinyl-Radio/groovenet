@@ -57,14 +57,11 @@ public struct Track: Codable, Identifiable, Hashable, Sendable {
 
     public var id: String { trackID }
     public var displayTitle: String { title?.nonEmpty ?? trackID }
-    public var displayArtist: String {
-        if let artist = artist?.nonEmpty {
-            return artist
-        }
-        if let friendID {
-            return "Friend \(friendID)"
-        }
-        return "Track reference"
+    public var displayArtist: String { artist?.nonEmpty ?? "Unknown artist" }
+    /// A playlist entry whose details could not be loaded: nothing to show or play, only its ids (#1618).
+    public var isUnavailable: Bool {
+        title?.nonEmpty == nil && artist?.nonEmpty == nil && albumName?.nonEmpty == nil
+            && localAudioURL?.nonEmpty == nil
     }
     public var displayPosition: String? { position?.nonEmpty }
     public var displayAlbumName: String { albumName?.nonEmpty ?? "Unknown album" }
@@ -379,6 +376,19 @@ public struct PlaylistTrackRef: Encodable, Sendable {
     public init(trackID: String, friendID: Int) {
         track_id = trackID
         friend_id = friendID
+    }
+}
+
+struct TrackBatchRequest: Encodable {
+    let tracks: [PlaylistTrackRef]
+}
+
+/// A batch row that decodes to nil instead of failing the whole array.
+struct LossyTrack: Decodable {
+    let track: Track?
+
+    init(from decoder: Decoder) throws {
+        track = try? Track(from: decoder)
     }
 }
 

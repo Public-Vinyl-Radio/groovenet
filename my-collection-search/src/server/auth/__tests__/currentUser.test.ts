@@ -199,12 +199,32 @@ describe("central API scope enforcement", () => {
       )?.status,
     ).toBe(403);
   });
+  it("lets a read token load tracks in one batch, but not write", async () => {
+    vi.stubEnv("AUTH_REQUIRE_TOKENS", "true");
+    repo.token.mockResolvedValue(tokenRow());
+    expect(
+      await enforceApiAuth(req({ authorization: "Bearer secret" }, "/api/tracks/batch", "POST")),
+    ).toBeNull();
+    expect(
+      await enforceApiAuth(req({ authorization: "Bearer secret" }, "/api/tracks/batch/", "POST")),
+    ).toBeNull();
+    expect(
+      (await enforceApiAuth(req({ authorization: "Bearer secret" }, "/api/playlists", "PATCH")))
+        ?.status,
+    ).toBe(403);
+  });
   it("defines read/write and the ingest allowlist by method and whole path", () => {
     expect(scopeAllows("write", "DELETE", "/api/tracks")).toBe(true);
     for (const method of ["GET", "HEAD", "OPTIONS"])
       expect(scopeAllows("read", method, "/api/tracks")).toBe(true);
     for (const method of ["POST", "PATCH", "PUT", "DELETE"])
       expect(scopeAllows("read", method, "/api/tracks")).toBe(false);
+    // The batch read is a POST only for its body; the iOS playlist screen loads through it (#1618).
+    expect(scopeAllows("read", "POST", "/api/tracks/batch")).toBe(true);
+    for (const method of ["PATCH", "PUT", "DELETE"])
+      expect(scopeAllows("read", method, "/api/tracks/batch")).toBe(false);
+    expect(scopeAllows("read", "POST", "/api/tracks/batch/extra")).toBe(false);
+    expect(scopeAllows("ingest", "POST", "/api/tracks/batch")).toBe(false);
     for (const path of [
       "/api/audio/ingest",
       "/api/audio/ingest/a/result",

@@ -104,13 +104,16 @@ struct TrackRow: View {
                 .frame(width: 64, height: 64)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(track.displayTitle)
+                Text(track.rowTitle)
                     .font(.gn(.headline))
+                    .foregroundStyle(track.isUnavailable ? AnyShapeStyle(Theme.muted) : AnyShapeStyle(.primary))
                     .lineLimit(2)
-                Text(track.displayArtist)
-                    .font(.gn(.subheadline))
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
+                if let artist = track.rowArtist {
+                    Text(artist)
+                        .font(.gn(.subheadline))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
                 if let album = track.albumLine {
                     Text(album)
                         .font(.gn(.caption))

@@ -53,8 +53,11 @@ final class PlaylistTests: XCTestCase {
 
     func testPlaylistTrackEnrichmentPreservesOrderAndFallsBackToReferences() async throws {
         let client = makeClient { request in
-            XCTAssertEqual(request.httpMethod, "GET")
             switch request.url?.path {
+            case "/api/tracks/batch":
+                // Refuse the batch so the single-track fallback is exercised.
+                XCTAssertEqual(request.httpMethod, "POST")
+                return (403, #"{"error":"Token scope does not allow this request"}"#)
             case "/api/playlists/12/tracks":
                 return (200, """
                     {"playlist_id":12,"playlist_name":"Warmup",
@@ -104,8 +107,6 @@ final class PlaylistTests: XCTestCase {
                 return (201, #"{"id":12,"name":"Warmup"}"#)
             case ("GET", "/api/playlists/12/tracks"):
                 return (200, #"[{"track_id":"first","friend_id":7},{"track_id":"unowned"}]"#)
-            case ("GET", "/api/tracks/first"):
-                return (200, #"{"track_id":"first","local_audio_url":"audio/first.m4a"}"#)
             case ("PATCH", "/api/playlists"):
                 let body = try Self.jsonBody(of: request)
                 XCTAssertEqual(body["id"] as? Int, 12)

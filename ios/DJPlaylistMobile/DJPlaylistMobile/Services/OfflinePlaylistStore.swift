@@ -91,6 +91,9 @@ final class OfflinePlaylistStore: ObservableObject {
 
     func save(_ playlist: Playlist, tracks: [Track], serverURL: URL) throws {
         guard !isBusy else { return }
+        // A copy kept with bare references would show and play nothing for them offline (#1618).
+        let unavailable = tracks.filter(\.isUnavailable).count
+        guard unavailable == 0 else { throw OfflineSaveError.unavailableTracks(unavailable) }
         let saved = SavedPlaylist(id: playlist.id, name: playlist.name, serverURL: serverURL, tracks: tracks)
         if let existing = latestCopy(of: saved) {
             try downloadMissingAudio(for: existing)
@@ -353,6 +356,20 @@ final class OfflinePlaylistStore: ObservableObject {
 
         var errorDescription: String? {
             "Some playlist audio could not be downloaded."
+        }
+    }
+}
+
+/// Why a playlist can't be kept offline yet.
+enum OfflineSaveError: LocalizedError, Equatable {
+    /// Some entries' details did not load, so the copy would be incomplete.
+    case unavailableTracks(Int)
+
+    var errorDescription: String? {
+        switch self {
+        case let .unavailableTracks(count):
+            let tracks = count == 1 ? "1 track" : "\(count) tracks"
+            return "\(tracks) in this playlist could not be loaded. Try again in a moment."
         }
     }
 }

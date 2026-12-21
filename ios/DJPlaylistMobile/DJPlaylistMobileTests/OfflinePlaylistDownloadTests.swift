@@ -52,6 +52,24 @@ final class OfflinePlaylistDownloadTests: XCTestCase {
         player.stop()
     }
 
+    func testAPlaylistWithUnavailableEntriesIsNotKeptOffline() throws {
+        let fixture = try Fixture(filenames: ["keep.m4a"], saveSnapshot: false)
+        let playlist = try JSONDecoder().decode(Playlist.self, from: Data(#"{"id":12,"name":"Argentina"}"#.utf8))
+        let bare = try JSONDecoder().decode(Track.self, from: Data(#"{"track_id":"34956911-A1","friend_id":6}"#.utf8))
+        let store = fixture.makeStore()
+        _ = store.reconcile([])
+
+        XCTAssertThrowsError(
+            try store.save(playlist, tracks: fixture.playlist.tracks + [bare], serverURL: fixture.playlist.serverURL)
+        ) { error in
+            XCTAssertEqual(error as? OfflineSaveError, .unavailableTracks(1))
+            XCTAssertEqual(error.localizedDescription, "1 track in this playlist could not be loaded. Try again in a moment.")
+        }
+        XCTAssertEqual(OfflineSaveError.unavailableTracks(3).errorDescription, "3 tracks in this playlist could not be loaded. Try again in a moment.")
+        XCTAssertTrue(store.savedPlaylists(serverURL: fixture.playlist.serverURL).isEmpty)
+        XCTAssertTrue(fixture.tasks.isEmpty)
+    }
+
     func testRemovingDuringInitialDownloadRejectsOldCallbacksAfterRepinning() throws {
         let fixture = try Fixture(filenames: ["keep.m4a"], saveSnapshot: false)
         let playlist = try JSONDecoder().decode(Playlist.self, from: Data(#"{"id":12,"name":"Original"}"#.utf8))

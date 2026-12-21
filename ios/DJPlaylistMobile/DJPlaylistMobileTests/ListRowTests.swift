@@ -206,4 +206,31 @@ final class ListRowTests: XCTestCase {
         XCTAssertEqual(Camelot.name(for: "A minor"), "A minor")
         XCTAssertNil(Camelot.name(for: "8A"))
     }
+
+    // MARK: Unavailable playlist entries (#1618)
+
+    func testAnUnavailableEntrySaysSoInsteadOfInventingAnArtist() throws {
+        let bare = try JSONDecoder().decode(Track.self, from: Data(#"{"track_id":"34956911-A1","friend_id":6}"#.utf8))
+        XCTAssertTrue(bare.isUnavailable)
+        XCTAssertEqual(bare.rowTitle, "Track unavailable")
+        XCTAssertNil(bare.rowArtist)
+        XCTAssertEqual(bare.metaItems, [])
+        XCTAssertEqual(bare.rowAccessibilityLabel(offline: false), "Track unavailable")
+        XCTAssertEqual(bare.displayArtist, "Unknown artist")
+
+        let identified = try JSONDecoder().decode(
+            Track.self, from: Data(#"{"track_id":"34956911-A1","friend_id":6,"library_identifier":"ARG-007","duration":"3:41"}"#.utf8)
+        )
+        XCTAssertEqual(identified.metaItems, [.libraryID("ARG-007")])
+        XCTAssertEqual(identified.rowAccessibilityLabel(offline: false), "Track unavailable, Library ID ARG-007")
+    }
+
+    func testALoadedTrackKeepsItsTitleAndArtist() throws {
+        let loaded = try JSONDecoder().decode(
+            Track.self, from: Data(#"{"track_id":"7067849-A3","friend_id":6,"title":"Viejas Mascarillas","artist":"Los Argentinos"}"#.utf8)
+        )
+        XCTAssertFalse(loaded.isUnavailable)
+        XCTAssertEqual(loaded.rowTitle, "Viejas Mascarillas")
+        XCTAssertEqual(loaded.rowArtist, "Los Argentinos")
+    }
 }
