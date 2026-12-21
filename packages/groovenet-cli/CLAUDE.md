@@ -39,6 +39,7 @@ spins               log <track_id> [--friend-id] [--at] [--medium vinyl|digital]
 sets                derive | review | show
 system              orphans [--scan] (read-only audio-volume orphan report)
 notify              test ["message"] [--title]   (test banner to your profile's iPhones, #1577)
+                    prefs [category on|off]      (which banner categories you get, #1579)
 usage               [--since 24h|7d|30d] [--by provider|op|source] [--ai]   (API calls and AI spend, #1521)
 artists             list | show | albums | reconcile [--dry-run]
                     review (interactive or action flags)

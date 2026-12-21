@@ -13,6 +13,7 @@ import AiPromptSettingsSection, { AI_METADATA_INTRO } from "./AiPromptSettingsSe
 import AppearanceSettingsSection from "./AppearanceSettingsSection";
 import AppleMusicSettingsSection, { APPLE_MUSIC_INTRO } from "./AppleMusicSettingsSection";
 import IntegrationsSettingsSection, { INTEGRATIONS_INTRO } from "./IntegrationsSettingsSection";
+import NotificationsSettingsSection, { NOTIFICATIONS_INTRO } from "./NotificationsSettingsSection";
 import OpenDataSettingsSection, { OPEN_DATA_INTRO } from "./OpenDataSettingsSection";
 import LocalModelSettingsSection, { LOCAL_MODEL_INTRO } from "./LocalModelSettingsSection";
 import KeyboardShortcutsSettingsSection, {
@@ -37,6 +38,7 @@ import {
 const SECTION_CONTENT: Record<SettingsSectionId, () => React.ReactNode> = {
   profiles: () => <HouseholdSettingsSection />,
   "api-tokens": () => <HouseholdSettingsSection tokens />,
+  notifications: () => <NotificationsSettingsSection />,
   appearance: () => <AppearanceSettingsSection />,
   shortcuts: () => <KeyboardShortcutsSettingsSection />,
   libraries: () => <LibrariesSettingsSection />,
@@ -66,6 +68,7 @@ const SECTION_FRAMES: Partial<Record<SettingsSectionId, SectionFrame>> = {
     phoneAction: <AddLibraryHeaderButton />,
     Provider: AddLibraryProvider,
   },
+  notifications: { intro: NOTIFICATIONS_INTRO },
   shortcuts: { intro: KEYBOARD_SHORTCUTS_INTRO },
   ranking: { intro: RANKING_INTRO },
   "apple-music": { intro: APPLE_MUSIC_INTRO },

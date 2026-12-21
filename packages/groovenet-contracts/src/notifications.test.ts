@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   NOTIFICATION_BODY_MAX,
   NOTIFICATION_TITLE_MAX,
+  NOTIFICATION_CATEGORIES,
+  configurableNotificationCategories,
+  notificationCategory,
+  notificationCategoryEnabled,
   notificationJsonSchemas,
+  notificationPreferenceList,
+  notificationPreferencesUpdateSchema,
   notificationTestRequestSchema,
   notificationTestResponseSchema,
 } from "./notifications.js";
@@ -37,6 +43,68 @@ describe("notification contracts (#1577)", () => {
     expect(Object.keys(notificationJsonSchemas)).toEqual([
       "NotificationTestRequest",
       "NotificationTestResponse",
+      "NotificationPreferencesResponse",
+      "NotificationPreferencesUpdate",
     ]);
+  });
+});
+
+describe("notification categories (#1579)", () => {
+  it("lists every category once, with a slug id", () => {
+    const ids = NOTIFICATION_CATEGORIES.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9_]{0,63}$/);
+  });
+
+  it("is on by default for the shipped categories and never time-sensitive", () => {
+    expect(configurableNotificationCategories().map((c) => c.id)).toEqual([
+      "download_failed",
+      "wantlist_price",
+    ]);
+    expect(notificationCategory("download_failed")).toMatchObject({
+      default: true,
+      interruptionLevel: "active",
+      collapsesByKey: true,
+    });
+    expect(notificationCategory("test")?.interruptionLevel).toBe("passive");
+    expect(notificationCategory("nope")).toBeUndefined();
+    for (const c of NOTIFICATION_CATEGORIES) {
+      expect(["active", "passive"]).toContain(c.interruptionLevel);
+    }
+  });
+
+  it("resolves a category from what the profile stored", () => {
+    expect(notificationCategoryEnabled("download_failed", {})).toBe(true);
+    expect(notificationCategoryEnabled("download_failed", { download_failed: false })).toBe(false);
+    expect(notificationCategoryEnabled("wantlist_price", { download_failed: false })).toBe(true);
+    // `test` ignores a stored row; an unknown category is off.
+    expect(notificationCategoryEnabled("test", { test: false })).toBe(true);
+    expect(notificationCategoryEnabled("future", { future: true })).toBe(false);
+  });
+
+  it("lists the configurable categories with their state", () => {
+    expect(notificationPreferenceList({ wantlist_price: false })).toEqual([
+      expect.objectContaining({ category: "download_failed", enabled: true, default: true }),
+      expect.objectContaining({
+        category: "wantlist_price",
+        enabled: false,
+        label: "Wantlist price hits",
+      }),
+    ]);
+  });
+
+  it("accepts a non-empty update and refuses anything else", () => {
+    const ok = { preferences: [{ category: "download_failed", enabled: false }] };
+    expect(notificationPreferencesUpdateSchema.parse(ok)).toEqual(ok);
+    for (const bad of [
+      {},
+      { preferences: [] },
+      { preferences: [{ category: "", enabled: true }] },
+      { preferences: [{ category: "x", enabled: "yes" }] },
+      { preferences: [{ category: "x", enabled: true, extra: 1 }] },
+      { preferences: [{ category: "x", enabled: true }], extra: 1 },
+    ]) {
+      expect(notificationPreferencesUpdateSchema.safeParse(bad).success).toBe(false);
+    }
   });
 });

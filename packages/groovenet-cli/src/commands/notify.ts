@@ -1,5 +1,9 @@
 import { Command } from "commander";
-import type { GroovenetClient, NotificationTestResponse } from "@groovenet/client";
+import type {
+  GroovenetClient,
+  NotificationPreferencesResponse,
+  NotificationTestResponse,
+} from "@groovenet/client";
 import { printError } from "../output.js";
 import { consoleIO, makeClient, type FingerprintLibraryIO } from "./fingerprintLibrary.js";
 
@@ -50,6 +54,33 @@ export async function runNotifyTest(
   return result.delivery === "off" || result.targets === 0 ? 1 : 0;
 }
 
+/** One line per category: a tick or a dash, its id and label. */
+export function formatNotifyPrefs(result: NotificationPreferencesResponse): string[] {
+  return result.preferences.map((p) => `${p.enabled ? "on " : "off"}  ${p.category}  ${p.label}`);
+}
+
+/**
+ * `notify prefs [category] [on|off]` (#1579): list which banner categories
+ * your profile receives, or switch one. Changes no banner by itself.
+ */
+export async function runNotifyPrefs(
+  client: Pick<GroovenetClient, "getNotificationPreferences" | "updateNotificationPreferences">,
+  category: string | undefined,
+  state: string | undefined,
+  opts: { json?: boolean },
+  io: IO = consoleIO,
+): Promise<number> {
+  if (category && state !== "on" && state !== "off") {
+    throw new Error('Say "on" or "off" after the category');
+  }
+  const result = category
+    ? await client.updateNotificationPreferences([{ category, enabled: state === "on" }])
+    : await client.getNotificationPreferences();
+  if (opts.json) io.write(JSON.stringify(result, null, 2) + "\n");
+  else for (const line of formatNotifyPrefs(result)) io.log(line);
+  return 0;
+}
+
 export function addNotifyCommands(
   program: Command,
   client: () => GroovenetClient = makeClient,
@@ -68,4 +99,18 @@ export function addNotifyCommands(
         process.exitCode = 1;
       }
     });
+  notify
+    .command("prefs [category] [state]")
+    .description("List your banner categories, or switch one: prefs download_failed off")
+    .option("--json", "Output JSON")
+    .action(
+      async (category: string | undefined, state: string | undefined, opts: { json?: boolean }) => {
+        try {
+          process.exitCode = await runNotifyPrefs(client(), category, state, opts);
+        } catch (error) {
+          printError(error instanceof Error ? error.message : String(error));
+          process.exitCode = 1;
+        }
+      },
+    );
 }

@@ -223,6 +223,8 @@ import type {
   OptimizedPlaylist,
   RankingApplied,
   RankingRef,
+  NotificationPreferencesResponse,
+  NotificationPreferencesUpdate,
   NotificationTestRequest,
   NotificationTestResponse,
 } from "./types.js";
@@ -1078,6 +1080,20 @@ export class GroovenetClient {
     input: NotificationTestRequest = {},
   ): Promise<NotificationTestResponse> {
     return this.request<NotificationTestResponse>("POST", "/notifications/test", input);
+  }
+
+  /** Which banner categories the calling profile receives (#1579). */
+  async getNotificationPreferences(): Promise<NotificationPreferencesResponse> {
+    return this.request<NotificationPreferencesResponse>("GET", "/notifications/preferences");
+  }
+
+  /** Switches banner categories on or off; only those named change. Returns the full list. */
+  async updateNotificationPreferences(
+    preferences: NotificationPreferencesUpdate["preferences"],
+  ): Promise<NotificationPreferencesResponse> {
+    return this.request<NotificationPreferencesResponse>("PUT", "/notifications/preferences", {
+      preferences,
+    });
   }
 
   async createSpin(input: SpinCreateInput): Promise<SpinCreateResponse> {

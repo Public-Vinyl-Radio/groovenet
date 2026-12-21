@@ -22,6 +22,7 @@ const row = (over: Partial<ClaimedNotification> = {}): ClaimedNotification => ({
   title: "Groovenet",
   body: "hello",
   deep_link: null,
+  dedupe_key: null,
   attempts: 0,
   ...over,
 });
@@ -64,6 +65,34 @@ describe("targets", () => {
     expect(await repo.countTargets("u1")).toBe(3);
     expect(await repo.countTargets("u1")).toBe(0);
     expect(dbQuery.mock.calls[0][0]).toContain("a.revoked_at IS NULL");
+  });
+});
+
+describe("preferences (#1579)", () => {
+  it("reads a profile's choices as a map", async () => {
+    dbQuery.mockResolvedValueOnce({
+      rows: [
+        { category: "download_failed", enabled: false },
+        { category: "wantlist_price", enabled: true },
+      ],
+    });
+    expect(await repo.getPreferences("u1")).toEqual({
+      download_failed: false,
+      wantlist_price: true,
+    });
+    expect(dbQuery.mock.calls[0][1]).toEqual(["u1"]);
+  });
+
+  it("upserts choices, the last one for a category winning", async () => {
+    dbQuery.mockResolvedValueOnce({ rows: [] });
+    await repo.setPreferences("u1", [
+      { category: "download_failed", enabled: false },
+      { category: "wantlist_price", enabled: true },
+      { category: "download_failed", enabled: true },
+    ]);
+    const [sql, values] = dbQuery.mock.calls[0];
+    expect(sql).toContain("ON CONFLICT (user_id, category)");
+    expect(values).toEqual(["u1", ["download_failed", "wantlist_price"], [true, true]]);
   });
 });
 

@@ -54,6 +54,8 @@ is closed; #606 owns them (its album half is migrated).
 | PATCH | `/api/albums/{releaseId}/bandcamp` | albumMarket | contracts | Owner only; confirm or reject the Bandcamp match (#1397). |
 | POST | `/api/wantlist` | wantlist | contracts | Owner only; PUT on Discogs, then ingest (#1416). |
 | DELETE | `/api/wantlist/{releaseId}` | wantlist | contracts | Owner only; DELETE on Discogs, then passed (#1416). |
+| GET | `/api/notifications/preferences` | notifications | contracts | Which banner categories the caller's profile receives (#1579). |
+| PUT | `/api/notifications/preferences` | notifications | contracts | Switches banner categories on or off for the caller's profile (#1579). |
 | POST | `/api/notifications/test` | notifications | contracts | Owner only; queues a test banner for the caller's profile (#1577). |
 | GET | `/api/discogs/artists/{id}/discography` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
 | GET | `/api/discogs/labels/{id}/releases` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |

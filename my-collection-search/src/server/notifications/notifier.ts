@@ -13,6 +13,8 @@ export type BannerMessage = {
   deepLink: string | null;
   /** A passive banner may wait for a good moment and makes no sound. */
   passive?: boolean;
+  /** Sent as `apns-collapse-id`: a banner with the same id replaces the one still on screen. */
+  collapseId?: string;
 };
 
 export interface Notifier {
@@ -51,6 +53,7 @@ export class ApnsNotifier implements Notifier {
     return this.client.send(address, apnsAlertPayload(message), {
       type: "alert",
       passive: message.passive,
+      collapseId: message.collapseId,
     });
   }
 

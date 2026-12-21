@@ -30,10 +30,119 @@ export const notificationTestResponseSchema = z.object({
   delivery: z.enum(["apns", "off"]),
 });
 
+// Categories (#1579). One registry, read by the API, the web and iOS Settings
+// and the APNs payload builder. A new category is added here and nowhere else:
+// it starts off (`default: false`) until a profile opts in, and shows up in
+// every Settings screen from the API with no client change.
+
+export type NotificationInterruptionLevel = "active" | "passive";
+
+export type NotificationCategory = {
+  id: string;
+  label: string;
+  description: string;
+  /** Whether a profile that never chose gets this category. */
+  default: boolean;
+  /** `passive` is silent and may wait; `active` lights the screen. Nothing is time-sensitive. */
+  interruptionLevel: NotificationInterruptionLevel;
+  /** Listed in Settings with a switch. `test` is always on and not listed. */
+  configurable: boolean;
+  /** A later banner with the same dedupe key replaces an earlier one still on screen (`apns-collapse-id`). */
+  collapsesByKey: boolean;
+};
+
+export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
+  {
+    id: "download_failed",
+    label: "Failed downloads",
+    description: "A download or its audio analysis failed, once per album.",
+    default: true,
+    interruptionLevel: "active",
+    configurable: true,
+    collapsesByKey: true,
+  },
+  {
+    id: "wantlist_price",
+    label: "Wantlist price hits",
+    description: "A wanted record's lowest Discogs price is at or under its VG+ price.",
+    default: true,
+    interruptionLevel: "active",
+    configurable: true,
+    collapsesByKey: false,
+  },
+  {
+    id: "test",
+    label: "Test notifications",
+    description: "Sent by `groovenet notify test`, to check delivery.",
+    default: true,
+    interruptionLevel: "passive",
+    configurable: false,
+    collapsesByKey: false,
+  },
+];
+
+export const notificationCategory = (id: string): NotificationCategory | undefined =>
+  NOTIFICATION_CATEGORIES.find((category) => category.id === id);
+
+/** The categories Settings lists with a switch. */
+export const configurableNotificationCategories = () =>
+  NOTIFICATION_CATEGORIES.filter((category) => category.configurable);
+
+/**
+ * Whether a profile receives a category, given the rows it has stored. A
+ * category it never chose follows the registry's default; a category the
+ * registry doesn't know is off; `test` is always on.
+ */
+export function notificationCategoryEnabled(id: string, stored: Record<string, boolean>): boolean {
+  const category = notificationCategory(id);
+  if (!category) return false;
+  if (!category.configurable) return true;
+  return stored[id] ?? category.default;
+}
+
+export const notificationPreferenceSchema = z.object({
+  category: z.string(),
+  label: z.string(),
+  description: z.string(),
+  enabled: z.boolean(),
+  default: z.boolean(),
+});
+
+export const notificationPreferencesResponseSchema = z.object({
+  preferences: z.array(notificationPreferenceSchema),
+});
+
+export const notificationPreferencesUpdateSchema = z
+  .object({
+    preferences: z
+      .array(z.object({ category: z.string().min(1).max(64), enabled: z.boolean() }).strict())
+      .min(1)
+      .max(50),
+  })
+  .strict();
+
+/** The registry's configurable categories, with what `stored` says about each. */
+export function notificationPreferenceList(stored: Record<string, boolean>) {
+  return configurableNotificationCategories().map((category) => ({
+    category: category.id,
+    label: category.label,
+    description: category.description,
+    enabled: notificationCategoryEnabled(category.id, stored),
+    default: category.default,
+  }));
+}
+
+export type NotificationPreference = z.infer<typeof notificationPreferenceSchema>;
+export type NotificationPreferencesResponse = z.infer<typeof notificationPreferencesResponseSchema>;
+export type NotificationPreferencesUpdate = z.infer<typeof notificationPreferencesUpdateSchema>;
 export type NotificationTestRequest = z.infer<typeof notificationTestRequestSchema>;
 export type NotificationTestResponse = z.infer<typeof notificationTestResponseSchema>;
 
 export const notificationJsonSchemas = {
   NotificationTestRequest: z.toJSONSchema(notificationTestRequestSchema, { io: "input" }),
   NotificationTestResponse: z.toJSONSchema(notificationTestResponseSchema),
+  NotificationPreferencesResponse: z.toJSONSchema(notificationPreferencesResponseSchema),
+  NotificationPreferencesUpdate: z.toJSONSchema(notificationPreferencesUpdateSchema, {
+    io: "input",
+  }),
 };

@@ -36,6 +36,7 @@ export type ClaimedNotification = {
   title: string;
   body: string;
   deep_link: string | null;
+  dedupe_key: string | null;
   attempts: number;
 };
 
@@ -112,6 +113,31 @@ export const notificationRepository = {
     return rows[0]?.n ?? 0;
   },
 
+  /** The categories a profile has chosen, each on or off. Anything absent follows the registry's default. */
+  async getPreferences(userId: string): Promise<Record<string, boolean>> {
+    const { rows } = await dbQuery<{ category: string; enabled: boolean }>(
+      `SELECT category, enabled FROM notification_preferences WHERE user_id = $1`,
+      [userId],
+    );
+    return Object.fromEntries(rows.map((row) => [row.category, row.enabled]));
+  },
+
+  /** Stores a profile's choices, idempotently; the last value for a category wins. */
+  async setPreferences(
+    userId: string,
+    choices: Array<{ category: string; enabled: boolean }>,
+  ): Promise<void> {
+    const latest = new Map(choices.map((choice) => [choice.category, choice.enabled]));
+    await dbQuery(
+      `INSERT INTO notification_preferences (user_id, category, enabled)
+       SELECT $1, c.category, c.enabled
+         FROM unnest($2::text[], $3::boolean[]) AS c(category, enabled)
+       ON CONFLICT (user_id, category)
+         DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()`,
+      [userId, [...latest.keys()], [...latest.values()]],
+    );
+  },
+
   /**
    * Inserts one outbox row. With a dedupe key that already has a row waiting
    * for this profile, nothing is added and `id` is that row's.
@@ -158,7 +184,7 @@ export const notificationRepository = {
   ): Promise<DrainSummary> {
     return withDbTransaction(async (client) => {
       const { rows } = await client.query<ClaimedNotification>(
-        `SELECT id, user_id, category, title, body, deep_link, attempts
+        `SELECT id, user_id, category, title, body, deep_link, dedupe_key, attempts
            FROM notifications
           WHERE sent_at IS NULL AND failed_at IS NULL AND next_attempt_at <= now()
           ORDER BY next_attempt_at, created_at

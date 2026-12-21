@@ -8,13 +8,14 @@ import type {
 } from "@/server/repositories/notificationRepository";
 import type { BannerMessage, Notifier } from "../notifier";
 
-const repo = vi.hoisted(() => ({ enqueue: vi.fn(), drain: vi.fn() }));
+const repo = vi.hoisted(() => ({ enqueue: vi.fn(), drain: vi.fn(), getPreferences: vi.fn() }));
 vi.mock("@/server/repositories/notificationRepository", () => ({ notificationRepository: repo }));
 vi.mock("@/server/services/drainState", () => ({ isDraining: () => false }));
 
 import {
   DRAIN_BATCH,
   NotificationDrainer,
+  bannerDelivery,
   deliver,
   enqueueNotification,
   notificationsEnabled,
@@ -30,6 +31,7 @@ const row: ClaimedNotification = {
   title: "Groovenet",
   body: "hello",
   deep_link: "groovenet://settings",
+  dedupe_key: null,
   attempts: 0,
 };
 const targetA: NotificationTarget = { id: "t1", channel: "apns", address: TOKEN_A };
@@ -66,6 +68,7 @@ const g = globalThis as Record<string, unknown>;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  repo.getPreferences.mockResolvedValue({});
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -142,6 +145,77 @@ describe("enqueueNotification", () => {
   });
 });
 
+describe("enqueueNotification preferences (#1579)", () => {
+  const input = { userId: "u1", title: "T", body: "B" };
+
+  it("creates no row for a category the profile has off", async () => {
+    repo.getPreferences.mockResolvedValue({ download_failed: false });
+    expect(await enqueueNotification({ ...input, category: "download_failed" })).toEqual({
+      id: "",
+      created: false,
+      skipped: true,
+    });
+    expect(repo.getPreferences).toHaveBeenCalledWith("u1");
+    expect(repo.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("still queues the other categories, and one never chosen", async () => {
+    repo.getPreferences.mockResolvedValue({ download_failed: false });
+    repo.enqueue.mockResolvedValue({ id: "n1", created: true });
+    await enqueueNotification({ ...input, category: "wantlist_price" });
+    await enqueueNotification({ ...input, category: "test" });
+    expect(repo.enqueue).toHaveBeenCalledTimes(2);
+  });
+
+  it("always sends test, and never a category the registry doesn't know", async () => {
+    repo.getPreferences.mockResolvedValue({ test: false, future: true });
+    repo.enqueue.mockResolvedValue({ id: "n1", created: true });
+    expect((await enqueueNotification({ ...input, category: "test" })).created).toBe(true);
+    expect((await enqueueNotification({ ...input, category: "future" })).skipped).toBe(true);
+  });
+});
+
+describe("bannerDelivery (#1579)", () => {
+  it("collapses a download failure on its dedupe key", () => {
+    expect(
+      bannerDelivery({ category: "download_failed", dedupe_key: "download_failed:42" }),
+    ).toEqual({
+      collapseId: "download_failed:42",
+    });
+  });
+
+  it("hashes a key over 64 bytes to a collapse id of at most 64", () => {
+    const { collapseId } = bannerDelivery({
+      category: "download_failed",
+      dedupe_key: `download_failed:${"é".repeat(40)}`,
+    });
+    expect(collapseId).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("leaves other categories uncollapsed, and a missing key alone", () => {
+    expect(bannerDelivery({ category: "wantlist_price", dedupe_key: "wantlist_price:1" })).toEqual(
+      {},
+    );
+    expect(bannerDelivery({ category: "download_failed", dedupe_key: null })).toEqual({});
+    expect(bannerDelivery({ category: "other", dedupe_key: "k" })).toEqual({});
+  });
+
+  it("is passive for test only", () => {
+    expect(bannerDelivery({ category: "test", dedupe_key: null })).toEqual({ passive: true });
+  });
+
+  it("reaches the notifier from a claimed row", async () => {
+    const notifier = fakeNotifier();
+    await deliver(
+      notifiers(notifier),
+      { ...row, category: "download_failed", dedupe_key: "download_failed:7" },
+      [targetA],
+    );
+    expect(notifier.sent[0].message).toMatchObject({ collapseId: "download_failed:7" });
+    expect(notifier.sent[0].message.passive).toBeUndefined();
+  });
+});
+
 describe("deliver", () => {
   it("gives up at once with no targets", async () => {
     expect(await deliver(notifiers(fakeNotifier()), row, [])).toEqual({
@@ -164,6 +238,7 @@ describe("deliver", () => {
       title: "Groovenet",
       body: "hello",
       deepLink: "groovenet://settings",
+      passive: true,
     });
   });
 

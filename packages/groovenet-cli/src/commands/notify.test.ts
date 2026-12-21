@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { Command } from "commander";
-import { addNotifyCommands, formatNotifyTest, runNotifyTest } from "./notify.js";
+import {
+  addNotifyCommands,
+  formatNotifyPrefs,
+  formatNotifyTest,
+  runNotifyPrefs,
+  runNotifyTest,
+} from "./notify.js";
 
 const queued = { notification_id: "n1", created: true, targets: 1, delivery: "apns" as const };
 
@@ -78,6 +84,87 @@ describe("addNotifyCommands", () => {
     await run([], client);
     expect(process.exitCode).toBe(1);
     expect(err).toHaveBeenCalled();
+    err.mockRestore();
+    process.exitCode = undefined;
+  });
+});
+
+const prefs = {
+  preferences: [
+    {
+      category: "download_failed",
+      label: "Failed downloads",
+      description: "",
+      enabled: true,
+      default: true,
+    },
+    {
+      category: "wantlist_price",
+      label: "Wantlist price hits",
+      description: "",
+      enabled: false,
+      default: true,
+    },
+  ],
+};
+
+describe("notify prefs (#1579)", () => {
+  const prefClient = () => ({
+    getNotificationPreferences: vi.fn().mockResolvedValue(prefs),
+    updateNotificationPreferences: vi.fn().mockResolvedValue(prefs),
+  });
+
+  it("formats on and off", () => {
+    expect(formatNotifyPrefs(prefs)).toEqual([
+      "on   download_failed  Failed downloads",
+      "off  wantlist_price  Wantlist price hits",
+    ]);
+  });
+
+  it("lists, or prints JSON", async () => {
+    const client = prefClient();
+    const io = { log: vi.fn(), write: vi.fn() };
+    expect(await runNotifyPrefs(client, undefined, undefined, {}, io)).toBe(0);
+    expect(io.log).toHaveBeenCalledTimes(2);
+    await runNotifyPrefs(client, undefined, undefined, { json: true }, io);
+    expect(JSON.parse(io.write.mock.calls[0][0])).toEqual(prefs);
+    expect(client.updateNotificationPreferences).not.toHaveBeenCalled();
+  });
+
+  it("switches a category", async () => {
+    const client = prefClient();
+    const io = { log: vi.fn(), write: vi.fn() };
+    await runNotifyPrefs(client, "wantlist_price", "on", {}, io);
+    await runNotifyPrefs(client, "wantlist_price", "off", {}, io);
+    expect(client.updateNotificationPreferences).toHaveBeenNthCalledWith(1, [
+      { category: "wantlist_price", enabled: true },
+    ]);
+    expect(client.updateNotificationPreferences).toHaveBeenNthCalledWith(2, [
+      { category: "wantlist_price", enabled: false },
+    ]);
+  });
+
+  it("wants on or off", async () => {
+    await expect(
+      runNotifyPrefs(prefClient(), "wantlist_price", "maybe", {}, { log: vi.fn(), write: vi.fn() }),
+    ).rejects.toThrow('"on" or "off"');
+  });
+
+  it("wires the command and reports failures", async () => {
+    const client = prefClient();
+    const program = new Command().exitOverride();
+    addNotifyCommands(program, () => client as never);
+    const out = vi.spyOn(console, "log").mockImplementation(() => {});
+    await program.parseAsync(["node", "groovenet", "notify", "prefs", "wantlist_price", "off"]);
+    expect(client.updateNotificationPreferences).toHaveBeenCalled();
+    expect(process.exitCode).toBe(0);
+    out.mockRestore();
+    const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    await program.parseAsync(["node", "groovenet", "notify", "prefs", "x", "maybe"]);
+    expect(process.exitCode).toBe(1);
+    client.getNotificationPreferences.mockRejectedValueOnce("odd");
+    await program.parseAsync(["node", "groovenet", "notify", "prefs"]);
+    expect(process.exitCode).toBe(1);
     err.mockRestore();
     process.exitCode = undefined;
   });

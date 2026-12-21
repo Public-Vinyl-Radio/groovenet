@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { notificationCategory, notificationCategoryEnabled } from "@groovenet/contracts";
 import { readApnsConfig, redactTokens } from "@/server/push/apnsClient";
 import {
   notificationRepository,
@@ -35,7 +37,7 @@ export type EnqueueNotificationInput = {
   dedupeKey?: string | null;
 };
 
-type Repo = Pick<typeof notificationRepository, "enqueue" | "drain">;
+type Repo = Pick<typeof notificationRepository, "enqueue" | "drain" | "getPreferences">;
 
 const clip = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
@@ -44,11 +46,15 @@ const clip = (text: string, max: number) =>
  * The one function every trigger calls. Returns the outbox row's id, and
  * `created: false` when a row with the same dedupe key is still waiting.
  * Over-long text is shortened; a category that isn't a lower-case slug throws.
+ *
+ * A category the profile has off (#1579) creates no row: `created: false`,
+ * `skipped: true` and an empty id. Nothing is stored, so turning it back on
+ * doesn't deliver a backlog.
  */
 export async function enqueueNotification(
   input: EnqueueNotificationInput,
-  repo: Pick<Repo, "enqueue"> = notificationRepository,
-): Promise<{ id: string; created: boolean }> {
+  repo: Pick<Repo, "enqueue" | "getPreferences"> = notificationRepository,
+): Promise<{ id: string; created: boolean; skipped?: true }> {
   if (!CATEGORY.test(input.category)) {
     throw new Error(`Notification category must be a lower-case slug, not "${input.category}"`);
   }
@@ -58,6 +64,10 @@ export async function enqueueNotification(
   if (deepLink && deepLink.length > LIMITS.deepLink) throw new Error("Deep link is too long");
   const dedupeKey = input.dedupeKey?.trim() || null;
   if (dedupeKey && dedupeKey.length > LIMITS.dedupeKey) throw new Error("Dedupe key is too long");
+  const stored = await repo.getPreferences(input.userId);
+  if (!notificationCategoryEnabled(input.category, stored)) {
+    return { id: "", created: false, skipped: true };
+  }
   const result = await repo.enqueue({
     userId: input.userId,
     category: input.category,
@@ -74,6 +84,29 @@ export async function enqueueNotification(
 /** Whether this process can deliver banners: APNs is configured. */
 export function notificationsEnabled(env: Record<string, string | undefined> = process.env) {
   return readApnsConfig(env) !== null;
+}
+
+/** APNs collapse ids may be at most 64 bytes; a longer key is hashed. */
+export const COLLAPSE_ID_MAX_BYTES = 64;
+
+/**
+ * How the registry says a row is delivered (#1579): passive for a passive
+ * category, and a collapse id (its dedupe key) for one whose banners replace
+ * each other. An unregistered category is a plain active banner.
+ */
+export function bannerDelivery(notification: Pick<ClaimedNotification, "category" | "dedupe_key">) {
+  const category = notificationCategory(notification.category);
+  const key = notification.dedupe_key;
+  const collapseId =
+    category?.collapsesByKey && key
+      ? Buffer.byteLength(key) <= COLLAPSE_ID_MAX_BYTES
+        ? key
+        : createHash("sha256").update(key).digest("hex")
+      : undefined;
+  return {
+    ...(category?.interruptionLevel === "passive" ? { passive: true } : {}),
+    ...(collapseId ? { collapseId } : {}),
+  };
 }
 
 /**
@@ -96,6 +129,7 @@ export async function deliver(
     title: notification.title,
     body: notification.body,
     deepLink: notification.deep_link,
+    ...bannerDelivery(notification),
   };
   const dropTargetIds: string[] = [];
   let sent = 0;

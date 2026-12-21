@@ -776,6 +776,23 @@ describe("GroovenetClient spin endpoints", () => {
     expect(requestMock.mock.calls[1][0]).toMatchObject({ url: "/notifications/test", data: {} });
   });
 
+  it("reads and updates notification preferences", async () => {
+    const client = clientReturning({ preferences: [] });
+
+    await client.getNotificationPreferences();
+    await client.updateNotificationPreferences([{ category: "download_failed", enabled: false }]);
+
+    expect(requestMock.mock.calls[0][0]).toMatchObject({
+      method: "GET",
+      url: "/notifications/preferences",
+    });
+    expect(requestMock.mock.calls[1][0]).toMatchObject({
+      method: "PUT",
+      url: "/notifications/preferences",
+      data: { preferences: [{ category: "download_failed", enabled: false }] },
+    });
+  });
+
   it("createSpin posts the input as the body", async () => {
     const client = clientReturning({ id: 1 });
     const input: SpinCreateInput = {
