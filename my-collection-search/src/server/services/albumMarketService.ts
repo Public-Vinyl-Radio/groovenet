@@ -107,11 +107,19 @@ export async function refreshAlbumMarket(
   target: MarketTarget,
   deps: MarketDeps = {},
 ): Promise<RefreshOutcome> {
+  return (await refreshAlbumMarketDetailed(target, deps)).outcome;
+}
+
+/** `refreshAlbumMarket`, plus whether Discogs returned a price suggestion for the album. */
+async function refreshAlbumMarketDetailed(
+  target: MarketTarget,
+  deps: MarketDeps,
+): Promise<{ outcome: RefreshOutcome; gotSuggestions: boolean }> {
   const d = withDefaults(deps);
   const { release_id: releaseId, friend_id: friendId } = target;
   if (!(await librarySettingsRepository.isMarketTrackingEnabled(friendId))) {
     await albumMarketRepository.releaseClaim(releaseId, friendId);
-    return "disabled";
+    return { outcome: "disabled", gotSuggestions: false };
   }
   const retry = { sleep: d.sleep };
   try {
@@ -189,7 +197,7 @@ export async function refreshAlbumMarket(
         console.error("[album-market] price banner failed:", errorMessage(error));
       }
     }
-    return "refreshed";
+    return { outcome: "refreshed", gotSuggestions: suggestions !== null };
   } catch (error) {
     const rateLimited = (error as { status?: number }).status === 429;
     await albumMarketRepository.markFailed(
@@ -197,11 +205,20 @@ export async function refreshAlbumMarket(
       friendId,
       rateLimited ? "Discogs rate limit; will retry" : errorMessage(error),
     );
-    return rateLimited ? "rate_limited" : "failed";
+    return { outcome: rateLimited ? "rate_limited" : "failed", gotSuggestions: false };
   }
 }
 
-export type MarketRunResult = { refreshed: number; failed: number; stoppedByRateLimit: boolean };
+export type MarketRunResult = {
+  refreshed: number;
+  failed: number;
+  stoppedByRateLimit: boolean;
+  /** Refreshed albums for which Discogs returned a price suggestion. */
+  withSuggestions: number;
+};
+
+/** Where an account turns on selling, which is what Discogs price suggestions need. */
+export const DISCOGS_SELLER_SETTINGS_URL = "https://www.discogs.com/settings/seller";
 
 /**
  * One pass of the job: due wanted albums in libraries that track the market,
@@ -209,22 +226,38 @@ export type MarketRunResult = { refreshed: number; failed: number; stoppedByRate
  * library has the setting on (the due list is empty).
  */
 export async function runMarketRefresh(deps: MarketDeps = {}): Promise<MarketRunResult> {
-  const result: MarketRunResult = { refreshed: 0, failed: 0, stoppedByRateLimit: false };
+  const result: MarketRunResult = {
+    refreshed: 0,
+    failed: 0,
+    stoppedByRateLimit: false,
+    withSuggestions: 0,
+  };
   if (!hasDiscogsToken()) return result;
   const due = await albumMarketRepository.listDue(marketRefreshIntervalDays(), MARKET_BATCH_SIZE);
   for (const target of due) {
     if (!(await albumMarketRepository.claimRefresh(target.release_id, target.friend_id))) continue;
-    const outcome = await refreshAlbumMarket(target, {
+    const { outcome, gotSuggestions } = await refreshAlbumMarketDetailed(target, {
       notifyPriceHit: (hit) => notifyWantlistPrice(hit),
       ...deps,
     });
-    if (outcome === "refreshed") result.refreshed += 1;
-    else if (outcome === "failed") result.failed += 1;
+    if (outcome === "refreshed") {
+      result.refreshed += 1;
+      if (gotSuggestions) result.withSuggestions += 1;
+    } else if (outcome === "failed") result.failed += 1;
     else if (outcome === "rate_limited") {
       result.failed += 1;
       result.stoppedByRateLimit = true;
       break;
     }
+  }
+  if (result.refreshed > 0 && result.withSuggestions === 0) {
+    // One line per run, not per album: Discogs answers 404 to every price
+    // suggestion request when the token's account has no seller settings.
+    console.warn(
+      `[album-market] Discogs returned no price suggestion for any of ${result.refreshed} refreshed albums, ` +
+        `so wantlist price banners and the VG+ suggestion are off. ` +
+        `Price suggestions need seller settings on the Discogs account: ${DISCOGS_SELLER_SETTINGS_URL}`,
+    );
   }
   return result;
 }

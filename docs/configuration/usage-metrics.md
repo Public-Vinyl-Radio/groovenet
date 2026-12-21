@@ -21,7 +21,12 @@ lives while your log store keeps it. The long-term numbers live in Postgres:
 
 Labels are deliberately few: `provider`, `op` (a named operation such as
 `release.get`, never a URL or an ID), `source` (`web`, `cli`, `mcp` or
-`pipeline`) and `outcome` (`ok`, `error`, `rate_limited` or `timeout`).
+`pipeline`) and `outcome` (`ok`, `error`, `rate_limited`, `timeout` or
+`not_found`). `not_found` is a status the caller expects and handles, such as a
+404 from Discogs for a release that is gone or for price suggestions on an
+account without seller settings. It counts as a call but not as an error, and
+it logs at `level: "info"`. The two marketplace calls have their own ops,
+`marketplace.stats` and `marketplace.price_suggestions`.
 
 ## Reading the numbers
 

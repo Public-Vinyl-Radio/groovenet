@@ -38,6 +38,7 @@ const outbound = (
   status: 200,
   status_class: "2xx",
   outcome: "ok",
+  level: "info",
   ms: 100,
   ...over,
 });
@@ -64,6 +65,18 @@ describe("apiUsageService", () => {
     vi.resetAllMocks();
     draining.isDraining.mockReturnValue(false);
     await drain();
+  });
+
+  it("counts a not_found call as a call but not as an error (#1558)", async () => {
+    recordUsageEvent(outbound({ status: 404, outcome: "not_found" }), NOW);
+    recordUsageEvent(outbound({ status: 500, outcome: "error", level: "error" }), NOW);
+    repo.addHourly.mockResolvedValue(2);
+    await flushUsage();
+    const rows = repo.addHourly.mock.calls[0][0] as { outcome: string; error_count: number }[];
+    expect(rows.map((r) => [r.outcome, r.error_count]).sort()).toEqual([
+      ["error", 1],
+      ["not_found", 0],
+    ]);
   });
 
   it("counts events per key and flushes them as one hourly row", async () => {
@@ -327,6 +340,7 @@ describe("usage buffer across bundles (#1532)", () => {
       status: 200,
       status_class: "2xx",
       outcome: "ok",
+      level: "info",
       ms: 1,
     });
     expect(b.pendingUsageKeys()).toBe(before + 1);

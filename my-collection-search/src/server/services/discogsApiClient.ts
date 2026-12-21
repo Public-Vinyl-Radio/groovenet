@@ -31,15 +31,23 @@ export function discogsOp(url: string, method = "GET"): string {
     return verb === "DELETE" ? "wantlist.delete" : "wantlist.put";
   if (/^\/users\/[^/]+\/collection\/folders\/[^/]+\/releases$/.test(path)) return "collection.page";
   if (/^\/users\/[^/]+\/collection\/folders\/[^/]+$/.test(path)) return "collection.folder";
+  // Told apart so a 404 on one is not mistaken for the other (#1558).
+  if (/^\/marketplace\/stats\/[^/]+$/.test(path)) return "marketplace.stats";
+  if (/^\/marketplace\/price_suggestions\/[^/]+$/.test(path))
+    return "marketplace.price_suggestions";
   if (path.startsWith("/marketplace/")) return "marketplace.get";
   return "other";
 }
 
 /** `http` for the Discogs API, with an outbound telemetry event per call. */
-const discogsHttp = <T>(url: string, init: RequestInit = {}): Promise<T> =>
+const discogsHttp = <T>(
+  url: string,
+  init: RequestInit = {},
+  expectedStatuses?: readonly number[],
+): Promise<T> =>
   http<T>(url, init, (input, requestInit) =>
     outboundFetch(
-      { provider: "discogs", op: discogsOp(url, requestInit?.method) },
+      { provider: "discogs", op: discogsOp(url, requestInit?.method), expectedStatuses },
       input,
       requestInit,
     ),
@@ -100,16 +108,21 @@ async function requestWithRetry<T>(
   url: string,
   init: RequestInit,
   sleep: (ms: number) => Promise<void>,
+  expectedStatuses?: readonly number[],
 ): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await discogsHttp<T>(url, {
-        ...init,
-        headers: {
-          ...(DISCOGS_USER_TOKEN ? { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` } : {}),
-          ...(init.headers as Record<string, string> | undefined),
+      return await discogsHttp<T>(
+        url,
+        {
+          ...init,
+          headers: {
+            ...(DISCOGS_USER_TOKEN ? { Authorization: `Discogs token=${DISCOGS_USER_TOKEN}` } : {}),
+            ...(init.headers as Record<string, string> | undefined),
+          },
         },
-      });
+        expectedStatuses,
+      );
     } catch (error) {
       const { status, headers } = error as { status?: number; headers?: Headers };
       if (status !== 429 || attempt >= RELEASE_RETRY_BACKOFF_MS.length) throw error;
@@ -119,8 +132,11 @@ async function requestWithRetry<T>(
 }
 
 /** GET a Discogs API URL, retrying a 429. */
-const getWithRetry = <T>(url: string, sleep: (ms: number) => Promise<void>): Promise<T> =>
-  requestWithRetry<T>(url, {}, sleep);
+const getWithRetry = <T>(
+  url: string,
+  sleep: (ms: number) => Promise<void>,
+  expectedStatuses?: readonly number[],
+): Promise<T> => requestWithRetry<T>(url, {}, sleep, expectedStatuses);
 
 /**
  * One release's details. A 429 is retried up to
@@ -287,6 +303,7 @@ export async function getMarketplaceStats(
     const stats = await getWithRetry<{ num_for_sale?: unknown; lowest_price?: unknown }>(
       `https://api.discogs.com/marketplace/stats/${encodeURIComponent(releaseId)}`,
       sleep,
+      [404],
     );
     const count = Number(stats?.num_for_sale);
     return {
@@ -312,6 +329,7 @@ export async function getPriceSuggestions(
     const raw = await getWithRetry<Record<string, unknown>>(
       `https://api.discogs.com/marketplace/price_suggestions/${encodeURIComponent(releaseId)}`,
       sleep,
+      [404],
     );
     const suggestions: DiscogsPriceSuggestions = {};
     for (const [condition, price] of Object.entries(raw ?? {})) {

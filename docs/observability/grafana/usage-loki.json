@@ -72,7 +72,7 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "sum(count_over_time({job=\"docker\", container=~\"$container\"} |= \"\\\"evt\\\":\\\"outbound\\\"\" | json | source=~\"$source\" | outcome!=\"ok\" [$__range]))",
+          "expr": "sum(count_over_time({job=\"docker\", container=~\"$container\"} |= \"\\\"evt\\\":\\\"outbound\\\"\" | json | source=~\"$source\" | outcome!~\"ok|not_found\" [$__range]))",
           "legendFormat": "failed",
           "queryType": "instant"
         }
@@ -227,7 +227,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Error rate by provider",
-      "description": "Share of calls whose outcome is not ok (errors, timeouts, rate limits).",
+      "description": "Share of calls whose outcome is not ok (errors, timeouts, rate limits). Expected answers such as a 404 for a release that is gone (not_found) do not count.",
       "datasource": {
         "type": "loki",
         "uid": "${ds_loki}"
@@ -245,7 +245,7 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "sum by (provider) (count_over_time({job=\"docker\", container=~\"$container\"} |= \"\\\"evt\\\":\\\"outbound\\\"\" | json | source=~\"$source\" | outcome!=\"ok\" [$__auto])) / sum by (provider) (count_over_time({job=\"docker\", container=~\"$container\"} |= \"\\\"evt\\\":\\\"outbound\\\"\" | json | source=~\"$source\" [$__auto]))",
+          "expr": "sum by (provider) (count_over_time({job=\"docker\", container=~\"$container\"} |= \"\\\"evt\\\":\\\"outbound\\\"\" | json | source=~\"$source\" | outcome!~\"ok|not_found\" [$__auto])) / sum by (provider) (count_over_time({job=\"docker\", container=~\"$container\"} |= \"\\\"evt\\\":\\\"outbound\\\"\" | json | source=~\"$source\" [$__auto]))",
           "legendFormat": "{{provider}}",
           "queryType": "range"
         }
@@ -587,7 +587,7 @@
       "id": 13,
       "type": "logs",
       "title": "Recent failures",
-      "description": "Outbound calls with an outcome other than ok, newest first.",
+      "description": "Outbound calls with an outcome other than ok or not_found, newest first.",
       "datasource": {
         "type": "loki",
         "uid": "${ds_loki}"
@@ -607,7 +607,7 @@
           },
           "queryType": "range",
           "maxLines": 200,
-          "expr": "{job=\"docker\", container=~\"$container\"} |= \"\\\"evt\\\":\\\"outbound\\\"\" | json | source=~\"$source\" | outcome!=\"ok\" | line_format \"{{.container}} {{.provider}} {{.op}} {{.source}} {{.method}} {{.host_extracted}} status={{.status}} {{.outcome}} {{.ms}}ms\""
+          "expr": "{job=\"docker\", container=~\"$container\"} |= \"\\\"evt\\\":\\\"outbound\\\"\" | json | source=~\"$source\" | outcome!~\"ok|not_found\" | line_format \"{{.container}} {{.provider}} {{.op}} {{.source}} {{.method}} {{.host_extracted}} status={{.status}} {{.outcome}} {{.ms}}ms\""
         }
       ],
       "options": {

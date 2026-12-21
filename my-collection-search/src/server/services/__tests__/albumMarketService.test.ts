@@ -45,6 +45,7 @@ import {
   requestMarketRefresh,
   resetMarketPacing,
   runMarketRefresh,
+  DISCOGS_SELLER_SETTINGS_URL,
   startMarketRefresh,
 } from "../albumMarketService";
 
@@ -371,6 +372,7 @@ describe("runMarketRefresh() (#1396)", () => {
       refreshed: 0,
       failed: 0,
       stoppedByRateLimit: false,
+      withSuggestions: 0,
     });
     expect(repo.listDue).not.toHaveBeenCalled();
   });
@@ -397,8 +399,55 @@ describe("runMarketRefresh() (#1396)", () => {
       .mockRejectedValueOnce(new Error("HTTP 500"));
     discogs.getPriceSuggestions.mockResolvedValue(null);
     const result = await runMarketRefresh(fakeClock().deps);
-    expect(result).toEqual({ refreshed: 1, failed: 1, stoppedByRateLimit: false });
+    expect(result).toEqual({
+      refreshed: 1,
+      failed: 1,
+      stoppedByRateLimit: false,
+      withSuggestions: 0,
+    });
     expect(repo.claimRefresh.mock.calls.map((c) => c[0])).toEqual(["1", "2", "3"]);
+  });
+
+  describe("price suggestion warning (#1558)", () => {
+    const due = [
+      { release_id: "1", friend_id: 1, master_id: null },
+      { release_id: "2", friend_id: 1, master_id: null },
+    ];
+    beforeEach(() => {
+      repo.listDue.mockResolvedValue(due);
+      repo.claimRefresh.mockResolvedValue(true);
+      discogs.getMarketplaceStats.mockResolvedValue(stats(1, 10));
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("warns once per run, not per album, when no album got a suggestion", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      discogs.getPriceSuggestions.mockResolvedValue(null);
+      const result = await runMarketRefresh(fakeClock().deps);
+      expect(result.withSuggestions).toBe(0);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = String(warn.mock.calls[0][0]);
+      expect(line).toContain("2 refreshed albums");
+      expect(line).toContain("wantlist price banners and the VG+ suggestion are off");
+      expect(line).toContain(DISCOGS_SELLER_SETTINGS_URL);
+    });
+
+    it("does not warn when at least one album got a suggestion", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      discogs.getPriceSuggestions
+        .mockResolvedValueOnce({ "Very Good Plus (VG+)": { value: 20, currency: "USD" } })
+        .mockResolvedValueOnce(null);
+      const result = await runMarketRefresh(fakeClock().deps);
+      expect(result.withSuggestions).toBe(1);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it("does not warn when nothing was refreshed", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      discogs.getMarketplaceStats.mockRejectedValue(new Error("HTTP 500"));
+      await runMarketRefresh(fakeClock().deps);
+      expect(warn).not.toHaveBeenCalled();
+    });
   });
 
   it("stops the whole batch at a rate limit", async () => {
@@ -411,7 +460,12 @@ describe("runMarketRefresh() (#1396)", () => {
       Object.assign(new Error("HTTP 429"), { status: 429 }),
     );
     const result = await runMarketRefresh(fakeClock().deps);
-    expect(result).toEqual({ refreshed: 0, failed: 1, stoppedByRateLimit: true });
+    expect(result).toEqual({
+      refreshed: 0,
+      failed: 1,
+      stoppedByRateLimit: true,
+      withSuggestions: 0,
+    });
     expect(repo.claimRefresh).toHaveBeenCalledTimes(1);
   });
 
@@ -420,7 +474,12 @@ describe("runMarketRefresh() (#1396)", () => {
     repo.claimRefresh.mockResolvedValue(true);
     settings.isMarketTrackingEnabled.mockResolvedValue(false);
     const result = await runMarketRefresh(fakeClock().deps);
-    expect(result).toEqual({ refreshed: 0, failed: 0, stoppedByRateLimit: false });
+    expect(result).toEqual({
+      refreshed: 0,
+      failed: 0,
+      stoppedByRateLimit: false,
+      withSuggestions: 0,
+    });
     expect(discogs.getMarketplaceStats).not.toHaveBeenCalled();
   });
 });

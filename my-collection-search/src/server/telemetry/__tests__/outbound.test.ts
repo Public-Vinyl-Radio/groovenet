@@ -145,6 +145,60 @@ describe("outbound telemetry", () => {
   });
 });
 
+describe("expected statuses (#1558)", () => {
+  let lines: Record<string, unknown>[];
+  beforeEach(() => {
+    lines = [];
+    vi.spyOn(console, "log").mockImplementation((line: string) => {
+      lines.push(JSON.parse(line));
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const meta = { provider: "discogs", op: "marketplace.stats", expectedStatuses: [404] };
+  const call = (m: Parameters<typeof outboundFetch>[0], status: number) =>
+    outboundFetch(m, "https://api.discogs.com/x", undefined, async () => res(status));
+
+  it("records an expected 404 as not_found at info level", async () => {
+    await call(meta, 404);
+    expect(lines[0]).toMatchObject({ outcome: "not_found", status: 404, level: "info" });
+  });
+
+  it("still records an unexpected 404 as an error", async () => {
+    await call({ provider: "discogs", op: "release.get" }, 404);
+    await call({ ...meta, expectedStatuses: [410] }, 404);
+    expect(lines.map((l) => [l.outcome, l.level])).toEqual([
+      ["error", "error"],
+      ["error", "error"],
+    ]);
+  });
+
+  it("keeps 429 as rate_limited even when listed, and 5xx as error", async () => {
+    await call({ ...meta, expectedStatuses: [404, 429] }, 429);
+    await call(meta, 503);
+    expect(lines.map((l) => [l.outcome, l.level])).toEqual([
+      ["rate_limited", "warn"],
+      ["error", "error"],
+    ]);
+  });
+
+  it("never turns a success into not_found", async () => {
+    await call({ ...meta, expectedStatuses: [200, 404] }, 200);
+    expect(lines[0]).toMatchObject({ outcome: "ok", level: "info" });
+    expect(outcomeFor(404, [404])).toBe("not_found");
+    expect(outcomeFor(404)).toBe("error");
+  });
+
+  it("logs a network failure at error level", async () => {
+    await expect(
+      outboundFetch(meta, "https://api.discogs.com/x", undefined, async () => {
+        throw new TypeError("fetch failed");
+      }),
+    ).rejects.toThrow();
+    expect(lines[0]).toMatchObject({ outcome: "error", level: "error" });
+  });
+});
+
 describe("AI usage", () => {
   let lines: Record<string, unknown>[];
   beforeEach(() => {
@@ -257,7 +311,11 @@ describe("discogsOp", () => {
     expect(discogsOp(`${base}/users/u/wants/1`, "put")).toBe("wantlist.put");
     expect(discogsOp(`${base}/users/u/collection/folders/0/releases`)).toBe("collection.page");
     expect(discogsOp(`${base}/users/u/collection/folders/0`)).toBe("collection.folder");
-    expect(discogsOp(`${base}/marketplace/stats/1`)).toBe("marketplace.get");
+    expect(discogsOp(`${base}/marketplace/stats/1`)).toBe("marketplace.stats");
+    expect(discogsOp(`${base}/marketplace/price_suggestions/1`)).toBe(
+      "marketplace.price_suggestions",
+    );
+    expect(discogsOp(`${base}/marketplace/orders`)).toBe("marketplace.get");
     expect(discogsOp(`${base}/database/search`)).toBe("other");
   });
 });
