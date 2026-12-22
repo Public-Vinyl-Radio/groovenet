@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.10.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.9.0...groovenet-client-v4.10.0) (2026-12-22)
+
+
+### Features
+
+* **notifications:** per-category preferences and iOS grouping ([#1617](https://github.com/Public-Vinyl-Radio/groovenet/issues/1617)) ([fef1ef1](https://github.com/Public-Vinyl-Radio/groovenet/commit/fef1ef1b982ed89b054326f12deca79619b71f5b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/contracts bumped from 1.20.0 to 1.21.0
+
 ## [4.9.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.8.0...groovenet-client-v4.9.0) (2026-12-21)
 
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.10](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-player-v0.2.9...groovenet-player-v0.2.10) (2026-12-22)
+
+
+### Bug Fixes
+
+* **player:** a realistic listener cap and an open-stream gauge on the worker ([#1613](https://github.com/Public-Vinyl-Radio/groovenet/issues/1613)) ([71992d7](https://github.com/Public-Vinyl-Radio/groovenet/commit/71992d7a8f254f84bd8c7dbf88c53c0105fe0d49))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/client bumped from ^4.9.0 to ^4.10.0
+    * @groovenet/contracts bumped from 1.20.0 to 1.21.0
+
 ## [0.2.9](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-player-v0.2.8...groovenet-player-v0.2.9) (2026-12-21)
 
 
