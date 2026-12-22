@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.10](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.9...v0.4.10) (2026-12-22)
+
+
+### Features
+
+* **notifications:** per-category preferences and iOS grouping ([#1617](https://github.com/Public-Vinyl-Radio/groovenet/issues/1617)) ([fef1ef1](https://github.com/Public-Vinyl-Radio/groovenet/commit/fef1ef1b982ed89b054326f12deca79619b71f5b))
+
+
+### Bug Fixes
+
+* **ios:** load playlist tracks in one batch and keep their order ([#1619](https://github.com/Public-Vinyl-Radio/groovenet/issues/1619)) ([db5f50e](https://github.com/Public-Vinyl-Radio/groovenet/commit/db5f50ebe872ad7d20687c1c3e815900f96987dd))
+* **player:** a realistic listener cap and an open-stream gauge on the worker ([#1613](https://github.com/Public-Vinyl-Radio/groovenet/issues/1613)) ([71992d7](https://github.com/Public-Vinyl-Radio/groovenet/commit/71992d7a8f254f84bd8c7dbf88c53c0105fe0d49))
+* **telemetry:** expected Discogs marketplace 404s are not errors, and say when price suggestions never work ([#1612](https://github.com/Public-Vinyl-Radio/groovenet/issues/1612)) ([6097303](https://github.com/Public-Vinyl-Radio/groovenet/commit/6097303fa19c6c34f44bb34e1c9e4ca7066e2cb2))
+
 ## [0.4.9](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.8...v0.4.9) (2026-12-21)
 
 

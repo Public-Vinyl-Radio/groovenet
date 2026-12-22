@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.21.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-contracts-v1.20.0...groovenet-contracts-v1.21.0) (2026-12-22)
+
+
+### Features
+
+* **notifications:** per-category preferences and iOS grouping ([#1617](https://github.com/Public-Vinyl-Radio/groovenet/issues/1617)) ([fef1ef1](https://github.com/Public-Vinyl-Radio/groovenet/commit/fef1ef1b982ed89b054326f12deca79619b71f5b))
+
+
+### Bug Fixes
+
+* **telemetry:** expected Discogs marketplace 404s are not errors, and say when price suggestions never work ([#1612](https://github.com/Public-Vinyl-Radio/groovenet/issues/1612)) ([6097303](https://github.com/Public-Vinyl-Radio/groovenet/commit/6097303fa19c6c34f44bb34e1c9e4ca7066e2cb2))
+
 ## [1.20.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-contracts-v1.19.0...groovenet-contracts-v1.20.0) (2026-12-21)
 
 
