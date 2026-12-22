@@ -201,7 +201,6 @@ const timelineDays = [
 
 export const PhoneTimeline: Story = {
   name: "Month group on a phone (day column and rail)",
-  parameters: { viewport: { defaultViewport: "mobile1" } },
   decorators: [
     (Story) => (
       <Box maxW="390px" mx="auto">
@@ -231,6 +230,7 @@ export const PhoneTimeline: Story = {
       </Stack>
     </Box>
   ),
+  globals: { viewport: { value: "mobile1" } },
 };
 
 export const PhoneTimelineMissingDate: Story = {
@@ -253,7 +253,7 @@ const gridSet = (id: number, title: string, set: Record<string, unknown>): Playl
 
 export const DesktopMonthGrid: Story = {
   name: "Desktop month grid (sets taller, cards top-aligned)",
-  parameters: { layout: "fullscreen", viewport: { defaultViewport: "desktop" } },
+  parameters: { layout: "fullscreen" },
   decorators: [
     (Story) => (
       <Box maxW="1200px" mx="auto" p={6}>
@@ -282,4 +282,5 @@ export const DesktopMonthGrid: Story = {
       />
     </PlaylistMonthGrid>
   ),
+  globals: { viewport: { value: "desktop" } },
 };

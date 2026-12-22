@@ -124,7 +124,7 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const phone = { viewport: { defaultViewport: "mobile1" } };
+const phone = { viewport: { value: "mobile1" } };
 
 function Section() {
   return (
@@ -141,7 +141,7 @@ function Section() {
 
 export const Desktop: Story = { render: () => <Section /> };
 
-export const Phone: Story = { parameters: phone, render: () => <Section /> };
+export const Phone: Story = { globals: phone, render: () => <Section /> };
 
 function modal(initialUsername?: string) {
   function AddLibraryModal() {
@@ -172,6 +172,6 @@ export const AddLibraryNotLookedUp: Story = {
 
 export const AddLibraryPhone: Story = {
   name: "Add library · found, phone",
-  parameters: phone,
+  globals: phone,
   render: modal("collector-5"),
 };

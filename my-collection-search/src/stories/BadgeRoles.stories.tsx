@@ -479,9 +479,9 @@ function MigrationMap() {
 }
 
 const meta: Meta<SchemeArgs> = {
-  title: "Design/Badge roles",
   parameters: { layout: "fullscreen" },
   ...schemeControls,
+  title: "Design/Badge roles",
   decorators: [
     (Story, { args }) => (
       <Schemes palette={args.palette} mode={args.mode}>

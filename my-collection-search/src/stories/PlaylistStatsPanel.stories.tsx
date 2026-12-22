@@ -116,5 +116,5 @@ export const EmptyPlaylist: Story = {
 
 export const Mobile: Story = {
   name: "Mobile — collapsed summary",
-  parameters: { viewport: { defaultViewport: "mobile375" } },
+  globals: { viewport: { value: "mobile375" } },
 };

@@ -230,13 +230,13 @@ export const CardNoBpmKeyOrGenres: Story = {
 
 export const CardPhone: Story = {
   name: "Card — phone (#722)",
-  parameters: { viewport: { defaultViewport: "mobile375" } },
   render: (args) => (
     <Box pr="6px">
       <TrackResult {...args} track={longCardTrack} />
       <TrackResult {...args} track={sampleTrack} />
     </Box>
   ),
+  globals: { viewport: { value: "mobile375" } },
 };
 
 export const MultipleInList: Story = {

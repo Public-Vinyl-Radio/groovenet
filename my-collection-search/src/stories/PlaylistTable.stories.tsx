@@ -68,7 +68,7 @@ const allLinks = {
 const meta: Meta<typeof PlaylistTable> = {
   title: "Components/PlaylistTable",
   component: PlaylistTable,
-  parameters: { layout: "fullscreen", viewport: { defaultViewport: "desktop" } },
+  parameters: { layout: "fullscreen" },
   decorators: [
     (Story) => (
       <Box maxW="1200px" mx="auto" p={6}>
@@ -77,6 +77,7 @@ const meta: Meta<typeof PlaylistTable> = {
     ),
   ],
   args: { getActions },
+  globals: { viewport: { value: "desktop" } },
 };
 
 export default meta;

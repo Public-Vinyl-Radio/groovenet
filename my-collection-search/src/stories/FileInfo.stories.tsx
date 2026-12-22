@@ -72,7 +72,7 @@ export const NoMetadataYet: Story = {
 };
 export const Phone: Story = {
   args: { mobile: true },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "mobile1" } },
 };
 export const TrackFile: Story = {
   render: (args) => (

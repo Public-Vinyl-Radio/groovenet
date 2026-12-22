@@ -20,7 +20,7 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const phone = { viewport: { defaultViewport: "mobile1" } };
+const phone = { viewport: { value: "mobile1" } };
 
 export const Overview: Story = {
   render: () => (
@@ -56,7 +56,7 @@ export const OverviewWithPace: Story = {
 
 export const OverviewPhone: Story = {
   name: "Overview · phone",
-  parameters: phone,
+  globals: phone,
   render: () => <ChoresOverview progress={progressFixture} />,
 };
 
@@ -125,7 +125,7 @@ export const GroupWithMore: Story = {
 };
 export const GroupPhone: Story = {
   name: "Group · phone",
-  parameters: phone,
+  globals: phone,
   render: () => <GroupDemo />,
 };
 
@@ -142,7 +142,7 @@ export const SelectionBar: Story = {
 
 export const SelectionBarPhone: Story = {
   name: "Selection bar · phone",
-  parameters: phone,
+  globals: phone,
   render: () => <ChoresSelectionBar selected={10} stackNo={2} onClear={() => {}} />,
 };
 
@@ -200,7 +200,7 @@ export const CareLogUndoBlocked: Story = {
 
 export const CareLogPhone: Story = {
   name: "Care log · phone",
-  parameters: phone,
+  globals: phone,
   render: () => (
     <ChoresCareLog
       thisMonth={{ records: 11, sessions: 2 }}

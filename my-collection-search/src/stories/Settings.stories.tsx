@@ -16,7 +16,7 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const phone = { viewport: { defaultViewport: "mobile1" } };
+const phone = { viewport: { value: "mobile1" } };
 
 export const Rail: Story = {
   render: () => <SettingsRail current="libraries" />,
@@ -24,7 +24,7 @@ export const Rail: Story = {
 
 export const DrillInList: Story = {
   name: "Drill-in list · phone",
-  parameters: phone,
+  globals: phone,
   render: () => (
     <Box maxW="390px">
       <SettingsDrillList
@@ -80,7 +80,7 @@ export const Rows: Story = {
 
 export const RowsOnAPhone: Story = {
   name: "Rows · phone",
-  parameters: phone,
+  globals: phone,
   render: Rows.render,
 };
 
