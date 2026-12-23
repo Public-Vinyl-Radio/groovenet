@@ -3,7 +3,7 @@ import { dbPool, dbQuery } from "@/lib/serverDb";
 import { ArtistProfileRepository } from "../artistProfileRepository";
 import { getArtistAbout } from "@/server/services/artistProfileService";
 import partial from "@/lib/discogs/__tests__/fixtures/artist_partial.json";
-const enabled = process.env.RUN_ARTIST_PROFILE_TESTS === "1";
+const enabled = process.env.RUN_DB_TESTS === "1";
 const repo = new ArtistProfileRepository();
 describe.skipIf(!enabled)("Artist profiles (Postgres)", () => {
   let id = 0;

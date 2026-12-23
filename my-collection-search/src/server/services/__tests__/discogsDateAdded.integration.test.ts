@@ -3,7 +3,7 @@
  * Discogs-sourced fields, a re-sync still replaces them, tracks get the date on
  * import, the backfill migration fills old tracks, and the sync's repair pass
  * heals wiped rows without nulling anything. A mocked driver accepts any of
- * this SQL, including the timestamp casts. Run with `just genres-test`.
+ * this SQL, including the timestamp casts. Run with `just db-test genre`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery, withDbTransaction } from "@/lib/serverDb";
@@ -92,7 +92,6 @@ async function edit(releaseId: string) {
       null,
       null,
       "",
-      0,
       releaseId,
       null,
     ]);

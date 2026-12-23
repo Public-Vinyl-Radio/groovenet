@@ -6,7 +6,7 @@
  * two-array `unnest` join, a jsonb round trip, and EXISTS over
  * `track_fingerprints` for the "is this even indexed" flag.
  *
- * Needs an empty, migrated Postgres. Run with `just set-derivation-test`.
+ * Needs an empty, migrated Postgres. Run with `just db-test setDerivation`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

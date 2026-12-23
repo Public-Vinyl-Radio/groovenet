@@ -3,7 +3,7 @@
  * and settings row from the migrations, the per-release window cap, the
  * year regex behind the era filter, and the genre `unnest` over the album
  * join — all things a mocked driver accepts whether or not they're valid.
- * Run with `just embedding-versions-test`.
+ * Run with `just db-test embedding`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbQuery, dbPool, withDbClient } from "@/lib/serverDb";

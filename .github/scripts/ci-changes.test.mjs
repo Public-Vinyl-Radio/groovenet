@@ -59,6 +59,8 @@ test("server, migration and API edits retain contract and integration checks", (
     "migrations/001.js",
     "package-lock.json",
     "scripts/generate-openapi-json.ts",
+    "src/test/integrationSetup.ts",
+    "vitest.integration.config.ts",
     "tsconfig.json",
   ]) {
     const result = classify([`my-collection-search/${path}`]);

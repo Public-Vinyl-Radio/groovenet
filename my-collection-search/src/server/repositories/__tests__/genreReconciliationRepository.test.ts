@@ -6,7 +6,7 @@ vi.mock("@/lib/serverDb", () => ({ dbQuery }));
 import { genreReconciliationRepository as repo } from "../genreReconciliationRepository";
 
 // SQL shape and parameter mapping only. What Postgres actually accepts is
-// checked by genreReconciliation.integration.test.ts (just genres-test).
+// checked by genreReconciliation.integration.test.ts (just db-test genre).
 beforeEach(() => {
   dbQuery.mockReset().mockResolvedValue({ rows: [], rowCount: 0 });
 });

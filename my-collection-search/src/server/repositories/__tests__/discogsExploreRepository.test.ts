@@ -6,7 +6,7 @@ vi.mock("@/lib/serverDb", () => ({ dbQuery }));
 import { DiscogsExploreRepository } from "../discogsExploreRepository";
 
 // Control flow, parameters and row mapping. The SQL runs against real
-// Postgres in discogsExplore.integration.test.ts (`just discogs-explore-test`).
+// Postgres in discogsExplore.integration.test.ts (`just db-test discogsExplore`).
 
 const repo = new DiscogsExploreRepository();
 const sql = (call = 0) => dbQuery.mock.calls[call][0] as string;

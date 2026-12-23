@@ -4,7 +4,7 @@
  * never deleting a wanted or passed album, the Albums ownership filter, the
  * tracks' `album_ownership` and the per-library setting. A mocked driver would
  * accept the `UPDATE … FROM albums old` and `unnest` casts either way.
- * Run with `just discogs-imports-test`.
+ * Run with `just db-test discogsImport`.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { DiscogsRelease } from "@groovenet/contracts";

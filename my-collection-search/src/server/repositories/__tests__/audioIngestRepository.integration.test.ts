@@ -6,7 +6,7 @@
  * not. The sweeper calls it on every tick, so getting it wrong means retention
  * silently never runs.
  *
- * Needs an empty, migrated Postgres. Run with `just ingest-test`.
+ * Needs an empty, migrated Postgres. Run with `just db-test audioIngest`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbQuery, dbPool } from "@/lib/serverDb";

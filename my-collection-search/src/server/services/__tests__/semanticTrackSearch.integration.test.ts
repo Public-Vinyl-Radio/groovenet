@@ -3,7 +3,7 @@
  * transaction-local `ivfflat.iterative_scan` setting (which only exists from
  * pgvector 0.8), the vector scan, and hydrating matches into full track rows
  * through the `unnest` join. OpenAI and the model settings are stubbed; the
- * SQL is real. Run with `just embedding-versions-test`.
+ * SQL is real. Run with `just db-test embedding`.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -103,14 +103,18 @@ describe("semanticTrackSearch (integration)", () => {
         withDbClient(async (client) => {
           // Loads pgvector into this backend, which is what registers its settings.
           await client.query(`SELECT '[1]'::vector`);
-          const { rows } = await client.query<{ probes: string; scan: string }>(
+          const { rows } = await client.query<{ probes: string; scan: string; boot: string }>(
             `SELECT current_setting('ivfflat.probes') AS probes,
-                    current_setting('ivfflat.iterative_scan') AS scan`,
+                    current_setting('ivfflat.iterative_scan') AS scan,
+                    (SELECT boot_val FROM pg_settings WHERE name = 'ivfflat.probes') AS boot`,
           );
           return rows[0];
         }),
       ),
     );
-    for (const row of settings) expect(row).toEqual({ probes: "1", scan: "off" });
+    // pgvector's own default for probes depends on its version (1, or -1 for
+    // "automatic" from 0.8.2), so assert on what a fresh backend reports, not a number.
+    for (const row of settings)
+      expect({ probes: row.probes, scan: row.scan }).toEqual({ probes: row.boot, scan: "off" });
   });
 });

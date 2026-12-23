@@ -2,7 +2,7 @@
  * "About this record" storage against a real Postgres (#1331): the facts
  * tables, the idempotent write, the master-year queue the backfill works
  * through, the artist links (reconciled, merged, placeholder, per library) and
- * the read service on top. Run with `just album-facts-test` against a
+ * the read service on top. Run with `just db-test albumFacts` against a
  * throwaway database; CI runs it after the migration test.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

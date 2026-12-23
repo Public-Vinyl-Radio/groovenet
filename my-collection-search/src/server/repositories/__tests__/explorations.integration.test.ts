@@ -3,7 +3,7 @@
  * the batch insert, the three reads (with topics grouped case-insensitively),
  * the dismissed lookup the Discogs exploration results use, and the wantlist
  * hook's write. Also reports the on-disk size per row, which the PR quotes.
- * Run with `just explorations-test`; CI runs it too.
+ * Run with `just db-test explorations`; CI runs it too.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

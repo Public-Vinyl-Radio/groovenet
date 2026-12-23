@@ -4,7 +4,7 @@ import { FingerprintRepository } from "../fingerprintRepository";
 
 // Exercises the schema itself — the composite key, the coexistence of several
 // engines and versions, and the cascades — which a mocked dbQuery cannot.
-// Needs an empty, migrated Postgres. Run with `just fingerprint-test`.
+// Needs an empty, migrated Postgres. Run with `just db-test fingerprint`.
 const dbTest = it.skipIf(process.env.RUN_DB_TESTS !== "1");
 
 const repo = new FingerprintRepository();

@@ -4,7 +4,7 @@
  * hold only while a row waits, retries back off and give up, and — the point
  * of the outbox — two drainers running at once (both blue/green colours,
  * #1477) send each row exactly once, thanks to FOR UPDATE SKIP LOCKED.
- * Run with `just notifications-test`; CI runs it too. Nothing reaches Apple:
+ * Run with `just db-test notifications`; CI runs it too. Nothing reaches Apple:
  * the notifiers here are fakes.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

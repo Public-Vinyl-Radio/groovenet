@@ -6,7 +6,7 @@ import {
 } from "../../../../migrations/1796300000000_album-original-year.js";
 
 // The migration's statements, in order. The SQL itself runs against Postgres in
-// albumOriginalYear.integration.test.ts (`just album-years-test`) and `just migrate-test`.
+// albumOriginalYear.integration.test.ts (`just db-test albumOriginalYear`) and `just migrate-test`.
 const migration = () => ({
   sql: vi.fn(),
   addColumns: vi.fn(),

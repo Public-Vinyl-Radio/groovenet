@@ -9,7 +9,7 @@ import abraxas from "@/lib/discogs/__tests__/fixtures/release_abraxas.json";
 import empty from "@/lib/discogs/__tests__/fixtures/release_empty.json";
 
 // Control flow and parameters. The SQL itself runs against real Postgres in
-// albumFacts.integration.test.ts (`just album-facts-test`).
+// albumFacts.integration.test.ts (`just db-test albumFacts`).
 
 const repo = new AlbumFactsRepository();
 

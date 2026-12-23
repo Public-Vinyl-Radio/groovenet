@@ -4,7 +4,7 @@
  * migrates up and proves the owner sees exactly what they saw before: the
  * same count, and the same value for every `(track_id, username)`, including
  * ratings on friend collections and a record in two collections with a
- * rating on only one. Then down and up again. Run with `just track-ratings-test`
+ * rating on only one. Then down and up again. Run with `just db-test`
  * against a throwaway database; it migrates that database.
  */
 import { execFileSync } from "node:child_process";

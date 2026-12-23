@@ -3,7 +3,7 @@
  *
  * These use `COUNT(*) FILTER (WHERE …)`, a `CASE` aggregate and a LEFT JOIN
  * across the compound track key — all things a mocked `dbQuery` accepts
- * happily and a real driver may not. Run with `just debug-reads-test`.
+ * happily and a real driver may not. Run with `just db-test debugReads`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbQuery, dbPool } from "@/lib/serverDb";

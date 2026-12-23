@@ -6,7 +6,7 @@
  * household. Then a second profile's private playlist is checked against
  * every query that lists playlists or accepts a playlist id: the owner of
  * the household must not see it anywhere, by list or by id. Then down and up
- * again. Run with `just playlist-owners-test` against a throwaway database;
+ * again. Run with `just db-test` against a throwaway database;
  * it migrates that database.
  */
 import { execFileSync } from "node:child_process";

@@ -3,7 +3,7 @@ import { exportRankingProfileFile, parseRankingProfileFile } from "@groovenet/co
  * Ranking profiles against a real Postgres (#1192): the per-library limit in
  * one statement, the surface CHECKs, one profile per selection, and deleting a
  * profile (or a library) taking its selections with it. A mocked driver
- * accepts any of this SQL. Run with `just ranking-profiles-test`.
+ * accepts any of this SQL. Run with `just db-test rankingProfile`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

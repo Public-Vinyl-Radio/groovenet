@@ -1,7 +1,7 @@
 /**
  * The playlist list's batched cover and set-media queries, against a real
  * Postgres (#771). Both use window / FILTER aggregates a mocked `dbQuery`
- * would accept regardless of validity. Run with `just spin-sessions-test`.
+ * would accept regardless of validity. Run with `just db-test spin`.
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { dbQuery } from "@/lib/serverDb";

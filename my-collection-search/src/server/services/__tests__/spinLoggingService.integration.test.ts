@@ -4,7 +4,7 @@
  * An edit rewrites the session, its selections and its track events inside one
  * transaction, under a row lock, and play counts are read back from those
  * events — the whole path only means something against a real database. Run
- * with `just spin-sessions-test`.
+ * with `just db-test spin`.
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

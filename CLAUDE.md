@@ -232,15 +232,19 @@ is failing.
   live in `packages/groovenet-contracts/` and are imported by each consumer.
 - **Build order for the packages:** client → player → cli → mcp-server
   (`just build-packages`).
-- **Integration tests are gated** behind `RUN_*_TESTS` env vars and run against
-  throwaway containers (`just migrate-test`, `just redis-test`,
-  `just fingerprint-test`, `just ingest-test`, `just debug-reads-test`,
-  `just spin-sessions-test`, `just play-detections-test`,
-  `just record-care-test`, `just embedding-versions-test`, `just artist-open-data-test`, `just backfill-test`,
-  `just ranking-profiles-test`, `just discogs-imports-test`, `just track-ratings-test`, `just playlist-owners-test`,
-  `just album-facts-test`, `just album-years-test`, `just album-extracted-facts-test`, `just album-market-test`, `just album-bandcamp-test`, `just album-promotions-test`, `just wantlist-write-test`, `just discogs-explore-test`, `just explorations-test`, `just explore-results-test`, `just api-usage-test`, `just now-playing-push-test`, `just notifications-test`, `just album-of-the-day-test`, `just bluegreen-test`). Use them when bumping
-  dependencies, and when the SQL is something a mocked driver would accept but a
-  real one would not.
+- **Integration tests** run against throwaway containers, and CI runs them all
+  (#1636). `just db-test [filter]` runs every `*.integration.test.ts` against a
+  throwaway migrated Postgres (the filter goes to Vitest: `just db-test spin`).
+  To add one, name the file `*.integration.test.ts` and gate it with
+  `describe.skipIf(process.env.RUN_DB_TESTS !== "1")`; the glob picks it up, so
+  there is no recipe, npm script or workflow step to add. The suites that roll
+  the schema back (`trackRatings`, `playlistOwners`) run alone with
+  `just db-destructive-test`, and are listed with their reason in
+  `my-collection-search/vitest.integration.shared.ts`. Separate gates and
+  recipes remain for `just migrate-test`, `just migrate-preflight-test`,
+  `just redis-test` (`RUN_REDIS_TESTS`), `just player-e2e` and
+  `just bluegreen-test`. Use them when bumping dependencies, and when the SQL
+  is something a mocked driver would accept but a real one would not.
 - **New env vars** go in the repo-root `.env.example`, which is the file
   `docker-compose.yml` reads.
 

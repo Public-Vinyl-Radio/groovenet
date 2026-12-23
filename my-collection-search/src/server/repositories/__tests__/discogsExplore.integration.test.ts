@@ -3,7 +3,7 @@
  * cache tables, `discogs_masters` shared with the year backfill (#1331/#1338),
  * and the library reads that mark results owned / wanted / passed. Discogs
  * itself is faked; nothing here leaves the machine. Run with
- * `just discogs-explore-test`; CI runs it too.
+ * `just db-test discogsExplore`; CI runs it too.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

@@ -4,7 +4,7 @@
  * listening-day window computed in the install's zone, a day written once by
  * two concurrent writers (both blue/green colours, #1477), the push claimed
  * once, outcomes saved and re-saved, and a full timer run that leaves exactly
- * one outbox row after two passes. Run with `just album-of-the-day-test`; CI
+ * one outbox row after two passes. Run with `just db-test albumOfTheDay`; CI
  * runs it too. Nothing is delivered: no drainer runs here.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

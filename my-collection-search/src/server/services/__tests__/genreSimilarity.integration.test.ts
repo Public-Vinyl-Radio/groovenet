@@ -1,7 +1,7 @@
 /**
  * Similar genres (#377) against a real Postgres: album co-occurrence counted
  * per distinct album (not per track), ancestor/descendant exclusion, the
- * minimum-support floor, and idempotent recompute. Run with `just genres-test`.
+ * minimum-support floor, and idempotent recompute. Run with `just db-test genre`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

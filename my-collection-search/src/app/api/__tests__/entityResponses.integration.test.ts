@@ -3,7 +3,7 @@
  * `trackSchema` and `albumSchema` run over the rows each track and album route
  * returns, so driver types (numerics, timestamps, nulls) are known rather than
  * assumed. A mocked driver returns whatever the test hands it. The embedding
- * model is stubbed; the SQL is real. Run with `just embedding-versions-test`.
+ * model is stubbed; the SQL is real. Run with `just db-test embedding`.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 

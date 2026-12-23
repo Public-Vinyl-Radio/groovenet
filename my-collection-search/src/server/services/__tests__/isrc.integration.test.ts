@@ -4,7 +4,7 @@
  * What a mocked `dbQuery` cannot prove: the migration's CHECK on the stored
  * format, the `unnest` batch UPDATE (including a NULL ISRC, which must still
  * stamp `isrc_checked_at`), and that a second run does no work. Apple is a stub;
- * Redis is a counter map. Run with `just backfill-test`.
+ * Redis is a counter map. Run with `just db-test audioMetadataBackfill`.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 

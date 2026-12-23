@@ -4,7 +4,7 @@
  * a promotion, primary Discogs artists, credits for in-genre albums only),
  * the `explore_results` upsert keyed by the generated topic_key, and the
  * passes per linked artist or label from the exploration log.
- * Run with `just explore-results-test`; CI runs it too.
+ * Run with `just db-test exploreResults`; CI runs it too.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

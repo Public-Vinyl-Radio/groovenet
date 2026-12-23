@@ -1,7 +1,7 @@
 /**
  * The repository's branches with a mocked driver. The SQL itself (the one-
  * active index, SKIP LOCKED, the lease) is checked against real Postgres in
- * `discogsImportRepository.integration.test.ts` (`just discogs-imports-test`).
+ * `discogsImportRepository.integration.test.ts` (`just db-test discogsImport`).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
