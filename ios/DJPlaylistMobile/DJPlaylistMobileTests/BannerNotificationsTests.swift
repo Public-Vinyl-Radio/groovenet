@@ -174,6 +174,20 @@ final class BannerNotificationsTests: XCTestCase {
         XCTAssertEqual(DeepLink.parse(try XCTUnwrap(banners.openedURL)), .settings)
     }
 
+    func testTappingTheAlbumOfTheDayBannerOpensThePicksScreen() throws {
+        let banners = BannerNotifications(center: FakeCenter(status: .authorized), registerRemote: {}, sink: sink())
+        // The server's link (`picksLink`): that day's picks, whatever the day.
+        banners.opened(deepLink: "groovenet://albums/of-the-day?date=2026-12-22")
+        let link = try XCTUnwrap(DeepLink.parse(try XCTUnwrap(banners.openedURL)))
+        XCTAssertEqual(link, .albumsOfTheDay(date: "2026-12-22"))
+
+        let router = DeepLinkRouter()
+        router.pending = link
+        router.flushPending(hasPlayback: false)
+        XCTAssertEqual(router.selectedTab, .albums)
+        XCTAssertEqual(router.albumsPath.count, 1)
+    }
+
     // MARK: Preferences (#1579)
 
     private func preferencesService(json: String, status: Int = 200) -> NotificationPreferencesService {

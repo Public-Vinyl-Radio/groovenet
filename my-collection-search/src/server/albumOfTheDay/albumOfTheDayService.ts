@@ -126,25 +126,25 @@ export async function ensureDay(
   });
 }
 
-const albumLink = (pick: Pick<StoredPick, "release_id" | "friend_id">) =>
-  `groovenet://albums/${encodeURIComponent(pick.release_id)}?friend_id=${pick.friend_id}`;
+/** The screen the banner opens: that day's picks (#1644). */
+export const picksLink = (date: string) => `groovenet://albums/of-the-day?date=${date}`;
 
 /**
- * The banner: "Album of the day: sides C–D of Hex", the headline's artist and
- * reason, then the other picks. The engine label shows only when configured.
+ * The banner: "Album of the day: sides C–D of Hex", then the headline's
+ * physical identifier (left out when it has none), artist and reason, and
+ * "+2 more picks" for the rest; the screen shows them (#1644). The engine
+ * label shows only when configured. The tap opens that day's picks screen.
  */
-export function formatBanner(picks: StoredPick[], showEngine: boolean) {
-  const [head, ...rest] = picks;
-  const tag = (p: StoredPick) => (showEngine ? `[${engineLabel(p.engine)}] ` : "");
-  const lines = [`${tag(head)}${head.artist} · ${head.reason}`];
-  if (rest.length) {
-    const others = rest.map((p) => `${tag(p)}${pickHeadline(p.title, p.sides)} by ${p.artist}`);
-    lines.push(`Also: ${others.join(" · ")}`);
-  }
+export function formatBanner(day: { date: string; picks: StoredPick[] }, showEngine: boolean) {
+  const [head, ...rest] = day.picks;
+  const tag = showEngine ? `[${engineLabel(head.engine)}] ` : "";
+  const first = [head.library_identifier, `${tag}${head.artist}`, head.reason].filter(Boolean);
+  const lines = [first.join(" · ")];
+  if (rest.length) lines.push(`+${rest.length} more ${rest.length === 1 ? "pick" : "picks"}`);
   return {
     title: `Album of the day: ${pickHeadline(head.title, head.sides)}`,
     body: lines.join("\n"),
-    deepLink: albumLink(head),
+    deepLink: picksLink(day.date),
   };
 }
 
@@ -153,7 +153,7 @@ export async function pushDay(day: StoredDayWithPicks, r: Resolved): Promise<boo
   if (day.notified_at || !day.picks.length) return false;
   if (!(await r.repo.claimPush(day.user_id, day.pick_date))) return false;
   try {
-    const banner = formatBanner(day.picks, r.config.showEngine);
+    const banner = formatBanner({ date: day.pick_date, picks: day.picks }, r.config.showEngine);
     const result = await r.enqueue({
       userId: day.user_id,
       category: CATEGORY,
@@ -239,24 +239,36 @@ export function startAlbumOfTheDay(): void {
   setInterval(() => void tick(), TICK_MS).unref?.();
 }
 
+const formatClock = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
 const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
 
 /** Recent days and their picks for the read path (`GET /api/albums/of-the-day`). */
 export async function readAlbumOfTheDay(
   userId: string,
   query: { date?: string; days?: number },
-  deps: Pick<AlbumOfTheDayDeps, "now"> & {
+  deps: Pick<AlbumOfTheDayDeps, "now" | "config" | "getPreferences"> & {
     repo?: Pick<typeof albumOfTheDayRepository, "listDays">;
     timeZone?: string;
   } = {},
 ): Promise<AlbumOfTheDayResponse> {
   const repo = deps.repo ?? albumOfTheDayRepository;
   const timeZone = deps.timeZone ?? getDisplayTimeZone();
-  const to = query.date ?? localNow((deps.now ?? (() => new Date()))(), timeZone).date;
+  const config = deps.config ?? readAlbumOfTheDayConfig(process.env, ENGINE_IDS);
+  const prefs = await (deps.getPreferences ?? ((id) => notificationRepository.getPreferences(id)))(
+    userId,
+  );
+  const today = localNow((deps.now ?? (() => new Date()))(), timeZone).date;
+  const to = query.date ?? today;
   const from = addDays(to, -((query.days ?? DEFAULT_READ_DAYS) - 1));
   const days = await repo.listDays(userId, from, to);
   return {
     time_zone: timeZone,
+    push_time: formatClock(config.pushMinutes),
+    today,
+    enabled: notificationCategoryEnabled(CATEGORY, prefs),
+    show_engine: config.showEngine,
     days: days.map((day) => {
       return {
         date: day.pick_date,
@@ -282,6 +294,9 @@ export async function readAlbumOfTheDay(
           reason: p.reason,
           fallback: p.fallback,
           hit_at: iso(p.hit_at),
+          library_identifier: p.library_identifier,
+          cover_url: p.cover_url,
+          opened_at: iso(p.opened_at),
         })),
       };
     }),
@@ -336,4 +351,18 @@ export async function readAlbumOfTheDayStats(
     ...computeEngineStats(picks),
     vinyl_days: computeVinylDays({ firstPickDate: first?.date ?? null, today, vinylDays }),
   };
+}
+
+/**
+ * Records that a pick's card was opened (#1644). The first open sticks.
+ * Returns null when the profile has no such pick.
+ */
+export async function openAlbumOfTheDayPick(
+  userId: string,
+  body: { date: string; slot: number },
+  deps: { repo?: Pick<typeof albumOfTheDayRepository, "markOpened"> } = {},
+): Promise<{ opened_at: string } | null> {
+  const repo = deps.repo ?? albumOfTheDayRepository;
+  const openedAt = await repo.markOpened(userId, body.date, body.slot);
+  return openedAt ? { opened_at: openedAt.toISOString() } : null;
 }

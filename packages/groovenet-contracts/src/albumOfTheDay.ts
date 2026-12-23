@@ -44,6 +44,17 @@ export const albumOfTheDayPickSchema = z.object({
     description:
       "The first fingerprinted vinyl spin of this album between the push and the end of the listening day",
   }),
+  library_identifier: z.string().nullable().meta({
+    description: "The album's physical identifier (#1644), read live; null when none is set",
+  }),
+  cover_url: z.string().nullable().meta({
+    description:
+      "The album's displayed cover (#1644): a local path or an absolute URL; null if none",
+  }),
+  opened_at: z.string().nullable().meta({
+    description:
+      "When the pick's card was first opened on iOS or the web (#1644). Not the hit: that stays spin-based",
+  }),
 });
 
 export const albumOfTheDayDaySchema = z.object({
@@ -63,7 +74,31 @@ export const albumOfTheDayDaySchema = z.object({
 
 export const albumOfTheDayResponseSchema = z.object({
   time_zone: z.string(),
+  push_time: z.string().meta({
+    description: "When today's picks arrive, HH:MM in `time_zone` (ALBUM_OF_THE_DAY_TIME)",
+  }),
+  today: z.string().meta({ description: "The current local date, YYYY-MM-DD, in `time_zone`" }),
+  enabled: z.boolean().meta({
+    description:
+      "Whether the profile's `album_of_the_day` banner category is on. Off: no picks are made",
+  }),
+  show_engine: z.boolean().meta({
+    description: "Whether to show each pick's engine label (ALBUM_OF_THE_DAY_SHOW_ENGINE)",
+  }),
   days: z.array(albumOfTheDayDaySchema),
+});
+
+// Opening a pick's card (#1644): `POST /api/albums/of-the-day/open`.
+
+export const albumOfTheDayOpenBodySchema = z.object({
+  date: dateSchema,
+  slot: z.number().int().min(1).max(10),
+});
+
+export const albumOfTheDayOpenResponseSchema = z.object({
+  opened_at: z
+    .string()
+    .meta({ description: "When the card was first opened; later opens keep it" }),
 });
 
 // Per-engine stats (#1628): `GET /api/albums/of-the-day/stats`.
@@ -131,6 +166,8 @@ export const albumOfTheDayStatsResponseSchema = z.object({
   }),
 });
 
+export type AlbumOfTheDayOpenBody = z.infer<typeof albumOfTheDayOpenBodySchema>;
+export type AlbumOfTheDayOpenResponse = z.infer<typeof albumOfTheDayOpenResponseSchema>;
 export type AlbumOfTheDayQuery = z.infer<typeof albumOfTheDayQuerySchema>;
 export type AlbumOfTheDayPick = z.infer<typeof albumOfTheDayPickSchema>;
 export type AlbumOfTheDayDay = z.infer<typeof albumOfTheDayDaySchema>;
@@ -141,5 +178,6 @@ export type AlbumOfTheDayStatsResponse = z.infer<typeof albumOfTheDayStatsRespon
 
 export const albumOfTheDayJsonSchemas = {
   AlbumOfTheDayResponse: z.toJSONSchema(albumOfTheDayResponseSchema),
+  AlbumOfTheDayOpenResponse: z.toJSONSchema(albumOfTheDayOpenResponseSchema),
   AlbumOfTheDayStatsResponse: z.toJSONSchema(albumOfTheDayStatsResponseSchema),
 };

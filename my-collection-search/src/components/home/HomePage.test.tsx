@@ -32,6 +32,11 @@ vi.mock("@/components/onboarding/FirstImportChecklist", () => ({
 }));
 vi.mock("./HomeNowPlaying", () => ({ default: () => null }));
 vi.mock("./MonthCard", () => ({ default: () => <div data-testid="month" /> }));
+vi.mock("./TodaysPicks", () => ({
+  default: ({ enabled }: { enabled: boolean }) => (
+    <div data-testid="todays-picks" data-enabled={String(enabled)} />
+  ),
+}));
 
 import HomePage from "./HomePage";
 import { useHomeQuery } from "@/hooks/useHomeQuery";
@@ -55,6 +60,12 @@ describe("HomePage", () => {
     expect(screen.queryByRole("region", { name: "NEW ARRIVALS" })).toBeNull();
     expect(screen.queryByText(/Loading needs attention/)).toBeNull();
     expect(useHomeQuery).toHaveBeenCalledWith({ friend_id: 0 }, { enabled: false });
+  });
+
+  it("shows today's picks, switched on once the library is known (#1644)", () => {
+    state.query = { home: null, isPending: true, error: null };
+    renderWithProviders(<HomePage />);
+    expect(screen.getByTestId("todays-picks").dataset.enabled).toBe("true");
   });
 
   it("stops the summary request for a library that exists but holds nothing", () => {

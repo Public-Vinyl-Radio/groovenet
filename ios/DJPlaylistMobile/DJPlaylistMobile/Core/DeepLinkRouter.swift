@@ -22,6 +22,11 @@ struct PlaylistRoute: Hashable {
     let id: Int
 }
 
+/// Today's picks (#1644). `date` nil is today.
+struct PicksRoute: Hashable {
+    var date: String?
+}
+
 /// Owns what is on screen: the selected tab, each tab's navigation stack, and the
 /// sheets that a link has to dismiss first (#1506).
 @MainActor
@@ -63,6 +68,8 @@ final class DeepLinkRouter: ObservableObject {
             open(.home, SpinsRoute(month: month, friendID: friendID))
         case .albums:
             open(.albums)
+        case let .albumsOfTheDay(date):
+            open(.albums, PicksRoute(date: date))
         case let .album(releaseID, friendID):
             open(.albums, AlbumRoute(releaseID: releaseID, friendID: friendID))
         case .tracks:

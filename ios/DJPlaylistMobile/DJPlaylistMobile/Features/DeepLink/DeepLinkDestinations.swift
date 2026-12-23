@@ -96,5 +96,6 @@ extension View {
         navigationDestination(for: AlbumRoute.self) { AlbumRouteView(route: $0) }
             .navigationDestination(for: TrackRoute.self) { TrackRouteView(route: $0) }
             .navigationDestination(for: PlaylistRoute.self) { PlaylistRouteView(route: $0) }
+            .navigationDestination(for: PicksRoute.self) { PicksRouteView(route: $0) }
     }
 }

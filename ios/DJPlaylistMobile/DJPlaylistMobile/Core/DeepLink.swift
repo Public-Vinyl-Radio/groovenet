@@ -9,6 +9,8 @@ enum DeepLink: Equatable {
     case home
     case spins(month: String?, friendID: Int?)
     case albums
+    /// Today's picks (#1644): `groovenet://albums/of-the-day?date=YYYY-MM-DD`. No date is today.
+    case albumsOfTheDay(date: String?)
     case album(releaseID: String, friendID: Int?)
     case tracks
     case track(trackID: String, friendID: Int?)
@@ -98,6 +100,11 @@ enum DeepLink: Equatable {
             return .spins(month: nil, friendID: friendID)
         case "albums":
             guard let id else { return .albums }
+            // Reserved: a release id never reads "of-the-day", and the web path is the same.
+            if id.lowercased() == "of-the-day" {
+                guard let date = value("date") else { return .albumsOfTheDay(date: nil) }
+                return isDate(date) ? .albumsOfTheDay(date: date) : nil
+            }
             return .album(releaseID: id, friendID: friendID)
         case "tracks":
             guard let id else { return .tracks }
@@ -122,6 +129,23 @@ enum DeepLink: Equatable {
     private static func positiveInt(_ raw: String) -> Int? {
         guard raw.allSatisfy(\.isASCII), let value = Int(raw), value > 0 else { return nil }
         return value
+    }
+
+    /// `YYYY-MM-DD`, as the picks API takes it: a real month and a day that month can have.
+    static func isDate(_ raw: String) -> Bool {
+        let parts = raw.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              parts.allSatisfy({ $0.allSatisfy(\.isASCII) }),
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              (1...12).contains(month), day >= 1 else { return false }
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+        components.day = 1
+        let calendar = Calendar(identifier: .gregorian)
+        guard let first = calendar.date(from: components),
+              let days = calendar.range(of: .day, in: .month, for: first)?.count else { return false }
+        return day <= days
     }
 
     /// `YYYY-MM`, as the web's spins page takes it.

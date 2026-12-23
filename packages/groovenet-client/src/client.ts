@@ -227,6 +227,8 @@ import type {
   NotificationPreferencesUpdate,
   NotificationTestRequest,
   NotificationTestResponse,
+  AlbumOfTheDayOpenBody,
+  AlbumOfTheDayOpenResponse,
   AlbumOfTheDayQuery,
   AlbumOfTheDayResponse,
   AlbumOfTheDayStatsQuery,
@@ -1106,6 +1108,11 @@ export class GroovenetClient {
       date: query.date,
       days: query.days,
     });
+  }
+
+  /** Marks a pick's card as opened, once (#1644). Later opens keep the first time. */
+  async openAlbumOfTheDayPick(body: AlbumOfTheDayOpenBody): Promise<AlbumOfTheDayOpenResponse> {
+    return this.request<AlbumOfTheDayOpenResponse>("POST", "/albums/of-the-day/open", body);
   }
 
   /** Per-engine hit rates against the random baseline, and the vinyl-day rate (#1628). */

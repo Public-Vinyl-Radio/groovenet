@@ -15,6 +15,7 @@ import HomeNowPlaying from "./HomeNowPlaying";
 import NeedsAttention from "./NeedsAttention";
 import { NewArrivals } from "./NewArrivals";
 import { PlaylistsSection } from "./PlaylistsSection";
+import TodaysPicks from "./TodaysPicks";
 
 /**
  * The Home page at `/` (#881, epic #878). The summary is fetched once here and
@@ -46,6 +47,7 @@ export default function HomePage() {
         checklist={<FirstImportChecklist />}
         header={<HomeHeader counts={home?.counts ?? null} onSearch={() => setPaletteOpen(true)} />}
         nowPlaying={<HomeNowPlaying />}
+        picks={<TodaysPicks enabled={enabled} />}
         newArrivals={
           <NewArrivals
             arrivals={home?.new_arrivals ?? null}

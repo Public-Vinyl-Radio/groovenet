@@ -9,6 +9,8 @@ type Props = {
   checklist?: React.ReactNode;
   /** Renders nothing when nothing is playing; the gap closes up. */
   nowPlaying?: React.ReactNode;
+  /** #1644: today's three album-of-the-day picks; renders nothing when the feature is off. */
+  picks?: React.ReactNode;
   /** #882: albums added in the last 30 days. */
   newArrivals?: React.ReactNode;
   month: React.ReactNode;
@@ -35,6 +37,7 @@ export default function HomeLayout({
   header,
   checklist,
   nowPlaying,
+  picks,
   newArrivals,
   month,
   attention,
@@ -48,6 +51,7 @@ export default function HomeLayout({
       <Stack gap={{ base: "22px", md: "28px" }} mt={{ md: 3 }}>
         {checklist}
         {nowPlaying}
+        {picks}
         <Grid
           templateColumns={{ base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" }}
           columnGap="32px"

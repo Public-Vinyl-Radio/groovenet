@@ -28,6 +28,24 @@ final class DeepLinkTests: XCTestCase {
         XCTAssertEqual(parse("groovenet://settings"), .settings)
     }
 
+    func testTodaysPicksLink() {
+        XCTAssertEqual(parse("groovenet://albums/of-the-day?date=2026-12-23"), .albumsOfTheDay(date: "2026-12-23"))
+        XCTAssertEqual(parse("groovenet://albums/of-the-day"), .albumsOfTheDay(date: nil))
+        XCTAssertEqual(parse("groovenet://albums/of-the-day/?date=2024-02-29"), .albumsOfTheDay(date: "2024-02-29"))
+        // The web page is the same path.
+        XCTAssertEqual(
+            parse("http://groovenet.local:3000/albums/of-the-day?date=2026-12-23", server: server),
+            .albumsOfTheDay(date: "2026-12-23")
+        )
+        // A date has to be a real one; a bad date is not quietly today.
+        for bad in ["2026-13-01", "2026-02-30", "2025-02-29", "2026-12-00", "2026-1-5", "yesterday", "20261223", "2026-12-23-1", ""] {
+            XCTAssertNil(parse("groovenet://albums/of-the-day?date=\(bad)"), bad)
+        }
+        XCTAssertNil(parse("groovenet://albums/of-the-day/extra"))
+        // The old headline-album link still opens that album, and a release id is not shadowed.
+        XCTAssertEqual(parse("groovenet://albums/123?friend_id=6"), .album(releaseID: "123", friendID: 6))
+    }
+
     func testFriendID() {
         XCTAssertEqual(parse("groovenet://albums/9?friend_id=2"), .album(releaseID: "9", friendID: 2))
         XCTAssertEqual(parse("groovenet://tracks/9?friend_id=2"), .track(trackID: "9", friendID: 2))
@@ -141,6 +159,27 @@ final class DeepLinkRouterTests: XCTestCase {
         XCTAssertEqual(router.homePath.count, 1)
         router.handle(.home, hasPlayback: false)
         XCTAssertEqual(router.homePath.count, 0)
+    }
+
+    func testTodaysPicksOpenOnTheAlbumsTab() {
+        let router = DeepLinkRouter()
+        router.albumsPath.append(AlbumRoute(releaseID: "old"))
+        router.showSettings = true
+        router.handle(.albumsOfTheDay(date: "2026-12-23"), hasPlayback: false)
+        XCTAssertEqual(router.selectedTab, .albums)
+        XCTAssertEqual(router.albumsPath.count, 1)
+        XCTAssertFalse(router.showSettings)
+        router.handle(.albumsOfTheDay(date: nil), hasPlayback: false)
+        XCTAssertEqual(router.albumsPath.count, 1)
+    }
+
+    func testAHeldPicksLinkIsHandledOnce() {
+        let router = DeepLinkRouter()
+        router.pending = .albumsOfTheDay(date: "2026-12-23")
+        router.flushPending(hasPlayback: false)
+        XCTAssertNil(router.pending)
+        XCTAssertEqual(router.selectedTab, .albums)
+        XCTAssertEqual(router.albumsPath.count, 1)
     }
 
     func testSearchFillsTheQuery() {
