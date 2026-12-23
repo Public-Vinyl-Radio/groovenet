@@ -36,6 +36,23 @@ describe("nowPlayingPushRepository", () => {
     expect(del[1]).toEqual([input.token, "device-1", "session", "player-lounge"]);
     expect(ins[0]).toContain("ON CONFLICT (api_token_id, kind, (COALESCE(session_id, '')))");
     expect(ins[0]).toContain("ended_at = NULL");
+    // No report from an older app: nothing stored, and a learned value survives (#1610).
+    expect(ins[1]).toEqual([...ins[1].slice(0, 7), null]);
+    expect(ins[0]).toContain("COALESCE(EXCLUDED.environment");
+  });
+
+  it("stores the environment the app reports", async () => {
+    clientQuery.mockResolvedValueOnce({ rowCount: 0 }).mockResolvedValue({ rowCount: 1 });
+    await nowPlayingPushRepository.register({ ...input, environment: "production" });
+    const [same, , ins] = clientQuery.mock.calls;
+    expect(same[1][7]).toBe("production");
+    expect(ins[1][7]).toBe("production");
+  });
+
+  it("remembers the environment that accepted a token", async () => {
+    dbQuery.mockResolvedValueOnce({});
+    await nowPlayingPushRepository.setEnvironment(input.token, "sandbox");
+    expect(dbQuery.mock.calls[0][1]).toEqual([input.token, "sandbox"]);
   });
 
   it("removes a device's tokens by any filter, all of them with none", async () => {

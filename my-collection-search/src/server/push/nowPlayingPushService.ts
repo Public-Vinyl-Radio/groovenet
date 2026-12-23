@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
 import { randomBytes } from "node:crypto";
-import { ApnsClient, readApnsConfig, type ApnsConfig } from "./apnsClient";
+import { ApnsClient, NOWPLAYING_PUSH, readApnsConfig, type ApnsConfig } from "./apnsClient";
 import { NowPlayingPushSender, type NowPlayingPushDeps } from "./nowPlayingPushSender";
 import { followPlayerEvents, type PlayerStreamHandlers } from "./playerEventStream";
 import { nowPlayingPushRepository } from "@/server/repositories/nowPlayingPushRepository";
@@ -23,7 +23,7 @@ export type NowPlayingPushServiceDeps = {
   workerUrl: string;
   apiKey: string;
   owner?: string;
-  repo?: Pick<typeof nowPlayingPushRepository, "acquireLease" | "releaseLease"> &
+  repo?: Pick<typeof nowPlayingPushRepository, "acquireLease" | "releaseLease" | "setEnvironment"> &
     NowPlayingPushDeps["repo"];
   push?: NowPlayingPushDeps["push"];
   follow?: (handlers: PlayerStreamHandlers) => () => void;
@@ -105,7 +105,14 @@ export class NowPlayingPushService {
     if (!push) {
       const client = new ApnsClient(this.deps.config);
       this.client = client;
-      push = (token, payload) => client.send(token, payload);
+      push = async (token, payload, environment) => {
+        const result = await client.sendTo(token, payload, NOWPLAYING_PUSH, environment);
+        if (result.environment && !environment) {
+          // Best effort: a failed write only means the next push learns it again.
+          await this.repo.setEnvironment(token, result.environment).catch(() => undefined);
+        }
+        return result.outcome;
+      };
     }
     const sender = new NowPlayingPushSender({ repo: this.repo, push, timing: this.deps.timing });
     this.sender = sender;
@@ -125,7 +132,9 @@ export class NowPlayingPushService {
         sender.observe(player);
       },
     });
-    console.info(`[now-playing-push] sending lock-screen pushes (APNs ${this.deps.config.env})`);
+    console.info(
+      `[now-playing-push] sending lock-screen pushes (APNs ${this.deps.config.env} for tokens with no environment)`,
+    );
   }
 }
 

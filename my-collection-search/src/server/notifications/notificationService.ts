@@ -137,7 +137,7 @@ export async function deliver(
   for (const target of targets) {
     const notifier = notifiers.get(target.channel);
     if (!notifier) continue;
-    const outcome = await notifier.send(target.address, message);
+    const outcome = await notifier.send(target.address, message, target.environment);
     if (outcome === "sent") sent++;
     else if (outcome === "drop") dropTargetIds.push(target.id);
     else failed++;
@@ -253,6 +253,8 @@ export function startNotificationDrainer(
   const drainer = new NotificationDrainer({ notifiers: [ApnsNotifier.fromConfig(config)] });
   g[STARTED_KEY] = drainer;
   drainer.start();
-  console.info(`[notifications] delivering banners (APNs ${config.env})`);
+  console.info(
+    `[notifications] delivering banners (APNs ${config.env} for targets with no environment)`,
+  );
   return drainer;
 }

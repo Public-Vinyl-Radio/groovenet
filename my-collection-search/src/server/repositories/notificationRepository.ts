@@ -7,17 +7,22 @@ import { dbQuery, withDbTransaction } from "@/lib/serverDb";
  */
 export type NotificationChannel = "apns";
 
+/** The APNs host a token belongs to; null when unknown (#1610). */
+export type TargetEnvironment = "sandbox" | "production";
+
 export type NotificationTargetInput = {
   apiTokenId: string;
   userId: string;
   channel: NotificationChannel;
   address: string;
+  environment?: TargetEnvironment | null;
 };
 
 export type NotificationTarget = {
   id: string;
   channel: NotificationChannel;
   address: string;
+  environment: TargetEnvironment | null;
 };
 
 export type NotificationInput = {
@@ -63,7 +68,7 @@ export function backoffSeconds(attempts: number): number {
 
 // A revoked household token takes its device's targets out of delivery.
 const LIVE_TARGETS = `
-  SELECT t.id, t.channel, t.address FROM notification_targets t
+  SELECT t.id, t.channel, t.address, t.environment FROM notification_targets t
     JOIN api_tokens a ON a.id = t.api_token_id AND a.revoked_at IS NULL
    WHERE t.user_id = $1 AND t.enabled
    ORDER BY t.created_at`;
@@ -72,26 +77,38 @@ export const notificationRepository = {
   /**
    * Stores a device's address for a profile, idempotently. An address reported
    * by another device or profile moves there. `changed` is false when it was
-   * already stored exactly so.
+   * already stored exactly so. An environment the app reports is kept; one it
+   * doesn't report leaves what was learned (#1610).
    */
   async registerTarget(input: NotificationTargetInput): Promise<{ changed: boolean }> {
     const { rows } = await dbQuery<{ changed: boolean }>(
       `WITH upserted AS (
-         INSERT INTO notification_targets (user_id, api_token_id, channel, address)
-         VALUES ($1, $2, $3, $4)
+         INSERT INTO notification_targets (user_id, api_token_id, channel, address, environment)
+         VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (address) DO UPDATE
            SET user_id = EXCLUDED.user_id, api_token_id = EXCLUDED.api_token_id,
-               channel = EXCLUDED.channel, enabled = true, updated_at = now()
+               channel = EXCLUDED.channel, enabled = true, updated_at = now(),
+               environment = COALESCE(EXCLUDED.environment, notification_targets.environment)
            WHERE notification_targets.user_id IS DISTINCT FROM EXCLUDED.user_id
               OR notification_targets.api_token_id IS DISTINCT FROM EXCLUDED.api_token_id
               OR notification_targets.channel IS DISTINCT FROM EXCLUDED.channel
               OR NOT notification_targets.enabled
+              OR (EXCLUDED.environment IS NOT NULL
+                  AND notification_targets.environment IS DISTINCT FROM EXCLUDED.environment)
          RETURNING 1
        )
        SELECT EXISTS (SELECT 1 FROM upserted) AS changed`,
-      [input.userId, input.apiTokenId, input.channel, input.address],
+      [input.userId, input.apiTokenId, input.channel, input.address, input.environment ?? null],
     );
     return { changed: rows[0]?.changed ?? false };
+  },
+
+  /** Remembers which host accepted an address whose environment was unknown (#1610). */
+  async setTargetEnvironment(address: string, environment: TargetEnvironment): Promise<void> {
+    await dbQuery("UPDATE notification_targets SET environment = $2 WHERE address = $1", [
+      address,
+      environment,
+    ]);
   },
 
   /** Deletes one device's targets: the one address given, or all of them. */

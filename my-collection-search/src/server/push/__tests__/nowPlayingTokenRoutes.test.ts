@@ -47,8 +47,21 @@ describe("POST /api/push/now-playing-tokens", () => {
       token: TOKEN.toLowerCase(),
       playerId: "lounge",
       sessionId: "player-lounge",
+      environment: null,
       serverUrl: "https://groovenet.example.ts.net",
     });
+  });
+
+  it("stores the environment the app reports, and refuses an unknown one", async () => {
+    const res = await POST(
+      request("POST", { kind: "start", token: TOKEN, environment: "sandbox" }),
+    );
+    expect(res.status).toBe(200);
+    expect(repo.register).toHaveBeenCalledWith(expect.objectContaining({ environment: "sandbox" }));
+    repo.register.mockClear();
+    const bad = await POST(request("POST", { kind: "start", token: TOKEN, environment: "dev" }));
+    expect(bad.status).toBe(400);
+    expect(repo.register).not.toHaveBeenCalled();
   });
 
   it("stores a start token without a player, taking the proxy's address", async () => {

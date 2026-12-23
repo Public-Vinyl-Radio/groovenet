@@ -26,9 +26,9 @@ final class ServerPushTokenSinkTests: XCTestCase {
         defaults.set(server.absoluteString, forKey: PairedCredentials.pairedServerURLKey)
     }
 
-    private func sink() -> ServerPushTokenSink {
+    private func sink(environment: PushEnvironment? = nil) -> ServerPushTokenSink {
         let log = log!
-        return ServerPushTokenSink(credentials: PairedCredentials(defaults: defaults, store: store)) { request in
+        return ServerPushTokenSink(credentials: PairedCredentials(defaults: defaults, store: store), environment: environment) { request in
             log.add(request)
             if let failure = log.failure { throw failure }
             let response = HTTPURLResponse(url: request.url!, statusCode: log.status, httpVersion: nil, headerFields: nil)!
@@ -47,6 +47,19 @@ final class ServerPushTokenSinkTests: XCTestCase {
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer HOUSEHOLD")
         XCTAssertEqual(try body(request), ["kind": "start", "token": "ab01", "server_url": server.absoluteString])
+    }
+
+    func testBothRegistrationsCarryTheBuildsPushEnvironment() async throws {
+        let sink = sink(environment: .production)
+        await sink.pushToStartTokenChanged(Data([0xAB]))
+        await sink.sessionTokenChanged(Data([0x0F]), sessionID: "player-lounge", playerID: "lounge")
+        XCTAssertEqual(log.requests.count, 2)
+        for request in log.requests {
+            XCTAssertEqual(try body(request)["environment"], "production")
+        }
+        log = RequestLog()
+        await self.sink(environment: .sandbox).pushToStartTokenChanged(Data([0xAB]))
+        XCTAssertEqual(try body(XCTUnwrap(log.requests.first))["environment"], "sandbox")
     }
 
     func testRegistersASessionTokenWithItsPlayer() async throws {

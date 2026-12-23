@@ -12,9 +12,16 @@ nonisolated struct ServerPushTokenSink: NowPlayingPushTokenSink {
 
     let credentials: PairedCredentials
     let send: Send
+    /// The APNs host this build's tokens belong to (#1610); left out of the request when unknown.
+    let environment: PushEnvironment?
 
-    init(credentials: PairedCredentials = PairedCredentials(), send: @escaping Send = { try await URLSession.shared.data(for: $0) }) {
+    init(
+        credentials: PairedCredentials = PairedCredentials(),
+        environment: PushEnvironment? = PushEnvironment.current,
+        send: @escaping Send = { try await URLSession.shared.data(for: $0) }
+    ) {
         self.credentials = credentials
+        self.environment = environment
         self.send = send
     }
 
@@ -50,6 +57,7 @@ nonisolated struct ServerPushTokenSink: NowPlayingPushTokenSink {
         guard let (server, token) = current() else { return }
         var body = body
         body["server_url"] = server.absoluteString
+        if let environment { body["environment"] = environment.rawValue }
         await request("POST", body: body, server: server, token: token)
     }
 

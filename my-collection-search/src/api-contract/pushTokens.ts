@@ -12,6 +12,10 @@ const pushToken = z
   .string()
   .regex(/^[0-9a-fA-F]{16,400}$/, "A hex APNs token")
   .transform((token) => token.toLowerCase());
+const environment = z.enum(["sandbox", "production"]).meta({
+  description:
+    "The APNs environment this token belongs to: sandbox for an Xcode build, production for TestFlight or the App Store. Omitted by older builds; the server then uses APNS_ENV.",
+});
 const serverUrl = z
   .url({ protocol: /^https?$/ })
   .max(2048)
@@ -24,6 +28,7 @@ export const registerNowPlayingTokenSchema = z
     player_id: playerIdSchema.optional(),
     session_id: z.string().min(1).max(200).optional(),
     server_url: serverUrl.optional(),
+    environment: environment.optional(),
   })
   .strict()
   .refine((body) => body.kind === "start" || (body.player_id && body.session_id), {
@@ -43,7 +48,9 @@ export const deleteNowPlayingTokensSchema = z
  * `registerForRemoteNotifications` gave, kept per paired device and profile.
  * Separate from the lock-screen tokens above.
  */
-export const registerAlertTokenSchema = z.object({ token: pushToken }).strict();
+export const registerAlertTokenSchema = z
+  .object({ token: pushToken, environment: environment.optional() })
+  .strict();
 export const deleteAlertTokensSchema = z.object({ token: pushToken.optional() }).strict();
 
 const errorSchema = z.object({ error: z.string() });

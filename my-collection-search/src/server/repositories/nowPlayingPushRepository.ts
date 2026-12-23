@@ -15,7 +15,11 @@ export type NowPlayingTokenInput = {
   playerId: string | null;
   sessionId: string | null;
   serverUrl: string;
+  /** The APNs host the token belongs to; null when unknown (#1610). */
+  environment?: TokenEnvironment | null;
 };
+
+export type TokenEnvironment = "sandbox" | "production";
 
 export type NowPlayingTokenRow = {
   id: string;
@@ -25,6 +29,7 @@ export type NowPlayingTokenRow = {
   player_id: string | null;
   session_id: string | null;
   server_url: string;
+  environment: TokenEnvironment | null;
 };
 
 export type NowPlayingTokenFilter = {
@@ -33,7 +38,8 @@ export type NowPlayingTokenFilter = {
   playerId?: string;
 };
 
-const COLUMNS = "t.id, t.api_token_id, t.kind, t.token, t.player_id, t.session_id, t.server_url";
+const COLUMNS =
+  "t.id, t.api_token_id, t.kind, t.token, t.player_id, t.session_id, t.server_url, t.environment";
 // A revoked household token takes its device's push tokens with it.
 const LIVE_DEVICE = "JOIN api_tokens a ON a.id = t.api_token_id AND a.revoked_at IS NULL";
 
@@ -50,7 +56,8 @@ export const nowPlayingPushRepository = {
         `SELECT 1 FROM now_playing_push_tokens
           WHERE token = $1 AND api_token_id = $2 AND user_id = $3 AND kind = $4
             AND player_id IS NOT DISTINCT FROM $5 AND session_id IS NOT DISTINCT FROM $6
-            AND server_url = $7 AND ended_at IS NULL`,
+            AND server_url = $7 AND ended_at IS NULL
+            AND ($8::text IS NULL OR environment IS NOT DISTINCT FROM $8)`,
         [
           input.token,
           input.apiTokenId,
@@ -59,6 +66,7 @@ export const nowPlayingPushRepository = {
           input.playerId,
           input.sessionId,
           input.serverUrl,
+          input.environment ?? null,
         ],
       );
       if (same.rowCount) return { changed: false };
@@ -70,12 +78,16 @@ export const nowPlayingPushRepository = {
       );
       await client.query(
         `INSERT INTO now_playing_push_tokens
-           (api_token_id, user_id, kind, token, player_id, session_id, server_url)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+           (api_token_id, user_id, kind, token, player_id, session_id, server_url, environment)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (api_token_id, kind, (COALESCE(session_id, ''))) DO UPDATE
            SET token = EXCLUDED.token, user_id = EXCLUDED.user_id,
                player_id = EXCLUDED.player_id, server_url = EXCLUDED.server_url,
-               updated_at = now(), ended_at = NULL`,
+               updated_at = now(), ended_at = NULL,
+               environment = CASE
+                 WHEN EXCLUDED.token = now_playing_push_tokens.token
+                   THEN COALESCE(EXCLUDED.environment, now_playing_push_tokens.environment)
+                 ELSE EXCLUDED.environment END`,
         [
           input.apiTokenId,
           input.userId,
@@ -84,6 +96,7 @@ export const nowPlayingPushRepository = {
           input.playerId,
           input.sessionId,
           input.serverUrl,
+          input.environment ?? null,
         ],
       );
       return { changed: true };
@@ -106,6 +119,14 @@ export const nowPlayingPushRepository = {
   /** A token APNs rejected for good. */
   async drop(token: string): Promise<void> {
     await dbQuery("DELETE FROM now_playing_push_tokens WHERE token = $1", [token]);
+  },
+
+  /** Remembers which host accepted a token whose environment was unknown (#1610). */
+  async setEnvironment(token: string, environment: TokenEnvironment): Promise<void> {
+    await dbQuery("UPDATE now_playing_push_tokens SET environment = $2 WHERE token = $1", [
+      token,
+      environment,
+    ]);
   },
 
   /** Update tokens of the open sessions for one player. */

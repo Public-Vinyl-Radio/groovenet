@@ -170,13 +170,116 @@ describe("ApnsClient", () => {
   });
 
   it("drops tokens APNs rejects for good", async () => {
-    const { transport } = fake(
+    const { transport, calls } = fake(
       { status: 410, reason: "Unregistered" },
       { status: 400, reason: "BadDeviceToken" },
     );
     const client = new ApnsClient(config(), transport);
+    // 410 is final on the first host, with no second try.
     expect(await client.send(TOKEN, {})).toBe("drop");
-    expect(await client.send(TOKEN, {})).toBe("drop");
+    expect(calls).toHaveLength(1);
+    // A known environment that is refused as BadDeviceToken is dropped as before.
+    expect(await client.send(TOKEN, {}, undefined, "sandbox")).toBe("drop");
+    expect(calls).toHaveLength(2);
+  });
+
+  describe("per-token environment (#1610)", () => {
+    const hosts = () => {
+      const byEnv = {
+        sandbox: fake(),
+        production: fake(),
+      };
+      const made: string[] = [];
+      const client = new ApnsClient(config(), (env) => {
+        made.push(env);
+        return byEnv[env].transport;
+      });
+      return { byEnv, made, client };
+    };
+    const bad = { status: 400, reason: "BadDeviceToken" };
+
+    it("opens each host lazily and sends a token to its own", async () => {
+      const { byEnv, made, client } = hosts();
+      expect(made).toEqual([]);
+      expect(await client.sendTo(TOKEN, {}, undefined, "production")).toEqual({
+        outcome: "sent",
+        environment: "production",
+      });
+      expect(made).toEqual(["production"]);
+      expect((await client.sendTo(TOKEN, {}, undefined, "sandbox")).environment).toBe("sandbox");
+      await client.sendTo(TOKEN, {}, undefined, "sandbox");
+      expect(made).toEqual(["production", "sandbox"]);
+      expect(byEnv.production.calls).toHaveLength(1);
+      expect(byEnv.sandbox.calls).toHaveLength(2);
+      // One provider token serves both hosts.
+      expect(byEnv.sandbox.calls[0].headers.authorization).toBe(
+        byEnv.production.calls[0].headers.authorization,
+      );
+      client.close();
+      expect(byEnv.sandbox.transport.close).toHaveBeenCalled();
+      expect(byEnv.production.transport.close).toHaveBeenCalled();
+    });
+
+    it("sends an unknown environment to APNS_ENV's host first", async () => {
+      const { byEnv, client } = hosts();
+      expect(await client.sendTo(TOKEN, {})).toEqual({
+        outcome: "sent",
+        environment: "sandbox",
+      });
+      expect(byEnv.production.calls).toHaveLength(0);
+    });
+
+    it("retries an unknown environment on the other host, and says which took it", async () => {
+      const { byEnv, client } = hosts();
+      byEnv.sandbox.transport.post = vi.fn(async () => bad);
+      expect(await client.sendTo(TOKEN, {})).toEqual({
+        outcome: "sent",
+        environment: "production",
+      });
+      expect(byEnv.production.calls).toHaveLength(1);
+    });
+
+    it("tries sandbox second when APNS_ENV is production", async () => {
+      const byEnv = { sandbox: fake(), production: fake() };
+      byEnv.production.transport.post = vi.fn(async () => bad);
+      const client = new ApnsClient(config({ env: "production" }), (env) => byEnv[env].transport);
+      expect(await client.sendTo(TOKEN, {})).toEqual({ outcome: "sent", environment: "sandbox" });
+    });
+
+    it("drops an unknown environment only when both hosts refuse it", async () => {
+      const { byEnv, client } = hosts();
+      byEnv.sandbox.transport.post = vi.fn(async () => bad);
+      byEnv.production.transport.post = vi.fn(async () => bad);
+      expect(await client.sendTo(TOKEN, {})).toEqual({ outcome: "drop" });
+      byEnv.production.transport.post = vi.fn(async () => ({ status: 410 }));
+      expect(await client.sendTo(TOKEN, {})).toEqual({ outcome: "drop" });
+    });
+
+    it("keeps the token when the second host fails for another reason", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { byEnv, client } = hosts();
+      byEnv.sandbox.transport.post = vi.fn(async () => bad);
+      byEnv.production.transport.post = vi.fn(async () => ({ status: 500 }));
+      expect(await client.sendTo(TOKEN, {})).toEqual({ outcome: "failed" });
+    });
+
+    it("never retries a known environment", async () => {
+      const { byEnv, client } = hosts();
+      byEnv.production.transport.post = vi.fn(async () => bad);
+      expect(await client.sendTo(TOKEN, {}, undefined, "production")).toEqual({ outcome: "drop" });
+      expect(byEnv.sandbox.calls).toHaveLength(0);
+    });
+
+    it("never logs the token when the fallback host fails", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { byEnv, client } = hosts();
+      byEnv.sandbox.transport.post = vi.fn(async () => bad);
+      byEnv.production.transport.post = vi.fn(async () => {
+        throw new Error(`reset /3/device/${TOKEN}`);
+      });
+      expect(await client.sendTo(TOKEN, {})).toEqual({ outcome: "failed" });
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(TOKEN);
+    });
   });
 
   it("keeps a token on any other refusal, logging the reason without the token", async () => {

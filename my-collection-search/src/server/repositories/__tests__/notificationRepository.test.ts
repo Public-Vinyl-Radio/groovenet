@@ -26,7 +26,12 @@ const row = (over: Partial<ClaimedNotification> = {}): ClaimedNotification => ({
   attempts: 0,
   ...over,
 });
-const target = { id: "t1", channel: "apns" as const, address: "aa".repeat(32) };
+const target = {
+  id: "t1",
+  channel: "apns" as const,
+  address: "aa".repeat(32),
+  environment: null,
+};
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -49,7 +54,19 @@ describe("targets", () => {
     expect(await repo.registerTarget(input)).toEqual({ changed: true });
     expect(await repo.registerTarget(input)).toEqual({ changed: false });
     expect(dbQuery.mock.calls[0][0]).toContain("ON CONFLICT (address) DO UPDATE");
-    expect(dbQuery.mock.calls[0][1]).toEqual(["u1", "d1", "apns", "ab"]);
+    expect(dbQuery.mock.calls[0][1]).toEqual(["u1", "d1", "apns", "ab", null]);
+    // A report keeps what was learned when the app says nothing (#1610).
+    expect(dbQuery.mock.calls[0][0]).toContain("COALESCE(EXCLUDED.environment");
+    dbQuery.mockResolvedValueOnce({ rows: [{ changed: true }] });
+    await repo.registerTarget({ ...input, environment: "production" });
+    expect(dbQuery.mock.calls[2][1]).toEqual(["u1", "d1", "apns", "ab", "production"]);
+  });
+
+  it("remembers the environment that accepted an address", async () => {
+    dbQuery.mockResolvedValueOnce({});
+    await repo.setTargetEnvironment("ab", "sandbox");
+    expect(dbQuery.mock.calls[0][1]).toEqual(["ab", "sandbox"]);
+    expect(dbQuery.mock.calls[0][0]).toContain("UPDATE notification_targets SET environment");
   });
 
   it("removes one device's targets, all or one", async () => {
