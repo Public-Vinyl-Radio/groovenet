@@ -1,10 +1,13 @@
-# Development overrides.
+# Development overrides, for the main checkout's `just compose-dev` and for every
+# worktree stack (scripts/worktree/lib.sh).
 # Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 
 services:
   app:
     build:
       target: dev
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
     working_dir: /app
     # `next dev` compiles on demand and needs far more than the production
     # server's default.
@@ -44,7 +47,7 @@ services:
       # from /packages/<pkg>, never reaching /app/node_modules. The same volume
       # here, a container-only path, serves those imports.
       - dev_node_modules:/packages/node_modules:ro
-      - ${APP_AUDIO_MOUNT:-music_data:/app/audio}
+      - ${APP_AUDIO_MOUNT:-worktree_audio:/app/audio}
       - ${APP_ALBUM_COVERS_SRC:-${HOME}/groovenet-covers}:/app/public/uploads/album-covers
       - essentia_data:/app/essentia-data
       - db_dumps:/app/dumps
@@ -54,6 +57,11 @@ services:
       || { echo \"packages/groovenet-$$f/build is missing: run just bootstrap on the host\" >&2; exit 1; }; done
       && node scripts/ensure-dev-deps.mjs && npm run dev -- -H 0.0.0.0 -p 3000"
 
+  # Same audio volume as the app, so the init step fixes the right one.
+  volume-perms:
+    volumes:
+      - ${APP_AUDIO_MOUNT:-worktree_audio:/app/audio}
+
   essentia:
 
   ga-service:
@@ -62,10 +70,22 @@ services:
     environment:
       GAMDL_COOKIE_FILE: /app/cookies/gamdl_cookies.txt
     volumes:
-      - ${WORKER_AUDIO_MOUNT:-music_data:/app/audio}
+      - ${WORKER_AUDIO_MOUNT:-worktree_audio:/app/audio}
       - ${WORKER_ALBUM_COVERS_SRC:-${HOME}/groovenet-covers}:/app/public/uploads/album-covers
       - essentia_data:/app/essentia-data
       - cookie_data:/app/cookies:ro
 
+  # Library indexing (#277) reads the same reference audio the worker writes,
+  # so it has to follow it into the dev audio volume or it would fingerprint
+  # another stack's library.
+  fingerprint-service:
+    volumes:
+      - ${WORKER_AUDIO_MOUNT:-worktree_audio:/app/audio}:ro
+
+  fingerprint-set-worker:
+    volumes:
+      - ${WORKER_AUDIO_MOUNT:-worktree_audio:/app/audio}:ro
+
 volumes:
   dev_node_modules:
+  worktree_audio:

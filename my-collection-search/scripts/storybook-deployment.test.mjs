@@ -13,11 +13,10 @@ after(() => rmSync(fixture, { recursive: true, force: true }));
 for (const file of [
   "docker-compose.yml",
   "docker-compose.bluegreen.yml",
+  "docker-compose.images.yml",
   "docker-compose.prod.yml",
   "docker-compose.local.yml",
   "docker-compose.dev.yml",
-  "docker-compose.worktree.yml",
-  "docker-compose.mac.yml",
 ]) {
   copyFileSync(join(root, file), join(fixture, file));
 }
@@ -31,7 +30,9 @@ function compose(overrides, environment = {}) {
   const blueGreen = overrides.some(
     (file) => file === "docker-compose.prod.yml" || file === "docker-compose.local.yml",
   );
-  const files = blueGreen ? ["docker-compose.bluegreen.yml", ...overrides] : overrides;
+  // deploy-prod.sh layers the image names under the production file.
+  const images = overrides.includes("docker-compose.prod.yml") ? ["docker-compose.images.yml"] : [];
+  const files = blueGreen ? ["docker-compose.bluegreen.yml", ...images, ...overrides] : overrides;
   return JSON.parse(
     execFileSync(
       "docker",
@@ -72,12 +73,7 @@ function compose(overrides, environment = {}) {
   ).services[blueGreen ? "app-blue" : "app"];
 }
 
-for (const overrides of [
-  [],
-  ["docker-compose.prod.yml"],
-  ["docker-compose.local.yml"],
-  ["docker-compose.prod.yml", "docker-compose.worktree.yml"],
-]) {
+for (const overrides of [[], ["docker-compose.prod.yml"], ["docker-compose.local.yml"]]) {
   test(
     `packaged Storybook is visible with ${overrides.join(", ") || "base Compose"}`,
     { skip: !composeAvailable },
@@ -96,11 +92,7 @@ for (const overrides of [
   );
 }
 
-for (const overrides of [
-  [],
-  ["docker-compose.prod.yml"],
-  ["docker-compose.dev.yml", "docker-compose.worktree.yml"],
-]) {
+for (const overrides of [[], ["docker-compose.prod.yml"], ["docker-compose.dev.yml"]]) {
   test(
     `preserves the runtime URL override with ${overrides.join(", ") || "base Compose"}`,
     { skip: !composeAvailable },
@@ -140,11 +132,7 @@ test(
   "development uses the separate server without a stale Storybook mount",
   { skip: !composeAvailable },
   () => {
-    const app = compose([
-      "docker-compose.dev.yml",
-      "docker-compose.worktree.yml",
-      "docker-compose.mac.yml",
-    ]);
+    const app = compose(["docker-compose.dev.yml"]);
     assert.equal(app.build.target, "dev");
     assert.match(app.command.join(" "), /node scripts\/ensure-dev-deps\.mjs/);
     // Contracts and client are host-built and mounted read-only (#747): the

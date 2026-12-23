@@ -78,22 +78,17 @@ COMBOS: dict[str, list[str]] = {
     "prod": [
         "docker-compose.yml",
         "docker-compose.bluegreen.yml",
+        "docker-compose.images.yml",
         "docker-compose.prod.yml",
     ],
-    "worktree": [
+    "dev": [
         "docker-compose.yml",
         "docker-compose.dev.yml",
-        "docker-compose.worktree.yml",
-    ],
-    "worktree-mac": [
-        "docker-compose.yml",
-        "docker-compose.dev.yml",
-        "docker-compose.worktree.yml",
-        "docker-compose.mac.yml",
     ],
     "prod+players": [
         "docker-compose.yml",
         "docker-compose.bluegreen.yml",
+        "docker-compose.images.yml",
         "docker-compose.prod.yml",
         "docker-compose.players.yml",
     ],
@@ -101,7 +96,7 @@ COMBOS: dict[str, list[str]] = {
 
 # Combinations whose `app` is the `next dev` target; it is exempt from the
 # user and read-only rules (see the module docstring).
-DEV_COMBOS = {"worktree", "worktree-mac"}
+DEV_COMBOS = {"dev"}
 
 # Dummy values for the variables compose requires, so `config` renders.
 RENDER_ENV = {

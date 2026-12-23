@@ -55,14 +55,14 @@ just compose-dev
 These `just` Compose recipes use `op run --env-file=.env.tpl` and require the 1Password CLI plus the fields listed in `.env.example`. For a plaintext `.env` instead, replace `just compose-dev` with:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.worktree.yml up --remove-orphans
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --remove-orphans
 ```
 
 Migrations run automatically on every `up`: a one-shot `migrate` service applies them and the app starts only once it succeeds. To apply or roll back migrations by hand, run `just migrate-up` or `just migrate-down`.
 
-`just compose-dev` combines the base, dev and worktree overrides. It mounts source and the host-built contracts and client packages. Rebuild those packages on the host after changing them. See the [contributor guide](https://github.com/Public-Vinyl-Radio/groovenet/blob/main/CLAUDE.md) for isolated worktree stacks.
+`just compose-dev` combines the base and dev overrides. It mounts source and the host-built contracts and client packages. Rebuild those packages on the host after changing them. See the [contributor guide](https://github.com/Public-Vinyl-Radio/groovenet/blob/main/CLAUDE.md) for isolated worktree stacks.
 
-`just compose-prod` uses `docker-compose.prod.yml`, the repository's production override. It is distinct from the simple local install. For tagged image deployments and release candidates, follow [RELEASING.md](https://github.com/Public-Vinyl-Radio/groovenet/blob/main/RELEASING.md).
+Production layers `docker-compose.bluegreen.yml`, `docker-compose.images.yml` and `docker-compose.prod.yml` over the base file, and is deployed with `just deploy`, not by hand. It is distinct from the simple local install. For tagged image deployments and release candidates, follow [RELEASING.md](https://github.com/Public-Vinyl-Radio/groovenet/blob/main/RELEASING.md).
 
 Do not remove Compose volumes to update the app: they hold your collection and audio.
 

@@ -22,7 +22,9 @@ music_nfs_host := env_var_or_default("MUSIC_NFS_HOST", "")
 music_nfs_path := env_var_or_default("MUSIC_NFS_PATH", "/srv/music")
 op_env := "op run --env-file=.env.tpl --"
 compose_cmd := `if docker compose version >/dev/null 2>&1; then echo "docker compose"; elif command -v docker-compose >/dev/null 2>&1; then echo "docker-compose"; fi`
-platform_override := if os() == "macos" { "-f docker-compose.mac.yml" } else { "" }
+# Apple Silicon builds arm64 natively; only the prebuilt gamdl wrapper needs
+# pointing at its arm64 image (docker-compose.yml defaults to amd64).
+gamdl_wrapper_env := if os() == "macos" { "GAMDL_WRAPPER_IMAGE=${GAMDL_WRAPPER_IMAGE:-wrapper-v2:1.0.0-local-arm64} GAMDL_WRAPPER_PLATFORM=${GAMDL_WRAPPER_PLATFORM:-linux/arm64}" } else { "" }
 mise_exec := "mise exec --"
 python_dirs := "download-worker ga-service essentia-api fingerprint-service packages/groovenet-python"
 ruff_version := "0.14.2"
@@ -175,14 +177,11 @@ sync-dev-assets:
     ./{{app_dir}}/scripts/sync-dev-assets.sh
 
 compose-dev: check-compose mount-music sync-dev-assets
-  APP_PORT=${APP_PORT:-3000} {{buildkit_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.worktree.yml {{platform_override}} up --remove-orphans
-
-compose-dev-mac: check-compose mount-music sync-dev-assets
-  APP_PORT=${APP_PORT:-3000} {{buildkit_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.worktree.yml -f docker-compose.mac.yml up --remove-orphans
+  APP_PORT=${APP_PORT:-3000} {{gamdl_wrapper_env}} {{buildkit_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.dev.yml up --remove-orphans
 
 compose-dev-reset: check-compose mount-music
-  APP_PORT=${APP_PORT:-3000} {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.worktree.yml {{platform_override}} down --remove-orphans
-  APP_PORT=${APP_PORT:-3000} {{buildkit_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.worktree.yml {{platform_override}} up --build --force-recreate --remove-orphans
+  APP_PORT=${APP_PORT:-3000} {{gamdl_wrapper_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.dev.yml down --remove-orphans
+  APP_PORT=${APP_PORT:-3000} {{gamdl_wrapper_env}} {{buildkit_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.dev.yml up --build --force-recreate --remove-orphans
 
 # Run the set-derivation worker once against this stack; exits when its queue is empty (#1481).
 sets-worker:
@@ -257,16 +256,6 @@ worktree-setup *args:
 # Finish a herdr worktree task: tear down its stack, then remove the herdr workspace. Run from a pane inside that workspace.
 herdr-done *args:
   ./scripts/worktree/herdr-done.sh {{args}}
-
-compose-prod: check-compose
-  {{buildkit_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.prod.yml up
-
-compose-down: check-compose
-  {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.prod.yml down
-  just unmount-music
-
-compose-logs: check-compose
-  {{op_env}} {{compose_cmd}} -f docker-compose.yml -f docker-compose.prod.yml logs -f
 
 build-app:
   {{buildkit_env}} docker buildx build --target runner -t {{registry}}/webapp:{{tag}} -f {{app_dir}}/Dockerfile .
