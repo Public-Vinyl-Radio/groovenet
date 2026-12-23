@@ -790,6 +790,18 @@ describe("GroovenetClient spin endpoints", () => {
     });
   });
 
+  it("reads album of the day stats with an optional window (#1628)", async () => {
+    const client = clientReturning({ engines: [] });
+    await client.getAlbumOfTheDayStats();
+    await client.getAlbumOfTheDayStats({ days: 30 });
+    expect(requestMock.mock.calls[0][0]).toMatchObject({
+      method: "GET",
+      url: "/albums/of-the-day/stats",
+      params: { days: undefined, since: undefined },
+    });
+    expect(requestMock.mock.calls[1][0]).toMatchObject({ params: { days: 30 } });
+  });
+
   it("reads and updates notification preferences", async () => {
     const client = clientReturning({ preferences: [] });
 

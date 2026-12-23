@@ -57,6 +57,7 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/notifications/preferences` | notifications | contracts | Which banner categories the caller's profile receives (#1579). |
 | PUT | `/api/notifications/preferences` | notifications | contracts | Switches banner categories on or off for the caller's profile (#1579). |
 | GET | `/api/albums/of-the-day` | albumOfTheDay | contracts | The caller's recent album-of-the-day picks and outcomes (#1627). |
+| GET | `/api/albums/of-the-day/stats` | albumOfTheDay | contracts | Per-engine album-of-the-day hit rates, the random baseline and the vinyl-day rate (#1628). |
 | POST | `/api/notifications/test` | notifications | contracts | Owner only; queues a test banner for the caller's profile (#1577). |
 | GET | `/api/discogs/artists/{id}/discography` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |
 | GET | `/api/discogs/labels/{id}/releases` | discogsExplore | contracts | Owner only; cached Discogs reads, library status (#1418). |

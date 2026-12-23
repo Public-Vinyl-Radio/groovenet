@@ -1,7 +1,7 @@
 import { BASELINE_ENGINE, type AlbumOfTheDayConfig, type EngineWeight } from "./config";
 import { normalizeArtist, type Candidate } from "./candidates";
 import { dayNumber } from "./dates";
-import { ENGINES, type AlbumEngine } from "./engines";
+import { ENGINES, type AlbumEngine, type PickFallback } from "./engines";
 
 /**
  * One day's picks (#1627): each slot from a different engine, no album or
@@ -21,6 +21,8 @@ export type DayPick = {
   sideLevel: boolean;
   reason: string;
   score: number;
+  /** Set when the Ollama engine fell back to a rule-based pick (#1628). */
+  fallback?: PickFallback | null;
 };
 
 /** FNV-1a, for seeds. */
@@ -87,9 +89,12 @@ export type ComputePicksInput = {
   engines?: Record<string, AlbumEngine>;
 };
 
-export function computePicks(input: ComputePicksInput): DayPick[] {
+export async function computePicks(input: ComputePicksInput): Promise<DayPick[]> {
   const registry = input.engines ?? ENGINES;
-  const available = input.config.engines.filter((e) => registry[e.id]);
+  const known = input.config.engines.filter((e) => registry[e.id]);
+  // An engine that needs a service (the local model) joins only while it's there.
+  const ready = await Promise.all(known.map((e) => registry[e.id].available?.() ?? true));
+  const available = known.filter((_, i) => ready[i]);
   const { slots, spare } = slotEngines(available, input.config.picks, input.date, input.userId);
   const byId = new Map(input.pool.map((c) => [c.albumId, c]));
   const eligible = input.pool.filter(
@@ -106,7 +111,7 @@ export function computePicks(input: ComputePicksInput): DayPick[] {
     const candidates = eligible.filter(
       (c) => !chosenAlbums.has(c.albumId) && !chosenArtists.has(normalizeArtist(c.artist)),
     );
-    const scored = registry[engineId].score(candidates, {
+    const scored = await registry[engineId].score(candidates, {
       date: input.date,
       weekday: input.weekday,
       now: input.now,
@@ -133,6 +138,7 @@ export function computePicks(input: ComputePicksInput): DayPick[] {
       sideLevel: album.sideLevel,
       reason: top.reason,
       score: top.score,
+      fallback: top.fallback ?? null,
     });
   }
   return picks;

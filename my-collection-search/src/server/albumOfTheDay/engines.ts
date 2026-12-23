@@ -1,5 +1,6 @@
 import { formatSides, normalizeArtist, type Candidate } from "./candidates";
 import { agoLabel, whenLabel } from "./dates";
+import { ollamaEngine } from "./ollamaEngine";
 
 /**
  * Album-of-the-day engines (#1627). An engine takes the filtered pool (with
@@ -20,16 +21,35 @@ export type EngineContext = {
   library: Candidate[];
 };
 
+/** Why an engine that normally chooses by other means took a rule-based pick instead (#1628). */
+export type PickFallback = "unavailable" | "invalid" | "error";
+
 export type ScoredCandidate = {
   albumId: number;
   sides: string[];
   reason: string;
   score: number;
+  /** Set on the pick of an engine that fell back; stored with the pick so stats can count it. */
+  fallback?: PickFallback;
 };
 
 export type AlbumEngine = {
   id: string;
   label: string;
+  /**
+   * Whether the engine may take a slot today. An engine that needs a service
+   * (the local model) says so here and is left out of the rotation otherwise.
+   */
+  available?(): boolean | Promise<boolean>;
+  /** Highest score first. May be async: the Ollama engine calls a model. */
+  score(
+    candidates: Candidate[],
+    ctx: EngineContext,
+  ): ScoredCandidate[] | Promise<ScoredCandidate[]>;
+};
+
+/** The rule-based engines score synchronously. */
+export type SyncEngine = Omit<AlbumEngine, "score"> & {
   score(candidates: Candidate[], ctx: EngineContext): ScoredCandidate[];
 };
 
@@ -55,7 +75,7 @@ const offered = (c: Candidate) =>
  * spun recently and others still free comes back first: "You played A–B on
  * Tuesday; C–D are waiting".
  */
-export const rediscoveryEngine: AlbumEngine = {
+export const rediscoveryEngine: SyncEngine = {
   id: "rediscovery",
   label: "Rediscovery",
   score(candidates, ctx) {
@@ -107,7 +127,7 @@ function priorBy(
  * Never spun: owned and never on the turntable. Quality is its rating, else
  * how you rate the artist's other records, else the label's.
  */
-export const neverSpunEngine: AlbumEngine = {
+export const neverSpunEngine: SyncEngine = {
   id: "never_spun",
   label: "Never spun",
   score(candidates, ctx) {
@@ -150,7 +170,7 @@ export const neverSpunEngine: AlbumEngine = {
 };
 
 /** Random baseline: a plain random pick from the filtered pool. Stays in permanently. */
-export const randomEngine: AlbumEngine = {
+export const randomEngine: SyncEngine = {
   id: "random",
   label: "Random",
   score(candidates, ctx) {
@@ -165,8 +185,17 @@ export const randomEngine: AlbumEngine = {
   },
 };
 
+/**
+ * The deterministic engines whose scores build the Ollama shortlist. The
+ * random baseline isn't one: it has no opinion to combine.
+ */
+export const SHORTLIST_SCORERS: AlbumEngine[] = [rediscoveryEngine, neverSpunEngine];
+
 export const ENGINES: Record<string, AlbumEngine> = Object.fromEntries(
-  [rediscoveryEngine, neverSpunEngine, randomEngine].map((e) => [e.id, e]),
+  [rediscoveryEngine, neverSpunEngine, randomEngine, ollamaEngine(SHORTLIST_SCORERS)].map((e) => [
+    e.id,
+    e,
+  ]),
 );
 
 export const ENGINE_IDS = Object.keys(ENGINES);

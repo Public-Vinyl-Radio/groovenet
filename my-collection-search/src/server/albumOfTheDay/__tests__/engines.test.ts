@@ -133,7 +133,8 @@ describe("random baseline", () => {
   });
 
   it("is registered with the others", () => {
-    expect(ENGINE_IDS).toEqual(["rediscovery", "never_spun", "random"]);
+    expect(ENGINE_IDS).toEqual(["rediscovery", "never_spun", "random", "ollama"]);
+    expect(engineLabel("ollama")).toBe("Ollama");
     expect(engineLabel("never_spun")).toBe("Never spun");
     expect(engineLabel("future")).toBe("future");
   });

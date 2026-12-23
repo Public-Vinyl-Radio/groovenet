@@ -1,5 +1,8 @@
 import {
   ALBUM_OF_THE_DAY_MAX_DAYS,
+  ALBUM_OF_THE_DAY_MAX_STATS_DAYS,
+  albumOfTheDayStatsQuerySchema,
+  albumOfTheDayStatsResponseSchema,
   albumOfTheDayQuerySchema,
   albumOfTheDayResponseSchema,
 } from "@groovenet/contracts";
@@ -60,6 +63,49 @@ export const albumOfTheDayContracts: ApiContractRoute[] = [
           },
         },
         "400": errorResponse("Invalid date or days"),
+        "401": errorResponse("Profile required"),
+        "500": errorResponse("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "getAlbumOfTheDayStats",
+    method: "get",
+    path: "/api/albums/of-the-day/stats",
+    summary:
+      "Per-engine hit rates for album of the day, the random baseline and the vinyl-day rate",
+    tags: ["Albums"],
+    querySchema: albumOfTheDayStatsQuerySchema,
+    successSchema: albumOfTheDayStatsResponseSchema,
+    errorSchema: z.object({ error: z.string() }),
+    openapi: {
+      parameters: [
+        {
+          name: "days",
+          in: "query",
+          required: false,
+          description: "How many local days back, today included. Omitted: 90. Not with since",
+          schema: { type: "integer", minimum: 1, maximum: ALBUM_OF_THE_DAY_MAX_STATS_DAYS },
+        },
+        {
+          name: "since",
+          in: "query",
+          required: false,
+          description: "The first local date to count (YYYY-MM-DD). Not with days",
+          schema: { type: "string", format: "date" },
+        },
+      ],
+      responses: {
+        "200": {
+          description:
+            "Per engine: picks shown, hit rate with sample size, hit rate by slot and Ollama fallbacks; the random baseline; the vinyl-day rate before and after the first pick",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/AlbumOfTheDayStatsResponse" },
+            },
+          },
+        },
+        "400": errorResponse("Invalid days or since"),
         "401": errorResponse("Profile required"),
         "500": errorResponse("Server error"),
       },

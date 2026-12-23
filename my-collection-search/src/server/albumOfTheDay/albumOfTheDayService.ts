@@ -1,4 +1,8 @@
-import { notificationCategoryEnabled, type AlbumOfTheDayResponse } from "@groovenet/contracts";
+import {
+  notificationCategoryEnabled,
+  type AlbumOfTheDayResponse,
+  type AlbumOfTheDayStatsResponse,
+} from "@groovenet/contracts";
 import { getDisplayTimeZone } from "@/server/config/timeZone";
 import { enqueueNotification } from "@/server/notifications/notificationService";
 import { notificationRepository } from "@/server/repositories/notificationRepository";
@@ -11,9 +15,10 @@ import {
 import { isDraining } from "@/server/services/drainState";
 import { buildCandidates, normalizeArtist, pickHeadline } from "./candidates";
 import { readAlbumOfTheDayConfig, type AlbumOfTheDayConfig } from "./config";
-import { addDays, localNow } from "./dates";
+import { addDays, dayNumber, localNow } from "./dates";
 import { ENGINES, ENGINE_IDS, engineLabel, type AlbumEngine } from "./engines";
 import { evaluateDay } from "./outcomes";
+import { MIN_PICKS, computeEngineStats, computeVinylDays } from "./stats";
 import { computePicks } from "./picker";
 
 /**
@@ -101,7 +106,7 @@ export async function ensureDay(
     now,
     cooldownDays: config.cooldownDays,
   });
-  const picks = computePicks({
+  const picks = await computePicks({
     config,
     pool,
     date,
@@ -275,9 +280,60 @@ export async function readAlbumOfTheDay(
           sides: p.sides,
           side_level: p.side_level,
           reason: p.reason,
+          fallback: p.fallback,
           hit_at: iso(p.hit_at),
         })),
       };
     }),
+  };
+}
+
+export const DEFAULT_STATS_DAYS = 90;
+
+/**
+ * Per-engine hit rates over a window (`days` back from today, or from
+ * `since`) and the install-wide vinyl-day rate before and after the first pick
+ * (#1628). Read only; both are computed on request from the stored picks and
+ * the spin tables.
+ */
+export async function readAlbumOfTheDayStats(
+  userId: string,
+  query: { days?: number; since?: string },
+  deps: Pick<AlbumOfTheDayDeps, "now"> & {
+    repo?: Pick<
+      typeof albumOfTheDayRepository,
+      "listStatsPicks" | "firstPickDate" | "listVinylDays"
+    >;
+    timeZone?: string;
+    listenUntilMinutes?: number;
+  } = {},
+): Promise<AlbumOfTheDayStatsResponse> {
+  const repo = deps.repo ?? albumOfTheDayRepository;
+  const timeZone = deps.timeZone ?? getDisplayTimeZone();
+  const listenUntilMinutes =
+    deps.listenUntilMinutes ?? readAlbumOfTheDayConfig(process.env, ENGINE_IDS).listenUntilMinutes;
+  const today = localNow((deps.now ?? (() => new Date()))(), timeZone).date;
+  const from = query.since ?? addDays(today, -((query.days ?? DEFAULT_STATS_DAYS) - 1));
+  const picks = await repo.listStatsPicks(userId, from, today);
+  const first = await repo.firstPickDate(userId);
+  let vinylDays: string[] = [];
+  if (first) {
+    // Wide bounds; computeVinylDays keeps only the listening days it wants.
+    const spanDays = Math.max(0, dayNumber(today) - dayNumber(first.date));
+    vinylDays = await repo.listVinylDays(
+      first.friendId,
+      new Date(Date.parse(`${addDays(first.date, -spanDays - 2)}T00:00:00Z`)),
+      new Date(Date.parse(`${addDays(today, 2)}T00:00:00Z`)),
+      timeZone,
+      listenUntilMinutes,
+    );
+  }
+  return {
+    time_zone: timeZone,
+    from,
+    to: today,
+    min_picks: MIN_PICKS,
+    ...computeEngineStats(picks),
+    vinyl_days: computeVinylDays({ firstPickDate: first?.date ?? null, today, vinylDays }),
   };
 }
