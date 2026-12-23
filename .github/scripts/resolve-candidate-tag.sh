@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # Pick the image tag a pull request's clean-install job should test against.
 #   resolve-candidate-tag.sh            prints sha-<short> on stdout, logs on stderr
-# Main's tip is the right answer while its docker-publish run is still going or
-# succeeded. If that run failed, was cancelled or built nothing (#1642), waiting
-# for it is pointless, so use the newest earlier main commit whose publish run
-# succeeded and whose images exist.
+# Takes the newest commit with a successful publish run and images, because the
+# tip's own publish is often queued, cancelled or failed (#1642).
 # Needs: gh (GH_TOKEN, GITHUB_REPOSITORY), docker, GITHUB_REPOSITORY_OWNER.
 # Optional: TIP_SHA (default: git rev-parse origin/main), RESOLVE_RUN_LIMIT (50).
 set -euo pipefail
@@ -29,28 +27,21 @@ choose() {
   echo "sha-${sha:0:7}"
 }
 
-# Newest first. Skipping a commit with no run at all is deliberate: only the tip
-# can legitimately lack one (the push was a moment ago), and it is handled below.
-tip_status="$(jq -r --arg sha "$tip" 'map(select(.headSha == $sha)) | .[0].status // "none"' <<<"$runs")"
-tip_conclusion="$(jq -r --arg sha "$tip" 'map(select(.headSha == $sha)) | .[0].conclusion // ""' <<<"$runs")"
-
-case "$tip_status" in
-  none) choose "$tip" "its publish run has not started yet" && exit 0 ;;
-  completed) ;;
-  *) choose "$tip" "its publish run is $tip_status, wait for it" && exit 0 ;;
-esac
-
-if [[ "$tip_conclusion" == "success" ]] && images_exist "$tip"; then
-  choose "$tip" "its publish run succeeded" && exit 0
-fi
-echo "main's tip ${tip:0:7} has no usable images (publish run: ${tip_conclusion:-unknown}); looking for the last good commit" >&2
-
+# Newest successful publish whose images exist. Main publishes are serialised and
+# a queued run is replaced by a newer push, so the tip often has no images and
+# waiting for it can take longer than the job allows: take what is already built.
 while IFS= read -r sha; do
-  [[ "$sha" == "$tip" ]] && continue
   if images_exist "$sha"; then
-    choose "$sha" "newest earlier commit with a successful publish and images" && exit 0
+    choose "$sha" "newest main commit with a successful publish and images" && exit 0
   fi
 done < <(jq -r '.[] | select(.status == "completed" and .conclusion == "success") | .headSha' <<<"$runs")
+
+# Nothing built yet. If the tip's publish is still running, waiting for it is the
+# only option; if it concluded badly there is nothing to wait for.
+tip_status="$(jq -r --arg sha "$tip" 'map(select(.headSha == $sha)) | .[0].status // "none"' <<<"$runs")"
+if [[ "$tip_status" != "completed" ]]; then
+  choose "$tip" "no published commit found; its publish run is $tip_status, wait for it" && exit 0
+fi
 
 echo "::error::no recent main commit has a successful docker-publish run with webapp and webapp-migrate images (looked at the last $(jq length <<<"$runs") runs). Fix docker-publish on main first." >&2
 exit 1

@@ -69,10 +69,13 @@ setup "[$(run "$tip" completed success 1),$(run "$good" completed success 2)]" s
 assert_eq "tip with a successful publish and images" sha-aaaaaaa "$(resolve)"
 
 setup "[$(run "$tip" in_progress "" 1),$(run "$good" completed success 2)]" sha-bbbbbbb
-assert_eq "tip still publishing: wait for it" sha-aaaaaaa "$(resolve)"
+assert_eq "tip still publishing: use the built commit" sha-bbbbbbb "$(resolve)"
+
+setup "[$(run "$tip" in_progress "" 1)]"
+assert_eq "nothing built, tip publishing: wait for the tip" sha-aaaaaaa "$(resolve)"
 
 setup "[$(run "$good" completed success 2)]" sha-bbbbbbb
-assert_eq "tip with no run yet: wait for it" sha-aaaaaaa "$(resolve)"
+assert_eq "tip with no run yet: use the built commit" sha-bbbbbbb "$(resolve)"
 
 setup "[$(run "$tip" completed cancelled 1),$(run "$good" completed success 2)]" sha-bbbbbbb
 assert_eq "tip cancelled: last good commit" sha-bbbbbbb "$(resolve)"
