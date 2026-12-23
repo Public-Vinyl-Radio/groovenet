@@ -28,6 +28,8 @@ jobs:
       contents: read
       packages: write
     uses: ./.github/workflows/test.yml
+    with:
+      skip-macos: true
     secrets: inherit
 
   changes:

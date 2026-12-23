@@ -694,6 +694,7 @@ install-unit-test:
   #!/usr/bin/env bash
   set -euo pipefail
   ./scripts/install/unit_test.sh
+  ./.github/scripts/image-wait.test.sh
   if command -v dash >/dev/null 2>&1; then TEST_SH=dash ./scripts/install/unit_test.sh; fi
 
 # Build the release install bundle locally: just build-install-bundle v0.3.20 [out-dir]

@@ -15,6 +15,8 @@ on:
     paths:
       - .github/workflows/clean-install.yml
       - .github/scripts/wait-for-images.sh
+      - .github/scripts/resolve-candidate-tag.sh
+      - .github/scripts/image-wait.test.sh
       - site/public/install.sh
       - scripts/install/**
       - scripts/lib/clean-install-checks.sh
@@ -34,6 +36,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # the publish run's status, for the image wait
 
 concurrency:
   group: clean-install-${{ github.ref }}
@@ -62,6 +65,9 @@ jobs:
 
       - name: Wait for the candidate images
         if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WAIT_DEADLINE_MINUTES: "20" # under timeout-minutes, so the clear error prints
         run: .github/scripts/wait-for-images.sh "${{ steps.tag.outputs.tag }}"
 
       - name: Note a missing Discogs token
@@ -98,21 +104,25 @@ jobs:
 
       - name: ShellCheck
         run: |
-          shellcheck site/public/install.sh scripts/install/*.sh scripts/lib/*.sh scripts/clean-install-test.sh .github/scripts/wait-for-images.sh
+          shellcheck site/public/install.sh scripts/install/*.sh scripts/lib/*.sh scripts/clean-install-test.sh .github/scripts/wait-for-images.sh .github/scripts/resolve-candidate-tag.sh .github/scripts/image-wait.test.sh
 
       - name: Installer unit tests (bash and dash)
         run: |
           scripts/install/unit_test.sh
           TEST_SH=dash scripts/install/unit_test.sh
+          .github/scripts/image-wait.test.sh
 
       - name: Resolve the image tag
         id: tag
         env:
           INPUT_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           case "$GITHUB_EVENT_NAME" in
             push) echo "tag=sha-${GITHUB_SHA:0:7}" >>"$GITHUB_OUTPUT" ;;
-            pull_request) echo "tag=sha-$(git rev-parse --short=7 origin/main)" >>"$GITHUB_OUTPUT" ;;
+            # Main's tip often has no images (its publish was cancelled by a newer
+            # push, or failed), so take the newest commit that does (#1642).
+            pull_request) echo "tag=$(.github/scripts/resolve-candidate-tag.sh)" >>"$GITHUB_OUTPUT" ;;
             *) echo "tag=${INPUT_TAG}" >>"$GITHUB_OUTPUT" ;;
           esac
 
@@ -135,6 +145,9 @@ jobs:
 
       - name: Wait for the candidate images
         if: github.event_name != 'workflow_dispatch' && steps.images.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WAIT_DEADLINE_MINUTES: "20" # under timeout-minutes, so the clear error prints
         run: .github/scripts/wait-for-images.sh "${{ steps.tag.outputs.tag }}"
 
       - name: Note a missing Discogs token
