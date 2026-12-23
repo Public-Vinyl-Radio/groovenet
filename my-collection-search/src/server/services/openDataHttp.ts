@@ -41,7 +41,7 @@ export type OpenDataHttpDeps = {
 export function openDataProvider(host: string): string {
   if (host === "musicbrainz.org") return "musicbrainz";
   if (host === "www.wikidata.org") return "wikidata";
-  if (host.endsWith("wikimedia.org")) return "wikimedia";
+  if (host === "commons.wikimedia.org" || host === "upload.wikimedia.org") return "wikimedia";
   return "wikipedia";
 }
 
