@@ -3,7 +3,7 @@
  * keeps two refreshes of one album apart, one summary per album rewritten each
  * run, append-only snapshots with retention (newest 12, nothing older than 90
  * days, always the latest), the due list (setting on, oldest first, failures
- * wait) and the list summaries. Run with `just album-market-test`; CI runs it too.
+ * wait) and the list summaries. Run with `just db-test albumMarket`; CI runs it too.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

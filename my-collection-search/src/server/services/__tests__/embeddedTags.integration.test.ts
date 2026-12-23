@@ -6,7 +6,7 @@
  * lyrics, the composer fill-only-when-empty rule, the text[] genre column kept
  * apart from `local_tags`, the backfill's candidate query, and which rows the
  * composer UPDATE actually filled (#1169). Redis is a counter map and the
- * embedding queue a spy. Run with `just backfill-test`.
+ * embedding queue a spy. Run with `just db-test audioMetadataBackfill`.
  */
 import { execFileSync } from "child_process";
 import fs from "fs";

@@ -6,7 +6,7 @@
  * copy, that the cached care state survives backdated and voided actions and
  * concurrent writes, that the CHECK constraints hold, and that the care
  * views' make_interval / IS DISTINCT FROM parameters type-check. Run with
- * `just record-care-test`.
+ * `just db-test recordCare`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

@@ -3,7 +3,7 @@
  * real Postgres, with the Discogs PUT and DELETE mocked (nothing here may reach
  * a real account). The point: after an add or a remove, a wantlist sync of the
  * same state changes no row, so the next import never flip-flops. Run with
- * `just wantlist-write-test`; CI runs it too.
+ * `just db-test wantlistWrite`; CI runs it too.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiscogsRelease } from "@groovenet/contracts";

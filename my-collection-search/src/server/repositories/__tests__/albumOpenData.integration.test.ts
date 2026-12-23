@@ -7,9 +7,9 @@ import type { OpenDataHttp } from "@/server/services/openDataHttp";
 
 /**
  * Album open-data storage against real Postgres (#1371), in
- * `just artist-open-data-test` and CI's `test:album-facts` step.
+ * `just db-test OpenData` and CI's `test:album-facts` step.
  */
-const enabled = process.env.RUN_ARTIST_OPEN_DATA_TESTS === "1";
+const enabled = process.env.RUN_DB_TESTS === "1";
 const repo = new AlbumOpenDataRepository();
 const MASTER = 99013710;
 const RELEASE = 99013711;

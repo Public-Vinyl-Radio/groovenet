@@ -2,7 +2,7 @@
  * Lexical `/api/tracks/search` filters (#412) against a real Postgres: the
  * BPM, key and rating clauses in the data query and its count. The rating
  * is the viewer's (#1283): with no profile chosen, the owner's. A mocked
- * driver accepts any SQL. Run with `just embedding-versions-test`.
+ * driver accepts any SQL. Run with `just db-test embedding`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";

@@ -4,7 +4,7 @@
  * stored-year refresh and the album editor's manual year, then the Albums
  * sort and range filter and the Tracks year filter, each falling back to the
  * pressing year, with the bad-data rule and the "0" (unknown) pressing year.
- * Run with `just album-years-test` against a throwaway database; CI runs it
+ * Run with `just db-test albumOriginalYear` against a throwaway database; CI runs it
  * after the migration test.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

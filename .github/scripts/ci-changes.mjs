@@ -80,7 +80,7 @@ export function classify(files, { full = false, mainPush = false } = {}) {
     if (file.startsWith("my-collection-search/")) enable("web", "lint", "webapp");
     // API generation and integration jobs consume server code, not UI components.
     if (
-      /^my-collection-search\/(src\/(server\/|app\/api\/|api-contract\/|types\/)|scripts\/|migrations\/|config\/|(?![^/]+\.md$)[^/]+$)/.test(
+      /^my-collection-search\/(src\/(server\/|app\/api\/|api-contract\/|types\/|test\/)|scripts\/|migrations\/|config\/|(?![^/]+\.md$)[^/]+$)/.test(
         file,
       )
     ) {

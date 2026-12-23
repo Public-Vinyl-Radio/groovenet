@@ -4,7 +4,7 @@
  * requests, `FOR UPDATE SKIP LOCKED` handing one row to one of several
  * claimants, the lease (a live one is not claimable, an expired one is, and
  * a worker that lost it can write nothing), and the log. A mocked driver
- * accepts all of this SQL. Run with `just discogs-imports-test`.
+ * accepts all of this SQL. Run with `just db-test discogsImport`.
  */
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

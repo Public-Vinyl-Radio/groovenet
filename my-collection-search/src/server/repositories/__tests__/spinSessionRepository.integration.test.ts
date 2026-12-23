@@ -4,7 +4,7 @@
  * `listSessions` LEFT JOINs the album and GROUPs BY the session plus the
  * album columns it selects — a mocked `dbQuery` accepts any GROUP BY, a real
  * one refuses a selected column that isn't grouped. Run with
- * `just spin-sessions-test`.
+ * `just db-test spin`.
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

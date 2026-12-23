@@ -744,12 +744,6 @@ jobs:
         env:
           DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
 
-      # Reuses the schema the step above just re-applied.
-      - name: Run fingerprint schema integration tests
-        run: npm run test:fingerprints
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
       - name: Verify persistent server-player SQL and worker exclusion
         run: |
           npm ci --prefix ..
@@ -760,113 +754,35 @@ jobs:
           DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
           RUN_PLAYER_DB_TESTS: "1"
 
-      # After the step above: the reconcile service needs the built @groovenet/client.
-      - name: Run artist identity, import and reconcile integration tests
-        run: npm run test:artists
+      # Every *.integration.test.ts, found by glob (#1636): a new file runs here with no
+      # edit to this workflow. Each file gets its own database cloned from the schema the
+      # migration step left behind. After the player step: the reconcile service needs
+      # the built @groovenet/client.
+      - name: Run database integration tests
+        run: npm run test:integration -- --coverage
         env:
           DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
+          RUN_DB_TESTS: "1"
 
-      - name: Run spin and Home repository integration tests
-        run: npm run test:spin-sessions
+      # Same `webapp` flag as the unit shards: Codecov merges uploads that share a flag.
+      - name: Upload integration coverage to Codecov
+        uses: codecov/codecov-action@v7
         env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        with:
+          files: my-collection-search/coverage/integration/lcov.info
+          flags: webapp
+          name: webapp-integration
+          disable_search: true
+          fail_ci_if_error: false
 
-      - name: Run ranking profile repository integration tests
-        run: npm run test:ranking-profiles
+      # Roll the schema back and migrate it up again (track ratings #1283, playlist
+      # owners #1284), so they run alone, after everything that shares the schema.
+      - name: Run destructive migration integration tests
+        run: npm run test:destructive
         env:
           DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run Discogs import job integration tests
-        run: npm run test:discogs-imports
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      # Rolls back to before track_ratings, seeds and migrates up again (#1283).
-      - name: Run per-profile ratings migration and repository tests
-        run: npm run test:track-ratings
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      # Rolls back to before playlists.owner_id, seeds, migrates up and checks privacy (#1284).
-      - name: Run playlist owners migration and privacy tests
-        run: npm run test:playlist-owners
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run album facts integration tests
-        run: npm run test:album-facts
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run local-model album facts integration tests
-        run: npm run test:album-extracted-facts
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run Your copy integration tests
-        run: npm run test:your-copy
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run album original year integration tests
-        run: npm run test:album-years
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run album market (Discogs prices) integration tests
-        run: npm run test:album-market
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run Bandcamp lookup integration tests
-        run: npm run test:album-bandcamp
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run wanted-album promotion integration tests
-        run: npm run test:album-promotions
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run wantlist write integration tests
-        run: npm run test:wantlist-write
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run Discogs exploration cache integration tests
-        run: npm run test:discogs-explore
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run exploration log integration tests
-        run: npm run test:explorations
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run usage rollup integration tests
-        run: npm run test:api-usage
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run lock-screen push token integration tests
-        run: npm run test:now-playing-push
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run banner notification outbox integration tests
-        run: npm run test:notifications
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run album of the day integration tests
-        run: npm run test:album-of-the-day
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
-
-      - name: Run Explore results integration tests
-        run: npm run test:explore-results
-        env:
-          DATABASE_URL: postgres://djplaylist:test@localhost:5432/djplaylist
+          RUN_DB_TESTS: "1"
 
       # Last: it drops and recreates the public schema in every case.
       - name: Run migrate-preflight test

@@ -3,7 +3,7 @@
  * a full promotion touching every table in the inventory (posted on the issue),
  * a promotion that removes the emptied wanted album, keep both, albums without
  * a master, a repeat being a no-op, and the ownership sync leaving a promoted
- * album passed. Run with `just album-promotions-test`; CI runs it too.
+ * album passed. Run with `just db-test albumPromotion`; CI runs it too.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery, withDbTransaction } from "@/lib/serverDb";

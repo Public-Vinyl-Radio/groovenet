@@ -11,9 +11,9 @@ import {
 
 /**
  * Local-model album facts against real Postgres (#1334), in
- * `just album-extracted-facts-test` and CI. The model reply is the recorded one.
+ * `just db-test albumExtractedFacts` and CI. The model reply is the recorded one.
  */
-const enabled = process.env.RUN_ALBUM_EXTRACTED_FACTS_TESTS === "1";
+const enabled = process.env.RUN_DB_TESTS === "1";
 const repo = new AlbumExtractedFactsRepository();
 const RELEASE = "99133401";
 const NO_TEXT = "99133402";

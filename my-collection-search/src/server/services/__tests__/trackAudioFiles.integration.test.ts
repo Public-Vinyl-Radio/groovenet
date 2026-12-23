@@ -2,7 +2,7 @@
  * Alternate audio files against a real Postgres and real files (#1310): the
  * composite foreign key and cascade, the `xmax = 0` insert-or-update flag, and
  * the backfill that links `<stem>.m4a` beside a linked `<stem>.flac`.
- * Run with `just backfill-test`.
+ * Run with `just db-test audioMetadataBackfill`.
  */
 import { execFileSync } from "child_process";
 import fs from "fs";

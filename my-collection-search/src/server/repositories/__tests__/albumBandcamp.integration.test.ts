@@ -3,7 +3,7 @@
  * keeps two lookups of one album apart, the due list (setting on, wanted only,
  * failures wait), a saved result read back, confirm and reject (a rejected URL
  * is listed and the result cleared), the badge query and the cascade on delete.
- * Run with `just album-bandcamp-test`; CI runs it too.
+ * Run with `just db-test albumBandcamp`; CI runs it too.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

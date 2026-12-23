@@ -1,7 +1,7 @@
 /**
  * The SQL shape of set derivation reads and writes (#282). What these
  * statements do against a real Postgres is `setDerivationRepository
- * .integration.test.ts` (`just set-derivation-test`); this pins the
+ * .integration.test.ts` (`just db-test setDerivation`); this pins the
  * parameters each method binds.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";

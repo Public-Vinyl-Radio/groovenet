@@ -36,6 +36,19 @@
   - DATABASE_URL
   - Apple/Discogs/OpenAI credentials as needed
 
+## Integration tests
+
+Database tests are `src/**/*.integration.test.ts`, gated on `RUN_DB_TESTS=1`, and
+found by `vitest.integration.config.ts` (#1636). `just db-test [filter]` starts a
+throwaway migrated Postgres and runs them; CI runs the same glob
+(`npm run test:integration`), so a new file needs nothing else. Each file gets its
+own database cloned from the migrated one (`src/test/integrationSetup.ts`), so
+files run in parallel and cannot see each other's rows; don't rely on data another
+file left behind. Suites that roll the schema back are listed with a reason in
+`vitest.integration.shared.ts` and run alone (`just db-destructive-test`), as do the
+Redis suites (`just redis-test`). `scripts/integration-glob.test.ts` fails when a file
+would run nowhere.
+
 ## Structure (key folders)
 
 - src/components — UI (e.g., SearchResults, TrackResult, PlaylistViewer)
@@ -852,7 +865,7 @@ returned, and `GET /api/genres/proposals/{id}/tracks` for examples.
 - Cost per run is logged and stored on the run row, priced from
   `GENRE_RECONCILIATION_*_USD_PER_MTOK`.
 
-`just genres-test` runs it against real Postgres.
+`just db-test genre` runs it against real Postgres.
 
 ## Genre similarity
 
@@ -893,7 +906,7 @@ score = w_taxonomy * taxonomy_base + w_cooccur * max(npmi, 0)
   `GENRE_SIMILARITY_REFRESH_INTERVAL_MINUTES`, default 1440) for anything else
   that moved the inputs, such as a Discogs sync.
 
-`just genres-test` includes its gated integration test (recompute against real
+`just db-test genre` includes its gated integration test (recompute against real
 Postgres, including the ancestor-exclusion and minimum-support end-to-end).
 
 ## Album taxonomy overrides
@@ -921,7 +934,7 @@ reset until Save Changes. Both mutation paths refresh genre similarity and queue
 identity/context embeddings after commit. Collection writes retain their existing
 API access rules and scope every override by album and friend.
 
-`just genres-test` covers persistence through Discogs re-sync, reset, empty lists,
+`just db-test genre` covers persistence through Discogs re-sync, reset, empty lists,
 metadata saves, friend isolation, effective consumers and taxonomy merges against
 Postgres. `scripts/test-generated-album-overrides.py` round-trips the generated
 Python contracts using the bootstrapped download-worker environment.
@@ -975,7 +988,7 @@ progress text to `discogs_import_log`.
   the library, Home, Albums and Tracks when an import ends or saves a batch.
 - **`GET /api/discogs`** stays for `curl` and the clean-install test: it queues or joins the job
   and streams its log until the job ends.
-- `just discogs-imports-test` runs the index, SKIP LOCKED and lease SQL against real Postgres.
+- `just db-test discogsImport` runs the index, SKIP LOCKED and lease SQL against real Postgres.
 
 ## Album ownership and the wantlist (#1384, epic #1383)
 
@@ -1011,7 +1024,7 @@ Wanted and passed albums live in the same library as owned ones.
   only mapped pairs move; audio pointers move, files never; the wanted album becomes passed, or is
   removed when nothing is left on it. A promoted, passed album is not flipped back to wanted by
   `syncOwnership`. A new table keyed by a track or album belongs in `movePromotion` and in
-  `just album-promotions-test`.
+  `just db-test albumPromotion`.
 
 ## Bandcamp lookup for wanted albums (#1397)
 
@@ -1041,7 +1054,7 @@ Bandcamp has no public catalogue API, so this reads its search box JSON and the
 - **Read:** `AlbumMarket.bandcamp` carries the row, so one GET serves both providers.
   Album search hits carry `on_bandcamp` for a confirmed or matched page with an LP in stock.
   `groovenet albums market <id>` shows it; `--refresh` covers both providers.
-- `just album-bandcamp-test` runs the tables against real Postgres.
+- `just db-test albumBandcamp` runs the tables against real Postgres.
 
 ## Wantlist writes (#1416)
 
@@ -1063,7 +1076,7 @@ tests mock `http` or inject the service's `deps`.
 - **Same state as the sync:** `albumOwnershipRepository.markWanted`/`markPassed` write the columns
   `syncOwnership` writes (`wanted_at`, `passed_at`, `discogs_want_*`, a NULL rating to 0), so the
   next import changes no row. A passed album returns to wanted; an owned one is rejected before
-  Discogs is called; a repeat is a no-op. `just wantlist-write-test` proves it with a sync after each write.
+  Discogs is called; a repeat is a no-op. `just db-test wantlistWrite` proves it with a sync after each write.
 - **UI:** `WantlistActions` (album page: friend's album, wanted album with a confirm) and the
   "Want this pressing" row in `WhereToBuy` (unchecked "Also remove the current want"); both gated
   by `wantlistActionFor` (owner profile + the library's `is_account`).
@@ -1092,7 +1105,7 @@ owned / wanted / passed against the owner's library. `GET /api/discogs/artists/{
   `album_release_facts.master_id`, then release id; several matches rank owned > wanted > passed.
 - **Dismissals** come from the exploration log (#1437, below): `defaultExploreDeps.dismissed` reads it
   (`explorationDismissedLookup`, lazily imported); `setDismissedLookup` swaps it in tests, null restores it.
-- `just discogs-explore-test` runs the tables against real Postgres.
+- `just db-test discogsExplore` runs the tables against real Postgres.
 
 ## Exploration log (#1437, epic #584)
 
@@ -1116,7 +1129,7 @@ derive from it.
   default (`album_page` for the wantlist, `genre_explore` for events).
 - **Reads** are the current profile's own: `GET /api/explorations` (topic, kind list, since, limit),
   `/topics`, `/subjects?ids=master:1,release:2`.
-- `just explorations-test` runs it against real Postgres and prints the row size (~300 B tuple,
+- `just db-test explorations` runs it against real Postgres and prints the row size (~300 B tuple,
   ~530 B with indexes).
 
 ## Explore on genre pages (#1438, epic #584)
@@ -1155,7 +1168,7 @@ Tracks / Explore), offered only to the owner profile with a Discogs token (`useE
 - **Singles in discographies:** Discogs lists an artist's masters without a format.
   `discographyAlbumCheck` calls one with an `A / B` title a single, else asks the stored master's
   main release format (`masterPressings`); `groovenet discogs discography` uses the same rule.
-- `just explore-results-test` runs the taste query, the upsert and the passes against Postgres.
+- `just db-test exploreResults` runs the taste query, the upsert and the passes against Postgres.
   `scripts/eval/explore-blind-review/` is the owner's blind review of the weights.
 
 ## Background work
@@ -1236,7 +1249,7 @@ Alert banners on the iOS app, per household profile, over direct APNs. Triggers 
 - **Claim:** `notificationRepository.drain` selects due rows `FOR UPDATE SKIP LOCKED` and
   marks each sent, rescheduled (30 s doubling, at most an hour) or given up (`failed_at`, after
   6 attempts or with no targets) in the same transaction, so both blue/green colours can drain
-  and each row goes out once. `just notifications-test` races two drainers to prove it.
+  and each row goes out once. `just db-test notifications` races two drainers to prove it.
 - **Targets:** `notification_targets` (`POST`/`DELETE /api/push/alert-tokens`, household-token
   auth via `householdDeviceRoute`, shared with the lock-screen tokens). Kept apart from
   `now_playing_push_tokens`. A 410 / `BadDeviceToken` deletes the target; a revoked household
@@ -1471,7 +1484,7 @@ Two things to keep if you touch it:
 
 - **`transitionStatus` passes "is terminal" as its own parameter.** Reusing
   `$2` in `CASE WHEN $2 IN (...)` makes Postgres deduce two types for it and
-  refuse. `just set-derivation-test` runs these statements against a real
+  refuse. `just db-test setDerivation` runs these statements against a real
   database; a mocked `dbQuery` accepts them either way.
 - **`writeHashed` is a `pipeline`, and must stay one.** Any stage failing —
   the file not opening, the size limit, the client leaving — tears the whole
@@ -1740,7 +1753,7 @@ compilation is found through its track artists. Merged artists resolve to their
 survivor; an unknown value is a 400. Responses echo `filter_artists` for the
 chips. Free-text `q` is unchanged. `GET /api/artists?letter=` is the `/artists`
 A to Z index by sort name (first letter accent-folded, `#` for the rest). The
-command palette lists artists through the same endpoint. `just artists-test`
+command palette lists artists through the same endpoint. `just db-test artist`
 covers the filter and the letters against real Postgres.
 
 ## Artist reconcile (#705)
@@ -1756,7 +1769,7 @@ prediction against the rows the real run creates. The review queue
 (`needsReview`, `src/lib/artists/reconcile.ts`) is every string-only credit
 with a separator, written or pending, excluding reviewed aliases, never placeholders and never a bare
 `Name, The` inversion. Synchronous: a collection is a few thousand albums.
-`just artists-test` runs the artist integration tests against real Postgres.
+`just db-test artist` runs the artist integration tests against real Postgres.
 
 ## Artist review (#706)
 
@@ -1773,7 +1786,7 @@ manual credit sets. Undo (`--unmerge MERGE_ID`) restores the snapshot only
 while both artists are unchanged, so it cannot discard later work.
 
 Artist review schemas live in `@groovenet/contracts`; the API, client and CLI
-share them. `just artists-test` includes merge survival and undo against real
+share them. `just db-test artist` includes merge survival and undo against real
 Postgres. See the CLI README for action examples and evidence limits.
 
 ## Household identity (#1282)
@@ -1792,7 +1805,7 @@ playlist id filters with `playlistVisibleSql` (`playlistRepository.ts`) for the
 viewer from `resolveViewer` (`src/server/auth/viewer.ts`), so someone else's
 private playlist is a 404, never a 403. Only the owner changes visibility
 (`PlaylistForbiddenError`, 403); the household still edits the rest.
-`just playlist-owners-test` checks the backfill and every such query. API
+`just db-destructive-test` checks the backfill and every such query. API
 scope enforcement is centralized in Next 16's Node proxy, and is off unless
 `AUTH_REQUIRE_TOKENS=true`. See [household profiles](../docs/configuration/household-profiles.md)
 for cookie/token storage, the ingest allowlist and client configuration.
@@ -1833,7 +1846,7 @@ the owner's own `albums.album_notes` is separate and untouched.
 - **UI:** `AboutThisRecord` on the album page (`#about`), rendering only the parts that
   exist and nothing at all for a release with none; `TrackAlbumAboutLink` on the track page
   links to it instead of repeating it.
-- `just album-facts-test` runs the tables, the write and the master queue against Postgres.
+- `just db-test albumFacts` runs the tables, the write and the master queue against Postgres.
 
 ## Your copy (#1332)
 
@@ -1845,7 +1858,7 @@ oldest first and only the ones that exist. Playlists use `playlistVisibleSql` fo
 from `resolveViewer`, so another profile's private playlist is neither listed nor counted.
 Care is labelled by copy only when the record has several. The header no longer shows price,
 condition, date added or the last spin (they are here, each fact once); spin and care
-mutations invalidate the query (`isAlbumYourCopyKey`). `just your-copy-test` runs the SQL.
+mutations invalidate the query (`isAlbumYourCopyKey`). `just db-test albumYourCopy` runs the SQL.
 
 ## Original year (#1338)
 
@@ -1857,7 +1870,7 @@ mutations invalidate the query (`isAlbumYourCopyKey`). `just your-copy-test` run
   no later than the pressing year or the pressing year is unknown, else null (bad data).
   `albumFactsRepository.refreshOriginalYears` applies it; it runs when facts are written, when
   a master year is fetched (`fillMasterYears`, import and backfill) and on every album upsert.
-  The migration's SQL fill is a one-off copy, checked against the rule in `just album-years-test`.
+  The migration's SQL fill is a one-off copy, checked against the rule in `just db-test albumOriginalYear`.
   Every `albums about-backfill` run ends by recomputing its scope (all albums without
   `friend_id`) and reports `original_years_updated`, so after loading master years by hand
   (`\copy`), `groovenet albums about-backfill --friend-id 6 --no-masters` brings them in.
@@ -1894,7 +1907,7 @@ Wikipedia, Wikidata, MusicBrainz and Commons, opt-in per install
 - **Fetching is the backfill only** (`artistContextBackfillService`, `POST
 /api/artists/context/backfill`, `groovenet artists context-backfill`): one run under a
   Redis lease, scoped and capped, saved per artist, re-matching after
-  `OPEN_DATA_REFETCH_DAYS` (180). Never on a page view. `just artist-open-data-test`.
+  `OPEN_DATA_REFETCH_DAYS` (180). Never on a page view. `just db-test OpenData`.
 
 ## Album context from open sources (#1371)
 
@@ -1927,7 +1940,7 @@ The album half of #1333, behind the same `open_data_settings` switch and through
   reads; "About the album" (`AboutTheAlbum`) sits above "About this record" and shows the summary
   (`WikipediaSummary`, shared with the artist page), confident Wikidata/MusicBrainz links and
   each album artist's Bandcamp link from their stored Discogs links (never fetched).
-  `just artist-open-data-test` covers both halves.
+  `just db-test OpenData` covers both halves.
 
 ## Album facts from a local model (#1334)
 
@@ -1956,4 +1969,4 @@ and the code decides what is kept.
 - **Backfill only** (`albumFactsBackfillService`, `groovenet albums extract-facts`): its own Redis
   lease, scoped, capped, resumable; `GET …/backfill/estimate` gives the pending count and a time from
   the median of the last 50 extractions. `AlbumExtractedFacts` on the album page shows each value with
-  its passage on hover or tap. `just album-extracted-facts-test`; spot check in `evaluations/1334/`.
+  its passage on hover or tap. `just db-test albumExtractedFacts`; spot check in `evaluations/1334/`.

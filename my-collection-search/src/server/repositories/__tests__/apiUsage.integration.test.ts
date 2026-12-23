@@ -2,7 +2,7 @@
  * The usage rollup against a real Postgres (#1519): two simulated processes
  * flushing the same keys sum, compaction folds old hours into days and a second
  * pass changes nothing, and the read spans the hourly/daily line.
- * Run with `just api-usage-test`; CI runs it too.
+ * Run with `just db-test apiUsage`; CI runs it too.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

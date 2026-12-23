@@ -3,7 +3,7 @@
  * each profile sees them (a private playlist of someone else's is neither
  * listed nor counted), play counts that don't double when a track is on a
  * playlist twice, the spin summary and the care summary (voided and deleted
- * copies left out). Run with `just your-copy-test`; CI runs it too.
+ * copies left out). Run with `just db-test albumYourCopy`; CI runs it too.
  */
 import type { QueryResultRow } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

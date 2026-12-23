@@ -8,7 +8,7 @@
  * agree on one stack, and that the care log's UNION and array aggregates
  * type-check. Estimated care and replacing a stack's records (#1010): the
  * replacement SQL, its idempotence, and which stats an estimate reaches. Run
- * with `just record-care-test`.
+ * with `just db-test recordCare`.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

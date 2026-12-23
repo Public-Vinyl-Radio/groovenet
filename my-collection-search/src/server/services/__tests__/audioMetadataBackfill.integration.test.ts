@@ -5,7 +5,7 @@
  * timestamptz columns are things a mocked `dbQuery` accepts and a real driver
  * may not. Files are generated with ffmpeg and probed with ffprobe, so the
  * classifier sees genuine tag output. Redis is replaced with a counter map:
- * only Postgres and the filesystem are under test. Run with `just backfill-test`.
+ * only Postgres and the filesystem are under test. Run with `just db-test audioMetadataBackfill`.
  */
 import { execFileSync } from "child_process";
 import fs from "fs";

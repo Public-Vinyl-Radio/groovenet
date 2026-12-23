@@ -6,8 +6,8 @@ import { ArtistOpenDataRepository } from "../artistOpenDataRepository";
 import { getArtistAbout } from "@/server/services/artistProfileService";
 import { ArtistContextBackfillService } from "@/server/services/artistContextBackfillService";
 
-/** Open-data storage against real Postgres (#1333): `just artist-open-data-test`. */
-const enabled = process.env.RUN_ARTIST_OPEN_DATA_TESTS === "1";
+/** Open-data storage against real Postgres (#1333): `just db-test OpenData`. */
+const enabled = process.env.RUN_DB_TESTS === "1";
 const profiles = new ArtistProfileRepository();
 const repo = new ArtistOpenDataRepository();
 const summary = {

@@ -1,7 +1,15 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";
 import { addGenreAlias, createGenre, mergeGenres, updateGenre } from "../genreAdminService";
 import { up } from "../../../../migrations/1791300000000_add_genre_taxonomy.js";
+
+// Merging and editing fire a background similarity refresh that rewrites the taxonomy
+// tables. It is not awaited, so it could still hold locks when a test's cleanup ran,
+// and the two deadlocked now and then (#1636). Its own suite covers the refresh.
+vi.mock("@/server/services/genreSimilarityService", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/services/genreSimilarityService")>()),
+  triggerGenreSimilarityRefresh: vi.fn(),
+}));
 
 const dbTest = it.skipIf(process.env.RUN_DB_TESTS !== "1");
 afterAll(async () => {

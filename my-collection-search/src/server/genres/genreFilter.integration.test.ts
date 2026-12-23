@@ -2,7 +2,7 @@
  * The genre filter (#375) against a real Postgres: the recursive descendant
  * expansion, `genre_normalize()` from the migration, the uuid[]/text[] binds
  * and the correlated subqueries, through `/api/tracks/search` and album
- * search. A mocked driver accepts any of that. Run with `just genres-test`.
+ * search. A mocked driver accepts any of that. Run with `just db-test genre`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";

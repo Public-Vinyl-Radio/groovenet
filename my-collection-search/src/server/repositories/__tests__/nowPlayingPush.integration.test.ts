@@ -3,7 +3,7 @@
  * repeated registrations are no-ops, a new token replaces its slot's old one,
  * a token moves slot, ended sessions are skipped until re-registered, revoked
  * devices drop out, and two "colours" racing for the lease get one owner.
- * Run with `just now-playing-push-test`; CI runs it too.
+ * Run with `just db-test nowPlayingPush`; CI runs it too.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

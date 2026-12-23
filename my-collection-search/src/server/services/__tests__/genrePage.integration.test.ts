@@ -1,7 +1,7 @@
 /**
  * The genre page (#376) against a real Postgres: its counts, its spin-ordered
  * lists and the friend scoping, over the same genre filter as search. A
- * mocked driver accepts any SQL. Run with `just genres-test`.
+ * mocked driver accepts any SQL. Run with `just db-test genre`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbPool, dbQuery } from "@/lib/serverDb";

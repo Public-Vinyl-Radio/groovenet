@@ -18,7 +18,7 @@ The npm version is pinned exactly in eight places (`package.json`, `my-collectio
 - Run `just lint-all` and fix any failures.
 - Changed executable lines must meet Codecov's patch coverage requirement. Run coverage for the component you changed.
 - Include a migration with database schema changes and verify it with `just migrate-test`.
-- Run relevant gated integration checks when changing code they cover. These include `just migrate-test`, `just redis-test`, `just fingerprint-test`, `just ingest-test`, `just debug-reads-test`, `just spin-sessions-test`, `just play-detections-test`, `just record-care-test`, `just embedding-versions-test`, and `just backfill-test`.
+- Run the database integration tests with `just db-test` (add a filter such as `just db-test spin` to narrow it) when changing code they cover; CI runs all of them. A new integration test is a file named `*.integration.test.ts`, gated on `RUN_DB_TESTS`, and nothing else needs registering. `just db-destructive-test`, `just migrate-test` and `just redis-test` cover the suites that cannot share the common run.
 
 ## Formatting
 

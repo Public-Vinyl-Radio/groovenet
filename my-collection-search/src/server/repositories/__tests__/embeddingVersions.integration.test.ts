@@ -4,7 +4,7 @@
  * The five-column conflict key, the backfill's LEFT JOIN through
  * `embedding_model_settings`, and the COALESCE on the serving version are
  * all things a mocked `dbQuery` accepts happily and a real driver may not.
- * Run with `just embedding-versions-test`.
+ * Run with `just db-test embedding`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dbQuery, dbPool } from "@/lib/serverDb";
