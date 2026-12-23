@@ -4,6 +4,13 @@ on:
   pull_request:
   # Allows docker-publish.yml to call this as a gate before building images.
   workflow_call:
+    inputs:
+      # The Swift jobs need macOS runners, which are often short, and have
+      # nothing to do with the Linux images. docker-publish skips them: they
+      # already ran on the PR (#1642). A skipped job does not fail the gate.
+      skip-macos:
+        type: boolean
+        default: false
 
 # Replaced PR commits should not occupy runners needed by the current commit.
 concurrency:
@@ -369,7 +376,7 @@ jobs:
 
   macos-player-coverage:
     needs: changes
-    if: needs.changes.outputs.player == 'true'
+    if: needs.changes.outputs.player == 'true' && !inputs.skip-macos
     runs-on: macos-15
     timeout-minutes: 10
     permissions:
@@ -432,7 +439,7 @@ jobs:
 
   swift-api-coverage:
     needs: changes
-    if: needs.changes.outputs.swift_api == 'true'
+    if: needs.changes.outputs.swift_api == 'true' && !inputs.skip-macos
     runs-on: macos-15
     timeout-minutes: 10
     defaults:
