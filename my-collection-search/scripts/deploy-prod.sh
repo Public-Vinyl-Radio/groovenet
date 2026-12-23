@@ -13,7 +13,7 @@ cd "${PROJECT_DIR}"
 
 PROJECT_NAME="${PROJECT_NAME:-dj-playlist}"
 # The app runs as two colours behind an in-stack proxy (#1477).
-COMPOSE_FILES=(-f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.prod.yml)
+COMPOSE_FILES=(-f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.images.yml -f docker-compose.prod.yml)
 if [[ -f "${PROJECT_DIR}/.env" ]]; then
   COMPOSE_ENV_FILE="${PROJECT_DIR}/.env"
 elif [[ -f "${PROJECT_DIR}/my-collection-search/.env" ]]; then

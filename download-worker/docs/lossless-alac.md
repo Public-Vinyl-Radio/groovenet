@@ -25,9 +25,10 @@ just wrapper-status
 ```
 
 The build defaults to `uname -m`, mapping macOS `arm64` to upstream's `aarch64`
-alias. It produces `wrapper-v2:1.0.0-local-arm64`. The worktree flow applies
-`docker-compose.mac.yml`, selecting this image and `linux/arm64` for the wrapper
-and download worker without extra environment settings. The wrapper runs an ARM64
+alias. It produces `wrapper-v2:1.0.0-local-arm64`. On macOS the worktree flow and `just compose-dev` default `GAMDL_WRAPPER_IMAGE` and
+`GAMDL_WRAPPER_PLATFORM` to this image and `linux/arm64` for the wrapper, with no
+extra environment settings; a value in the worktree env file or your shell wins.
+The download worker builds natively for arm64. The wrapper runs an ARM64
 worker; upstream's Docker build still uses an x86-64 NDK builder stage, which
 Docker Desktop can emulate. No local Android NDK or Rust toolchain is needed.
 

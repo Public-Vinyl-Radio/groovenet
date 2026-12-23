@@ -6,7 +6,7 @@ self-host epic (#926): hardening, with auth (#569), gates any public mode.
 ## Rules
 
 `scripts/compose-hardening/check.py` renders `docker compose config` for each
-overlay combination we ship (base, bluegreen, local, installer, prod, worktree, mac,
+overlay combination we ship (base, bluegreen, local, installer, prod, dev,
 prod + players) and fails when a service:
 
 | Rule                | Meaning                                               |

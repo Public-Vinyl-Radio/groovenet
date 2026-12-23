@@ -1,6 +1,7 @@
 # Published-image overlay for a fresh install: runs the release images from
-# GHCR instead of building from source, with no external volumes (unlike
-# docker-compose.prod.yml, which adopts an existing host's named volumes).
+# GHCR instead of building from source. It is the one place the image names are
+# written: the installer layers it with no external volumes, and production layers
+# docker-compose.prod.yml over it to adopt an existing host's named volumes.
 # Usage:
 #   docker compose -f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.images.yml -f docker-compose.local.yml up -d
 # `migrate` runs first on every `up`; the app starts once it has exited 0.
@@ -13,7 +14,9 @@ services:
     image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/webapp:${IMAGE_TAG:-latest}
   app-green:
     image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/webapp:${IMAGE_TAG:-latest}
-  # Must not share the app image tag (see docker-compose.prod.yml).
+  # Must not share the app image tag: `docker compose run --build migrate` builds
+  # the `migrator` target, and reusing the app tag clobbers the runner image with
+  # a stage that falls back to the base Node CMD.
   migrate:
     image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/webapp-migrate:${IMAGE_TAG:-latest}
   essentia:

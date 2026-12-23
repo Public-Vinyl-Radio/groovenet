@@ -1,12 +1,12 @@
-# Production compose template extending docker-compose.yml and
-# docker-compose.bluegreen.yml. deploy-prod.sh runs it; by hand:
-#   docker compose -f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.prod.yml ps
+# Production compose template, layered over docker-compose.yml,
+# docker-compose.bluegreen.yml and docker-compose.images.yml (which names every
+# image; this file adds none). deploy-prod.sh runs it; by hand:
+#   docker compose -f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.images.yml -f docker-compose.prod.yml ps
 # Don't `up -d` the app by hand: scripts/colour-swap.sh swaps the colours.
 #
 # The app runs as two colours behind `proxy` (docker-compose.bluegreen.yml,
 # #1477), so the production settings below apply to both.
 x-prod-app: &prod-app
-  image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/webapp:${IMAGE_TAG:-latest}
   env_file:
     - .env
   environment:
@@ -55,10 +55,6 @@ services:
 
   migrate:
     container_name: groovenet_migrate
-    # Must not share the app image tag. `docker compose run --build migrate`
-    # builds the `migrator` target, and reusing the app tag clobbers the
-    # runner image with a stage that falls back to the base Node CMD.
-    image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/webapp-migrate:${IMAGE_TAG:-latest}
 
   db:
     container_name: groovenet_db
@@ -67,22 +63,18 @@ services:
     container_name: groovenet_redis
 
   essentia:
-    image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/essentia-api:${IMAGE_TAG:-latest}
     container_name: groovenet_essentia_api
     restart: unless-stopped
 
   ga-service:
-    image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/ga-service:${IMAGE_TAG:-latest}
     container_name: groovenet_ga_service
     restart: unless-stopped
 
   fingerprint-service:
-    image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/fingerprint-service:${IMAGE_TAG:-latest}
     container_name: groovenet_fingerprint_service
     restart: unless-stopped
 
   fingerprint-set-worker:
-    image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/fingerprint-service:${IMAGE_TAG:-latest}
     container_name: groovenet_fingerprint_set_worker
     restart: "no"
 
@@ -90,7 +82,6 @@ services:
     container_name: groovenet_gamdl_wrapper
 
   download-worker:
-    image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/download-worker:${IMAGE_TAG:-latest}
     container_name: groovenet_download_worker
     volumes:
       # Keep worker and app pointed at the same backing store for /app/audio.

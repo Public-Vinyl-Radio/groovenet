@@ -354,12 +354,7 @@ ensure_worktree_audio_mount_env() {
 compose_files=(
   "$COMPOSE_DIR/docker-compose.yml"
   "$COMPOSE_DIR/docker-compose.dev.yml"
-  "$COMPOSE_DIR/docker-compose.worktree.yml"
 )
-
-if [[ "$(uname -s)" == "Darwin" ]]; then
-  compose_files+=("$COMPOSE_DIR/docker-compose.mac.yml")
-fi
 
 compose_args_array() {
   local -n out_args=$1
@@ -442,6 +437,13 @@ _op_injection_check() {
 # when available and otherwise falling back to plain compose with a warning.
 # Compose's own exit status is returned as-is; it is never retried.
 run_compose() {
+  # Apple Silicon builds arm64 natively, so the stack needs no platform overlay;
+  # only the prebuilt gamdl wrapper has to be pointed at its arm64 image. A value
+  # already in the environment (the worktree env file is sourced first) wins.
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    export GAMDL_WRAPPER_IMAGE="${GAMDL_WRAPPER_IMAGE:-wrapper-v2:1.0.0-local-arm64}"
+    export GAMDL_WRAPPER_PLATFORM="${GAMDL_WRAPPER_PLATFORM:-linux/arm64}"
+  fi
   if op_injection_available; then
     # A worktree's own password (when its env file has one) is set after op
     # run resolves the template, so it wins over the 1Password value.

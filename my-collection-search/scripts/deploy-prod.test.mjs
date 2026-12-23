@@ -518,7 +518,7 @@ test("the app is swapped blue/green behind the proxy, after migrations (#1477)",
   for (const call of run.calls.filter((c) => c.includes("-f docker-compose.yml"))) {
     assert.ok(
       call.includes(
-        "-f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.prod.yml",
+        "-f docker-compose.yml -f docker-compose.bluegreen.yml -f docker-compose.images.yml -f docker-compose.prod.yml",
       ),
       call,
     );
