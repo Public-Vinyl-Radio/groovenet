@@ -29,6 +29,25 @@ describe("HomeLayout", () => {
     ]);
   });
 
+  it("puts today's picks right after now playing, ahead of the grid (#1644)", () => {
+    renderWithProviders(
+      <HomeLayout
+        header={<div data-testid="slot-header" />}
+        nowPlaying={<div data-testid="slot-now-playing" />}
+        picks={<div data-testid="slot-picks" />}
+        newArrivals={<div data-testid="slot-new-arrivals" />}
+        month={<div data-testid="slot-month" />}
+      />,
+    );
+    expect(order()).toEqual([
+      "slot-header",
+      "slot-now-playing",
+      "slot-picks",
+      "slot-new-arrivals",
+      "slot-month",
+    ]);
+  });
+
   it("leaves no empty wrappers for slots that aren't filled yet", () => {
     const { container } = renderWithProviders(
       <HomeLayout

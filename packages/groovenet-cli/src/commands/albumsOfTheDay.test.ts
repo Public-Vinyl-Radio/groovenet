@@ -23,9 +23,16 @@ const pick = {
   reason: "You played A–B on Tuesday; C–D are waiting",
   fallback: null,
   hit_at: "2026-12-21T20:00:00.000Z",
+  library_identifier: "LP-0142",
+  cover_url: "/api/covers/1.jpg",
+  opened_at: null,
 };
 const response: AlbumOfTheDayResponse = {
   time_zone: "UTC",
+  push_time: "07:00",
+  today: "2026-12-22",
+  enabled: true,
+  show_engine: false,
   days: [
     {
       date: "2026-12-22",
@@ -44,6 +51,7 @@ const response: AlbumOfTheDayResponse = {
           engine_label: "Random",
           sides: [],
           hit_at: null,
+          library_identifier: null,
           reason: "A random pull",
         },
       ],
@@ -76,22 +84,22 @@ describe("formatAlbumsOfTheDay (#1627)", () => {
   it("lists each day's outcome and picks, headline first", () => {
     expect(formatAlbumsOfTheDay(response)).toEqual([
       "2026-12-22  not evaluated yet · not pushed",
-      "    1. [Random] Bark Psychosis – Hex",
+      "    1. [Random] Bark Psychosis – Hex · No ID",
       "       A random pull",
       "2026-12-21  1/2 played · 1 vinyl spin",
-      "  ✓ 1. [Rediscovery] Bark Psychosis – Hex (sides C, D)",
+      "  ✓ 1. [Rediscovery] Bark Psychosis – Hex (sides C, D) · LP-0142",
       "       You played A–B on Tuesday; C–D are waiting",
-      "    2. [Rediscovery] Bark Psychosis – Hex (side B)",
+      "    2. [Rediscovery] Bark Psychosis – Hex (side B) · LP-0142",
       "       You played A–B on Tuesday; C–D are waiting",
     ]);
   });
 
   it("pluralises spins and says how to start", () => {
     const day = { ...response.days[1], vinyl_spins: 3 };
-    expect(formatAlbumsOfTheDay({ time_zone: "UTC", days: [day] })[0]).toBe(
+    expect(formatAlbumsOfTheDay({ ...response, days: [day] })[0]).toBe(
       "2026-12-21  1/2 played · 3 vinyl spins",
     );
-    expect(formatAlbumsOfTheDay({ time_zone: "UTC", days: [] })[0]).toContain(
+    expect(formatAlbumsOfTheDay({ ...response, days: [] })[0]).toContain(
       "groovenet notify prefs album_of_the_day on",
     );
   });
@@ -251,9 +259,7 @@ describe("formatAlbumOfTheDayStats (#1628)", () => {
 
   it("marks a fallback pick in the day list", () => {
     const day = { ...response.days[0], picks: [{ ...pick, fallback: "invalid", hit_at: null }] };
-    expect(formatAlbumsOfTheDay({ time_zone: "UTC", days: [day] })[1]).toContain(
-      "(fell back: invalid)",
-    );
+    expect(formatAlbumsOfTheDay({ ...response, days: [day] })[1]).toContain("(fell back: invalid)");
   });
 });
 

@@ -160,6 +160,18 @@ describe("albumOfTheDayRepository (#1627)", () => {
     expect(dbQuery.mock.calls[4][1]).toEqual(["u1", "2026-12-22", null]);
   });
 
+  it("marks a pick opened once, and returns null for a pick that isn't there (#1644)", async () => {
+    dbQuery
+      .mockResolvedValueOnce({ rows: [{ opened_at: "2026-12-23T15:00:00.000Z" }] })
+      .mockResolvedValueOnce({ rows: [] });
+    expect(await repo.markOpened("u1", "2026-12-23", 2)).toEqual(
+      new Date("2026-12-23T15:00:00.000Z"),
+    );
+    expect(await repo.markOpened("u1", "2026-12-23", 9)).toBeNull();
+    expect(dbQuery.mock.calls[0][0]).toContain("COALESCE(opened_at, now())");
+    expect(dbQuery.mock.calls[0][1]).toEqual(["u1", "2026-12-23", 2]);
+  });
+
   it("lists due days and days in a range, with no pick query for none", async () => {
     dbQuery.mockResolvedValueOnce({ rows: [] });
     expect(await repo.listDueDays("u1", new Date())).toEqual([]);

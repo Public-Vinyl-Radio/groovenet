@@ -790,6 +790,17 @@ describe("GroovenetClient spin endpoints", () => {
     });
   });
 
+  it("marks an album of the day pick opened (#1644)", async () => {
+    const client = clientReturning({ opened_at: "2026-12-23T15:00:00.000Z" });
+    const result = await client.openAlbumOfTheDayPick({ date: "2026-12-23", slot: 2 });
+    expect(result.opened_at).toBe("2026-12-23T15:00:00.000Z");
+    expect(requestMock.mock.calls[0][0]).toMatchObject({
+      method: "POST",
+      url: "/albums/of-the-day/open",
+      data: { date: "2026-12-23", slot: 2 },
+    });
+  });
+
   it("reads album of the day stats with an optional window (#1628)", async () => {
     const client = clientReturning({ engines: [] });
     await client.getAlbumOfTheDayStats();

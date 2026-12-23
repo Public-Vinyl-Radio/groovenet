@@ -401,3 +401,56 @@ describe("album of the day, phase 2 (#1628)", () => {
     await dbQuery(`DELETE FROM album_fact_extractions WHERE discogs_release_id = 99016280`);
   });
 });
+
+describe("album of the day, Today's picks (#1644)", () => {
+  dbTest("reads each pick's identifier and cover live, and records the first open", async () => {
+    await dbQuery(
+      `UPDATE albums SET library_identifier = '  LP-0142 ', audio_file_album_art_url = '/api/covers/142.jpg' WHERE id = $1`,
+      [albumIds["aotd-2lp"]],
+    );
+    await dbQuery(
+      `UPDATE albums SET library_identifier = '   ', album_thumbnail = 'https://img.example/other.jpg' WHERE id = $1`,
+      [albumIds["aotd-other"]],
+    );
+    await repo.insertDay({
+      userId,
+      friendId,
+      date: "2026-10-05",
+      listenUntilMinutes: 180,
+      timeZone: "UTC",
+      picks: [pick(1, "aotd-2lp", "Bark Psychosis"), pick(2, "aotd-other", "Other")],
+    });
+    const read = async () => (await repo.listDays(userId, "2026-10-05", "2026-10-05"))[0].picks;
+    expect((await read()).map((p) => [p.library_identifier, p.cover_url, p.opened_at])).toEqual([
+      ["LP-0142", "/api/covers/142.jpg", null],
+      [null, "https://img.example/other.jpg", null],
+    ]);
+
+    // An edit on the album page shows at once.
+    await dbQuery(`UPDATE albums SET library_identifier = 'LP-0999' WHERE id = $1`, [
+      albumIds["aotd-other"],
+    ]);
+    expect((await read())[1].library_identifier).toBe("LP-0999");
+
+    const first = await repo.markOpened(userId, "2026-10-05", 2);
+    expect(first).toBeInstanceOf(Date);
+    // A later open keeps the first time, and only that pick is marked.
+    expect(await repo.markOpened(userId, "2026-10-05", 2)).toEqual(first);
+    expect((await read()).map((p) => p.opened_at)).toEqual([null, first]);
+    expect(await repo.markOpened(userId, "2026-10-05", 3)).toBeNull();
+    expect(await repo.markOpened(userId, "2026-10-04", 2)).toBeNull();
+  });
+
+  dbTest("an outcome re-save leaves the open alone", async () => {
+    const at = new Date("2026-10-05T20:00:00Z");
+    const outcome = { vinylSpins: 1, fingerprintedSpins: 1, hits: [{ slot: 1, spinId: 0, at }] };
+    const spinId = await addSpin("aotd-2lp", [0], at.toISOString());
+    outcome.hits[0].spinId = spinId;
+    await repo.saveOutcome(userId, "2026-10-05", outcome, new Date("2026-10-06T04:00:00Z"));
+    const picks = (await repo.listDays(userId, "2026-10-05", "2026-10-05"))[0].picks;
+    expect(picks.map((p) => [p.hit_at !== null, p.opened_at !== null])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+});

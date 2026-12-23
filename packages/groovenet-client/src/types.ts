@@ -68,6 +68,8 @@ export type {
 export type {
   AlbumOfTheDayDay,
   AlbumOfTheDayPick,
+  AlbumOfTheDayOpenBody,
+  AlbumOfTheDayOpenResponse,
   AlbumOfTheDayQuery,
   AlbumOfTheDayResponse,
   AlbumOfTheDayStatsQuery,

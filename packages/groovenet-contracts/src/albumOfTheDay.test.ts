@@ -1,11 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
   albumOfTheDayJsonSchemas,
+  albumOfTheDayOpenBodySchema,
+  albumOfTheDayOpenResponseSchema,
   albumOfTheDayQuerySchema,
   albumOfTheDayResponseSchema,
   albumOfTheDayStatsQuerySchema,
   albumOfTheDayStatsResponseSchema,
 } from "./albumOfTheDay.js";
+
+describe("album of the day open contract (#1644)", () => {
+  it("takes a date and a slot", () => {
+    expect(albumOfTheDayOpenBodySchema.parse({ date: "2026-12-23", slot: 2 })).toEqual({
+      date: "2026-12-23",
+      slot: 2,
+    });
+    for (const bad of [
+      { date: "2026-12-23" },
+      { date: "x", slot: 1 },
+      { date: "2026-12-23", slot: 0 },
+    ]) {
+      expect(albumOfTheDayOpenBodySchema.safeParse(bad).success).toBe(false);
+    }
+    expect(albumOfTheDayOpenResponseSchema.parse({ opened_at: "2026-12-23T15:00:00Z" })).toEqual({
+      opened_at: "2026-12-23T15:00:00Z",
+    });
+  });
+});
 
 describe("album of the day contracts (#1627)", () => {
   it("takes an optional date and day count", () => {
@@ -48,12 +69,21 @@ describe("album of the day contracts (#1627)", () => {
           reason: "A random pull from the shelf",
           fallback: null,
           hit_at: null,
+          library_identifier: "#0142",
+          cover_url: null,
+          opened_at: null,
         },
       ],
     };
-    expect(albumOfTheDayResponseSchema.parse({ time_zone: "UTC", days: [day] }).days).toHaveLength(
-      1,
-    );
+    const response = {
+      time_zone: "UTC",
+      push_time: "07:00",
+      today: "2026-12-22",
+      enabled: true,
+      show_engine: false,
+      days: [day],
+    };
+    expect(albumOfTheDayResponseSchema.parse(response).days).toHaveLength(1);
     expect(albumOfTheDayJsonSchemas.AlbumOfTheDayResponse).toHaveProperty("properties");
   });
 });

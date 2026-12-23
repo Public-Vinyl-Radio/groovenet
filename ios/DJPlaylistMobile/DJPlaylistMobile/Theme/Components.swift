@@ -242,10 +242,12 @@ struct GNTag: View {
 /// identifier read against the sleeve); everything else is the chosen text font.
 struct GNLibraryID: View {
     let text: String
+    /// Rows use the default; a screen built to find a record on the shelf sets it larger.
+    var style: Font.TextStyle = .caption
 
     var body: some View {
         Text(text)
-            .font(.gnMono(.caption, weight: .semibold))
+            .font(.gnMono(style, weight: .semibold))
             .foregroundStyle(Theme.accentForeground)
     }
 }

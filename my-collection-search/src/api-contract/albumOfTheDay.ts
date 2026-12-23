@@ -1,5 +1,7 @@
 import {
   ALBUM_OF_THE_DAY_MAX_DAYS,
+  albumOfTheDayOpenBodySchema,
+  albumOfTheDayOpenResponseSchema,
   ALBUM_OF_THE_DAY_MAX_STATS_DAYS,
   albumOfTheDayStatsQuerySchema,
   albumOfTheDayStatsResponseSchema,
@@ -64,6 +66,32 @@ export const albumOfTheDayContracts: ApiContractRoute[] = [
         },
         "400": errorResponse("Invalid date or days"),
         "401": errorResponse("Profile required"),
+        "500": errorResponse("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "openAlbumOfTheDayPick",
+    method: "post",
+    path: "/api/albums/of-the-day/open",
+    summary: "Record that a pick's card was opened on iOS or the web (the first open sticks)",
+    tags: ["Albums"],
+    bodySchema: albumOfTheDayOpenBodySchema,
+    successSchema: albumOfTheDayOpenResponseSchema,
+    errorSchema: z.object({ error: z.string() }),
+    openapi: {
+      responses: {
+        "200": {
+          description: "When the card was first opened",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/AlbumOfTheDayOpenResponse" },
+            },
+          },
+        },
+        "400": errorResponse("Invalid date or slot"),
+        "401": errorResponse("Profile required"),
+        "404": errorResponse("The profile has no such pick"),
         "500": errorResponse("Server error"),
       },
     },

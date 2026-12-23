@@ -7,6 +7,7 @@ import type {
 import {
   CATEGORY,
   formatBanner,
+  openAlbumOfTheDayPick,
   readAlbumOfTheDay,
   readAlbumOfTheDayStats,
   runAlbumOfTheDay,
@@ -47,6 +48,9 @@ function memoryRepo(albums: PoolAlbumRow[]) {
     fallback: p.fallback ?? null,
     hit_at: null,
     hit_spin_session_id: null,
+    opened_at: null,
+    library_identifier: null,
+    cover_url: null,
   });
   const repo = {
     days,
@@ -180,7 +184,7 @@ describe("runAlbumOfTheDay (#1627)", () => {
       category: CATEGORY,
       dedupeKey: "album_of_the_day:2026-12-22",
       title: `Album of the day: ${day.picks[0].title}`,
-      deepLink: `groovenet://albums/${day.picks[0].release_id}?friend_id=6`,
+      deepLink: "groovenet://albums/of-the-day?date=2026-12-22",
     });
     expect(day.notification_id).toBe("n1");
   });
@@ -304,30 +308,41 @@ describe("formatBanner", () => {
     fallback: null,
     hit_at: null,
     hit_spin_session_id: null,
+    opened_at: null,
+    library_identifier: "#0142",
+    cover_url: null,
     ...over,
   });
+  const day = (picks: StoredPick[]) => ({ date: "2026-12-22", picks });
+  const three = [
+    pick({}),
+    pick({ slot: 2, engine: "never_spun", title: "Diamond Life", artist: "Sade", sides: [] }),
+    pick({ slot: 3, engine: "random", title: "Moss", artist: "X", sides: ["B"] }),
+  ];
 
-  it("leads with the headline's sides and lists the others", () => {
-    const picks = [
-      pick({}),
-      pick({ slot: 2, engine: "never_spun", title: "Diamond Life", artist: "Sade", sides: [] }),
-      pick({ slot: 3, engine: "random", title: "Moss", artist: "X", sides: ["B"] }),
-    ];
-    expect(formatBanner(picks, false)).toEqual({
+  it("leads with the headline's sides, its identifier, and counts the others", () => {
+    expect(formatBanner(day(three), false)).toEqual({
       title: "Album of the day: sides C–D of Hex",
-      body: "Bark Psychosis · You played A–B on Tuesday; C–D are waiting\nAlso: Diamond Life by Sade · side B of Moss by X",
-      deepLink: "groovenet://albums/123?friend_id=6",
+      body: "#0142 · Bark Psychosis · You played A–B on Tuesday; C–D are waiting\n+2 more picks",
+      deepLink: "groovenet://albums/of-the-day?date=2026-12-22",
     });
-    expect(formatBanner(picks, true).body).toBe(
-      "[Rediscovery] Bark Psychosis · You played A–B on Tuesday; C–D are waiting\nAlso: [Never spun] Diamond Life by Sade · [Random] side B of Moss by X",
+    expect(formatBanner(day(three), true).body).toBe(
+      "#0142 · [Rediscovery] Bark Psychosis · You played A–B on Tuesday; C–D are waiting\n+2 more picks",
     );
   });
 
-  it("has no second line for a single pick", () => {
-    expect(formatBanner([pick({ sides: [] })], false)).toMatchObject({
+  it("leaves the identifier out when the album has none", () => {
+    expect(formatBanner(day([pick({ library_identifier: null })]), false).body).toBe(
+      "Bark Psychosis · You played A–B on Tuesday; C–D are waiting",
+    );
+  });
+
+  it("has no second line for a single pick and says 'pick' for one more", () => {
+    expect(formatBanner(day([pick({ sides: [] })]), false)).toMatchObject({
       title: "Album of the day: Hex",
-      body: "Bark Psychosis · You played A–B on Tuesday; C–D are waiting",
+      body: "#0142 · Bark Psychosis · You played A–B on Tuesday; C–D are waiting",
     });
+    expect(formatBanner(day(three.slice(0, 2)), false).body).toMatch(/\n\+1 more pick$/);
   });
 });
 
@@ -361,6 +376,9 @@ describe("readAlbumOfTheDay", () => {
         fallback: null,
         hit_at: new Date("2026-12-21T20:00:00Z"),
         hit_spin_session_id: 4,
+        opened_at: new Date("2026-12-21T07:30:00Z"),
+        library_identifier: "#0142",
+        cover_url: "/api/covers/5.jpg",
       },
     ],
     ...over,
@@ -381,17 +399,30 @@ describe("readAlbumOfTheDay", () => {
     const result = await readAlbumOfTheDay(
       USER,
       {},
-      { repo: { listDays }, timeZone: "UTC", now: () => now },
+      { repo: { listDays }, timeZone: "UTC", now: () => now, getPreferences: async () => ({}) },
     );
     expect(listDays).toHaveBeenCalledWith(USER, "2026-12-16", "2026-12-22");
-    expect(result.time_zone).toBe("UTC");
+    expect(result).toMatchObject({
+      time_zone: "UTC",
+      push_time: "07:00",
+      today: "2026-12-22",
+      enabled: false,
+      show_engine: false,
+    });
     expect(result.days[0]).toMatchObject({
       date: "2026-12-21",
       notified_at: "2026-12-21T07:00:00.000Z",
       vinyl_day: true,
       hits: 1,
       picks: [
-        { engine_label: "Never spun", hit_at: "2026-12-21T20:00:00.000Z", side_level: false },
+        {
+          engine_label: "Never spun",
+          hit_at: "2026-12-21T20:00:00.000Z",
+          side_level: false,
+          library_identifier: "#0142",
+          cover_url: "/api/covers/5.jpg",
+          opened_at: "2026-12-21T07:30:00.000Z",
+        },
       ],
     });
     expect(result.days[1]).toMatchObject({ vinyl_day: null, notified_at: null, hits: 0 });
@@ -401,8 +432,16 @@ describe("readAlbumOfTheDay", () => {
     const { albumOfTheDayRepository: real } =
       await import("@/server/repositories/albumOfTheDayRepository");
     const listDays = vi.spyOn(real, "listDays").mockResolvedValue([]);
-    expect(await readAlbumOfTheDay(USER, { date: "2026-12-22" })).toMatchObject({ days: [] });
+    const { notificationRepository } = await import("@/server/repositories/notificationRepository");
+    const prefs = vi.spyOn(notificationRepository, "getPreferences").mockResolvedValue({
+      [CATEGORY]: true,
+    });
+    expect(await readAlbumOfTheDay(USER, { date: "2026-12-22" })).toMatchObject({
+      days: [],
+      enabled: true,
+    });
     expect((await readAlbumOfTheDay(USER, {})).days).toEqual([]);
+    prefs.mockRestore();
     expect(listDays).toHaveBeenCalledWith(USER, "2026-12-16", "2026-12-22");
     listDays.mockRestore();
   });
@@ -412,10 +451,37 @@ describe("readAlbumOfTheDay", () => {
     const result = await readAlbumOfTheDay(
       USER,
       { date: "2026-12-10", days: 1 },
-      { repo: { listDays } },
+      { repo: { listDays }, getPreferences: async () => ({}) },
     );
     expect(listDays).toHaveBeenCalledWith(USER, "2026-12-10", "2026-12-10");
     expect(result.days[0].vinyl_day).toBe(false);
+  });
+});
+
+describe("openAlbumOfTheDayPick (#1644)", () => {
+  it("returns when the card was first opened", async () => {
+    const markOpened = vi.fn(async () => new Date("2026-12-23T15:00:00Z"));
+    expect(
+      await openAlbumOfTheDayPick(USER, { date: "2026-12-23", slot: 2 }, { repo: { markOpened } }),
+    ).toEqual({
+      opened_at: "2026-12-23T15:00:00.000Z",
+    });
+    expect(markOpened).toHaveBeenCalledWith(USER, "2026-12-23", 2);
+  });
+
+  it("returns null for a pick that isn't there", async () => {
+    const markOpened = vi.fn(async () => null);
+    expect(
+      await openAlbumOfTheDayPick(USER, { date: "2026-12-23", slot: 9 }, { repo: { markOpened } }),
+    ).toBeNull();
+  });
+
+  it("goes through the real repository by default", async () => {
+    const { albumOfTheDayRepository: real } =
+      await import("@/server/repositories/albumOfTheDayRepository");
+    const spy = vi.spyOn(real, "markOpened").mockResolvedValue(null);
+    expect(await openAlbumOfTheDayPick(USER, { date: "2026-12-23", slot: 1 })).toBeNull();
+    spy.mockRestore();
   });
 });
 

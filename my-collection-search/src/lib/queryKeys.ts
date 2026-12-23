@@ -108,6 +108,9 @@ export const queryKeys = {
   spinTopTracksRoot: () => ["spins", "top-tracks"] as const,
   // Under the spins root, so a logged, edited or deleted spin refreshes it.
   home: (args: { friend_id: number }) => ["home", args] as const,
+  // Album of the day (#1644): the picks screen and the Home card.
+  albumOfTheDay: (args: { date?: string; days?: number }) => ["album-of-the-day", args] as const,
+  albumOfTheDayRoot: () => ["album-of-the-day"] as const,
   spinRecap: (args: { friend_id: number; month: string }) => ["spins", "recap", args] as const,
   spinTrackStats: (args: { friend_id: number; track_id: string }) =>
     ["spins", "track-stats", args] as const,

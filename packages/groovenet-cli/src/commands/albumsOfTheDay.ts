@@ -9,7 +9,8 @@ import { consoleIO, makeClient, type FingerprintLibraryIO } from "./fingerprintL
 
 /**
  * `groovenet albums of-the-day [--date YYYY-MM-DD] [--days N]` (#1627): your
- * recent album-of-the-day picks, each with its engine, sides and reason, and
+ * recent album-of-the-day picks, each with its engine, sides, physical
+ * identifier (#1644) and reason, and
  * whether it reached the turntable. Read only: the server picks and pushes.
  */
 
@@ -44,7 +45,7 @@ export function formatAlbumsOfTheDay(result: AlbumOfTheDayResponse): string[] {
       const hit = pick.hit_at ? "✓" : " ";
       const fallback = pick.fallback ? ` (fell back: ${pick.fallback})` : "";
       lines.push(
-        `  ${hit} ${pick.slot}. [${pick.engine_label}] ${pick.artist} – ${pick.title}${sidesLabel(pick.sides)}${fallback}`,
+        `  ${hit} ${pick.slot}. [${pick.engine_label}] ${pick.artist} – ${pick.title}${sidesLabel(pick.sides)} · ${pick.library_identifier ?? "No ID"}${fallback}`,
       );
       lines.push(`       ${pick.reason}`);
     }

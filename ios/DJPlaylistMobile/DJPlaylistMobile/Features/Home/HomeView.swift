@@ -72,6 +72,7 @@ private struct HomeContent: View {
                     // The same one-line empty state as the web: nothing else would ever fill.
                     HomeNotice(text: "Your library is empty. Import it from Discogs in the web app.")
                 } else {
+                    picksRow
                     arrivals
                     monthCard
                     playlists
@@ -98,6 +99,27 @@ private struct HomeContent: View {
         .navigationDestination(for: Album.self) { AlbumDetailView(album: $0) }
         .navigationDestination(for: Playlist.self) { PlaylistDetailView(playlist: $0) }
         .navigationDestination(for: SpinsRoute.self) { SpinsView(client: client, friendID: $0.friendID ?? friendID, month: $0.month) }
+    }
+
+    // MARK: Today's picks
+
+    /// A way in to the daily picks (#1644) besides the banner. The screen says what is there.
+    private var picksRow: some View {
+        NavigationLink(value: PicksRoute()) {
+            HStack(spacing: 3) {
+                Text("Today’s picks")
+                    .font(.gn(.title3, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint("Opens three records to play")
     }
 
     // MARK: New arrivals

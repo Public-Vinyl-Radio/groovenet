@@ -1,4 +1,5 @@
 import { dbQuery, withDbTransaction } from "@/lib/serverDb";
+import { coverUrlSql } from "@/server/repositories/coverUrlSql";
 import type {
   LastPlayedRow,
   PoolAlbumRow,
@@ -47,6 +48,12 @@ export type StoredPick = {
   fallback: string | null;
   hit_at: Date | null;
   hit_spin_session_id: number | null;
+  /** When the card was first opened on iOS or the web (#1644); never feeds the hit rate. */
+  opened_at: Date | null;
+  /** The album's physical identifier, read live so an edit shows at once (#1644). */
+  library_identifier: string | null;
+  /** The album's displayed cover, read live (#1644). */
+  cover_url: string | null;
 };
 
 /** Stored text the Ollama engine reads for one album (#1628). */
@@ -80,7 +87,9 @@ const DAY_COLUMNS = `to_char(d.pick_date, 'YYYY-MM-DD') AS pick_date, d.user_id,
 
 const PICK_COLUMNS = `to_char(p.pick_date, 'YYYY-MM-DD') AS pick_date, p.slot, p.engine,
   p.album_id, p.friend_id, p.release_id, p.title, p.artist, p.sides, p.side_level, p.reason,
-  p.score, p.fallback, p.hit_at, p.hit_spin_session_id`;
+  p.score, p.fallback, p.hit_at, p.hit_spin_session_id, p.opened_at,
+  NULLIF(btrim(a.library_identifier), '') AS library_identifier,
+  ${coverUrlSql("a", true)} AS cover_url`;
 
 type Query = typeof dbQuery;
 
@@ -88,6 +97,7 @@ async function picksFor(query: Query, userId: string, dates: string[]) {
   if (!dates.length) return new Map<string, StoredPick[]>();
   const { rows } = await query<StoredPick>(
     `SELECT ${PICK_COLUMNS} FROM album_of_the_day_picks p
+      JOIN albums a ON a.id = p.album_id
       WHERE p.user_id = $1 AND p.pick_date = ANY($2::date[])
       ORDER BY p.pick_date DESC, p.slot`,
     [userId, dates],
@@ -299,6 +309,20 @@ export const albumOfTheDayRepository = {
         day: (await attachPicks(query, input.userId, inserted.rows))[0],
       };
     });
+  },
+
+  /**
+   * Marks a pick's card as opened, once: a later open keeps the first time.
+   * Returns when it was first opened, or null when the day has no such pick.
+   */
+  async markOpened(userId: string, date: string, slot: number): Promise<Date | null> {
+    const { rows } = await dbQuery<{ opened_at: Date }>(
+      `UPDATE album_of_the_day_picks SET opened_at = COALESCE(opened_at, now())
+        WHERE user_id = $1 AND pick_date = $2::date AND slot = $3
+        RETURNING opened_at`,
+      [userId, date, slot],
+    );
+    return rows.length ? new Date(rows[0].opened_at) : null;
   },
 
   /** Claims the day's push; true for exactly one caller. */
