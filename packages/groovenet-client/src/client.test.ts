@@ -776,6 +776,20 @@ describe("GroovenetClient spin endpoints", () => {
     expect(requestMock.mock.calls[1][0]).toMatchObject({ url: "/notifications/test", data: {} });
   });
 
+  it("reads album of the day with an optional date and day count (#1627)", async () => {
+    const client = clientReturning({ time_zone: "UTC", days: [] });
+    await client.getAlbumsOfTheDay();
+    await client.getAlbumsOfTheDay({ date: "2026-12-22", days: 3 });
+    expect(requestMock.mock.calls[0][0]).toMatchObject({
+      method: "GET",
+      url: "/albums/of-the-day",
+      params: { date: undefined, days: undefined },
+    });
+    expect(requestMock.mock.calls[1][0]).toMatchObject({
+      params: { date: "2026-12-22", days: 3 },
+    });
+  });
+
   it("reads and updates notification preferences", async () => {
     const client = clientReturning({ preferences: [] });
 

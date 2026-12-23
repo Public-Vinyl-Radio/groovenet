@@ -71,6 +71,16 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
     collapsesByKey: false,
   },
   {
+    id: "album_of_the_day",
+    label: "Album of the day",
+    description:
+      "Three records to play from your shelf, every morning. Picks start once this is on.",
+    default: false,
+    interruptionLevel: "passive",
+    configurable: true,
+    collapsesByKey: true,
+  },
+  {
     id: "test",
     label: "Test notifications",
     description: "Sent by `groovenet notify test`, to check delivery.",

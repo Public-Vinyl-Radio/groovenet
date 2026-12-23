@@ -66,6 +66,13 @@ export type {
 } from "@groovenet/contracts";
 
 export type {
+  AlbumOfTheDayDay,
+  AlbumOfTheDayPick,
+  AlbumOfTheDayQuery,
+  AlbumOfTheDayResponse,
+} from "@groovenet/contracts";
+
+export type {
   NotificationPreference,
   NotificationPreferencesResponse,
   NotificationPreferencesUpdate,

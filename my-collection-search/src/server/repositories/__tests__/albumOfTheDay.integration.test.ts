@@ -1,0 +1,280 @@
+/**
+ * Album of the day against a real Postgres (#1627): the pool query's filters
+ * (owned, format, track count, the profile's ratings), spin history, the
+ * listening-day window computed in the install's zone, a day written once by
+ * two concurrent writers (both blue/green colours, #1477), the push claimed
+ * once, outcomes saved and re-saved, and a full timer run that leaves exactly
+ * one outbox row after two passes. Run with `just album-of-the-day-test`; CI
+ * runs it too. Nothing is delivered: no drainer runs here.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { dbPool, dbQuery } from "@/lib/serverDb";
+import { runAlbumOfTheDay } from "@/server/albumOfTheDay/albumOfTheDayService";
+import { readAlbumOfTheDayConfig } from "@/server/albumOfTheDay/config";
+import { ENGINE_IDS } from "@/server/albumOfTheDay/engines";
+import type { DayPick } from "@/server/albumOfTheDay/picker";
+import { albumOfTheDayRepository as repo } from "../albumOfTheDayRepository";
+
+const enabled = process.env.RUN_DB_TESTS === "1";
+const dbTest = it.skipIf(!enabled);
+
+const USERNAME = "aotd1627-test";
+let userId = "";
+let friendId = 0;
+const albumIds: Record<string, number> = {};
+
+async function cleanup() {
+  await dbQuery("DELETE FROM users WHERE name = $1", [USERNAME]);
+  await dbQuery("DELETE FROM friends WHERE username = $1", [USERNAME]);
+}
+
+async function addAlbum(
+  releaseId: string,
+  artist: string,
+  positions: string[],
+  over: { ownership?: string; format?: string; rating?: number } = {},
+) {
+  const { rows } = await dbQuery<{ id: number }>(
+    `INSERT INTO albums (release_id, friend_id, title, artist, format, ownership, album_rating)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [
+      releaseId,
+      friendId,
+      `Title ${releaseId}`,
+      artist,
+      over.format ?? "Vinyl",
+      over.ownership ?? "owned",
+      over.rating ?? 0,
+    ],
+  );
+  albumIds[releaseId] = rows[0].id;
+  for (const [i, position] of positions.entries()) {
+    await dbQuery(
+      `INSERT INTO tracks (track_id, title, artist, username, friend_id, release_id, position)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [`${releaseId}-${i}`, `Track ${i}`, artist, USERNAME, friendId, releaseId, position],
+    );
+  }
+}
+
+async function addSpin(
+  releaseId: string,
+  trackIndexes: number[],
+  playedAt: string,
+  medium = "vinyl",
+) {
+  const { rows } = await dbQuery<{ id: number }>(
+    `INSERT INTO spin_sessions (friend_id, release_id, medium, selection_mode, played_at)
+     VALUES ($1, $2, $3, 'tracks', $4) RETURNING id`,
+    [friendId, releaseId, medium, playedAt],
+  );
+  for (const [ordinal, i] of trackIndexes.entries()) {
+    await dbQuery(
+      `INSERT INTO track_spin_events (session_id, friend_id, release_id, track_id, played_at, ordinal,
+         side_key, title_snapshot, artist_snapshot, album_snapshot)
+       VALUES ($1, $2, $3, $4, $5, $6, NULL, 't', 'a', 'b')`,
+      [rows[0].id, friendId, releaseId, `${releaseId}-${i}`, playedAt, ordinal],
+    );
+  }
+  return rows[0].id;
+}
+
+const pick = (slot: number, releaseId: string, artist: string): DayPick => ({
+  slot,
+  engine: "random",
+  albumId: albumIds[releaseId],
+  releaseId,
+  friendId,
+  title: `Title ${releaseId}`,
+  artist,
+  sides: [],
+  sideLevel: true,
+  reason: "test",
+  score: 0.5,
+});
+
+beforeAll(async () => {
+  if (!enabled) return;
+  await cleanup();
+  const friend = await dbQuery<{ id: number }>(
+    "INSERT INTO friends (username) VALUES ($1) RETURNING id",
+    [USERNAME],
+  );
+  friendId = friend.rows[0].id;
+  const user = await dbQuery<{ id: string }>(
+    "INSERT INTO users (name, discogs_username) VALUES ($1, $1) RETURNING id",
+    [USERNAME],
+  );
+  userId = user.rows[0].id;
+  const sides = ["A1", "A2", "B1", "B2", "C1", "C2", "D1", "D2"];
+  await addAlbum("aotd-2lp", "Bark Psychosis", sides);
+  await addAlbum("aotd-lp", "Sade", ["A1", "A2", "A3", "B1", "B2"], { rating: 4 });
+  await addAlbum("aotd-cd", "Plaid", ["1", "2", "3", "4", "5"], { format: "CD" });
+  await addAlbum("aotd-numbered", "Moss", ["1", "2", "3", "4", "5"]);
+  await addAlbum("aotd-single", "Tiny", ["A", "B"]);
+  await addAlbum("aotd-wanted", "Want", sides, { ownership: "wanted" });
+  await addAlbum("aotd-tape", "Tape", sides, { format: "Cassette" });
+  await addAlbum("aotd-other", "Other", sides);
+  await addAlbum("aotd-fourth", "Fourth", sides);
+  await dbQuery(
+    `INSERT INTO track_ratings (user_id, track_id, friend_id, rating) VALUES ($1, 'aotd-2lp-0', $2, 5), ($1, 'aotd-2lp-1', $2, 3)`,
+    [userId, friendId],
+  );
+});
+
+afterAll(async () => {
+  if (!enabled) return;
+  await cleanup();
+  await dbPool.end();
+});
+
+describe("album of the day repository (#1627)", () => {
+  dbTest("finds the profile's library", async () => {
+    expect(await repo.listPickProfiles()).toContainEqual({ userId, friendId });
+  });
+
+  dbTest("pools owned vinyl with enough tracks, with the profile's ratings", async () => {
+    const pool = await repo.listPoolAlbums(friendId, userId, { formats: ["vinyl"], minTracks: 5 });
+    const byRelease = Object.fromEntries(pool.map((a) => [a.release_id, a]));
+    expect(Object.keys(byRelease).sort()).toEqual([
+      "aotd-2lp",
+      "aotd-fourth",
+      "aotd-lp",
+      "aotd-numbered",
+      "aotd-other",
+    ]);
+    expect(byRelease["aotd-2lp"].avg_track_rating).toBe(4);
+    expect(byRelease["aotd-2lp"].album_rating).toBeNull();
+    expect(byRelease["aotd-lp"].album_rating).toBe(4);
+    expect(byRelease["aotd-2lp"].tracks).toHaveLength(8);
+    expect(byRelease["aotd-2lp"].tracks[0]).toEqual({ track_id: "aotd-2lp-0", position: "A1" });
+    const withSingles = await repo.listPoolAlbums(friendId, userId, {
+      formats: ["vinyl", "cd"],
+      minTracks: 0,
+    });
+    expect(withSingles.map((a) => a.release_id)).toContain("aotd-single");
+  });
+
+  dbTest("reads spin history by medium", async () => {
+    await addSpin("aotd-2lp", [0, 2], "2026-12-20T20:00:00Z");
+    await addSpin("aotd-2lp", [4], "2026-12-21T20:00:00Z", "digital");
+    const last = await repo.listLastPlayed(friendId);
+    expect(last.map((r) => [r.release_id, r.medium]).sort()).toEqual([
+      ["aotd-2lp", "digital"],
+      ["aotd-2lp", "vinyl"],
+    ]);
+    const events = await repo.listSpinEventsSince(friendId, new Date("2026-12-01T00:00:00Z"));
+    expect(events.map((e) => [e.track_id, e.medium]).sort()).toEqual([
+      ["aotd-2lp-0", "vinyl"],
+      ["aotd-2lp-2", "vinyl"],
+      ["aotd-2lp-4", "digital"],
+    ]);
+  });
+
+  dbTest(
+    "writes a day once when two colours race, with the window in the install's zone",
+    async () => {
+      const input = {
+        userId,
+        friendId,
+        date: "2026-12-22",
+        listenUntilMinutes: 180,
+        timeZone: "America/Los_Angeles",
+        picks: [pick(1, "aotd-lp", "Sade"), pick(2, "aotd-other", "Other")],
+      };
+      const [a, b] = await Promise.all([
+        repo.insertDay(input),
+        repo.insertDay({ ...input, picks: [pick(1, "aotd-fourth", "Fourth")] }),
+      ]);
+      expect([a.created, b.created].sort()).toEqual([false, true]);
+      expect(a.day.picks.map((p) => p.release_id)).toEqual(b.day.picks.map((p) => p.release_id));
+      const day = (await repo.findDay(userId, "2026-12-22"))!;
+      expect(day.window_start.toISOString()).toBe("2026-12-22T11:00:00.000Z");
+      expect(day.window_end.toISOString()).toBe("2026-12-23T11:00:00.000Z");
+      expect(await repo.listRecentPickArtists(userId, "2026-12-12", "2026-12-23")).toEqual(
+        expect.arrayContaining([expect.any(String)]),
+      );
+      expect(await repo.listRecentPickArtists(userId, "2026-12-12", "2026-12-22")).toEqual([]);
+    },
+  );
+
+  dbTest("claims the push once across two callers", async () => {
+    const claims = await Promise.all([
+      repo.claimPush(userId, "2026-12-22"),
+      repo.claimPush(userId, "2026-12-22"),
+    ]);
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    await repo.releasePush(userId, "2026-12-22");
+    expect(await repo.claimPush(userId, "2026-12-22")).toBe(true);
+    await repo.setNotificationId(userId, "2026-12-22", "n-1");
+    await repo.releasePush(userId, "2026-12-22");
+    const day = (await repo.findDay(userId, "2026-12-22"))!;
+    expect(day.notification_id).toBe("n-1");
+    expect(day.notified_at).not.toBeNull();
+  });
+
+  dbTest("saves and re-saves an outcome, and lists due days", async () => {
+    const spinId = await addSpin("aotd-lp", [0], "2026-12-22T20:00:00Z");
+    const spins = await repo.listSpinsBetween(
+      friendId,
+      new Date("2026-12-22T11:00:00Z"),
+      new Date("2026-12-23T11:00:00Z"),
+    );
+    expect(spins).toEqual([
+      expect.objectContaining({
+        id: spinId,
+        releaseId: "aotd-lp",
+        medium: "vinyl",
+        provenance: "manual",
+      }),
+    ]);
+    const due = await repo.listDueDays(userId, new Date("2026-12-22T12:00:00Z"));
+    expect(due.map((d) => d.pick_date)).toEqual(["2026-12-22"]);
+    const at = new Date("2026-12-22T20:00:00Z");
+    await repo.saveOutcome(
+      userId,
+      "2026-12-22",
+      { vinylSpins: 1, fingerprintedSpins: 1, hits: [{ slot: 1, spinId, at }] },
+      new Date("2026-12-22T21:00:00Z"),
+    );
+    let [day] = await repo.listDays(userId, "2026-12-16", "2026-12-22");
+    expect(day.vinyl_spins).toBe(1);
+    expect(day.picks.map((p) => p.hit_spin_session_id)).toEqual([spinId, null]);
+    expect(day.picks[0].hit_at?.toISOString()).toBe(at.toISOString());
+    // Evaluated before the window closed: still due. A spin deleted since clears its hit.
+    expect(await repo.listDueDays(userId, new Date("2026-12-22T22:00:00Z"))).toHaveLength(1);
+    await repo.saveOutcome(
+      userId,
+      "2026-12-22",
+      { vinylSpins: 0, fingerprintedSpins: 0, hits: [] },
+      new Date("2026-12-23T12:00:00Z"),
+    );
+    [day] = await repo.listDays(userId, "2026-12-16", "2026-12-22");
+    expect(day.picks.every((p) => p.hit_at === null)).toBe(true);
+    expect(await repo.listDueDays(userId, new Date("2026-12-23T13:00:00Z"))).toEqual([]);
+  });
+});
+
+describe("album of the day timer (#1627)", () => {
+  dbTest("picks a day once and leaves one outbox row after two runs", async () => {
+    await dbQuery(
+      `INSERT INTO notification_preferences (user_id, category, enabled) VALUES ($1, 'album_of_the_day', true)`,
+      [userId],
+    );
+    const config = { ...readAlbumOfTheDayConfig({}, ENGINE_IDS), timeZone: "UTC" };
+    const now = () => new Date("2026-12-24T08:00:00Z");
+    const first = await runAlbumOfTheDay({ config, now });
+    const second = await runAlbumOfTheDay({ config, now });
+    expect(first.pushed).toBe(1);
+    expect(second).toMatchObject({ computed: 0, pushed: 0 });
+    const day = (await repo.findDay(userId, "2026-12-24"))!;
+    expect(day.picks.length).toBeGreaterThan(0);
+    expect(new Set(day.picks.map((p) => p.album_id)).size).toBe(day.picks.length);
+    const { rows } = await dbQuery(
+      `SELECT title FROM notifications WHERE user_id = $1 AND category = 'album_of_the_day'`,
+      [userId],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].title).toMatch(/^Album of the day: /);
+  });
+});

@@ -1,0 +1,283 @@
+import { notificationCategoryEnabled, type AlbumOfTheDayResponse } from "@groovenet/contracts";
+import { getDisplayTimeZone } from "@/server/config/timeZone";
+import { enqueueNotification } from "@/server/notifications/notificationService";
+import { notificationRepository } from "@/server/repositories/notificationRepository";
+import {
+  albumOfTheDayRepository,
+  type PickProfile,
+  type StoredDayWithPicks,
+  type StoredPick,
+} from "@/server/repositories/albumOfTheDayRepository";
+import { isDraining } from "@/server/services/drainState";
+import { buildCandidates, normalizeArtist, pickHeadline } from "./candidates";
+import { readAlbumOfTheDayConfig, type AlbumOfTheDayConfig } from "./config";
+import { addDays, localNow } from "./dates";
+import { ENGINES, ENGINE_IDS, engineLabel, type AlbumEngine } from "./engines";
+import { evaluateDay } from "./outcomes";
+import { computePicks } from "./picker";
+
+/**
+ * Album of the day (#1627, epic #1630). A timer, in every app process and so
+ * in both blue/green colours (#1477), does three idempotent things per
+ * profile with a library and the `album_of_the_day` category on:
+ *
+ * 1. From the push time, stores today's picks once (`insertDay`).
+ * 2. Queues one banner for them: the day's push is claimed with a
+ *    conditional update, and the outbox key is per date.
+ * 3. Evaluates hits and the vinyl day for days whose window has opened,
+ *    until one evaluation lands after the window closed.
+ *
+ * A profile with the category off gets no picks at all, so every stored day
+ * was pushed and its hit rate means something.
+ */
+
+export const CATEGORY = "album_of_the_day";
+export const TICK_MS = 5 * 60_000;
+export const FIRST_TICK_DELAY_MS = 30_000;
+export const DEFAULT_READ_DAYS = 7;
+
+type Repo = Pick<
+  typeof albumOfTheDayRepository,
+  | "listPickProfiles"
+  | "listPoolAlbums"
+  | "listLastPlayed"
+  | "listSpinEventsSince"
+  | "listRecentPickArtists"
+  | "findDay"
+  | "insertDay"
+  | "claimPush"
+  | "releasePush"
+  | "setNotificationId"
+  | "listDueDays"
+  | "listSpinsBetween"
+  | "saveOutcome"
+>;
+
+export type AlbumOfTheDayDeps = {
+  repo?: Repo;
+  enqueue?: typeof enqueueNotification;
+  getPreferences?: (userId: string) => Promise<Record<string, boolean>>;
+  config?: AlbumOfTheDayConfig;
+  engines?: Record<string, AlbumEngine>;
+  now?: () => Date;
+};
+
+const resolve = (deps: AlbumOfTheDayDeps) => ({
+  repo: deps.repo ?? albumOfTheDayRepository,
+  enqueue: deps.enqueue ?? enqueueNotification,
+  getPreferences:
+    deps.getPreferences ?? ((id: string) => notificationRepository.getPreferences(id)),
+  config: deps.config ?? readAlbumOfTheDayConfig(process.env, ENGINE_IDS),
+  engines: deps.engines ?? ENGINES,
+  now: deps.now ?? (() => new Date()),
+});
+
+type Resolved = ReturnType<typeof resolve>;
+
+/** Today's stored picks for a profile, computing and storing them once if missing. */
+export async function ensureDay(
+  profile: PickProfile,
+  date: string,
+  weekday: number,
+  r: Resolved,
+): Promise<{ created: boolean; day: StoredDayWithPicks }> {
+  const existing = await r.repo.findDay(profile.userId, date);
+  if (existing) return { created: false, day: existing };
+  const now = r.now();
+  const { config } = r;
+  const [albums, lastPlayed, events, artists] = await Promise.all([
+    r.repo.listPoolAlbums(profile.friendId, profile.userId, {
+      formats: config.formats,
+      minTracks: config.minTracks,
+    }),
+    r.repo.listLastPlayed(profile.friendId),
+    r.repo.listSpinEventsSince(
+      profile.friendId,
+      new Date(now.getTime() - config.cooldownDays * 86_400_000),
+    ),
+    r.repo.listRecentPickArtists(profile.userId, addDays(date, -config.artistDays), date),
+  ]);
+  const pool = buildCandidates(albums, lastPlayed, events, {
+    now,
+    cooldownDays: config.cooldownDays,
+  });
+  const picks = computePicks({
+    config,
+    pool,
+    date,
+    weekday,
+    now,
+    userId: profile.userId,
+    recentArtists: new Set(artists.map(normalizeArtist)),
+    engines: r.engines,
+  });
+  return r.repo.insertDay({
+    userId: profile.userId,
+    friendId: profile.friendId,
+    date,
+    listenUntilMinutes: config.listenUntilMinutes,
+    timeZone: config.timeZone,
+    picks,
+  });
+}
+
+const albumLink = (pick: Pick<StoredPick, "release_id" | "friend_id">) =>
+  `groovenet://albums/${encodeURIComponent(pick.release_id)}?friend_id=${pick.friend_id}`;
+
+/**
+ * The banner: "Album of the day: sides C–D of Hex", the headline's artist and
+ * reason, then the other picks. The engine label shows only when configured.
+ */
+export function formatBanner(picks: StoredPick[], showEngine: boolean) {
+  const [head, ...rest] = picks;
+  const tag = (p: StoredPick) => (showEngine ? `[${engineLabel(p.engine)}] ` : "");
+  const lines = [`${tag(head)}${head.artist} · ${head.reason}`];
+  if (rest.length) {
+    const others = rest.map((p) => `${tag(p)}${pickHeadline(p.title, p.sides)} by ${p.artist}`);
+    lines.push(`Also: ${others.join(" · ")}`);
+  }
+  return {
+    title: `Album of the day: ${pickHeadline(head.title, head.sides)}`,
+    body: lines.join("\n"),
+    deepLink: albumLink(head),
+  };
+}
+
+/** Queues the day's banner once. Returns whether this call queued it. */
+export async function pushDay(day: StoredDayWithPicks, r: Resolved): Promise<boolean> {
+  if (day.notified_at || !day.picks.length) return false;
+  if (!(await r.repo.claimPush(day.user_id, day.pick_date))) return false;
+  try {
+    const banner = formatBanner(day.picks, r.config.showEngine);
+    const result = await r.enqueue({
+      userId: day.user_id,
+      category: CATEGORY,
+      ...banner,
+      dedupeKey: `${CATEGORY}:${day.pick_date}`,
+    });
+    await r.repo.setNotificationId(day.user_id, day.pick_date, result.id);
+    return result.created;
+  } catch (error) {
+    await r.repo.releasePush(day.user_id, day.pick_date);
+    throw error;
+  }
+}
+
+/** Evaluates every due day for a profile; returns how many were written. */
+export async function evaluateDue(profile: PickProfile, r: Resolved): Promise<number> {
+  const now = r.now();
+  const days = await r.repo.listDueDays(profile.userId, now);
+  for (const day of days) {
+    const spins = await r.repo.listSpinsBetween(day.friend_id, day.window_start, day.window_end);
+    const outcome = evaluateDay(
+      {
+        windowStart: day.window_start,
+        windowEnd: day.window_end,
+        notifiedAt: day.notified_at,
+        createdAt: day.created_at,
+      },
+      day.picks.map((p) => ({ slot: p.slot, releaseId: p.release_id, friendId: p.friend_id })),
+      spins,
+    );
+    await r.repo.saveOutcome(profile.userId, day.pick_date, outcome, now);
+  }
+  return days.length;
+}
+
+export type RunSummary = { computed: number; pushed: number; evaluated: number };
+
+/** One timer pass. Safe to run in two processes at once. */
+export async function runAlbumOfTheDay(deps: AlbumOfTheDayDeps = {}): Promise<RunSummary> {
+  const r = resolve(deps);
+  const summary: RunSummary = { computed: 0, pushed: 0, evaluated: 0 };
+  const local = localNow(r.now(), r.config.timeZone);
+  for (const profile of await r.repo.listPickProfiles()) {
+    const prefs = await r.getPreferences(profile.userId);
+    if (notificationCategoryEnabled(CATEGORY, prefs) && local.minutes >= r.config.pushMinutes) {
+      const { created, day } = await ensureDay(profile, local.date, local.weekday, r);
+      if (created) summary.computed++;
+      if (await pushDay(day, r)) summary.pushed++;
+    }
+    summary.evaluated += await evaluateDue(profile, r);
+  }
+  return summary;
+}
+
+const STARTED_KEY = "__groovenetAlbumOfTheDay";
+type Global = typeof globalThis & { [STARTED_KEY]?: boolean };
+
+export function startAlbumOfTheDay(): void {
+  const g = globalThis as Global;
+  if (g[STARTED_KEY]) return;
+  g[STARTED_KEY] = true;
+  let running = false;
+  const tick = async () => {
+    if (running || isDraining()) return;
+    running = true;
+    try {
+      const result = await runAlbumOfTheDay();
+      if (result.computed || result.pushed) {
+        console.info(
+          `[album-of-the-day] ${result.computed} day(s) picked, ${result.pushed} banner(s) queued`,
+        );
+      }
+    } catch (error) {
+      console.error(
+        "[album-of-the-day] run failed:",
+        error instanceof Error ? error.message : error,
+      );
+    } finally {
+      running = false;
+    }
+  };
+  setTimeout(() => void tick(), FIRST_TICK_DELAY_MS).unref?.();
+  setInterval(() => void tick(), TICK_MS).unref?.();
+}
+
+const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
+
+/** Recent days and their picks for the read path (`GET /api/albums/of-the-day`). */
+export async function readAlbumOfTheDay(
+  userId: string,
+  query: { date?: string; days?: number },
+  deps: Pick<AlbumOfTheDayDeps, "now"> & {
+    repo?: Pick<typeof albumOfTheDayRepository, "listDays">;
+    timeZone?: string;
+  } = {},
+): Promise<AlbumOfTheDayResponse> {
+  const repo = deps.repo ?? albumOfTheDayRepository;
+  const timeZone = deps.timeZone ?? getDisplayTimeZone();
+  const to = query.date ?? localNow((deps.now ?? (() => new Date()))(), timeZone).date;
+  const from = addDays(to, -((query.days ?? DEFAULT_READ_DAYS) - 1));
+  const days = await repo.listDays(userId, from, to);
+  return {
+    time_zone: timeZone,
+    days: days.map((day) => {
+      return {
+        date: day.pick_date,
+        window_start: iso(day.window_start)!,
+        window_end: iso(day.window_end)!,
+        notified_at: iso(day.notified_at),
+        evaluated_at: iso(day.evaluated_at),
+        vinyl_spins: day.vinyl_spins,
+        fingerprinted_spins: day.fingerprinted_spins,
+        vinyl_day: day.vinyl_spins == null ? null : day.vinyl_spins > 0,
+        hits: day.picks.filter((p) => p.hit_at).length,
+        picks: day.picks.map((p) => ({
+          slot: p.slot,
+          engine: p.engine,
+          engine_label: engineLabel(p.engine),
+          album_id: p.album_id,
+          release_id: p.release_id,
+          friend_id: p.friend_id,
+          title: p.title,
+          artist: p.artist,
+          sides: p.sides,
+          side_level: p.side_level,
+          reason: p.reason,
+          hit_at: iso(p.hit_at),
+        })),
+      };
+    }),
+  };
+}

@@ -582,6 +582,26 @@ notifications-test:
   {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
   {{mise_exec}} npm run test:notifications --prefix {{app_dir}}
 
+# Album of the day (#1627): the pool query, spin history, the listening-day window, a day written once by two racing writers, the push claimed once, outcomes, and a timer run leaving one outbox row, against a throwaway pgvector db.
+album-of-the-day-test:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  name="groovenet-albumofthedaytest-$$"
+  port="${ALBUM_OF_THE_DAY_TEST_PORT:-55481}"
+  cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+  trap cleanup EXIT
+  echo "→ starting throwaway pgvector ($name) on :$port"
+  docker run -d --name "$name" --tmpfs /var/lib/postgresql/data \
+    -e POSTGRES_USER=djplaylist -e POSTGRES_PASSWORD=test -e POSTGRES_DB=djplaylist \
+    -p "$port:5432" pgvector/pgvector:pg15 >/dev/null
+  for i in $(seq 1 60); do
+    docker exec "$name" pg_isready -h 127.0.0.1 -U djplaylist -d djplaylist >/dev/null 2>&1 && break
+    sleep 1
+  done
+  export DATABASE_URL="postgres://djplaylist:test@localhost:$port/djplaylist"
+  {{mise_exec}} npm run migrate --prefix {{app_dir}} -- up
+  {{mise_exec}} npm run test:album-of-the-day --prefix {{app_dir}}
+
 # Explore on genre pages (#1438): the taste query, the explore_results upsert and topic_key, and passes per link, against a throwaway pgvector db.
 explore-results-test:
   #!/usr/bin/env bash
