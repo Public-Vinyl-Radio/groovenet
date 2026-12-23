@@ -70,6 +70,9 @@ export type {
   AlbumOfTheDayPick,
   AlbumOfTheDayQuery,
   AlbumOfTheDayResponse,
+  AlbumOfTheDayStatsQuery,
+  AlbumOfTheDayStatsResponse,
+  AlbumOfTheDayEngineStats,
 } from "@groovenet/contracts";
 
 export type {

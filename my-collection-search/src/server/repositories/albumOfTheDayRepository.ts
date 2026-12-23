@@ -43,8 +43,33 @@ export type StoredPick = {
   side_level: boolean;
   reason: string;
   score: number | null;
+  /** Why the Ollama engine took a rule-based pick instead (#1628); null otherwise. */
+  fallback: string | null;
   hit_at: Date | null;
   hit_spin_session_id: number | null;
+};
+
+/** Stored text the Ollama engine reads for one album (#1628). */
+export type AlbumTextRow = {
+  album_id: number;
+  genres: string[] | null;
+  styles: string[] | null;
+  year: string | null;
+  original_year: number | null;
+  notes_text: string | null;
+  wiki_extract: string | null;
+  facts: string[] | null;
+};
+
+/** One pick of a finished or running day, for the stats. */
+export type StatsPickRow = {
+  pick_date: string;
+  slot: number;
+  engine: string;
+  fallback: string | null;
+  hit: boolean;
+  /** Whether the day was evaluated after its window closed, so `hit` is final. */
+  final: boolean;
 };
 
 export type StoredDayWithPicks = StoredDay & { picks: StoredPick[] };
@@ -55,7 +80,7 @@ const DAY_COLUMNS = `to_char(d.pick_date, 'YYYY-MM-DD') AS pick_date, d.user_id,
 
 const PICK_COLUMNS = `to_char(p.pick_date, 'YYYY-MM-DD') AS pick_date, p.slot, p.engine,
   p.album_id, p.friend_id, p.release_id, p.title, p.artist, p.sides, p.side_level, p.reason,
-  p.score, p.hit_at, p.hit_spin_session_id`;
+  p.score, p.fallback, p.hit_at, p.hit_spin_session_id`;
 
 type Query = typeof dbQuery;
 
@@ -154,6 +179,38 @@ export const albumOfTheDayRepository = {
     return rows;
   },
 
+  /**
+   * What the Ollama engine reads about each album: genres, years, the album's
+   * Wikipedia summary (by master, else release) or the Discogs notes, and the
+   * extracted facts that aren't hidden (owner edits win). Release ids that
+   * aren't Discogs numbers have no facts or summary.
+   */
+  async listAlbumText(albumIds: number[]): Promise<AlbumTextRow[]> {
+    if (!albumIds.length) return [];
+    const { rows } = await dbQuery<AlbumTextRow>(
+      `SELECT a.id AS album_id, a.genres, a.styles, a.year, a.original_year,
+              f.notes_text, w.extract AS wiki_extract,
+              COALESCE((
+                SELECT json_agg(COALESCE(x.edited_value, x.extracted_value) ORDER BY x.id)
+                  FROM album_extracted_facts x
+                 WHERE x.discogs_release_id = a.release_id::bigint AND x.status <> 'hidden'
+              ), '[]'::json) AS facts
+         FROM albums a
+         LEFT JOIN album_release_facts f ON f.album_id = a.id
+         LEFT JOIN album_open_data o
+           ON (f.master_id IS NOT NULL AND o.discogs_master_id = f.master_id)
+           OR (f.master_id IS NULL AND o.discogs_release_id = a.release_id::bigint)
+         LEFT JOIN album_wiki_summaries w ON w.album_open_data_id = o.id AND NOT w.hidden
+        WHERE a.id = ANY($1::int[]) AND a.release_id ~ '^[1-9][0-9]{0,17}$'
+       UNION ALL
+       SELECT a.id, a.genres, a.styles, a.year, a.original_year, NULL, NULL, '[]'::json
+         FROM albums a
+        WHERE a.id = ANY($1::int[]) AND a.release_id !~ '^[1-9][0-9]{0,17}$'`,
+      [albumIds],
+    );
+    return rows;
+  },
+
   /** Lower-cased artists picked on dates in [from, before). */
   async listRecentPickArtists(userId: string, from: string, before: string): Promise<string[]> {
     const { rows } = await dbQuery<{ artist: string }>(
@@ -217,8 +274,8 @@ export const albumOfTheDayRepository = {
         await client.query(
           `INSERT INTO album_of_the_day_picks
              (pick_date, user_id, slot, engine, album_id, friend_id, release_id, title, artist,
-              sides, side_level, reason, score)
-           VALUES ($1::date, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+              sides, side_level, reason, score, fallback)
+           VALUES ($1::date, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
           [
             input.date,
             input.userId,
@@ -233,6 +290,7 @@ export const albumOfTheDayRepository = {
             pick.sideLevel,
             pick.reason,
             pick.score,
+            pick.fallback ?? null,
           ],
         );
       }
@@ -343,6 +401,53 @@ export const albumOfTheDayRepository = {
         ],
       );
     });
+  },
+
+  /** The picks of days in [from, to], for the stats; `hit` is only final once its day was evaluated. */
+  async listStatsPicks(userId: string, from: string, to: string): Promise<StatsPickRow[]> {
+    const { rows } = await dbQuery<StatsPickRow>(
+      `SELECT to_char(p.pick_date, 'YYYY-MM-DD') AS pick_date, p.slot, p.engine, p.fallback,
+              (p.hit_at IS NOT NULL) AS hit,
+              (d.evaluated_at IS NOT NULL AND d.evaluated_at >= d.window_end) AS final
+         FROM album_of_the_day_picks p
+         JOIN album_of_the_day_days d ON d.user_id = p.user_id AND d.pick_date = p.pick_date
+        WHERE p.user_id = $1 AND p.pick_date BETWEEN $2::date AND $3::date
+        ORDER BY p.pick_date, p.slot`,
+      [userId, from, to],
+    );
+    return rows;
+  },
+
+  /** The date of the profile's first stored pick, or null. */
+  async firstPickDate(userId: string): Promise<{ date: string; friendId: number } | null> {
+    const { rows } = await dbQuery<{ pick_date: string; friend_id: number }>(
+      `SELECT to_char(pick_date, 'YYYY-MM-DD') AS pick_date, friend_id
+         FROM album_of_the_day_days WHERE user_id = $1 ORDER BY pick_date LIMIT 1`,
+      [userId],
+    );
+    return rows.length ? { date: rows[0].pick_date, friendId: rows[0].friend_id } : null;
+  },
+
+  /**
+   * Listening days (dates, in the install's zone, a day running from
+   * `listenUntilMinutes` to the same time next morning) that had a vinyl spin,
+   * for spins played in [from, to). Digital plays don't count.
+   */
+  async listVinylDays(
+    friendId: number,
+    from: Date,
+    to: Date,
+    timeZone: string,
+    listenUntilMinutes: number,
+  ): Promise<string[]> {
+    const { rows } = await dbQuery<{ day: string }>(
+      `SELECT DISTINCT to_char(((played_at AT TIME ZONE $4) - make_interval(mins => $5))::date, 'YYYY-MM-DD') AS day
+         FROM spin_sessions
+        WHERE friend_id = $1 AND medium = 'vinyl' AND played_at >= $2 AND played_at < $3
+        ORDER BY day`,
+      [friendId, from, to, timeZone, listenUntilMinutes],
+    );
+    return rows.map((r) => r.day);
   },
 
   /** Days in [from, to], newest first, with their picks. */

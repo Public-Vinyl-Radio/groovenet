@@ -8,6 +8,7 @@ import {
   CATEGORY,
   formatBanner,
   readAlbumOfTheDay,
+  readAlbumOfTheDayStats,
   runAlbumOfTheDay,
   startAlbumOfTheDay,
   type AlbumOfTheDayDeps,
@@ -17,6 +18,7 @@ import { readAlbumOfTheDayConfig } from "../config";
 import { ENGINE_IDS } from "../engines";
 import type { OutcomeSpin } from "../outcomes";
 import type { DayPick } from "../picker";
+import type { StatsPickRow } from "@/server/repositories/albumOfTheDayRepository";
 import { albumRow } from "./fixtures";
 
 vi.mock("@/server/services/drainState", () => ({ isDraining: () => false }));
@@ -42,6 +44,7 @@ function memoryRepo(albums: PoolAlbumRow[]) {
     side_level: p.sideLevel,
     reason: p.reason,
     score: p.score,
+    fallback: p.fallback ?? null,
     hit_at: null,
     hit_spin_session_id: null,
   });
@@ -298,6 +301,7 @@ describe("formatBanner", () => {
     side_level: true,
     reason: "You played A–B on Tuesday; C–D are waiting",
     score: 1,
+    fallback: null,
     hit_at: null,
     hit_spin_session_id: null,
     ...over,
@@ -354,6 +358,7 @@ describe("readAlbumOfTheDay", () => {
         side_level: false,
         reason: "Never played",
         score: 0.5,
+        fallback: null,
         hit_at: new Date("2026-12-21T20:00:00Z"),
         hit_spin_session_id: 4,
       },
@@ -411,6 +416,99 @@ describe("readAlbumOfTheDay", () => {
     );
     expect(listDays).toHaveBeenCalledWith(USER, "2026-12-10", "2026-12-10");
     expect(result.days[0].vinyl_day).toBe(false);
+  });
+});
+
+describe("readAlbumOfTheDayStats (#1628)", () => {
+  const row = (engine: string, hit: boolean, over: Partial<StatsPickRow> = {}): StatsPickRow => ({
+    pick_date: "2026-12-10",
+    slot: 1,
+    engine,
+    fallback: null,
+    hit,
+    final: true,
+    ...over,
+  });
+  const repoWith = (picks: StatsPickRow[], first: { date: string; friendId: number } | null) => ({
+    listStatsPicks: vi.fn(async () => picks),
+    firstPickDate: vi.fn(async () => first),
+    listVinylDays: vi.fn(async () => ["2026-12-05", "2026-11-20"]),
+  });
+  const now = () => new Date("2026-12-22T15:00:00Z");
+
+  it("counts the window and the vinyl days around the first pick", async () => {
+    const repo = repoWith(
+      [row("random", true), row("rediscovery", false), row("ollama", false, { fallback: "error" })],
+      { date: "2026-12-01", friendId: 6 },
+    );
+    const result = await readAlbumOfTheDayStats(
+      USER,
+      { days: 30 },
+      {
+        repo,
+        now,
+        timeZone: "UTC",
+        listenUntilMinutes: 180,
+      },
+    );
+    expect(repo.listStatsPicks).toHaveBeenCalledWith(USER, "2026-11-23", "2026-12-22");
+    expect(result).toMatchObject({
+      time_zone: "UTC",
+      from: "2026-11-23",
+      to: "2026-12-22",
+      min_picks: 30,
+    });
+    expect(result.engines.map((e) => [e.engine, e.picks, e.fallbacks])).toEqual([
+      ["rediscovery", 1, 0],
+      ["random", 1, 0],
+      ["ollama", 1, 1],
+    ]);
+    expect(result.verdict.status).toBe("not_enough_data");
+    expect(result.vinyl_days.first_pick_date).toBe("2026-12-01");
+    expect(result.vinyl_days.after?.vinyl_days).toBe(1);
+    expect(result.vinyl_days.before?.vinyl_days).toBe(1);
+    // The spin query covers the whole before and after span, in the install's zone.
+    const [friend, from, to, zone, minutes] = repo.listVinylDays.mock.calls[0] as unknown as [
+      number,
+      Date,
+      Date,
+      string,
+      number,
+    ];
+    expect([friend, zone, minutes]).toEqual([6, "UTC", 180]);
+    expect(from.toISOString()).toBe("2026-11-08T00:00:00.000Z");
+    expect(to.toISOString()).toBe("2026-12-24T00:00:00.000Z");
+  });
+
+  it("starts at a given date, defaults to 90 days, and skips the spin query before any pick", async () => {
+    const repo = repoWith([], null);
+    const since = await readAlbumOfTheDayStats(
+      USER,
+      { since: "2026-12-01" },
+      { repo, now, timeZone: "UTC", listenUntilMinutes: 180 },
+    );
+    expect(since.from).toBe("2026-12-01");
+    expect(since.verdict.status).toBe("no_picks");
+    expect(since.vinyl_days.message).toContain("No picks yet");
+    expect(repo.listVinylDays).not.toHaveBeenCalled();
+    const fallback = await readAlbumOfTheDayStats(
+      USER,
+      {},
+      { repo, now, timeZone: "UTC", listenUntilMinutes: 180 },
+    );
+    expect(fallback.from).toBe("2026-09-24");
+  });
+
+  it("reads through the real repository and the install's settings by default", async () => {
+    const { albumOfTheDayRepository: real } =
+      await import("@/server/repositories/albumOfTheDayRepository");
+    const picks = vi.spyOn(real, "listStatsPicks").mockResolvedValue([]);
+    const first = vi.spyOn(real, "firstPickDate").mockResolvedValue(null);
+    const result = await readAlbumOfTheDayStats(USER, { days: 1 });
+    expect(result.engines).toEqual([]);
+    expect(picks).toHaveBeenCalled();
+    picks.mockRestore();
+    first.mockRestore();
   });
 });
 

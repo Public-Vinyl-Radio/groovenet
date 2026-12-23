@@ -278,3 +278,126 @@ describe("album of the day timer (#1627)", () => {
     expect(rows[0].title).toMatch(/^Album of the day: /);
   });
 });
+
+describe("album of the day, phase 2 (#1628)", () => {
+  dbTest("stores why the Ollama engine fell back, and nothing for any other pick", async () => {
+    const input = {
+      userId,
+      friendId,
+      date: "2026-11-10",
+      listenUntilMinutes: 180,
+      timeZone: "America/Los_Angeles",
+      picks: [
+        {
+          ...pick(1, "aotd-2lp", "Bark Psychosis"),
+          engine: "ollama",
+          fallback: "invalid" as const,
+        },
+        pick(2, "aotd-other", "Other"),
+      ],
+    };
+    const { created } = await repo.insertDay(input);
+    expect(created).toBe(true);
+    const stored = (await repo.findDay(userId, "2026-11-10"))!;
+    expect(stored.picks.map((p) => [p.engine, p.fallback])).toEqual([
+      ["ollama", "invalid"],
+      ["random", null],
+    ]);
+    // The column only takes the three recorded reasons.
+    await expect(
+      dbQuery(`UPDATE album_of_the_day_picks SET fallback = 'because' WHERE user_id = $1`, [
+        userId,
+      ]),
+    ).rejects.toThrow();
+  });
+
+  dbTest("lists picks for the stats, final only once evaluated after the window", async () => {
+    const day = async () => repo.listStatsPicks(userId, "2026-11-10", "2026-11-10");
+    expect((await day()).map((p) => [p.engine, p.fallback, p.hit, p.final])).toEqual([
+      ["ollama", "invalid", false, false],
+      ["random", null, false, false],
+    ]);
+    const at = new Date("2026-11-10T20:00:00Z");
+    const spinId = await addSpin("aotd-other", [0], at.toISOString());
+    const outcome = { vinylSpins: 1, fingerprintedSpins: 1, hits: [{ slot: 2, spinId, at }] };
+    // Evaluated before the window (03:00 PST the next morning) closed: a hit, not final yet.
+    await repo.saveOutcome(userId, "2026-11-10", outcome, new Date("2026-11-11T01:00:00Z"));
+    expect((await day()).map((p) => [p.hit, p.final])).toEqual([
+      [false, false],
+      [true, false],
+    ]);
+    await repo.saveOutcome(userId, "2026-11-10", outcome, new Date("2026-11-12T00:00:00Z"));
+    expect((await day()).map((p) => [p.hit, p.final])).toEqual([
+      [false, true],
+      [true, true],
+    ]);
+    expect(await repo.listStatsPicks(userId, "2026-11-11", "2026-11-30")).toEqual([]);
+  });
+
+  dbTest("finds the first pick date", async () => {
+    expect(await repo.firstPickDate(userId)).toEqual({ date: "2026-11-10", friendId });
+    expect(await repo.firstPickDate("00000000-0000-4000-8000-000000000000")).toBeNull();
+  });
+
+  dbTest("lists vinyl days in the install's zone, a day running 03:00 to 03:00", async () => {
+    // 01:00 PST on the 21st still belongs to the 20th; 03:30 PST starts the 21st.
+    await addSpin("aotd-fourth", [0], "2026-12-21T09:00:00Z");
+    await addSpin("aotd-fourth", [1], "2026-12-21T11:30:00Z");
+    const days = await repo.listVinylDays(
+      friendId,
+      new Date("2026-12-19T00:00:00Z"),
+      new Date("2026-12-24T00:00:00Z"),
+      "America/Los_Angeles",
+      180,
+    );
+    // The digital spin of the 21st (aotd-2lp) never counts.
+    expect(days).toEqual(["2026-12-20", "2026-12-21", "2026-12-22"]);
+    const utc = await repo.listVinylDays(
+      friendId,
+      new Date("2026-12-19T00:00:00Z"),
+      new Date("2026-12-24T00:00:00Z"),
+      "UTC",
+      0,
+    );
+    expect(utc).toEqual(["2026-12-20", "2026-12-21", "2026-12-22"]);
+  });
+
+  dbTest("reads the text, years and facts the Ollama engine sends", async () => {
+    const { rows } = await dbQuery<{ id: number }>(
+      `INSERT INTO albums (release_id, friend_id, title, artist, format, ownership, genres, styles, year)
+       VALUES ('99016280', $1, 'Texted', 'Texted Artist', 'Vinyl', 'owned', ARRAY['Jazz'], ARRAY['Modal'], '1972')
+       RETURNING id`,
+      [friendId],
+    );
+    const albumId = rows[0].id;
+    await dbQuery(
+      `INSERT INTO album_release_facts (album_id, notes_text, source_hash) VALUES ($1, 'Recorded in one night.', 'h')`,
+      [albumId],
+    );
+    await dbQuery(
+      `INSERT INTO album_fact_extractions (discogs_release_id, status, input_hash, model, model_digest, prompt_hash, options)
+       VALUES (99016280, 'extracted', 'h', 'm', 'd', 'p', '{}')`,
+    );
+    await dbQuery(
+      `INSERT INTO album_extracted_facts (discogs_release_id, field, extracted_value, value_key, edited_value, status, source, passage)
+       VALUES (99016280, 'scene', 'Spiritual jazz', 'a', NULL, 'extracted', 'discogs_notes', 'p'),
+              (99016280, 'region', 'Detroit', 'b', 'Motor City', 'edited', 'discogs_notes', 'p'),
+              (99016280, 'vocals', 'instrumental', 'c', NULL, 'hidden', 'discogs_notes', 'p')`,
+    );
+    const text = await repo.listAlbumText([albumId, albumIds["aotd-lp"], 0]);
+    const byId = new Map(text.map((t) => [t.album_id, t]));
+    expect(byId.get(albumId)).toMatchObject({
+      genres: ["Jazz"],
+      styles: ["Modal"],
+      year: "1972",
+      notes_text: "Recorded in one night.",
+      wiki_extract: null,
+      // Owner edits win, hidden facts are left out.
+      facts: ["Spiritual jazz", "Motor City"],
+    });
+    // A release id that isn't a Discogs number has no facts and is never cast.
+    expect(byId.get(albumIds["aotd-lp"])).toMatchObject({ notes_text: null, facts: [] });
+    expect(byId.size).toBe(2);
+    await dbQuery(`DELETE FROM album_fact_extractions WHERE discogs_release_id = 99016280`);
+  });
+});

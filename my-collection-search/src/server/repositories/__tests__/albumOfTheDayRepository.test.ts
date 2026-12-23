@@ -116,7 +116,23 @@ describe("albumOfTheDayRepository (#1627)", () => {
       true,
       "why",
       0.4,
+      null,
     ]);
+  });
+
+  it("stores why the Ollama engine fell back", async () => {
+    clientQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [day()] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+    await repo.insertDay({
+      ...insertInput,
+      picks: [{ ...pick, engine: "ollama", fallback: "invalid" }],
+    });
+    expect(clientQuery.mock.calls[3][0]).toContain("fallback");
+    expect(clientQuery.mock.calls[3][1].at(-1)).toBe("invalid");
   });
 
   it("returns the stored day when another writer got there first", async () => {
@@ -194,5 +210,41 @@ describe("albumOfTheDayRepository (#1627)", () => {
     expect(clientQuery.mock.calls[0][1]).toEqual(["u1", "2026-12-22", 2, 1, now]);
     expect(clientQuery.mock.calls[1][0]).toContain("SET hit_at = NULL");
     expect(clientQuery.mock.calls[2][1]).toEqual(["u1", "2026-12-22", [2], [9], [at]]);
+  });
+
+  it("reads the text and facts the Ollama engine sends, and nothing for no albums", async () => {
+    expect(await repo.listAlbumText([])).toEqual([]);
+    expect(dbQuery).not.toHaveBeenCalled();
+    dbQuery.mockResolvedValue({ rows: [{ album_id: 4 }] });
+    expect(await repo.listAlbumText([4, 5])).toEqual([{ album_id: 4 }]);
+    const [sql, values] = dbQuery.mock.calls[0];
+    expect(values).toEqual([[4, 5]]);
+    // A release id that isn't a Discogs number is never cast.
+    expect(sql).toContain("a.release_id ~ '^[1-9][0-9]{0,17}$'");
+    expect(sql).toContain("x.status <> 'hidden'");
+  });
+
+  it("reads picks for the stats, the first pick date and the vinyl days", async () => {
+    dbQuery.mockResolvedValueOnce({ rows: [{ engine: "random" }] });
+    expect(await repo.listStatsPicks("u1", "2026-12-01", "2026-12-22")).toEqual([
+      { engine: "random" },
+    ]);
+    expect(dbQuery.mock.calls[0][1]).toEqual(["u1", "2026-12-01", "2026-12-22"]);
+    expect(dbQuery.mock.calls[0][0]).toContain("d.evaluated_at >= d.window_end");
+
+    dbQuery.mockResolvedValueOnce({ rows: [{ pick_date: "2026-12-01", friend_id: 6 }] });
+    expect(await repo.firstPickDate("u1")).toEqual({ date: "2026-12-01", friendId: 6 });
+    dbQuery.mockResolvedValueOnce({ rows: [] });
+    expect(await repo.firstPickDate("u1")).toBeNull();
+
+    dbQuery.mockResolvedValueOnce({ rows: [{ day: "2026-12-02" }, { day: "2026-12-04" }] });
+    const from = new Date("2026-11-01T00:00:00Z");
+    const to = new Date("2026-12-24T00:00:00Z");
+    expect(await repo.listVinylDays(6, from, to, "America/Los_Angeles", 180)).toEqual([
+      "2026-12-02",
+      "2026-12-04",
+    ]);
+    expect(dbQuery.mock.calls[3][1]).toEqual([6, from, to, "America/Los_Angeles", 180]);
+    expect(dbQuery.mock.calls[3][0]).toContain("medium = 'vinyl'");
   });
 });

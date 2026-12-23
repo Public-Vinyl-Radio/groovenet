@@ -229,6 +229,8 @@ import type {
   NotificationTestResponse,
   AlbumOfTheDayQuery,
   AlbumOfTheDayResponse,
+  AlbumOfTheDayStatsQuery,
+  AlbumOfTheDayStatsResponse,
 } from "./types.js";
 
 export interface GroovenetClientConfig {
@@ -1103,6 +1105,16 @@ export class GroovenetClient {
     return this.request<AlbumOfTheDayResponse>("GET", "/albums/of-the-day", undefined, {
       date: query.date,
       days: query.days,
+    });
+  }
+
+  /** Per-engine hit rates against the random baseline, and the vinyl-day rate (#1628). */
+  async getAlbumOfTheDayStats(
+    query: AlbumOfTheDayStatsQuery = {},
+  ): Promise<AlbumOfTheDayStatsResponse> {
+    return this.request<AlbumOfTheDayStatsResponse>("GET", "/albums/of-the-day/stats", undefined, {
+      days: query.days,
+      since: query.since,
     });
   }
 
