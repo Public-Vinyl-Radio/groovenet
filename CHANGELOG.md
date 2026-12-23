@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.11](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.10...v0.4.11) (2026-12-23)
+
+
+### Features
+
+* **albums:** album of the day with swappable engines and side-level cooldown ([#1631](https://github.com/Public-Vinyl-Radio/groovenet/issues/1631)) ([01ef42f](https://github.com/Public-Vinyl-Radio/groovenet/commit/01ef42fc44c6823cb05e91a797d4c246b8f74ac4))
+* **albums:** Ollama shortlist engine and per-engine stats for album of the day ([#1641](https://github.com/Public-Vinyl-Radio/groovenet/issues/1641)) ([23a5505](https://github.com/Public-Vinyl-Radio/groovenet/commit/23a5505b8f8335b086430c6ae35e38636de88aa7))
+* **albums:** Today's picks screen for album of the day, with the physical identifier ([#1645](https://github.com/Public-Vinyl-Radio/groovenet/issues/1645)) ([5cf342c](https://github.com/Public-Vinyl-Radio/groovenet/commit/5cf342c07ea55fffa5c2a5439621ef63cd68a7b5))
+
 ## [0.4.10](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.9...v0.4.10) (2026-12-22)
 
 
