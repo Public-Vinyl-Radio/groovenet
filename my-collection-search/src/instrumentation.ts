@@ -81,6 +81,12 @@ export async function register() {
     // without APNS_*. Both colours run it; SKIP LOCKED claims send each row once.
     const { startNotificationDrainer } = await import("@/server/notifications/notificationService");
     startNotificationDrainer();
+
+    // Album of the day (#1627): three vinyl picks each morning for profiles that
+    // switched the category on, and their hits. Both colours run it: a day is
+    // stored once under an advisory lock and its push is claimed once.
+    const { startAlbumOfTheDay } = await import("@/server/albumOfTheDay/albumOfTheDayService");
+    startAlbumOfTheDay();
   }
 
   if (process.env.NEXT_RUNTIME === "edge") {

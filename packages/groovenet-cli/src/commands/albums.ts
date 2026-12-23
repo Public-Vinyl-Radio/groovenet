@@ -12,6 +12,7 @@ import { addAlbumContextCommands } from "./albumsContext.js";
 import { addAlbumFactsCommands } from "./albumsFacts.js";
 import { addAlbumPromotionCommands } from "./albumsPromotions.js";
 import { addAlbumWantlistCommands } from "./albumsWantlist.js";
+import { addAlbumsOfTheDayCommand } from "./albumsOfTheDay.js";
 
 function makeClient(): GroovenetClient {
   const cfg = loadConfig();
@@ -309,6 +310,7 @@ export function addAlbumsCommands(program: Command): void {
   addAlbumFactsCommands(albums);
   addAlbumPromotionCommands(albums);
   addAlbumWantlistCommands(albums);
+  addAlbumsOfTheDayCommand(albums);
 
   albums
     .command("update <release-id>")

@@ -1,0 +1,68 @@
+import {
+  ALBUM_OF_THE_DAY_MAX_DAYS,
+  albumOfTheDayQuerySchema,
+  albumOfTheDayResponseSchema,
+} from "@groovenet/contracts";
+import { z } from "zod";
+import type { ApiContractRoute } from "./routes";
+
+// Album of the day (#1627). The component comes from `albumOfTheDayJsonSchemas`.
+
+const errorResponse = (description: string) => ({
+  description,
+  content: {
+    "application/json": {
+      schema: {
+        type: "object",
+        properties: { error: { type: "string" } },
+        required: ["error"],
+      },
+    },
+  },
+});
+
+export const albumOfTheDayContracts: ApiContractRoute[] = [
+  {
+    operationId: "getAlbumsOfTheDay",
+    method: "get",
+    path: "/api/albums/of-the-day",
+    summary: "The calling profile's recent album-of-the-day picks and what came of them",
+    tags: ["Albums"],
+    querySchema: albumOfTheDayQuerySchema,
+    successSchema: albumOfTheDayResponseSchema,
+    errorSchema: z.object({ error: z.string() }),
+    openapi: {
+      parameters: [
+        {
+          name: "date",
+          in: "query",
+          required: false,
+          description:
+            "The last local date (YYYY-MM-DD). Omitted: today, in the install's time zone",
+          schema: { type: "string", format: "date" },
+        },
+        {
+          name: "days",
+          in: "query",
+          required: false,
+          description: "How many days back from date, newest first. Omitted: 7",
+          schema: { type: "integer", minimum: 1, maximum: ALBUM_OF_THE_DAY_MAX_DAYS },
+        },
+      ],
+      responses: {
+        "200": {
+          description:
+            "Days with their picks (slot 1 is the headline), hits, and the vinyl-day counts once evaluated",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/AlbumOfTheDayResponse" },
+            },
+          },
+        },
+        "400": errorResponse("Invalid date or days"),
+        "401": errorResponse("Profile required"),
+        "500": errorResponse("Server error"),
+      },
+    },
+  },
+];

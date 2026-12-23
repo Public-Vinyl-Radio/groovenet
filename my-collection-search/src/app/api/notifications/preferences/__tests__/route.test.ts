@@ -34,8 +34,9 @@ describe("GET /api/notifications/preferences", () => {
     expect(preferences.map((p: { category: string }) => p.category)).toEqual([
       "download_failed",
       "wantlist_price",
+      "album_of_the_day",
     ]);
-    expect(preferences.every((p: { enabled: boolean }) => p.enabled)).toBe(true);
+    expect(preferences.map((p: { enabled: boolean }) => p.enabled)).toEqual([true, true, false]);
     expect(getPreferences).toHaveBeenCalledWith("user-1");
   });
 

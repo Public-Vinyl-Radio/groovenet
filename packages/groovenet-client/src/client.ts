@@ -227,6 +227,8 @@ import type {
   NotificationPreferencesUpdate,
   NotificationTestRequest,
   NotificationTestResponse,
+  AlbumOfTheDayQuery,
+  AlbumOfTheDayResponse,
 } from "./types.js";
 
 export interface GroovenetClientConfig {
@@ -1093,6 +1095,14 @@ export class GroovenetClient {
   ): Promise<NotificationPreferencesResponse> {
     return this.request<NotificationPreferencesResponse>("PUT", "/notifications/preferences", {
       preferences,
+    });
+  }
+
+  /** The calling profile's album-of-the-day picks and outcomes, newest first (#1627). */
+  async getAlbumsOfTheDay(query: AlbumOfTheDayQuery = {}): Promise<AlbumOfTheDayResponse> {
+    return this.request<AlbumOfTheDayResponse>("GET", "/albums/of-the-day", undefined, {
+      date: query.date,
+      days: query.days,
     });
   }
 

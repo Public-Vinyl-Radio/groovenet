@@ -60,6 +60,7 @@ import { albumYourCopyContracts } from "./albumYourCopy";
 import { albumMarketContracts } from "./albumMarket";
 import { wantlistContracts } from "./wantlist";
 import { notificationContracts } from "./notifications";
+import { albumOfTheDayContracts } from "./albumOfTheDay";
 import { discogsExploreContracts } from "./discogsExplore";
 import { explorationContracts } from "./explorations";
 import { bandcampDiscographyContracts } from "./bandcampDiscography";
@@ -4290,6 +4291,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
   ...albumMarketContracts,
   ...wantlistContracts,
   ...notificationContracts,
+  ...albumOfTheDayContracts,
   ...discogsExploreContracts,
   ...explorationContracts,
   ...bandcampDiscographyContracts,

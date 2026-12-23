@@ -60,7 +60,16 @@ describe("notification categories (#1579)", () => {
     expect(configurableNotificationCategories().map((c) => c.id)).toEqual([
       "download_failed",
       "wantlist_price",
+      "album_of_the_day",
     ]);
+    // A later category starts off until the profile opts in (#1627).
+    expect(notificationCategory("album_of_the_day")).toMatchObject({
+      default: false,
+      interruptionLevel: "passive",
+      collapsesByKey: true,
+    });
+    expect(notificationCategoryEnabled("album_of_the_day", {})).toBe(false);
+    expect(notificationCategoryEnabled("album_of_the_day", { album_of_the_day: true })).toBe(true);
     expect(notificationCategory("download_failed")).toMatchObject({
       default: true,
       interruptionLevel: "active",
@@ -90,6 +99,7 @@ describe("notification categories (#1579)", () => {
         enabled: false,
         label: "Wantlist price hits",
       }),
+      expect.objectContaining({ category: "album_of_the_day", enabled: false, default: false }),
     ]);
   });
 
