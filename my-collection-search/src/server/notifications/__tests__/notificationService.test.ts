@@ -6,7 +6,7 @@ import type {
   DeliveryResult,
   NotificationTarget,
 } from "@/server/repositories/notificationRepository";
-import type { BannerMessage, Notifier } from "../notifier";
+import type { BannerMessage, Notifier, NotifierResult } from "../notifier";
 
 const repo = vi.hoisted(() => ({ enqueue: vi.fn(), drain: vi.fn(), getPreferences: vi.fn() }));
 vi.mock("@/server/repositories/notificationRepository", () => ({ notificationRepository: repo }));
@@ -48,7 +48,7 @@ const targetB: NotificationTarget = {
 };
 
 /** A notifier that never reaches Apple: it answers each address from `outcomes`. */
-function fakeNotifier(outcomes: Record<string, PushOutcome | Error> = {}) {
+function fakeNotifier(outcomes: Record<string, PushOutcome | NotifierResult | Error> = {}) {
   const sent: Array<{ address: string; message: BannerMessage }> = [];
   const notifier = {
     channel: "apns",
@@ -56,8 +56,9 @@ function fakeNotifier(outcomes: Record<string, PushOutcome | Error> = {}) {
     send: vi.fn(async (address: string, message: BannerMessage) => {
       const outcome = outcomes[address] ?? "sent";
       if (outcome instanceof Error) throw outcome;
-      sent.push({ address, message });
-      return outcome;
+      const result = typeof outcome === "string" ? { outcome } : outcome;
+      if (result.outcome === "sent") sent.push({ address, message });
+      return result;
     }),
     close: vi.fn<() => void>(),
   } satisfies Notifier & { sent: typeof sent };
@@ -69,8 +70,8 @@ const notifiers = (n: Notifier) => new Map([[n.channel, n]]);
 const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const apnsEnv = {
   APNS_KEY: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
-  APNS_KEY_ID: "KEY123",
-  APNS_TEAM_ID: "TEAM456",
+  APNS_KEY_ID: "KEY1234567",
+  APNS_TEAM_ID: "TEAM456789",
   APNS_TOPIC: "groovenet.DJPlaylist-Mobile",
 };
 const STARTED_KEY = "__groovenetNotificationDrainer";
@@ -265,7 +266,29 @@ describe("deliver", () => {
     expect(await deliver(notifiers(notifier), row, [targetA, targetB])).toEqual({
       outcome: "retry",
       dropTargetIds: ["t1"],
-      error: "1 target(s) failed",
+      error: "1 target(s) failed: unknown error",
+    });
+  });
+
+  it("keeps Apple's reasons, distinct and counted, without tokens (#1616)", async () => {
+    const refused = { outcome: "failed", reason: "403 InvalidProviderToken" } as const;
+    const targetC = { ...targetB, id: "t3", address: "cc".repeat(32) };
+    const targetD = { ...targetB, id: "t4", address: "dd".repeat(32) };
+    const notifier = fakeNotifier({
+      [TOKEN_A]: refused,
+      [TOKEN_B]: refused,
+      [targetC.address]: { outcome: "failed", reason: `reset /3/device/${TOKEN_A}` },
+      [targetD.address]: "drop",
+    });
+    const result = await deliver(notifiers(notifier), row, [targetA, targetB, targetC, targetD]);
+    expect(result).toEqual({
+      outcome: "retry",
+      dropTargetIds: ["t4"],
+      error: "3 target(s) failed: 403 InvalidProviderToken ×2; reset /3/device/[token]",
+    });
+    const one = fakeNotifier({ [TOKEN_A]: refused });
+    expect(await deliver(notifiers(one), row, [targetA])).toMatchObject({
+      error: "1 target(s) failed: 403 InvalidProviderToken",
     });
   });
 

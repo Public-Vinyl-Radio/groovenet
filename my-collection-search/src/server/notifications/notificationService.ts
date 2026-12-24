@@ -109,6 +109,13 @@ export function bannerDelivery(notification: Pick<ClaimedNotification, "category
   };
 }
 
+/** Apple's distinct reasons with counts, e.g. `403 InvalidProviderToken ×2; 429 TooManyRequests`. */
+function describeReasons(reasons: ReadonlyMap<string, number>): string {
+  return [...reasons]
+    .map(([reason, count]) => (count > 1 ? `${reason} ×${count}` : reason))
+    .join("; ");
+}
+
 /**
  * Sends one notification to every target of its profile. Sent when any target
  * took it; a dead address is dropped; a target with no notifier for its
@@ -134,17 +141,26 @@ export async function deliver(
   const dropTargetIds: string[] = [];
   let sent = 0;
   let failed = 0;
+  const reasons = new Map<string, number>();
   for (const target of targets) {
     const notifier = notifiers.get(target.channel);
     if (!notifier) continue;
-    const outcome = await notifier.send(target.address, message, target.environment);
+    const { outcome, reason } = await notifier.send(target.address, message, target.environment);
     if (outcome === "sent") sent++;
     else if (outcome === "drop") dropTargetIds.push(target.id);
-    else failed++;
+    else {
+      failed++;
+      const why = reason ? redactTokens(reason) : "unknown error";
+      reasons.set(why, (reasons.get(why) ?? 0) + 1);
+    }
   }
   if (sent) return { outcome: "sent", dropTargetIds };
   if (failed) {
-    return { outcome: "retry", dropTargetIds, error: `${failed} target(s) failed` };
+    return {
+      outcome: "retry",
+      dropTargetIds,
+      error: `${failed} target(s) failed: ${describeReasons(reasons)}`,
+    };
   }
   return { outcome: "give_up", dropTargetIds, error: "No reachable notification targets" };
 }

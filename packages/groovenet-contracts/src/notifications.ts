@@ -30,6 +30,50 @@ export const notificationTestResponseSchema = z.object({
   delivery: z.enum(["apns", "off"]),
 });
 
+/**
+ * Delivery state without SSH (#1616), owner only. `client` is the provider
+ * token's health in the process that answered: `ok`, `unhealthy` (Apple refused
+ * the token; sends pause until `retry_at`, with Apple's `reason`), or `idle`
+ * (no client has started). Counts cover the last `window_days`. No device
+ * tokens appear anywhere in it.
+ */
+export const notificationStatusResponseSchema = z.object({
+  push: z.object({
+    enabled: z.boolean(),
+    environment: z.enum(["sandbox", "production"]).nullable().meta({
+      description: "The APNs host for tokens with no environment; null when push is off",
+    }),
+  }),
+  client: z.object({
+    state: z.enum(["ok", "unhealthy", "idle"]),
+    reason: z.string().nullable(),
+    retry_at: z.string().nullable(),
+    failures: z.number().int().nonnegative(),
+  }),
+  targets: z.object({
+    total: z.number().int().nonnegative(),
+    sandbox: z.number().int().nonnegative(),
+    production: z.number().int().nonnegative(),
+    unknown: z.number().int().nonnegative(),
+  }),
+  notifications: z.object({
+    window_days: z.number().int().positive(),
+    sent: z.number().int().nonnegative(),
+    retrying: z.number().int().nonnegative(),
+    given_up: z.number().int().nonnegative(),
+  }),
+  recent: z.array(
+    z.object({
+      id: z.string(),
+      category: z.string(),
+      state: z.enum(["sent", "retrying", "given_up"]),
+      attempts: z.number().int().nonnegative(),
+      last_error: z.string().nullable(),
+      created_at: z.string(),
+    }),
+  ),
+});
+
 // Categories (#1579). One registry, read by the API, the web and iOS Settings
 // and the APNs payload builder. A new category is added here and nowhere else:
 // it starts off (`default: false`) until a profile opts in, and shows up in
@@ -159,12 +203,14 @@ export type NotificationPushCapability = z.infer<typeof notificationPushCapabili
 export type NotificationPreference = z.infer<typeof notificationPreferenceSchema>;
 export type NotificationPreferencesResponse = z.infer<typeof notificationPreferencesResponseSchema>;
 export type NotificationPreferencesUpdate = z.infer<typeof notificationPreferencesUpdateSchema>;
+export type NotificationStatusResponse = z.infer<typeof notificationStatusResponseSchema>;
 export type NotificationTestRequest = z.infer<typeof notificationTestRequestSchema>;
 export type NotificationTestResponse = z.infer<typeof notificationTestResponseSchema>;
 
 export const notificationJsonSchemas = {
   NotificationTestRequest: z.toJSONSchema(notificationTestRequestSchema, { io: "input" }),
   NotificationTestResponse: z.toJSONSchema(notificationTestResponseSchema),
+  NotificationStatusResponse: z.toJSONSchema(notificationStatusResponseSchema),
   NotificationPreferencesResponse: z.toJSONSchema(notificationPreferencesResponseSchema),
   NotificationPreferencesUpdate: z.toJSONSchema(notificationPreferencesUpdateSchema, {
     io: "input",

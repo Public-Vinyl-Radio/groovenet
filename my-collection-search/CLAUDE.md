@@ -1287,6 +1287,25 @@ Alert banners on the iOS app, per household profile, over direct APNs. Triggers 
   passive: priority 5, no sound); `apns-collapse-id` for categories with `collapsesByKey`
   (`download_failed`, per album, from its dedupe key; hashed to sha-256 hex over 64 bytes); never a
   `badge`. The app clears any badge when it becomes active. `groovenet notify prefs [category on|off]`.
+- **Startup validation (#1616):** `readApnsConfig` turns push **off** with one warning that names the
+  setting and the rule, never the value: `APNS_TEAM_ID` and `APNS_KEY_ID` must be 10 uppercase letters
+  or digits after trimming, `APNS_TOPIC` a bundle id (`[A-Za-z0-9.-]+`, `.push-type.nowplaying`
+  stripped). A trailing `.` in the team id once turned push on with a bad issuer.
+- **Provider token health (#1616):** one `ApnsProvider` per `teamId:keyId` per process
+  (`apnsProviderFor`, on `globalThis`) holds the JWT and its health, shared by the banner notifier and
+  the lock-screen sender and by both APNs hosts. The JWT is rebuilt **only** on `ExpiredProviderToken`,
+  and never within 20 minutes of the last one. `InvalidProviderToken`, `MissingProviderToken`, a
+  too-soon `ExpiredProviderToken` and `429 TooManyProviderTokenUpdates` are configuration, not age:
+  no rebuild, the client goes unhealthy for 5 minutes (doubling, capped at an hour) and every send
+  fails fast with `provider token refused: <status reason>` without calling Apple. One log per state
+  change, not per send; a 200, 410 or `BadDeviceToken` clears it.
+- **Apple's reason:** `ApnsClient.sendTo` returns `reason` (e.g. `403 InvalidProviderToken`);
+  `Notifier.send` returns `{ outcome, reason? }`; `deliver` writes `notifications.last_error` as
+  `N target(s) failed: <distinct reasons with ×counts>`, redacted.
+- **Status:** `GET /api/notifications/status` (owner only), `groovenet notify status [--json]`: push on or
+  off and the default environment, provider token health (of the answering process), live devices by
+  environment, notification counts for 7 days (sent, retrying, given up) and the latest five with
+  `last_error`. No tokens, no settings.
 - Device tokens are credentials: never log them (`redactTokens`).
 
 ## Audio ingest

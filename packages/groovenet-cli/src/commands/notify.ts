@@ -2,6 +2,7 @@ import { Command } from "commander";
 import type {
   GroovenetClient,
   NotificationPreferencesResponse,
+  NotificationStatusResponse,
   NotificationTestResponse,
 } from "@groovenet/client";
 import { printError } from "../output.js";
@@ -54,6 +55,45 @@ export async function runNotifyTest(
   return result.delivery === "off" || result.targets === 0 ? 1 : 0;
 }
 
+/** Whether push is on, the provider token's health, counts and the latest errors. */
+export function formatNotifyStatus(status: NotificationStatusResponse): string[] {
+  const { push, client, targets, notifications, recent } = status;
+  const lines = [
+    push.enabled
+      ? `Push: on (APNs ${push.environment} for devices with no environment)`
+      : "Push: off (APNS_* unset or invalid; see the server log)",
+  ];
+  if (client.state === "unhealthy") {
+    lines.push(
+      `Provider token: refused (${client.reason}), paused until ${client.retry_at}; check APNS_TEAM_ID, APNS_KEY_ID and APNS_KEY`,
+    );
+  } else {
+    lines.push(`Provider token: ${client.state}`);
+  }
+  lines.push(
+    `Devices: ${targets.total} (${targets.sandbox} sandbox, ${targets.production} production, ${targets.unknown} unknown)`,
+    `Last ${notifications.window_days} days: ${notifications.sent} sent, ${notifications.retrying} retrying, ${notifications.given_up} given up`,
+  );
+  for (const row of recent) {
+    lines.push(
+      `${row.created_at}  ${row.state}  ${row.category}${row.last_error ? `  ${row.last_error}` : ""}`,
+    );
+  }
+  return lines;
+}
+
+/** `notify status` (#1616): why banners are not arriving, without SSH. Owner only. */
+export async function runNotifyStatus(
+  client: Pick<GroovenetClient, "getNotificationStatus">,
+  opts: { json?: boolean },
+  io: IO = consoleIO,
+): Promise<number> {
+  const status = await client.getNotificationStatus();
+  if (opts.json) io.write(JSON.stringify(status, null, 2) + "\n");
+  else for (const line of formatNotifyStatus(status)) io.log(line);
+  return 0;
+}
+
 /** One line per category: a tick or a dash, its id and label. */
 export function formatNotifyPrefs(result: NotificationPreferencesResponse): string[] {
   return result.preferences.map((p) => `${p.enabled ? "on " : "off"}  ${p.category}  ${p.label}`);
@@ -94,6 +134,18 @@ export function addNotifyCommands(
     .action(async (message: string | undefined, opts: NotifyTestOptions) => {
       try {
         process.exitCode = await runNotifyTest(client(), message, opts);
+      } catch (error) {
+        printError(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+    });
+  notify
+    .command("status")
+    .description("Show banner delivery state: push, provider token health, counts (owner only)")
+    .option("--json", "Output JSON")
+    .action(async (opts: { json?: boolean }) => {
+      try {
+        process.exitCode = await runNotifyStatus(client(), opts);
       } catch (error) {
         printError(error instanceof Error ? error.message : String(error));
         process.exitCode = 1;

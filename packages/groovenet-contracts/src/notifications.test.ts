@@ -10,6 +10,7 @@ import {
   notificationPreferenceList,
   notificationPreferencesResponseSchema,
   notificationPreferencesUpdateSchema,
+  notificationStatusResponseSchema,
   notificationTestRequestSchema,
   notificationTestResponseSchema,
 } from "./notifications.js";
@@ -44,6 +45,7 @@ describe("notification contracts (#1577)", () => {
     expect(Object.keys(notificationJsonSchemas)).toEqual([
       "NotificationTestRequest",
       "NotificationTestResponse",
+      "NotificationStatusResponse",
       "NotificationPreferencesResponse",
       "NotificationPreferencesUpdate",
     ]);
@@ -128,5 +130,34 @@ describe("notification categories (#1579)", () => {
     ]) {
       expect(notificationPreferencesUpdateSchema.safeParse(bad).success).toBe(false);
     }
+  });
+});
+
+describe("notification status contract (#1616)", () => {
+  const status = {
+    push: { enabled: true, environment: "production" },
+    client: { state: "unhealthy", reason: "403 InvalidProviderToken", retry_at: "t", failures: 2 },
+    targets: { total: 1, sandbox: 0, production: 1, unknown: 0 },
+    notifications: { window_days: 7, sent: 0, retrying: 1, given_up: 0 },
+    recent: [
+      {
+        id: "n1",
+        category: "test",
+        state: "retrying",
+        attempts: 1,
+        last_error: null,
+        created_at: "t",
+      },
+    ],
+  };
+
+  it("accepts a status and refuses an unknown state", () => {
+    expect(notificationStatusResponseSchema.safeParse(status).success).toBe(true);
+    expect(
+      notificationStatusResponseSchema.safeParse({
+        ...status,
+        client: { ...status.client, state: "broken" },
+      }).success,
+    ).toBe(false);
   });
 });

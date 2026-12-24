@@ -28,12 +28,17 @@ export const APNS_ORIGINS: Record<ApnsEnvironment, string> = {
 };
 
 const NOWPLAYING_SUFFIX = ".push-type.nowplaying";
+const APPLE_ID = /^[A-Z0-9]{10}$/;
+const BUNDLE_ID = /^[A-Za-z0-9.-]+$/;
 
 /**
  * The APNs settings, or null when push is off: any of the key, key id, team id
  * or topic unset. `APNS_ENV` is the host for tokens that report no environment
  * (#1610; each token otherwise goes to its own), and defaults to `sandbox`.
- * A key that doesn't parse turns push off with a warning (never the key).
+ * A team id or key id that isn't 10 letters or digits (a stray trailing "."
+ * switched push on with a bad issuer, #1616), a topic that isn't a bundle id, or
+ * a key that doesn't parse turns push off with one warning that names the setting
+ * and the rule, never its value.
  */
 export function readApnsConfig(
   env: Record<string, string | undefined> = process.env,
@@ -41,8 +46,27 @@ export function readApnsConfig(
   const raw = env.APNS_KEY?.trim();
   const keyId = env.APNS_KEY_ID?.trim();
   const teamId = env.APNS_TEAM_ID?.trim();
-  const topic = env.APNS_TOPIC?.trim();
+  const topic = env.APNS_TOPIC?.trim().replace(/\.push-type\.nowplaying$/, "");
   if (!raw || !keyId || !teamId || !topic) return null;
+  // A wrong value here is not an error Apple explains well, so name the setting
+  // and the rule, never the value (a credential-adjacent string).
+  for (const [name, value] of [
+    ["APNS_TEAM_ID", teamId],
+    ["APNS_KEY_ID", keyId],
+  ] as const) {
+    if (!APPLE_ID.test(value)) {
+      console.warn(
+        `[apns] ${name} must be 10 letters or digits (got ${value.length} characters); push is off`,
+      );
+      return null;
+    }
+  }
+  if (!BUNDLE_ID.test(topic)) {
+    console.warn(
+      "[apns] APNS_TOPIC must be the app's bundle id (letters, digits, dots and hyphens); push is off",
+    );
+    return null;
+  }
   const mode = env.APNS_ENV?.trim() || "sandbox";
   if (mode !== "sandbox" && mode !== "production") {
     console.warn("[apns] APNS_ENV must be sandbox or production; push is off");
@@ -56,7 +80,7 @@ export function readApnsConfig(
     console.warn("[apns] APNS_KEY is not a readable .p8 key; push is off");
     return null;
   }
-  return { key, keyId, teamId, topic: topic.replace(/\.push-type\.nowplaying$/, ""), env: mode };
+  return { key, keyId, teamId, topic, env: mode };
 }
 
 /** Replaces device tokens (the one given, and anything token-shaped) in a text. */
@@ -86,6 +110,8 @@ export function signApnsJwt(config: Pick<ApnsConfig, "key" | "keyId" | "teamId">
  */
 export class ApnsJwt {
   static readonly maxAgeMs = 50 * 60 * 1000;
+  /** APNs answers `TooManyProviderTokenUpdates` to a token renewed sooner than this. */
+  static readonly minRefreshMs = 20 * 60 * 1000;
   private current: { jwt: string; issuedAt: number } | null = null;
 
   constructor(
@@ -101,10 +127,114 @@ export class ApnsJwt {
     return this.current.jwt;
   }
 
-  /** APNs said the token expired: sign a new one on the next push. */
-  invalidate(): void {
+  /**
+   * APNs said the token expired: sign a new one on the next push, unless this one
+   * is under 20 minutes old (a fresh token that is refused is configuration, and
+   * another would only earn a 429). Returns whether it was dropped.
+   */
+  invalidate(): boolean {
+    if (this.current && this.now() - this.current.issuedAt < ApnsJwt.minRefreshMs) return false;
     this.current = null;
+    return true;
   }
+}
+
+export type ApnsHealth =
+  { state: "ok" } | { state: "unhealthy"; reason: string; retryAt: number; failures: number };
+
+const BACKOFF_BASE_MS = 5 * 60 * 1000;
+const BACKOFF_MAX_MS = 60 * 60 * 1000;
+
+/** The setting each refused provider token usually traces to. */
+const REFUSED_PROVIDER_REASONS = new Set([
+  "InvalidProviderToken",
+  "MissingProviderToken",
+  "ExpiredProviderToken",
+  "TooManyProviderTokenUpdates",
+]);
+
+/**
+ * What every client of one APNs identity shares (#1616): the provider token and
+ * whether Apple accepts it. The token is the same for both hosts, so a refusal
+ * from either pauses sends to both, without calling Apple, for 5 minutes
+ * doubling to an hour. One success clears it. A change of state is logged once.
+ */
+export class ApnsProvider {
+  readonly jwt: ApnsJwt;
+  private failures = 0;
+  private reason = "";
+  private retryAt = 0;
+
+  constructor(
+    config: Pick<ApnsConfig, "key" | "keyId" | "teamId">,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.jwt = new ApnsJwt(config, now);
+  }
+
+  health(): ApnsHealth {
+    if (!this.failures) return { state: "ok" };
+    return {
+      state: "unhealthy",
+      reason: this.reason,
+      retryAt: this.retryAt,
+      failures: this.failures,
+    };
+  }
+
+  /** The reason sends are being refused without a request, or null to go ahead. */
+  blocked(): string | null {
+    return this.failures && this.now() < this.retryAt ? this.reason : null;
+  }
+
+  /** Apple refused the provider token: pause sends. */
+  refuse(reason: string): void {
+    this.failures++;
+    this.reason = reason;
+    const delay = Math.min(BACKOFF_BASE_MS * 2 ** (this.failures - 1), BACKOFF_MAX_MS);
+    this.retryAt = this.now() + delay;
+    console.warn(
+      `[apns] provider token refused (${reason}); check APNS_TEAM_ID, APNS_KEY_ID and APNS_KEY; retrying in ${Math.round(delay / 60_000)}m`,
+    );
+  }
+
+  /** Apple took a push, or answered about the device: the token is fine. */
+  accept(): void {
+    if (!this.failures) return;
+    this.failures = 0;
+    this.reason = "";
+    this.retryAt = 0;
+    console.info("[apns] provider token accepted again");
+  }
+}
+
+const PROVIDERS_KEY = "__groovenetApnsProviders";
+
+/**
+ * The one provider per APNs identity in this process, so the banner notifier and
+ * the lock-screen sender never mint tokens independently (two issuers doubled
+ * the churn, #1616). Kept on `globalThis`: Next bundles a route and the
+ * instrumentation hook separately.
+ */
+export function apnsProviderFor(
+  config: Pick<ApnsConfig, "key" | "keyId" | "teamId">,
+): ApnsProvider {
+  const g = globalThis as typeof globalThis & { [PROVIDERS_KEY]?: Map<string, ApnsProvider> };
+  const providers = (g[PROVIDERS_KEY] ??= new Map());
+  const id = `${config.teamId}:${config.keyId}`;
+  let provider = providers.get(id);
+  if (!provider) {
+    provider = new ApnsProvider(config);
+    providers.set(id, provider);
+  }
+  return provider;
+}
+
+/** This process's provider health, or null when no client has started. */
+export function currentApnsHealth(): ApnsHealth | null {
+  const g = globalThis as typeof globalThis & { [PROVIDERS_KEY]?: Map<string, ApnsProvider> };
+  const first = g[PROVIDERS_KEY]?.values().next().value;
+  return first ? first.health() : null;
 }
 
 export type ApnsResponse = { status: number; reason?: string };
@@ -221,24 +351,32 @@ function kindHeaders(kind: ApnsPushKind, topic: string): Record<string, string> 
 export type ApnsTransports = ApnsTransport | ((env: ApnsEnvironment) => ApnsTransport);
 
 /** Why one attempt on one host ended: `bad_token` is that host's BadDeviceToken. */
-type Attempt = "sent" | "gone" | "bad_token" | "failed";
+type Attempt = {
+  kind: "sent" | "gone" | "bad_token" | "failed";
+  /** Apple's status and reason for a failure, e.g. `403 InvalidProviderToken`. */
+  reason?: string;
+};
 
 export type ApnsSendResult = {
   outcome: PushOutcome;
   /** The host the push was accepted on, when it was. */
   environment?: ApnsEnvironment;
+  /** Why it failed: Apple's status and reason, or what stopped the request. Never a token. */
+  reason?: string;
 };
 
 export class ApnsClient {
-  private readonly jwt: ApnsJwt;
   private readonly transports = new Map<ApnsEnvironment, ApnsTransport>();
+  /** The provider token and its health, shared with every client of the identity (#1616). */
+  readonly provider: ApnsProvider;
 
   constructor(
     private readonly config: ApnsConfig,
     private readonly source: ApnsTransports = (env) => http2Transport(APNS_ORIGINS[env]),
     now: () => number = Date.now,
+    provider?: ApnsProvider,
   ) {
-    this.jwt = new ApnsJwt(config, now);
+    this.provider = provider ?? new ApnsProvider(config, now);
   }
 
   /** One HTTP/2 session per host, made on first use; the JWT is shared. */
@@ -253,8 +391,9 @@ export class ApnsClient {
   }
 
   /**
-   * Sends one push, `nowplaying` unless `kind` says otherwise. A stale provider
-   * token is re-signed and tried once more.
+   * Sends one push, `nowplaying` unless `kind` says otherwise. An expired
+   * provider token is re-signed and tried once more (never within 20 minutes of
+   * the last one); any other refusal of it pauses sends (`ApnsProvider`).
    */
   async send(
     token: string,
@@ -280,14 +419,21 @@ export class ApnsClient {
   ): Promise<ApnsSendResult> {
     const first = environment ?? this.config.env;
     const result = await this.attempt(first, token, payload, kind);
-    if (result === "bad_token" && !environment) {
+    if (result.kind === "bad_token" && !environment) {
       const other: ApnsEnvironment = first === "sandbox" ? "production" : "sandbox";
       const second = await this.attempt(other, token, payload, kind);
-      if (second === "sent") return { outcome: "sent", environment: other };
-      return { outcome: second === "failed" ? "failed" : "drop" };
+      if (second.kind === "sent") return { outcome: "sent", environment: other };
+      return this.finish(second);
     }
-    if (result === "sent") return { outcome: "sent", environment: first };
-    return { outcome: result === "failed" ? "failed" : "drop" };
+    if (result.kind === "sent") return { outcome: "sent", environment: first };
+    return this.finish(result);
+  }
+
+  private finish(result: Attempt): ApnsSendResult {
+    if (result.kind === "failed") {
+      return { outcome: "failed", reason: result.reason };
+    }
+    return { outcome: "drop" };
   }
 
   private async attempt(
@@ -296,6 +442,8 @@ export class ApnsClient {
     payload: unknown,
     kind: ApnsPushKind,
   ): Promise<Attempt> {
+    const paused = this.provider.blocked();
+    if (paused) return { kind: "failed", reason: `provider token refused: ${paused}` };
     const body = JSON.stringify(payload);
     const headers = kindHeaders(kind, this.config.topic);
     for (let attempt = 0; ; attempt++) {
@@ -304,33 +452,42 @@ export class ApnsClient {
         response = await this.transport(env).post(
           `/3/device/${token}`,
           {
-            authorization: `bearer ${this.jwt.token()}`,
+            authorization: `bearer ${this.provider.jwt.token()}`,
             ...headers,
             "content-type": "application/json",
           },
           body,
         );
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.warn(`[apns] push failed: ${redactTokens(message, token)}`);
-        return "failed";
+        const message = redactTokens(error instanceof Error ? error.message : String(error), token);
+        console.warn(`[apns] push failed: ${message}`);
+        return { kind: "failed", reason: message };
       }
-      if (response.status === 200) return "sent";
-      if (response.status === 410) return "gone";
-      if (response.status === 400 && response.reason === "BadDeviceToken") return "bad_token";
-      if (
-        response.status === 403 &&
-        (response.reason === "ExpiredProviderToken" ||
-          response.reason === "InvalidProviderToken") &&
-        attempt === 0
-      ) {
-        this.jwt.invalidate();
-        continue;
+      const reason = redactTokens(response.reason ?? "", token);
+      const described = `${response.status} ${reason}`.trim();
+      if (response.status === 200) {
+        this.provider.accept();
+        return { kind: "sent" };
       }
-      console.warn(
-        `[apns] push refused: ${response.status} ${redactTokens(response.reason ?? "", token)}`.trim(),
-      );
-      return "failed";
+      // Apple read the provider token and answered about the device.
+      if (response.status === 410) {
+        this.provider.accept();
+        return { kind: "gone" };
+      }
+      if (response.status === 400 && response.reason === "BadDeviceToken") {
+        this.provider.accept();
+        return { kind: "bad_token" };
+      }
+      if (REFUSED_PROVIDER_REASONS.has(response.reason ?? "")) {
+        // Only age expires a token: re-sign once, and not within 20 minutes of the last.
+        if (response.reason === "ExpiredProviderToken" && attempt === 0) {
+          if (this.provider.jwt.invalidate()) continue;
+        }
+        this.provider.refuse(described);
+        return { kind: "failed", reason: described };
+      }
+      console.warn(`[apns] push refused: ${described}`);
+      return { kind: "failed", reason: described };
     }
   }
 

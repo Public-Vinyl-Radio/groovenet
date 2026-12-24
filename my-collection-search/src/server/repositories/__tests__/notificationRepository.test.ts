@@ -201,3 +201,38 @@ describe("drain", () => {
     expect(deliver).not.toHaveBeenCalled();
   });
 });
+
+describe("status (#1616)", () => {
+  it("folds targets and notification states into counts, with the latest rows", async () => {
+    const latest = {
+      id: "n1",
+      category: "test",
+      state: "given_up",
+      attempts: 6,
+      last_error: "6 target(s) failed: 403 InvalidProviderToken",
+      created_at: "2026-12-24 10:00:00+00",
+    };
+    dbQuery
+      .mockResolvedValueOnce({
+        rows: [
+          { environment: "sandbox", n: 2 },
+          { environment: null, n: 1 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { state: "sent", n: 5 },
+          { state: "given_up", n: 1 },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [latest] });
+    expect(await repo.status(7, 5)).toEqual({
+      targets: { total: 3, sandbox: 2, production: 0, unknown: 1 },
+      notifications: { sent: 5, retrying: 0, given_up: 1 },
+      recent: [latest],
+    });
+    expect(dbQuery.mock.calls[1][1]).toEqual([7]);
+    expect(dbQuery.mock.calls[2][1]).toEqual([5]);
+    expect(dbQuery.mock.calls[0][0]).not.toContain("address");
+  });
+});

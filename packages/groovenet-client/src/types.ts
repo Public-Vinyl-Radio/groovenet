@@ -81,6 +81,7 @@ export type {
   NotificationPreference,
   NotificationPreferencesResponse,
   NotificationPreferencesUpdate,
+  NotificationStatusResponse,
   NotificationTestRequest,
   NotificationTestResponse,
 } from "@groovenet/contracts";

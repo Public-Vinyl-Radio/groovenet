@@ -1,6 +1,7 @@
 import {
   notificationPreferencesResponseSchema,
   notificationPreferencesUpdateSchema,
+  notificationStatusResponseSchema,
   notificationTestRequestSchema,
   notificationTestResponseSchema,
 } from "@groovenet/contracts";
@@ -52,6 +53,31 @@ export const notificationContracts: ApiContractRoute[] = [
           },
         },
         "400": errorResponse("Invalid title or body"),
+        "403": errorResponse("Owner profile required"),
+        "500": errorResponse("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "getNotificationStatus",
+    method: "get",
+    path: "/api/notifications/status",
+    summary:
+      "Banner delivery state: push on or off, provider token health, counts, latest errors (owner only)",
+    tags: ["Notifications"],
+    successSchema: notificationStatusResponseSchema,
+    errorSchema: z.object({ error: z.string() }),
+    openapi: {
+      responses: {
+        "200": {
+          description:
+            "Delivery state. `client` is the provider token's health in the answering process; `recent` carries Apple's reason in `last_error`. No device tokens",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/NotificationStatusResponse" },
+            },
+          },
+        },
         "403": errorResponse("Owner profile required"),
         "500": errorResponse("Server error"),
       },

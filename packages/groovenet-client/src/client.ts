@@ -225,6 +225,7 @@ import type {
   RankingRef,
   NotificationPreferencesResponse,
   NotificationPreferencesUpdate,
+  NotificationStatusResponse,
   NotificationTestRequest,
   NotificationTestResponse,
   AlbumOfTheDayOpenBody,
@@ -1086,6 +1087,14 @@ export class GroovenetClient {
     input: NotificationTestRequest = {},
   ): Promise<NotificationTestResponse> {
     return this.request<NotificationTestResponse>("POST", "/notifications/test", input);
+  }
+
+  /**
+   * Banner delivery state (#1616, owner only): whether push is on, the provider
+   * token's health, device and notification counts, and the latest with Apple's reason.
+   */
+  async getNotificationStatus(): Promise<NotificationStatusResponse> {
+    return this.request<NotificationStatusResponse>("GET", "/notifications/status");
   }
 
   /** Which banner categories the calling profile receives (#1579). */

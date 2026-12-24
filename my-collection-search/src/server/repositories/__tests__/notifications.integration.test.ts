@@ -35,7 +35,10 @@ function fakeNotifier(delayMs = 0, outcome: (address: string) => PushOutcome = (
       if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
       const result = outcome(address);
       if (result === "sent") sent.push(message.id);
-      return result;
+      return {
+        outcome: result,
+        ...(result === "failed" ? { reason: "403 InvalidProviderToken" } : {}),
+      };
     },
     close() {},
   };
@@ -272,7 +275,7 @@ describe("the outbox", () => {
       async send(_address, message) {
         await gate;
         slowSent.push(message.id);
-        return "sent";
+        return { outcome: "sent" };
       },
       close() {},
     };
@@ -385,5 +388,25 @@ describe("trigger lookups (#1578)", () => {
     );
     expect(await alreadyQueued(userId, "k-1578", 6)).toBe(false);
     expect(await alreadyQueued(userId, "k-1578", null)).toBe(true);
+  });
+});
+
+describe("delivery status (#1616)", () => {
+  dbTest("counts targets and notifications and keeps Apple's reason", async () => {
+    await repo.registerTarget({ ...target(deviceA, hex("a")), environment: "production" });
+    await repo.registerTarget(target(deviceB, hex("b")));
+    const [retrying] = await enqueueMany(1, "status");
+    await drainer(fakeNotifier(0, () => "failed")).drainOnce();
+    const status = await repo.status(7, 3);
+    expect(status.targets).toMatchObject({ production: 1, unknown: 1 });
+    expect(status.targets.total).toBe(
+      status.targets.production + status.targets.sandbox + status.targets.unknown,
+    );
+    expect(status.notifications.retrying).toBeGreaterThanOrEqual(1);
+    const row = status.recent.find((r) => r.id === retrying);
+    expect(row).toMatchObject({ state: "retrying", attempts: 1 });
+    expect(row?.last_error).toBe("2 target(s) failed: 403 InvalidProviderToken ×2");
+    expect(JSON.stringify(status)).not.toContain(hex("a"));
+    expect(status.recent.length).toBeLessThanOrEqual(3);
   });
 });
