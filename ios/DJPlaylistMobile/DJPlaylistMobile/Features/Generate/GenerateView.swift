@@ -4,6 +4,7 @@ import SwiftUI
 struct AlbumsView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var router: DeepLinkRouter
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var albums: [Album] = []
     @State private var friends: [Friend] = []
     @State private var selectedFriendID: Int?
@@ -29,8 +30,49 @@ struct AlbumsView: View {
         return "All Libraries"
     }
 
+    /// Landscape on iPhone: the list becomes Cover Flow. Only this tab looks at it.
+    private var isCoverFlow: Bool { verticalSizeClass == .compact }
+
     var body: some View {
         NavigationStack(path: router.binding(for: .albums)) {
+            albumList
+                .overlay {
+                    if isCoverFlow && !albums.isEmpty {
+                        coverFlow
+                    }
+                }
+                .toolbar(isCoverFlow && !albums.isEmpty ? .hidden : .automatic, for: .navigationBar)
+                .toolbar(isCoverFlow && !albums.isEmpty ? .hidden : .automatic, for: .tabBar)
+                .navigationDestination(for: Album.self) { album in
+                    AlbumDetailView(album: album)
+                }
+                .linkedDestinations()
+        }
+    }
+
+    private var coverFlow: some View {
+        CoverFlowView(
+            albums: albums,
+            position: $visibleAlbumID,
+            serverURL: appState.normalizedServerURL,
+            loadTracks: { album in await loadTracks(for: album) },
+            loadMore: { Task { await loadAlbums(reset: false) } }
+        )
+        .background(Theme.ground.ignoresSafeArea())
+        .foregroundStyle(Theme.ink)
+        .tint(Theme.accent)
+    }
+
+    private func loadTracks(for album: Album) async -> [Track] {
+        #if DEBUG
+        if CoverFlowFixtures.isEnabled { return CoverFlowFixtures.tracks(for: album) }
+        #endif
+        guard let service, let releaseID = album.releaseID, let friendID = album.friendID else { return [] }
+        return (try? await service.fetchAlbumDetail(releaseID: releaseID, friendID: friendID).tracks) ?? []
+    }
+
+    private var albumList: some View {
+        Group {
             List {
                 ForEach(albums) { album in
                     NavigationLink(value: album) {
@@ -54,10 +96,6 @@ struct AlbumsView: View {
             .listStyle(.plain)
             .gnScreen()
             .scrollPosition(id: $visibleAlbumID, anchor: .top)
-            .navigationDestination(for: Album.self) { album in
-                AlbumDetailView(album: album)
-            }
-            .linkedDestinations()
             .overlay {
                 if isLoading && albums.isEmpty {
                     ProgressView("Loading albums...")
@@ -129,6 +167,9 @@ struct AlbumsView: View {
 
 
     private func loadFriends() async {
+        #if DEBUG
+        if CoverFlowFixtures.isEnabled { return }
+        #endif
         guard let service else { return }
         do {
             friends = try await service.fetchFriends()
@@ -151,6 +192,16 @@ struct AlbumsView: View {
     }
 
     private func loadAlbums(reset: Bool) async {
+        #if DEBUG
+        if CoverFlowFixtures.isEnabled {
+            guard reset else { return }
+            let all = CoverFlowFixtures.albums()
+            let query = searchText.lowercased()
+            albums = query.isEmpty ? all : all.filter { ($0.name ?? "").lowercased().contains(query) || ($0.artist ?? "").lowercased().contains(query) }
+            canLoadMoreAlbums = false
+            return
+        }
+        #endif
         guard let service else { return }
         guard reset || canLoadMoreAlbums else { return }
         guard reset || !isLoadingMore else { return }
