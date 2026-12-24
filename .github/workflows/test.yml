@@ -376,7 +376,7 @@ jobs:
 
   macos-player-coverage:
     needs: changes
-    if: needs.changes.outputs.player == 'true' && !inputs.skip-macos
+    if: needs.changes.outputs.player_macos == 'true' && !inputs.skip-macos
     runs-on: macos-15
     timeout-minutes: 10
     permissions:
