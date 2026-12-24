@@ -228,7 +228,7 @@ printf 'Status: active\n3123/tcp ALLOW Anywhere\n3123/tcp (v6) ALLOW Anywhere (v
 ts_dir="$tmp/tailnet-install"
 ts_run() {
   PATH="$fake/bin:$PATH" TS_AUTHKEY=fake-secret-sentinel sh_run "
-    detect_platform() { OS=Linux; ARCH=x86_64; }
+    detect_platform() { OS=Linux; }
     can_be_root() { return 0; }
     have() { if [ \"\$1\" = tailscale ]; then [ -x '$fake/bin/tailscale' ]; else command -v \"\$1\" >/dev/null 2>&1; fi; }
     as_root() { \"\$@\"; }
@@ -445,6 +445,18 @@ assert_eq "a token already in .env is not re-checked" 0 "$(dg_calls)"
 assert_eq "the check runs once per install" 1 "$(dg_run "INTERACTIVE=0; $good; verify_discogs_credentials; verify_discogs_credentials" >/dev/null; dg_calls)"
 out=$(FAKE_DISCOGS_STATUS=401 dg_run "INTERACTIVE=0; $good; printf 'DISCOGS_USERNAME=mine\nDISCOGS_USER_TOKEN=old\n' >'$dg/dir/.env'; verify_discogs_credentials; echo survived")
 assert_eq "a rerun with a stored token survives a 401 answer it never asked for" yes "$(printf '%s' "$out" | grep -q survived && echo yes || echo no)"
+
+
+# --- an upgrade drops the amd64 pin an older installer wrote on ARM hosts (#1668) --
+pin="$tmp/pin"
+mkdir -p "$pin"
+printf '# Written by the installer: the images are amd64 only.\nservices:\n  app:\n    platform: linux/amd64\n  migrate:\n    platform: linux/amd64\n' >"$pin/docker-compose.platform.yml"
+sh_run "DIR='$pin'; remove_legacy_platform_pin" >/dev/null
+assert_eq "the pin file the installer wrote is removed" no "$([ -f "$pin/docker-compose.platform.yml" ] && echo yes || echo no)"
+printf '# Written by the installer: the images are amd64 only.\nservices:\n  app:\n    platform: linux/amd64\n  db:\n    platform: linux/amd64\n  app-blue:\n    mem_limit: 1g\n' >"$pin/docker-compose.platform.yml"
+sh_run "DIR='$pin'; remove_legacy_platform_pin" >/dev/null
+assert_eq "only the lines it wrote go; the owner's stay" "services:|  db:|    platform: linux/amd64|  app-blue:|    mem_limit: 1g" "$(paste -sd'|' "$pin/docker-compose.platform.yml")"
+assert_eq "no pin file: nothing to do" 0 "$(sh_run "DIR='$tmp/nowhere'; remove_legacy_platform_pin; echo \$?" | tail -1)"
 
 
 echo

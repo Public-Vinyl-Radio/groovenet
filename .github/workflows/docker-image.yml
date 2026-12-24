@@ -1,0 +1,213 @@
+name: Build one multi-arch image
+
+# Reusable: builds one image natively on an amd64 and an arm64 runner, then
+# merges the two digests into one multi-arch tag (#1668). Called once per image
+# by docker-publish.yml. No QEMU: each architecture builds on its own runner.
+#
+#   build (amd64, arm64)  build, smoke test (if any), push by digest, upload the digest
+#   merge                 imagetools create: tag -> index of both digests
+#
+# On a pull request nothing is pushed: the build jobs build and smoke test, and
+# the merge job is skipped, exactly as before.
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: Image name under ghcr.io/<owner>/ (also the cache scope prefix)
+        required: true
+        type: string
+      context:
+        required: true
+        type: string
+      file:
+        required: true
+        type: string
+      target:
+        required: false
+        type: string
+        default: ""
+      build-args:
+        required: false
+        type: string
+        default: ""
+      build-time:
+        description: Append a BUILD_TIME build arg
+        required: false
+        type: boolean
+        default: false
+      smoke:
+        description: "Smoke test run on the loaded image before it is pushed: none, webapp or download-worker"
+        required: false
+        type: string
+        default: none
+      image-tag:
+        required: true
+        type: string
+      should-push:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ inputs.name }} (${{ matrix.arch }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { arch: amd64, platform: linux/amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, platform: linux/arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SHOULD_PUSH: ${{ inputs.should-push }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Prepare
+        id: prep
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner="${{ github.repository_owner }}"
+          {
+            echo "image=ghcr.io/${owner,,}/${{ inputs.name }}" # ghcr requires lowercase
+            echo "build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        if: env.SHOULD_PUSH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # With a smoke test the image is loaded locally first, so it can be run
+      # before anything reaches the registry; the push below is a second build
+      # that the layer cache answers. buildx cannot push by digest and load in
+      # one invocation.
+      - name: Build (loaded for the smoke test)
+        if: inputs.smoke != 'none'
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.file }}
+          target: ${{ inputs.target }}
+          push: false
+          load: true
+          platforms: ${{ matrix.platform }}
+          tags: smoke/${{ inputs.name }}:${{ matrix.arch }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ inputs.name }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.name }}-${{ matrix.arch }}
+          build-args: |
+            ${{ inputs.build-args }}
+            ${{ inputs.build-time && format('BUILD_TIME={0}', steps.prep.outputs.build_time) || '' }}
+
+      - name: Smoke test (${{ matrix.arch }})
+        if: inputs.smoke != 'none'
+        shell: bash
+        run: .github/scripts/smoke-image.sh "${{ inputs.smoke }}" "smoke/${{ inputs.name }}:${{ matrix.arch }}"
+
+      # Pushed by digest only: no tag points at a single-architecture image. The
+      # merge job tags the index. Without a push (pull requests) this is just the
+      # build, which is the check.
+      - name: Build and push by digest
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.file }}
+          target: ${{ inputs.target }}
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ steps.prep.outputs.image }},push-by-digest=true,name-canonical=true,push=${{ env.SHOULD_PUSH == 'true' }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ inputs.name }}-${{ matrix.arch }}
+          cache-to: ${{ inputs.smoke == 'none' && format('type=gha,mode=max,scope={0}-{1}', inputs.name, matrix.arch) || '' }}
+          build-args: |
+            ${{ inputs.build-args }}
+            ${{ inputs.build-time && format('BUILD_TIME={0}', steps.prep.outputs.build_time) || '' }}
+
+      - name: Export digest
+        if: env.SHOULD_PUSH == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/digests"
+          digest="${{ steps.push.outputs.digest }}"
+          [[ "$digest" == sha256:* ]] || { echo "::error::no digest from the push"; exit 1; }
+          touch "${RUNNER_TEMP}/digests/${digest#sha256:}"
+
+      - name: Upload digest
+        if: env.SHOULD_PUSH == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: digests-${{ inputs.name }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    name: ${{ inputs.name }} (manifest)
+    needs: build
+    if: inputs.should-push == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download digests
+        uses: actions/download-artifact@v8
+        with:
+          pattern: digests-${{ inputs.name }}-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Create the multi-arch tag
+        shell: bash
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          IMAGE_TAG: ${{ inputs.image-tag }}
+        run: |
+          set -euo pipefail
+          owner="${{ github.repository_owner }}"
+          image="ghcr.io/${owner,,}/${{ inputs.name }}"
+          # Exactly one digest per architecture, or the "multi-arch" tag would not be.
+          [[ "$(find . -type f | wc -l)" -eq 2 ]] || { echo "::error::expected 2 digests (amd64, arm64), found: $(ls)"; exit 1; }
+          tags=(-t "${image}:${IMAGE_TAG}")
+          [[ "$IMAGE_TAG" == v* ]] && tags+=(-t "${image}:latest")
+          sources=()
+          for digest in *; do sources+=("${image}@sha256:${digest}"); done
+          docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+
+      - name: Check both architectures are listed
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner="${{ github.repository_owner }}"
+          out="$(docker buildx imagetools inspect "ghcr.io/${owner,,}/${{ inputs.name }}:${{ inputs.image-tag }}")"
+          echo "$out"
+          grep -q 'Platform:.*linux/amd64' <<<"$out" && grep -q 'Platform:.*linux/arm64' <<<"$out"

@@ -31,51 +31,55 @@ concurrency:
 
 jobs:
   scan:
-    name: scan (${{ matrix.name }})
-    runs-on: ubuntu-24.04
+    name: scan (${{ matrix.image }}, ${{ matrix.arch }})
+    # Each architecture is built and scanned on its own native runner (#1668).
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
+        arch: [amd64, arm64]
+        image:
+          [webapp, webapp-migrate, essentia-api, ga-service, download-worker, fingerprint-service]
         include:
           # Same builds as docker-publish.yml, and the same cache scopes (read only).
           - {
-              name: webapp,
+              image: webapp,
               context: .,
               file: my-collection-search/Dockerfile,
               target: runner,
               scope: webapp,
             }
           - {
-              name: webapp-migrate,
+              image: webapp-migrate,
               context: .,
               file: my-collection-search/Dockerfile,
               target: migrator,
               scope: webapp-migrate,
             }
           - {
-              name: essentia-api,
+              image: essentia-api,
               context: essentia-api,
               file: essentia-api/Dockerfile,
               target: "",
               scope: essentia-api,
             }
           - {
-              name: ga-service,
+              image: ga-service,
               context: ga-service,
               file: ga-service/Dockerfile,
               target: "",
               scope: ga-service,
             }
           - {
-              name: download-worker,
+              image: download-worker,
               context: .,
               file: download-worker/Dockerfile,
               target: "",
               scope: download-worker,
             }
           - {
-              name: fingerprint-service,
+              image: fingerprint-service,
               context: .,
               file: fingerprint-service/Dockerfile,
               target: "",
@@ -86,7 +90,7 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      - name: Build ${{ matrix.name }}
+      - name: Build ${{ matrix.image }}
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
@@ -94,11 +98,11 @@ jobs:
           target: ${{ matrix.target }}
           push: false
           load: true
-          platforms: linux/amd64
-          tags: scan/${{ matrix.name }}:ci
+          platforms: linux/${{ matrix.arch }}
+          tags: scan/${{ matrix.image }}:ci
           provenance: false
           sbom: false
-          cache-from: type=gha,scope=${{ matrix.scope }}
+          cache-from: type=gha,scope=${{ matrix.scope }}-${{ matrix.arch }}
           build-args: |
             OPENAI_API_KEY=dummy
 
@@ -106,7 +110,7 @@ jobs:
       - name: Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: scan/${{ matrix.name }}:ci
+          image-ref: scan/${{ matrix.image }}:ci
           scanners: vuln
           severity: CRITICAL
           ignore-unfixed: true
