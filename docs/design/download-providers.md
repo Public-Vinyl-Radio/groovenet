@@ -875,6 +875,8 @@ Only step 1 blocks the provider work. Steps 2–4 can run alongside the provider
 
 ### Owner decisions (2026-12-24)
 
+Every open question is answered.
+
 - **Q1. Claim over REST** with leases, not direct `BRPOP`.
 - **Q2. yt-dlp becomes its own provider** (P7). Step 4 decides whether it stays public.
 - **Q3. A generic provider settings form** (§3.6).
@@ -885,13 +887,8 @@ Only step 1 blocks the provider work. Steps 2–4 can run alongside the provider
   community providers (§5.2).
 - **Q7. Keep the name `download_queue`** for the core media jobs.
 - **Q8. The watch folder always keeps the originals.** There is no move option.
+- **Q9. The in-repo `apple-music` provider stays runnable for other installs** (opt-in `downloads`
+  profile, as today) until the step 4 decision. Only the owner's host turns it off in P6.
 - **Q10. Remote capture is deferred.** It can be added to #1664 later. It wouldn't make
   identification easier: a record with no digital copy has no fingerprints to match, so a capture
   device would still need the owner to name the album and side, just as the timeline editor does.
-
-### Still open
-
-- **Q9. Between P6 and the step 4 decision,** should the in-repo `apple-music` provider stay
-  runnable for other installs (opt-in `downloads` profile, as today), or be turned off in public
-  builds as soon as the owner's private provider works? Recommended: keep it runnable. Step 4 is
-  the point where it might leave, and turning it off earlier makes the same decision before the gate lifts.
