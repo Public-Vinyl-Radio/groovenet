@@ -47,12 +47,15 @@ describe("AlbumBandcampRepository (#1397)", () => {
       friend_id: 2,
       title: "T",
       artist: "A",
+      credits: ["A"],
       tracks: ["a"],
       confirmed_url: null,
     };
     dbQuery.mockResolvedValueOnce({ rows: [row] });
     expect(await repo.getTarget("1", 2)).toEqual(row);
     expect(dbQuery.mock.calls[0][0]).toContain("a.ownership = 'wanted'");
+    expect(dbQuery.mock.calls[0][0]).toContain("album_artists");
+    expect(dbQuery.mock.calls[0][0]).toContain("NOT is_placeholder");
     expect(dbQuery.mock.calls[0][1]).toEqual(["1", 2]);
     dbQuery.mockResolvedValueOnce({ rows: [] });
     expect(await repo.getTarget("9", 2)).toBeNull();

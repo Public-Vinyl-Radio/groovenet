@@ -21,6 +21,8 @@ export type BandcampMatchStatus = "matched" | "possible" | "none";
 export type WantedAlbum = {
   title: string;
   artist: string;
+  /** The structured credits (`album_artists`), in order; the display string alone when absent. */
+  credits?: string[];
   /** Track titles in order; empty when the release has no tracklist. */
   tracks: string[];
 };
@@ -62,7 +64,8 @@ const withoutDiscogsSuffix = (name: string) => name.replace(/\s*\(\d+\)\s*$/, ""
 const normaliseArtist = (name: string): string =>
   fold(withoutDiscogsSuffix(name)).replace(/^the\s+/, "");
 
-const SEPARATORS = /\s*(?:,|;|\/|&|\bfeat\.?|\bfeaturing\b|\bwith\b|\bvs\.?|\bx\b|\band\b)\s*/i;
+const SEPARATORS =
+  /\s*(?:,|;|\/|&|\bfeat\.?|\bfeaturing\b|\bwith\b|\bvs\.?|\bx\b|\band\b|\bmeets\b|\bpresents\b)\s*/i;
 
 const levenshtein = (a: string, b: string): number => {
   let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -112,12 +115,13 @@ export const titleScore = (wanted: string, found: string): number =>
 const isVarious = (artist: string) => /^various(?: artists)?$/.test(normaliseArtist(artist));
 
 /** The best agreement between any credited name on either side, or the two whole strings. */
-export function artistScore(wanted: string, found: string): number {
+export function artistScore(wanted: string, found: string, credits: string[] = []): number {
   const split = (name: string) =>
     [name, ...name.split(SEPARATORS)].map(normaliseArtist).filter(Boolean);
+  const foundNames = split(found);
   let best = 0;
-  for (const a of split(wanted))
-    for (const b of split(found)) best = Math.max(best, similarity(a, b));
+  for (const a of [wanted, ...credits].flatMap(split))
+    for (const b of foundNames) best = Math.max(best, similarity(a, b));
   return best;
 }
 
@@ -200,7 +204,7 @@ export function rankCandidates(
     .map((hit) => ({
       ...hit,
       title_score: titleScore(wanted.title, hit.title),
-      artist_score: artistScore(wanted.artist, hit.artist),
+      artist_score: artistScore(wanted.artist, hit.artist, wanted.credits),
     }))
     .filter(
       (hit) =>
@@ -230,7 +234,7 @@ export type BandcampAssessment = {
 export function assessAlbum(wanted: WantedAlbum, page: BandcampAlbum): BandcampAssessment {
   const various = isVarious(wanted.artist);
   const title = titleScore(wanted.title, page.title);
-  const artist = page.artist ? artistScore(wanted.artist, page.artist) : 0;
+  const artist = page.artist ? artistScore(wanted.artist, page.artist, wanted.credits) : 0;
   const tracklist = compareTracklists(wanted.tracks, page.tracks);
   const result = (status: BandcampMatchStatus, reason: string): BandcampAssessment => ({
     status,

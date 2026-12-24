@@ -70,6 +70,7 @@ const target = (over: Partial<BandcampTarget> = {}): BandcampTarget => ({
   friend_id: 1,
   title: "Con Todo El Mundo",
   artist: "Khruangbin",
+  credits: [],
   tracks: TRACKS,
   confirmed_url: null,
   ...over,
