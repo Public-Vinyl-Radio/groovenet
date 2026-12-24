@@ -20,6 +20,16 @@ The npm version is pinned exactly in eight places (`package.json`, `my-collectio
 - Include a migration with database schema changes and verify it with `just migrate-test`.
 - Run the database integration tests with `just db-test` (add a filter such as `just db-test spin` to narrow it) when changing code they cover; CI runs all of them. A new integration test is a file named `*.integration.test.ts`, gated on `RUN_DB_TESTS`, and nothing else needs registering. `just db-destructive-test`, `just migrate-test` and `just redis-test` cover the suites that cannot share the common run.
 
+## PR screenshots
+
+Show UI changes with screenshots in the PR body. Capture them with headless Playwright (from `my-collection-search/node_modules`) or a browser, then upload them to the Cloudflare R2 bucket:
+
+```bash
+just pr-screenshots <pr> a.png b.png [--dir <name>] [--force]
+```
+
+Each file goes to `pr/<pr>/[<dir>/]<basename>`, and the recipe prints one `![name](url)` Markdown line per file to paste into the PR. It refuses to overwrite an existing key unless you pass `--force`. Credentials are `PR_ASSETS_*` (see `.env.example`), read from the environment or from 1Password; without them the recipe stops with an error before uploading anything. The old `pr-assets/*` orphan branches are retired: don't create new ones.
+
 ## Formatting
 
 Use `just format` to format tracked files and `just format-check` to check without writing. Prettier handles JavaScript, TypeScript, JSON, YAML, Markdown, and CSS; Ruff handles Python.

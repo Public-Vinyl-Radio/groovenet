@@ -186,6 +186,11 @@ the one it's running in, but anything removed another way needs
 `just worktree-gc`. It's a dry run by default; pass `--apply` to actually
 remove the stacks and fragments it finds.
 
+PR screenshots: capture with headless Playwright from `my-collection-search/node_modules`
+(or a browser), upload with `just pr-screenshots <pr> <file>... [--dir <name>] [--force]`
+(R2 bucket, `PR_ASSETS_*` from 1Password) and paste the Markdown it prints into the PR.
+The `pr-assets/*` orphan branches are retired; see CONTRIBUTING.md.
+
 Pre-commit runs file hygiene, ruff over the Python services and Python client,
 ESLint over the web app, Node client, CLI and MCP server, then Prettier and
 `ruff format`. CI runs the same hooks, so `--no-verify` only defers the failure.
