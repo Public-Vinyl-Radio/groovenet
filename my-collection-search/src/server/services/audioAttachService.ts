@@ -4,7 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import type { TrackAudioFileFields } from "@groovenet/contracts";
-import { planAudioLinks } from "@/lib/planAudioLinks";
+import { LOSSY_EXTENSIONS, planAudioLinks } from "@/lib/planAudioLinks";
 import { trackAudioFileRepository } from "@/server/repositories/trackAudioFileRepository";
 import { trackRepository } from "@/server/repositories/trackRepository";
 import { redisJobService } from "@/server/services/redisJobService";
@@ -193,6 +193,133 @@ function rejected(code: AttachRejection, detail?: string): AttachResult {
   };
 }
 
+type Placement = { filename: string; primary: string; alternate: string | null };
+
+/**
+ * Where the file goes and which file ends up primary and alternate. Never over a
+ * file this track already uses: an in-place overwrite would also leave the path
+ * unchanged and miss the fingerprint trigger.
+ */
+async function planPlacement(
+  input: AttachInput,
+  current: string | null,
+  extension: string,
+  libraryDir: string,
+): Promise<Placement> {
+  const { track_id, friend_id, policy } = input;
+  const naming = input.naming ?? "track_id";
+  const stem = safeTrackId(track_id);
+  const referenced = new Set<string>(
+    current ? [current] : [], // the files the track itself already points at
+  );
+  for (const alternate of await trackAudioFileRepository.listAlternates(track_id, friend_id)) {
+    referenced.add(alternate.filename);
+  }
+
+  let filename =
+    naming === "unique"
+      ? `audio_${Date.now()}_${randomUUID()}.${extension}`
+      : `${stem}.${extension}`;
+  if (referenced.has(filename)) {
+    filename = `${stem}-${randomUUID().slice(0, 8)}.${extension}`;
+  }
+
+  let primary = filename;
+  let alternate: string | null = null;
+  if (naming === "track_id" && policy !== "replace") {
+    const present = new Set<string>();
+    for (const candidate of [`${stem}.flac`, ...LOSSY_EXTENSIONS.map((e) => stem + e)]) {
+      if (await nonEmptyFile(path.join(libraryDir, candidate))) present.add(candidate);
+    }
+    const plan = planAudioLinks(stem, filename, (name) => present.has(name));
+    primary = plan.primary;
+    alternate = plan.alternate;
+  }
+  if (policy === "keep_both_prefer_new" && current && current !== primary && !alternate) {
+    alternate = current;
+  }
+  return { filename, primary, alternate };
+}
+
+/** The `applyTrackUpdate` body for this attach. */
+function buildUpdateBody(
+  input: AttachInput,
+  placement: Placement,
+  primaryChanged: boolean,
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    track_id: input.track_id,
+    friend_id: input.friend_id,
+    audio_source: input.source,
+  };
+  if (primaryChanged) {
+    body.local_audio_url = placement.primary;
+    // The provider and its notes describe the primary, so only a new primary carries them.
+    body.audio_provider = input.provider ?? null;
+    body.audio_provenance = input.provenance ?? null;
+  }
+  if (placement.alternate) body.alternate_audio_url = placement.alternate;
+  return body;
+}
+
+/** Delete the file a `replace` displaced, unless another track still uses it. */
+async function removeReplaced(
+  policy: AttachPolicy,
+  current: string | null,
+  primary: string,
+): Promise<string | null> {
+  if (policy !== "replace" || !current || current === primary) return null;
+  try {
+    if (await trackAudioFileRepository.isReferenced(current)) return null;
+    const oldPath = trackAudioMetadataService.resolveAudioFilePath(current);
+    if (!oldPath) return null;
+    await removeIfPresent(oldPath);
+    return current;
+  } catch (err) {
+    console.warn("Could not remove the replaced audio file:", err);
+    return null;
+  }
+}
+
+/** Run a queueing call; a failure is reported, never thrown. */
+async function queueJob(
+  label: "analysis" | "cover_art",
+  errors: string[],
+  create: () => Promise<string>,
+): Promise<string | null> {
+  try {
+    return await create();
+  } catch (err) {
+    console.error(`Failed to queue ${label} after attach:`, err);
+    errors.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
+}
+
+type FollowUps = Pick<
+  Extract<AttachResult, { status: "attached" }>,
+  "analysis_job_id" | "cover_art_job_id" | "queue_errors"
+>;
+
+/** Analysis and cover art describe the primary, so they follow a new primary only. */
+async function queueFollowUps(
+  input: AttachInput,
+  primary: string,
+  hasArt: boolean,
+): Promise<FollowUps> {
+  const queue_errors: string[] = [];
+  const job = { track_id: input.track_id, friend_id: input.friend_id, local_audio_url: primary };
+  const analysis_job_id =
+    input.queue?.analysis !== false
+      ? await queueJob("analysis", queue_errors, () => redisJobService.createAnalyzeLocalJob(job))
+      : null;
+  const cover_art_job_id =
+    input.queue?.coverArt !== false && !hasArt
+      ? await queueJob("cover_art", queue_errors, () => redisJobService.createCoverArtJob(job))
+      : null;
+  return { analysis_job_id, cover_art_job_id, queue_errors };
+}
+
 export const audioAttachService = {
   async attach(input: AttachInput): Promise<AttachResult> {
     const { friend_id, track_id, policy } = input;
@@ -203,47 +330,16 @@ export const audioAttachService = {
     if (!inspected.ok) return rejected(inspected.code);
     const { storage } = inspected;
 
-    const normalize = (name: string) => trackAudioMetadataService.normalizeAudioFilename(name);
-    const current = track.local_audio_url?.trim() ? normalize(track.local_audio_url) : null;
+    const current = track.local_audio_url?.trim()
+      ? trackAudioMetadataService.normalizeAudioFilename(track.local_audio_url)
+      : null;
     if (policy === "fill" && current) return { status: "skipped", reason: "has_audio" };
 
     const libraryDir = audioLibraryDir();
-    const naming = input.naming ?? "track_id";
-    const stem = safeTrackId(track_id);
-    const referenced = new Set<string>(
-      current ? [current] : [], // the files the track itself already points at
-    );
-    for (const alternate of await trackAudioFileRepository.listAlternates(track_id, friend_id)) {
-      referenced.add(alternate.filename);
-    }
+    const placement = await planPlacement(input, current, storage.extension, libraryDir);
+    const { primary, alternate } = placement;
 
-    // Where the file goes. Never over a file this track already uses: an in-place
-    // overwrite would also leave the path unchanged and miss the fingerprint trigger.
-    let filename =
-      naming === "unique"
-        ? `audio_${Date.now()}_${randomUUID()}.${storage.extension}`
-        : `${stem}.${storage.extension}`;
-    if (referenced.has(filename)) {
-      filename = `${stem}-${randomUUID().slice(0, 8)}.${storage.extension}`;
-    }
-
-    // Which file is primary, which alternate.
-    let primary = filename;
-    let alternate: string | null = null;
-    if (naming === "track_id" && policy !== "replace") {
-      const present = new Set<string>();
-      for (const candidate of [`${stem}.flac`, ...[".m4a", ".mp3", ".aac"].map((e) => stem + e)]) {
-        if (await nonEmptyFile(path.join(libraryDir, candidate))) present.add(candidate);
-      }
-      const plan = planAudioLinks(stem, filename, (name) => present.has(name));
-      primary = plan.primary;
-      alternate = plan.alternate;
-    }
-    if (policy === "keep_both_prefer_new" && current && current !== primary && !alternate) {
-      alternate = current;
-    }
-
-    const dest = path.join(libraryDir, filename);
+    const dest = path.join(libraryDir, placement.filename);
     try {
       await fs.mkdir(libraryDir, { recursive: true });
       await store(storage, input.file, dest);
@@ -253,18 +349,12 @@ export const audioAttachService = {
     }
 
     const primaryChanged = primary !== current;
-    const body: Record<string, unknown> = { track_id, friend_id, audio_source: input.source };
-    if (primaryChanged) {
-      body.local_audio_url = primary;
-      // The provider and its notes describe the primary, so only a new primary carries them.
-      body.audio_provider = input.provider ?? null;
-      body.audio_provenance = input.provenance ?? null;
-    }
-    if (alternate) body.alternate_audio_url = alternate;
-
     const request =
       input.request ?? new Request("http://localhost/api/tracks", { method: "PATCH" });
-    const outcome = await applyTrackUpdate(body, request).catch((err: unknown) => ({
+    const outcome = await applyTrackUpdate(
+      buildUpdateBody(input, placement, primaryChanged),
+      request,
+    ).catch((err: unknown) => ({
       status: 500,
       body: { error: err instanceof Error ? err.message : String(err) } as Record<string, unknown>,
     }));
@@ -274,52 +364,12 @@ export const audioAttachService = {
     }
 
     // The row has accepted the new file: only now may the old one go.
-    let removed: string | null = null;
-    if (policy === "replace" && current && current !== primary) {
-      try {
-        if (!(await trackAudioFileRepository.isReferenced(current))) {
-          const oldPath = trackAudioMetadataService.resolveAudioFilePath(current);
-          if (oldPath) {
-            await removeIfPresent(oldPath);
-            removed = current;
-          }
-        }
-      } catch (err) {
-        console.warn("Could not remove the replaced audio file:", err);
-      }
-    }
+    const removed = await removeReplaced(policy, current, primary);
 
-    const queue_errors: string[] = [];
-    let analysis_job_id: string | null = null;
-    let cover_art_job_id: string | null = null;
-    // Analysis and cover art describe the primary: nothing to redo when it did not change.
-    if (primaryChanged) {
-      if (input.queue?.analysis !== false) {
-        try {
-          analysis_job_id = await redisJobService.createAnalyzeLocalJob({
-            track_id,
-            friend_id,
-            local_audio_url: primary,
-          });
-        } catch (err) {
-          console.error("Failed to queue analysis after attach:", err);
-          queue_errors.push(`analysis: ${err instanceof Error ? err.message : String(err)}`);
-        }
-      }
-      const hasArt = Boolean(track.audio_file_album_art_url?.toString().trim());
-      if (input.queue?.coverArt !== false && !hasArt) {
-        try {
-          cover_art_job_id = await redisJobService.createCoverArtJob({
-            track_id,
-            friend_id,
-            local_audio_url: primary,
-          });
-        } catch (err) {
-          console.error("Failed to queue cover art after attach:", err);
-          queue_errors.push(`cover_art: ${err instanceof Error ? err.message : String(err)}`);
-        }
-      }
-    }
+    const hasArt = Boolean(track.audio_file_album_art_url?.toString().trim());
+    const followUps: FollowUps = primaryChanged
+      ? await queueFollowUps(input, primary, hasArt)
+      : { analysis_job_id: null, cover_art_job_id: null, queue_errors: [] };
 
     return {
       status: "attached",
@@ -328,9 +378,7 @@ export const audioAttachService = {
       primary_changed: primaryChanged,
       removed,
       storage,
-      analysis_job_id,
-      cover_art_job_id,
-      queue_errors,
+      ...followUps,
     };
   },
 };
