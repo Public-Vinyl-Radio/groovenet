@@ -51,7 +51,7 @@
     "@groovenet/client": "file:../packages/groovenet-client",
     "@groovenet/contracts": "file:../packages/groovenet-contracts",
     "@hello-pangea/dnd": "^18.0.1",
-    "@huggingface/transformers": "3.8.1",
+    "@huggingface/transformers": "4.0.0",
     "@sentry/nextjs": "^11.24.0",
     "@tanstack/react-query": "^5.108.6",
     "@tanstack/react-query-devtools": "^5.108.6",
@@ -108,6 +108,16 @@
   "overrides": {
     "@huggingface/transformers": {
       "sharp": "^0.35.5"
+    },
+    "nodemon": {
+      "minimatch": "^11.0.8"
+    },
+    "eslint-config-next": {
+      "typescript-eslint": {
+        "@typescript-eslint/typescript-estree": {
+          "minimatch": "^11.0.8"
+        }
+      }
     }
   }
 }

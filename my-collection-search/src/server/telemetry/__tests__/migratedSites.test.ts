@@ -149,7 +149,11 @@ describe("open data", () => {
     expect(openDataProvider("musicbrainz.org")).toBe("musicbrainz");
     expect(openDataProvider("www.wikidata.org")).toBe("wikidata");
     expect(openDataProvider("upload.wikimedia.org")).toBe("wikimedia");
+    expect(openDataProvider("commons.wikimedia.org")).toBe("wikimedia");
     expect(openDataProvider("en.wikipedia.org")).toBe("wikipedia");
+    // Exact hosts only: a lookalike is not counted as Wikimedia.
+    expect(openDataProvider("evilwikimedia.org")).toBe("wikipedia");
+    expect(openDataProvider("upload.wikimedia.org.evil.example")).toBe("wikipedia");
   });
 
   it("labels json and image requests", async () => {
