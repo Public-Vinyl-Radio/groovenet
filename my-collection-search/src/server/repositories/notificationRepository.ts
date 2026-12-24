@@ -73,6 +73,25 @@ const LIVE_TARGETS = `
    WHERE t.user_id = $1 AND t.enabled
    ORDER BY t.created_at`;
 
+export type NotificationState = "sent" | "retrying" | "given_up";
+
+export type NotificationStatus = {
+  targets: { total: number; sandbox: number; production: number; unknown: number };
+  notifications: Record<NotificationState, number>;
+  recent: {
+    id: string;
+    category: string;
+    state: NotificationState;
+    attempts: number;
+    last_error: string | null;
+    created_at: string;
+  }[];
+};
+
+const STATE_SQL = `(CASE WHEN sent_at IS NOT NULL THEN 'sent'
+                         WHEN failed_at IS NOT NULL THEN 'given_up'
+                         ELSE 'retrying' END)`;
+
 export const notificationRepository = {
   /**
    * Stores a device's address for a profile, idempotently. An address reported
@@ -128,6 +147,47 @@ export const notificationRepository = {
       [userId],
     );
     return rows[0]?.n ?? 0;
+  },
+
+  /**
+   * Delivery state for the owner's status view (#1616): live targets by APNs
+   * host, the last `days` days of notifications by state, and the latest few.
+   * `last_error` holds Apple's reason, never a token.
+   */
+  async status(days = 7, recent = 5): Promise<NotificationStatus> {
+    const [targets, counts, latest] = await Promise.all([
+      dbQuery<{ environment: TargetEnvironment | null; n: number }>(
+        `SELECT t.environment, count(*)::int AS n FROM notification_targets t
+           JOIN api_tokens a ON a.id = t.api_token_id AND a.revoked_at IS NULL
+          WHERE t.enabled GROUP BY t.environment`,
+      ),
+      dbQuery<{ state: NotificationState; n: number }>(
+        `SELECT ${STATE_SQL} AS state, count(*)::int AS n FROM notifications
+          WHERE created_at > now() - make_interval(days => $1) GROUP BY 1`,
+        [days],
+      ),
+      dbQuery<NotificationStatus["recent"][number]>(
+        `SELECT id, category, ${STATE_SQL} AS state, attempts, last_error,
+                created_at::text AS created_at
+           FROM notifications ORDER BY created_at DESC LIMIT $1`,
+        [recent],
+      ),
+    ]);
+    const by = (environment: TargetEnvironment | null) =>
+      targets.rows.find((r) => r.environment === environment)?.n ?? 0;
+    const sandbox = by("sandbox");
+    const production = by("production");
+    const unknown = by(null);
+    const count = (state: NotificationState) => counts.rows.find((r) => r.state === state)?.n ?? 0;
+    return {
+      targets: { total: sandbox + production + unknown, sandbox, production, unknown },
+      notifications: {
+        sent: count("sent"),
+        retrying: count("retrying"),
+        given_up: count("given_up"),
+      },
+      recent: latest.rows,
+    };
   },
 
   /** The categories a profile has chosen, each on or off. Anything absent follows the registry's default. */

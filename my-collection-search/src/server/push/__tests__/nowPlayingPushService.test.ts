@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ApnsClient } from "../apnsClient";
 import type { ServerPlayer } from "@groovenet/contracts";
 import {
   LEASE_SECONDS,
@@ -265,6 +266,11 @@ describe("default push (#1610)", () => {
     // Learned for the token that had none; nothing to store for a known one or a drop.
     expect(setEnvironment).toHaveBeenCalledTimes(1);
     expect(setEnvironment).toHaveBeenCalledWith("aa".repeat(32), "production");
+    // One provider token with the banner notifier (#1616).
+    const { apnsProviderFor } = await import("../apnsClient");
+    expect((service as unknown as { client: ApnsClient }).client.provider).toBe(
+      apnsProviderFor(config),
+    );
     setEnvironment.mockRejectedValueOnce(new Error("db down"));
     sendTo.mockResolvedValueOnce({ outcome: "sent", environment: "sandbox" });
     worker.snapshot(player({ volume: 20 }));
@@ -277,8 +283,8 @@ describe("default push (#1610)", () => {
 describe("startNowPlayingPush", () => {
   const env = {
     APNS_KEY: pem,
-    APNS_KEY_ID: "K",
-    APNS_TEAM_ID: "T",
+    APNS_KEY_ID: "KEY1234567",
+    APNS_TEAM_ID: "TEAM456789",
     APNS_TOPIC: "groovenet.DJPlaylist-Mobile",
     PLAYER_WORKER_URL: "http://player-worker:8090",
     PLAYER_API_KEY: "k".repeat(32),

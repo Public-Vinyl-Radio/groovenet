@@ -1,6 +1,12 @@
 import { hostname } from "node:os";
 import { randomBytes } from "node:crypto";
-import { ApnsClient, NOWPLAYING_PUSH, readApnsConfig, type ApnsConfig } from "./apnsClient";
+import {
+  ApnsClient,
+  apnsProviderFor,
+  NOWPLAYING_PUSH,
+  readApnsConfig,
+  type ApnsConfig,
+} from "./apnsClient";
 import { NowPlayingPushSender, type NowPlayingPushDeps } from "./nowPlayingPushSender";
 import { followPlayerEvents, type PlayerStreamHandlers } from "./playerEventStream";
 import { nowPlayingPushRepository } from "@/server/repositories/nowPlayingPushRepository";
@@ -103,7 +109,12 @@ export class NowPlayingPushService {
     }
     let push = this.deps.push;
     if (!push) {
-      const client = new ApnsClient(this.deps.config);
+      const client = new ApnsClient(
+        this.deps.config,
+        undefined,
+        undefined,
+        apnsProviderFor(this.deps.config),
+      );
       this.client = client;
       push = async (token, payload, environment) => {
         const result = await client.sendTo(token, payload, NOWPLAYING_PUSH, environment);

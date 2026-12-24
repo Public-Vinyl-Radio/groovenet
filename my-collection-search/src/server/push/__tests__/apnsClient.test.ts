@@ -6,6 +6,9 @@ import {
   APNS_ORIGINS,
   ApnsClient,
   ApnsJwt,
+  apnsProviderFor,
+  currentApnsHealth,
+  NOWPLAYING_PUSH as NOWPLAYING,
   http2Transport,
   readApnsConfig,
   redactTokens,
@@ -34,8 +37,8 @@ afterEach(() => vi.restoreAllMocks());
 describe("readApnsConfig", () => {
   const env = {
     APNS_KEY: pem,
-    APNS_KEY_ID: "KEY123",
-    APNS_TEAM_ID: "TEAM456",
+    APNS_KEY_ID: "KEY1234567",
+    APNS_TEAM_ID: "TEAM456789",
     APNS_TOPIC: "groovenet.DJPlaylist-Mobile",
   };
 
@@ -57,6 +60,33 @@ describe("readApnsConfig", () => {
     expect(warn.mock.calls.flat().join(" ")).not.toContain("not-a-key-secret");
   });
 
+  it("trims padding and passes, then refuses bad ids and topics without echoing the value", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(
+      readApnsConfig({ ...env, APNS_TEAM_ID: "  TEAM456789\n", APNS_KEY_ID: " KEY1234567 " }),
+    ).toMatchObject({ teamId: "TEAM456789", keyId: "KEY1234567" });
+    expect(warn).not.toHaveBeenCalled();
+    const bad = [
+      ["APNS_TEAM_ID", "TEAM456789.", "11 characters"],
+      ["APNS_TEAM_ID", "SHORT1", "6 characters"],
+      ["APNS_TEAM_ID", "team456789", "10 characters"],
+      ["APNS_KEY_ID", "KEY1234567.", "11 characters"],
+      ["APNS_KEY_ID", "KEY 234567", "10 characters"],
+      ["APNS_TOPIC", "com.example/app", "bundle id"],
+      ["APNS_TOPIC", "has space", "bundle id"],
+    ] as const;
+    for (const [name, value, hint] of bad) {
+      warn.mockClear();
+      expect(readApnsConfig({ ...env, [name]: value })).toBeNull();
+      expect(warn).toHaveBeenCalledTimes(1);
+      const message = warn.mock.calls[0][0] as string;
+      expect(message).toContain(name);
+      expect(message).toContain(hint);
+      expect(message).toContain("push is off");
+      expect(message).not.toContain(value);
+    }
+  });
+
   it("reads a key pasted on one line and accepts the full push topic", () => {
     const parsed = readApnsConfig({
       ...env,
@@ -64,7 +94,7 @@ describe("readApnsConfig", () => {
       APNS_TOPIC: "groovenet.DJPlaylist-Mobile.push-type.nowplaying",
     });
     expect(parsed?.topic).toBe("groovenet.DJPlaylist-Mobile");
-    expect(parsed?.keyId).toBe("KEY123");
+    expect(parsed?.keyId).toBe("KEY1234567");
   });
 });
 
@@ -104,12 +134,16 @@ describe("ApnsJwt", () => {
     expect(decode(second.split(".")[1]).iat).toBe(Math.floor(now / 1000));
   });
 
-  it("signs anew after invalidate", () => {
+  it("signs anew after invalidate, but never within 20 minutes of the last", () => {
     let now = 1_800_000_000_000;
     const jwt = new ApnsJwt(config(), () => now);
+    expect(jwt.invalidate()).toBe(true); // nothing to drop yet
     const first = jwt.token();
-    now += 1000;
-    jwt.invalidate();
+    now += 19 * 60_000;
+    expect(jwt.invalidate()).toBe(false);
+    expect(jwt.token()).toBe(first);
+    now += 2 * 60_000;
+    expect(jwt.invalidate()).toBe(true);
     expect(jwt.token()).not.toBe(first);
   });
 });
@@ -260,7 +294,7 @@ describe("ApnsClient", () => {
       const { byEnv, client } = hosts();
       byEnv.sandbox.transport.post = vi.fn(async () => bad);
       byEnv.production.transport.post = vi.fn(async () => ({ status: 500 }));
-      expect(await client.sendTo(TOKEN, {})).toEqual({ outcome: "failed" });
+      expect(await client.sendTo(TOKEN, {})).toMatchObject({ outcome: "failed" });
     });
 
     it("never retries a known environment", async () => {
@@ -277,7 +311,7 @@ describe("ApnsClient", () => {
       byEnv.production.transport.post = vi.fn(async () => {
         throw new Error(`reset /3/device/${TOKEN}`);
       });
-      expect(await client.sendTo(TOKEN, {})).toEqual({ outcome: "failed" });
+      expect(await client.sendTo(TOKEN, {})).toMatchObject({ outcome: "failed" });
       expect(JSON.stringify(warn.mock.calls)).not.toContain(TOKEN);
     });
   });
@@ -292,28 +326,162 @@ describe("ApnsClient", () => {
     expect(warn.mock.calls[1][0]).toBe("[apns] push refused: 500");
   });
 
-  it("re-signs once when the provider token expired", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("re-signs once when the provider token expired and is old enough to renew", async () => {
     let now = 1_800_000_000_000;
     const { transport, calls } = fake(
       { status: 403, reason: "ExpiredProviderToken" },
       { status: 200 },
-      { status: 403, reason: "InvalidProviderToken" },
-      { status: 403, reason: "InvalidProviderToken" },
     );
-    const client = new ApnsClient(config(), transport, () => (now += 1000));
+    const client = new ApnsClient(config(), transport, () => now);
+    client.provider.jwt.token();
+    now += 30 * 60_000;
     expect(await client.send(TOKEN, {})).toBe("sent");
+    expect(calls).toHaveLength(2);
     expect(calls[1].headers.authorization).not.toBe(calls[0].headers.authorization);
-    expect(await client.send(TOKEN, {})).toBe("failed");
-    expect(calls).toHaveLength(4);
-    expect(warn).toHaveBeenCalledWith("[apns] push refused: 403 InvalidProviderToken");
+    expect(client.provider.health()).toEqual({ state: "ok" });
+  });
+
+  describe("a refused provider token (#1616)", () => {
+    const clock = () => {
+      const t = { now: 1_800_000_000_000 };
+      return t;
+    };
+    const warnSpy = () => vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    it("InvalidProviderToken: no rebuild, backs off, and fails fast without a request", async () => {
+      const warn = warnSpy();
+      const t = clock();
+      const { transport, calls } = fake({ status: 403, reason: "InvalidProviderToken" });
+      const client = new ApnsClient(config(), transport, () => t.now);
+      const first = await client.sendTo(TOKEN, {});
+      expect(first).toEqual({ outcome: "failed", reason: "403 InvalidProviderToken" });
+      expect(calls).toHaveLength(1);
+      for (let i = 0; i < 5; i++) {
+        t.now += 30_000;
+        expect(await client.sendTo(TOKEN, {})).toEqual({
+          outcome: "failed",
+          reason: "provider token refused: 403 InvalidProviderToken",
+        });
+      }
+      expect(calls).toHaveLength(1);
+      // One log for the state change, not one per send.
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toBe(
+        "[apns] provider token refused (403 InvalidProviderToken); check APNS_TEAM_ID, APNS_KEY_ID and APNS_KEY; retrying in 5m",
+      );
+      expect(client.provider.health()).toMatchObject({ state: "unhealthy", failures: 1 });
+    });
+
+    it("tries again after the backoff, doubles it, and caps it at an hour", async () => {
+      warnSpy();
+      const t = clock();
+      const refusals = Array.from({ length: 6 }, () => ({
+        status: 403,
+        reason: "MissingProviderToken",
+      }));
+      const { transport, calls } = fake(...refusals, { status: 200 });
+      const client = new ApnsClient(config(), transport, () => t.now);
+      for (const minutes of [5, 10, 20, 40, 60, 60]) {
+        await client.send(TOKEN, {});
+        const health = client.provider.health();
+        expect(health.state === "unhealthy" && health.retryAt - t.now).toBe(minutes * 60_000);
+        t.now += minutes * 60_000 - 1;
+        await client.send(TOKEN, {});
+        t.now += 1;
+      }
+      expect(calls).toHaveLength(6);
+      const info = vi.spyOn(console, "info").mockImplementation(() => {});
+      expect(await client.send(TOKEN, {})).toBe("sent");
+      expect(client.provider.health()).toEqual({ state: "ok" });
+      expect(info).toHaveBeenCalledWith("[apns] provider token accepted again");
+    });
+
+    it("never rebuilds the token for one that was just made, even if Apple says expired", async () => {
+      warnSpy();
+      const t = clock();
+      const { transport, calls } = fake({ status: 403, reason: "ExpiredProviderToken" });
+      const client = new ApnsClient(config(), transport, () => t.now);
+      expect(await client.send(TOKEN, {})).toBe("failed");
+      expect(calls).toHaveLength(1);
+      expect(client.provider.blocked()).toBe("403 ExpiredProviderToken");
+    });
+
+    it("TooManyProviderTokenUpdates: backs off with no rebuild", async () => {
+      warnSpy();
+      const t = clock();
+      const { transport, calls } = fake({ status: 429, reason: "TooManyProviderTokenUpdates" });
+      const client = new ApnsClient(config(), transport, () => t.now);
+      expect((await client.sendTo(TOKEN, {})).reason).toBe("429 TooManyProviderTokenUpdates");
+      await client.send(TOKEN, {});
+      expect(calls).toHaveLength(1);
+    });
+
+    it("pauses both hosts, since the token is the same", async () => {
+      warnSpy();
+      const t = clock();
+      const { transport, calls } = fake({ status: 403, reason: "InvalidProviderToken" });
+      const client = new ApnsClient(config(), transport, () => t.now);
+      await client.send(TOKEN, {}, NOWPLAYING, "sandbox");
+      await client.send(TOKEN, {}, NOWPLAYING, "production");
+      expect(calls).toHaveLength(1);
+    });
+
+    it("a BadDeviceToken or 410 means the provider token is fine", async () => {
+      warnSpy();
+      const t = clock();
+      const { transport } = fake(
+        { status: 403, reason: "InvalidProviderToken" },
+        { status: 410 },
+        { status: 403, reason: "InvalidProviderToken" },
+        { status: 400, reason: "BadDeviceToken" },
+      );
+      const client = new ApnsClient(config(), transport, () => t.now);
+      for (const kind of [410, 400]) {
+        await client.send(TOKEN, {}); // refused
+        t.now += 6 * 60_000;
+        await client.send(TOKEN, {}, NOWPLAYING, "sandbox");
+        expect(client.provider.health().state, `${kind}`).toBe("ok");
+        t.now += 6 * 60_000;
+      }
+    });
+
+    it("shares one provider token between clients of one identity", async () => {
+      warnSpy();
+      const cfg = config({ teamId: "SHARED0001" });
+      const a = new ApnsClient(cfg, fake().transport, undefined, apnsProviderFor(cfg));
+      const b = new ApnsClient(cfg, fake().transport, undefined, apnsProviderFor(cfg));
+      expect(a.provider).toBe(b.provider);
+      expect(a.provider.jwt.token()).toBe(b.provider.jwt.token());
+      expect(apnsProviderFor(config({ teamId: "OTHER00001" }))).not.toBe(a.provider);
+      // One refusal pauses the other client without a request.
+      const refused = fake({ status: 403, reason: "InvalidProviderToken" });
+      const first = new ApnsClient(cfg, refused.transport, undefined, a.provider);
+      await first.send(TOKEN, {});
+      const idle = fake();
+      expect(await new ApnsClient(cfg, idle.transport, undefined, a.provider).send(TOKEN, {})).toBe(
+        "failed",
+      );
+      expect(idle.calls).toHaveLength(0);
+      expect(currentApnsHealth()).toMatchObject({ state: "unhealthy" });
+    });
+
+    it("reports no health before a client has a provider", () => {
+      const g = globalThis as Record<string, unknown>;
+      const saved = g.__groovenetApnsProviders;
+      delete g.__groovenetApnsProviders;
+      expect(currentApnsHealth()).toBeNull();
+      g.__groovenetApnsProviders = saved;
+    });
   });
 
   it("redacts the token from a transport error", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { transport } = fake(new Error(`connect failed for /3/device/${TOKEN}`));
     const client = new ApnsClient(config(), transport);
-    expect(await client.send(TOKEN, {})).toBe("failed");
+    expect(await client.sendTo(TOKEN, {})).toEqual({
+      outcome: "failed",
+      reason: "connect failed for /3/device/[token]",
+    });
     expect(warn.mock.calls[0][0]).toBe("[apns] push failed: connect failed for /3/device/[token]");
     const other = fake("plain" as unknown as Error);
     (other.transport.post as ReturnType<typeof vi.fn>).mockRejectedValueOnce("odd failure");

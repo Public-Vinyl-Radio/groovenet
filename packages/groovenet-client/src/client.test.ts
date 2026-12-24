@@ -813,6 +813,15 @@ describe("GroovenetClient spin endpoints", () => {
     expect(requestMock.mock.calls[1][0]).toMatchObject({ params: { days: 30 } });
   });
 
+  it("getNotificationStatus reads the delivery state", async () => {
+    const client = clientReturning({ push: { enabled: false, environment: null } });
+    await client.getNotificationStatus();
+    expect(requestMock.mock.calls[0][0]).toMatchObject({
+      method: "GET",
+      url: "/notifications/status",
+    });
+  });
+
   it("reads and updates notification preferences", async () => {
     const client = clientReturning({ preferences: [] });
 

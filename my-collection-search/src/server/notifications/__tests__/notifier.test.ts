@@ -1,5 +1,6 @@
 import { generateKeyPairSync, createPrivateKey } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { ApnsClient, apnsProviderFor } from "@/server/push/apnsClient";
 import { ApnsNotifier, apnsAlertPayload, type BannerMessage } from "../notifier";
 import { notificationRepository } from "@/server/repositories/notificationRepository";
 
@@ -53,7 +54,9 @@ describe("ApnsNotifier", () => {
     const remember = vi.fn().mockResolvedValue(undefined);
     const notifier = new ApnsNotifier(client, remember);
     expect(notifier.channel).toBe("apns");
-    expect(await notifier.send(TOKEN, { ...message, passive: true })).toBe("sent");
+    expect(await notifier.send(TOKEN, { ...message, passive: true })).toEqual({
+      outcome: "sent",
+    });
     expect(client.sendTo).toHaveBeenCalledWith(
       TOKEN,
       apnsAlertPayload({ ...message, passive: true }),
@@ -74,13 +77,24 @@ describe("ApnsNotifier", () => {
     expect(client.close).toHaveBeenCalled();
   });
 
+  it("passes Apple's reason up", async () => {
+    const client = {
+      sendTo: vi.fn().mockResolvedValue({ outcome: "failed", reason: "403 InvalidProviderToken" }),
+      close: vi.fn(),
+    };
+    expect(await new ApnsNotifier(client).send(TOKEN, message)).toEqual({
+      outcome: "failed",
+      reason: "403 InvalidProviderToken",
+    });
+  });
+
   it("still reports the outcome when remembering the environment fails", async () => {
     const client = {
       sendTo: vi.fn().mockResolvedValue({ outcome: "sent", environment: "sandbox" }),
       close: vi.fn(),
     };
     const notifier = new ApnsNotifier(client, vi.fn().mockRejectedValue(new Error("db down")));
-    expect(await notifier.send(TOKEN, message)).toBe("sent");
+    expect(await notifier.send(TOKEN, message)).toEqual({ outcome: "sent" });
   });
 
   it("stores the learned environment through the repository by default", async () => {
@@ -107,6 +121,11 @@ describe("ApnsNotifier", () => {
       env: "sandbox",
     });
     expect(notifier).toBeInstanceOf(ApnsNotifier);
+    // One provider token for the process, shared with the lock-screen pushes (#1616).
+    const client = (notifier as unknown as { client: ApnsClient }).client;
+    expect(client.provider).toBe(
+      apnsProviderFor({ key: createPrivateKey(pem), keyId: "KEY123", teamId: "TEAM456" }),
+    );
     notifier.close();
   });
 });

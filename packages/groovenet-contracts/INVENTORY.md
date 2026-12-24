@@ -56,6 +56,7 @@ is closed; #606 owns them (its album half is migrated).
 | DELETE | `/api/wantlist/{releaseId}` | wantlist | contracts | Owner only; DELETE on Discogs, then passed (#1416). |
 | GET | `/api/notifications/preferences` | notifications | contracts | Which banner categories the caller's profile receives (#1579). |
 | PUT | `/api/notifications/preferences` | notifications | contracts | Switches banner categories on or off for the caller's profile (#1579). |
+| GET | `/api/notifications/status` | notifications | contracts | Banner delivery state: push on or off, provider token health, counts, latest errors (owner only, #1616). |
 | GET | `/api/albums/of-the-day` | albumOfTheDay | contracts | The caller's recent album-of-the-day picks and outcomes (#1627). |
 | POST | `/api/albums/of-the-day/open` | albumOfTheDay | contracts | Records that a pick's card was opened on iOS or the web; the first open sticks (#1644). |
 | GET | `/api/albums/of-the-day/stats` | albumOfTheDay | contracts | Per-engine album-of-the-day hit rates, the random baseline and the vinyl-day rate (#1628). |

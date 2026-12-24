@@ -1,5 +1,6 @@
 import {
   ApnsClient,
+  apnsProviderFor,
   type ApnsConfig,
   type ApnsEnvironment,
   type PushOutcome,
@@ -25,6 +26,9 @@ export type BannerMessage = {
   collapseId?: string;
 };
 
+/** What became of one send; `reason` is why it failed (Apple's status and reason), never an address. */
+export type NotifierResult = { outcome: PushOutcome; reason?: string };
+
 export interface Notifier {
   readonly channel: NotificationChannel;
   /** `drop`: the address is gone for good. Never throws; never logs the address. */
@@ -32,7 +36,7 @@ export interface Notifier {
     address: string,
     message: BannerMessage,
     environment?: ApnsEnvironment | null,
-  ): Promise<PushOutcome>;
+  ): Promise<NotifierResult>;
   close(): void;
 }
 
@@ -65,14 +69,15 @@ export class ApnsNotifier implements Notifier {
   ) {}
 
   static fromConfig(config: ApnsConfig): ApnsNotifier {
-    return new ApnsNotifier(new ApnsClient(config));
+    // One provider token for the banners and the lock-screen pushes (#1616).
+    return new ApnsNotifier(new ApnsClient(config, undefined, undefined, apnsProviderFor(config)));
   }
 
   async send(
     address: string,
     message: BannerMessage,
     environment: ApnsEnvironment | null = null,
-  ): Promise<PushOutcome> {
+  ): Promise<NotifierResult> {
     const result = await this.client.sendTo(
       address,
       apnsAlertPayload(message),
@@ -83,7 +88,7 @@ export class ApnsNotifier implements Notifier {
       // Best effort: a failed write only means the next push learns it again.
       await this.remember(address, result.environment).catch(() => undefined);
     }
-    return result.outcome;
+    return { outcome: result.outcome, ...(result.reason ? { reason: result.reason } : {}) };
   }
 
   close(): void {

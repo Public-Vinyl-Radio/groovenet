@@ -3,8 +3,10 @@ import { Command } from "commander";
 import {
   addNotifyCommands,
   formatNotifyPrefs,
+  formatNotifyStatus,
   formatNotifyTest,
   runNotifyPrefs,
+  runNotifyStatus,
   runNotifyTest,
 } from "./notify.js";
 
@@ -165,6 +167,90 @@ describe("notify prefs (#1579)", () => {
     client.getNotificationPreferences.mockRejectedValueOnce("odd");
     await program.parseAsync(["node", "groovenet", "notify", "prefs"]);
     expect(process.exitCode).toBe(1);
+    err.mockRestore();
+    process.exitCode = undefined;
+  });
+});
+
+const status = {
+  push: { enabled: true, environment: "sandbox" as const },
+  client: { state: "ok" as const, reason: null, retry_at: null, failures: 0 },
+  targets: { total: 3, sandbox: 1, production: 1, unknown: 1 },
+  notifications: { window_days: 7, sent: 4, retrying: 1, given_up: 2 },
+  recent: [
+    {
+      id: "n1",
+      category: "test",
+      state: "retrying" as const,
+      attempts: 1,
+      last_error: "1 target(s) failed: 403 InvalidProviderToken",
+      created_at: "2026-12-21 10:00:00+00",
+    },
+    {
+      id: "n2",
+      category: "test",
+      state: "sent" as const,
+      attempts: 1,
+      last_error: null,
+      created_at: "2026-12-21 09:00:00+00",
+    },
+  ],
+};
+
+describe("notify status (#1616)", () => {
+  it("formats a healthy server and its latest rows", () => {
+    expect(formatNotifyStatus(status)).toEqual([
+      "Push: on (APNs sandbox for devices with no environment)",
+      "Provider token: ok",
+      "Devices: 3 (1 sandbox, 1 production, 1 unknown)",
+      "Last 7 days: 4 sent, 1 retrying, 2 given up",
+      "2026-12-21 10:00:00+00  retrying  test  1 target(s) failed: 403 InvalidProviderToken",
+      "2026-12-21 09:00:00+00  sent  test",
+    ]);
+  });
+
+  it("names a refused provider token, and push being off", () => {
+    const lines = formatNotifyStatus({
+      ...status,
+      push: { enabled: false, environment: null },
+      client: {
+        state: "unhealthy",
+        reason: "403 InvalidProviderToken",
+        retry_at: "2026-12-21T10:05:00.000Z",
+        failures: 1,
+      },
+      recent: [],
+    });
+    expect(lines[0]).toContain("Push: off");
+    expect(lines[1]).toBe(
+      "Provider token: refused (403 InvalidProviderToken), paused until 2026-12-21T10:05:00.000Z; check APNS_TEAM_ID, APNS_KEY_ID and APNS_KEY",
+    );
+  });
+
+  it("prints lines, or JSON", async () => {
+    const client = { getNotificationStatus: vi.fn().mockResolvedValue(status) };
+    const io = { log: vi.fn(), write: vi.fn() };
+    expect(await runNotifyStatus(client, {}, io)).toBe(0);
+    expect(io.log).toHaveBeenCalledTimes(6);
+    await runNotifyStatus(client, { json: true }, io);
+    expect(JSON.parse(io.write.mock.calls[0][0])).toEqual(status);
+  });
+
+  it("is wired as a command and reports failures", async () => {
+    const client = { getNotificationStatus: vi.fn().mockResolvedValue(status) };
+    const run = async () => {
+      const program = new Command().exitOverride();
+      addNotifyCommands(program, () => client as never);
+      await program.parseAsync(["node", "groovenet", "notify", "status"]);
+    };
+    const out = vi.spyOn(console, "log").mockImplementation(() => {});
+    await run();
+    expect(process.exitCode).toBe(0);
+    client.getNotificationStatus.mockRejectedValueOnce(new Error("403"));
+    const err = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    await run();
+    expect(process.exitCode).toBe(1);
+    out.mockRestore();
     err.mockRestore();
     process.exitCode = undefined;
   });
