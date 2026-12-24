@@ -435,7 +435,7 @@ struct TracksView: View {
                 showAddToPlaylist = true
             }
             if !isTrackDownloaded(track) && trackIsDownloadable(track) {
-                Button("Download", systemImage: "arrow.down.circle") {
+                Button(OfflineWording.keepOffline, systemImage: "arrow.down.circle") {
                     Task { await download(track) }
                 }
             }

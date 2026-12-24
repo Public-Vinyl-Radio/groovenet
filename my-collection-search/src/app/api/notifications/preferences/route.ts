@@ -6,6 +6,7 @@ import {
   type NotificationPreferencesResponse,
 } from "@groovenet/contracts";
 import { getCurrentUser } from "@/server/auth/currentUser";
+import { notificationsEnabled } from "@/server/notifications/notificationService";
 import { notificationRepository } from "@/server/repositories/notificationRepository";
 
 export const runtime = "nodejs";
@@ -15,6 +16,7 @@ const noStore = { "Cache-Control": "no-store" };
 async function listFor(userId: string) {
   const response: NotificationPreferencesResponse = {
     preferences: notificationPreferenceList(await notificationRepository.getPreferences(userId)),
+    push: { available: notificationsEnabled() },
   };
   return NextResponse.json(response, { headers: noStore });
 }
@@ -24,6 +26,8 @@ async function listFor(userId: string) {
  * profile receives (#1579). Works with the profile cookie (the web) and with a
  * household token (the iOS app), like the other notification routes. Every
  * configurable category is listed, with the registry's label and description.
+ * `push.available` says whether this server can send banners at all (#1656),
+ * so the iOS app can skip the permission prompt when it can't.
  */
 export async function GET(request: Request) {
   try {

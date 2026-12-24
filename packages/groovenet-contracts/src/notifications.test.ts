@@ -8,6 +8,7 @@ import {
   notificationCategoryEnabled,
   notificationJsonSchemas,
   notificationPreferenceList,
+  notificationPreferencesResponseSchema,
   notificationPreferencesUpdateSchema,
   notificationTestRequestSchema,
   notificationTestResponseSchema,
@@ -101,6 +102,17 @@ describe("notification categories (#1579)", () => {
       }),
       expect.objectContaining({ category: "album_of_the_day", enabled: false, default: false }),
     ]);
+  });
+
+  it("reports whether the server can push, and refuses a response without it (#1656)", () => {
+    const body = { preferences: [], push: { available: false } };
+    expect(notificationPreferencesResponseSchema.parse(body)).toEqual(body);
+    expect(notificationPreferencesResponseSchema.safeParse({ preferences: [] }).success).toBe(
+      false,
+    );
+    expect(
+      notificationPreferencesResponseSchema.safeParse({ preferences: [], push: {} }).success,
+    ).toBe(false);
   });
 
   it("accepts a non-empty update and refuses anything else", () => {

@@ -76,7 +76,7 @@ struct PlaylistsView: View {
                             .gnRow()
                     }
                 } header: {
-                    GNSectionLabel(title: filter == .downloaded ? "Downloaded" : "Playlists")
+                    GNSectionLabel(title: filter == .downloaded ? OfflineWording.keptFilter : "Playlists")
                         .textCase(nil)
                         .padding(.vertical, 4)
                 }
@@ -147,12 +147,12 @@ struct PlaylistsView: View {
 
     private var emptyTitle: String {
         if !searchText.isEmpty { return "No Results" }
-        return filter == .downloaded ? "Nothing Downloaded" : "No Playlists"
+        return filter == .downloaded ? OfflineWording.nothingKeptTitle : "No Playlists"
     }
 
     private var emptyDescription: String {
         if !searchText.isEmpty { return "Try a different search term." }
-        if filter == .downloaded { return "Download a playlist for offline to keep it on this device." }
+        if filter == .downloaded { return OfflineWording.nothingKeptHint }
         return listingUnavailable ? "Couldn’t load playlists from the server." : "No playlists were returned by the server."
     }
 
@@ -185,7 +185,7 @@ struct PlaylistsView: View {
                             }
                             if row.saved != nil {
                                 Image(systemName: "arrow.down.circle.fill")
-                                    .accessibilityLabel("Downloaded")
+                                    .accessibilityLabel(OfflineWording.keptAccessibility)
                             }
                         }
                         .font(.gn(.caption))
@@ -215,15 +215,15 @@ struct PlaylistsView: View {
         }
     }
 
-    /// Download or remove the offline copy: the one action, in every place it is offered.
+    /// Keep or remove the offline copy: the one action, in every place it is offered.
     @ViewBuilder private func offlineActions(for row: PlaylistRow) -> some View {
         if row.saved == nil {
-            Button("Download for offline", systemImage: "arrow.down.circle") {
+            Button(OfflineWording.keepOffline, systemImage: "arrow.down.circle") {
                 Task { await setOffline(true, for: row) }
             }
             .disabled(togglingPlaylistIDs.contains(row.id) || row.playlist == nil || offlinePlaylists.isBusy)
         } else {
-            Button("Remove download", systemImage: "trash", role: .destructive) {
+            Button(OfflineWording.removeOfflineCopy, systemImage: "trash", role: .destructive) {
                 Task { await setOffline(false, for: row) }
             }
             .disabled(togglingPlaylistIDs.contains(row.id))
@@ -352,7 +352,7 @@ enum PlaylistFilter: String, CaseIterable, Identifiable {
     case all, downloaded
 
     var id: String { rawValue }
-    var title: String { self == .all ? "All" : "Downloaded" }
+    var title: String { self == .all ? "All" : OfflineWording.keptFilter }
 }
 
 struct PlaylistRow: Identifiable {

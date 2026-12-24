@@ -814,9 +814,10 @@ describe("GroovenetClient spin endpoints", () => {
   });
 
   it("reads and updates notification preferences", async () => {
-    const client = clientReturning({ preferences: [] });
+    const client = clientReturning({ preferences: [], push: { available: false } });
 
-    await client.getNotificationPreferences();
+    const read = await client.getNotificationPreferences();
+    expect(read.push.available).toBe(false);
     await client.updateNotificationPreferences([{ category: "download_failed", enabled: false }]);
 
     expect(requestMock.mock.calls[0][0]).toMatchObject({

@@ -11,6 +11,12 @@ struct NotificationsSettingsSection: View {
     @State private var isAsking = false
 
     var body: some View {
+        if banners.showsPushSettings {
+            section
+        }
+    }
+
+    private var section: some View {
         Section {
             switch banners.status {
             case .on:
@@ -62,7 +68,7 @@ struct NotificationsSettingsSection: View {
         if !isPaired { return "Pair this iPhone with a household token to get banners." }
         switch status {
         case .denied: return "Notifications are off for Groovenet in iOS Settings."
-        default: return "A banner when something needs you, like a failed download. Nothing for routine successes."
+        default: return "A banner when something needs you. Nothing for routine successes."
         }
     }
 }

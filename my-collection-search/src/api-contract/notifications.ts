@@ -69,7 +69,7 @@ export const notificationContracts: ApiContractRoute[] = [
       responses: {
         "200": {
           description:
-            "Every configurable category with its label, description and whether it is on. A category the profile never chose follows its default",
+            "Every configurable category with its label, description and whether it is on. A category the profile never chose follows its default. `push.available` is true only when this server has APNs configured, so a client can skip the permission prompt when it is false",
           content: {
             "application/json": {
               schema: { $ref: "#/components/schemas/NotificationPreferencesResponse" },

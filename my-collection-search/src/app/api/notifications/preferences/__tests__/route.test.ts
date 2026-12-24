@@ -4,6 +4,8 @@ import { GET, PUT } from "../route";
 const getCurrentUser = vi.hoisted(() => vi.fn());
 const getPreferences = vi.hoisted(() => vi.fn());
 const setPreferences = vi.hoisted(() => vi.fn());
+const notificationsEnabled = vi.hoisted(() => vi.fn());
+vi.mock("@/server/notifications/notificationService", () => ({ notificationsEnabled }));
 vi.mock("@/server/auth/currentUser", () => ({ getCurrentUser }));
 vi.mock("@/server/repositories/notificationRepository", () => ({
   notificationRepository: { getPreferences, setPreferences },
@@ -22,6 +24,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   getCurrentUser.mockResolvedValue({ id: "user-1", name: "Adam", is_owner: false });
   getPreferences.mockResolvedValue({});
+  notificationsEnabled.mockReturnValue(true);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -38,6 +41,15 @@ describe("GET /api/notifications/preferences", () => {
     ]);
     expect(preferences.map((p: { enabled: boolean }) => p.enabled)).toEqual([true, true, false]);
     expect(getPreferences).toHaveBeenCalledWith("user-1");
+  });
+
+  it("says whether this server can push at all (#1656)", async () => {
+    expect((await (await GET(new Request(url))).json()).push).toEqual({ available: true });
+    notificationsEnabled.mockReturnValue(false);
+    expect((await (await GET(new Request(url))).json()).push).toEqual({ available: false });
+    // The save response carries it too, so a client never has to guess.
+    const saved = await put({ preferences: [{ category: "wantlist_price", enabled: false }] });
+    expect((await saved.json()).push).toEqual({ available: false });
   });
 
   it("shows a category the profile switched off", async () => {
