@@ -23,8 +23,9 @@ File references are to `main` at `23f96de7`. Line numbers will drift; the functi
 2. **A stable seam that is the REST API plus `@groovenet/contracts`**, not the Redis key layout
    or the download-worker's internals, so a provider can live in another repository, even a
    private one, and keep working across core releases.
-3. **First-party providers for legitimate sources:** vinyl masters (#1664), a watch folder for
-   files you already have, and possibly Bandcamp purchases from the owner's own collection.
+3. **First-party providers for legitimate sources:** vinyl masters (#1664) and a watch folder for
+   files you already have. Providers for other services (Bandcamp purchases, Spotify, others) are
+   left to the community: making that possible is the point of the contract (owner, Q6).
 4. **Post-fetch work stays in one place, in the core.** Probing, placing the file in the library,
    primary/alternate audio, analysis, fingerprinting and cover art get the same treatment
    whichever source supplied the file.
@@ -138,7 +139,7 @@ Legend: **core** = stays in core (link or matching), **provider** = moves to a p
 
 | Touchpoint                                                                                                       | Where                                                                                                                                                                                                                             | Verdict                                                                        |
 | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `apple_music_url`, `youtube_url`, `soundcloud_url` columns and Track fields                                      | `tracks` table; [`contracts/src/tracks.ts` L242–243, L504–505](../../packages/groovenet-contracts/src/tracks.ts#L242); `processedTrackSchema` in [`providers.ts` L24–26](../../packages/groovenet-contracts/src/providers.ts#L24) | core (links). Add a derived, provider-neutral `source_links` alongside (§8)    |
+| `apple_music_url`, `youtube_url`, `soundcloud_url` columns and Track fields                                      | `tracks` table; [`contracts/src/tracks.ts` L242–243, L504–505](../../packages/groovenet-contracts/src/tracks.ts#L242); `processedTrackSchema` in [`providers.ts` L24–26](../../packages/groovenet-contracts/src/providers.ts#L24) | core (links). Mirrored into a `track_links` table (§8.1, Q4)                   |
 | Apple Music catalogue search and album match (MusicKit developer keys)                                           | `/api/providers/apple-music/search`, `/api/providers/apple-music/album-match`, `appleMusicCatalogService.ts`, `appleMusicAlbumService.ts`; `APPLE_MUSIC_*` in [`.env.example` L61–64](../../.env.example#L61-L64)                 | core (matching). These are official API calls, not downloads                   |
 | YouTube music search                                                                                             | `/api/providers/youtube/music-search`; `YOUTUBE_API_KEY`                                                                                                                                                                          | core (matching)                                                                |
 | Enrichment wizard link picking                                                                                   | [`EnrichmentTrackStep.tsx` L60, L68](../../my-collection-search/src/components/enrichment/EnrichmentTrackStep.tsx#L60), `EnrichmentAlbumView.tsx`                                                                                 | core                                                                           |
@@ -481,30 +482,30 @@ Files you already have: a rip, a purchase, a folder from an old library.
   Imports review list (one outlined list, as house style requires) to pick or skip.
 - **Accepted means copy, then attach:** the core tells the provider which offers were accepted
   (in the offer response, or on the next scan); it copies the file into its incoming directory and
-  reports it like a fetch result. **The original is never moved or deleted** unless the owner
-  sets `IMPORT_MOVE=true`. A file's hash is remembered so it is offered once.
+  reports it like a fetch result. **The original is never moved or deleted** (owner, Q8: no move
+  option). A file's hash is remembered so it is offered once.
 - Defaults to `fill`: a track that has audio isn't touched unless the owner picks replace in
   review.
 
-### 5.2 Bandcamp purchases (fetch, album scope)
+### 5.2 Community providers (not built here)
 
-The owner's own Bandcamp collection, in FLAC, through the download links Bandcamp gives a buyer.
+**Decided (Q6):** the owner won't build Bandcamp purchases, Spotify or other services. The
+product leans on Apple Music. Any community member can build a provider in their own repository
+against the contract, and the contract has to make that practical. Bandcamp purchases are the
+worked example the contract is checked against:
 
-- **Matching stays in the core,** reusing what exists: `BandcampHttp` and `src/lib/bandcamp/`
-  (parse and match, #1397) already match album pages against Discogs tracklists. A new opt-in,
-  per-library step lists the owner's purchases and stores matches as a `bandcamp` link per album
-  (in `album_bandcamp`'s shape, for owned albums too).
-- **The provider only fetches:** `accepts: [{ link_kind: "bandcamp" }]`, `scope: "album"`. It
-  holds the Bandcamp session cookie (its credential, §6.4), opens the purchase's download page,
-  requests FLAC, downloads the zip, unpacks it and returns one file per track with its
-  `position`. The core maps positions to tracks with the same mapping rules album promotion uses
-  (`lib/albumPromotion/trackMapping.ts`: position + title, then unique title…), flags anything
-  uncertain for review, and attaches.
-- **Album scope matters here** and for Apple Music albums: one job, one download, many files.
-  That's why `target.tracks` is a list and results carry `position`.
-- **Caveat:** like the #1397 lookup, this depends on Bandcamp's pages, not an API, and uses the
-  buyer's own session. It should be its own opt-in provider image, labelled unofficial, and
-  whether it ships in this repo at all is open question Q6.
+- **Album scope:** one purchase gives one zip of many files. That is why `target.tracks` is a list
+  and results carry `position`. The core maps positions to tracks with the rules album promotion
+  already uses (`lib/albumPromotion/trackMapping.ts`) and sends anything uncertain to review.
+- **`match` for catalogues the core can't search:** a buyer's collection is visible only with
+  their session, so the provider has to propose candidates. The core decides what to accept.
+- **Its own link kind and credential:** a `bandcamp` link kind declared in the manifest (see §8.1),
+  plus a session cookie held only in the provider's overlay volume (§6.4).
+- **Unofficial sources:** a provider that scrapes pages, like the #1397 lookup, ships as its own
+  opt-in image, labelled as such by its author.
+
+A Spotify provider would follow the same shape. The contract doesn't need anything specific to
+Spotify.
 
 ### 5.3 Upload
 
@@ -527,10 +528,9 @@ decided, is what keeps this open.
 | -------------------------- | -------------- | ---------------------------------------------------------- | ---------------------------------------------------- |
 | Core media worker          | this           | `download-worker` (until step 4), then `media-worker`      | `docker-compose.yml`, profile `analysis`/`downloads` |
 | Watch folder               | this           | `ghcr.io/public-vinyl-radio/provider-watch-folder`         | `docker-compose.yml`, profile `imports`              |
-| Bandcamp purchases (if Q6) | this or own    | `…/provider-bandcamp`                                      | profile `bandcamp`, or an overlay                    |
 | Apple Music + wrapper      | owner, private | `ghcr.io/<owner>/groovenet-provider-apple-music` (private) | private overlay from `.env.host`                     |
-| yt-dlp (until step 4)      | see Q2         | in-repo module, then private or dropped                    | —                                                    |
-| Third-party providers      | their own      | their own                                                  | their own overlay                                    |
+| yt-dlp (Q2: own provider)  | this, step 4   | `…/provider-ytdlp`, its own image from P7                  | profile `downloads`                                  |
+| Community providers (§5.2) | their own      | their own                                                  | their own overlay                                    |
 
 In-repo providers live under `providers/<id>/` with their own `CLAUDE.md`, Dockerfile and tests,
 and build through the reusable `docker-image.yml`.
@@ -600,8 +600,8 @@ Worktrees and the installer accept overlays the same way (`just worktree-up --ov
 - Provider env secrets go in `.env.host` or a host-only `.env.provider-<id>` (the `.env.players`
   pattern), rendered from 1Password on the host if the owner wants, never in `.env.example`.
 - **Each provider gets its own Groovenet token**, so one can be revoked alone. v1 uses a `write`
-  token, because the token scopes are only `read` and `write` today (`auth/enforce.ts`). A
-  `provider` scope restricted to the provider routes is open question Q5.
+  token, because the token scopes are only `read` and `write` today (`auth/enforce.ts`). P2 adds
+  a `provider` scope limited to the provider routes (owner, Q5), and provider tokens use it from then on.
 - MusicKit developer keys (`APPLE_MUSIC_TEAM_ID` and friends) are **core**: they power catalogue
   search for links, not downloads.
 
@@ -628,10 +628,12 @@ the owner approves them after reviewing this doc.
 - `audioAttachService` in the app, with `plan_audio_links` ported (FLAC primary, lossy
   alternate), the three policies, ffprobe validation and the analysis and cover-art enqueue.
   `/api/tracks/upload` moves onto it.
-- Migration: widen the `audio_source` CHECK (`vinyl_master`, `import`, `bandcamp`, `provider`),
+- Migration: widen the `audio_source` CHECK (`vinyl_master`, `import`, `provider`),
   add nullable `audio_provider text` and `audio_provenance jsonb`. Additive only.
 - Contracts first: `audioSourceSchema` parses unknown values as `"unknown"` (a lenient parse)
   one release before the server writes any new value.
+- If Q4 settles on the table: `track_links` with the backfill and the column-mirroring trigger,
+  and `source_links` on track responses (§8.1, step 1 only).
 
 **Acceptance:** unit tests for the primary/alternate rule matching the Python tests case for case;
 an integration test (glob suite) that attaches a fixture FLAC, sees the row updated, a fingerprint
@@ -642,6 +644,8 @@ unchanged; coverage on the patch.
 
 - `download_providers` table, `PUT /api/providers/{id}`, `GET /api/providers`, `providers` on
   `/api/status`, the System page rows, `groovenet providers list`, MCP `list_providers`.
+- A `provider` token scope that allows only the provider routes (Q5). `write` tokens keep working
+  for providers registered before it.
 - The download-worker registers itself as two built-in providers, `apple-music` and `yt-dlp`,
   with the wrapper session as the `apple-music` provider's check. `wrapper` on `/api/status` and
   `/api/health/wrapper` keep working, now derived from that check, falling back to the
@@ -702,10 +706,17 @@ untagged file lands in review; originals untouched; a second scan offers nothing
 **Acceptance:** a week of the owner's real downloads, including lossless and an upgrade, through
 the private image; rollback is removing the overlay line and re-enabling the in-repo provider.
 
-### P7. Bandcamp purchases (optional, per Q6)
+### P7. yt-dlp as its own provider (step 3, Q2)
 
-As §5.2. **Acceptance:** a purchased album downloads as FLAC and attaches with positions mapped;
-an ambiguous mapping goes to review; off by default; no request without the opt-in.
+- Move the yt-dlp ladder out of the download-worker image into `providers/yt-dlp/`, which gets its
+  own Dockerfile, `CLAUDE.md`, tests and image (`provider-ytdlp`), built with the reusable
+  `docker-image.yml`. It needs no wrapper and no Apple credentials.
+- The `downloads` profile runs it next to the in-repo `apple-music` provider. It claims only
+  `download_queue:yt-dlp`.
+- Its fate in step 4 (keep it public, make it private, or delete it) is part of the gated decision.
+
+**Acceptance:** a YouTube and a SoundCloud link download through the new image. The
+download-worker image no longer contains yt-dlp. Killing the container mid-download requeues the job.
 
 ### P8. Remove third-party download code from the public repo (step 4) — **GATED**
 
@@ -713,7 +724,7 @@ an ambiguous mapping goes to review; off by default; no request without the opt-
 Store listing, a public TestFlight link or a push for wider adoption; optional if Groovenet stays
 personal. Not to be started until the owner lifts the gate.
 
-- Delete the in-repo `apple-music` and `yt-dlp` providers, `gamdl[widevine]`, yt-dlp, `lossless.py`,
+- Delete the in-repo `apple-music` provider and decide yt-dlp's fate (P7), `gamdl[widevine]`, yt-dlp, `lossless.py`,
   `wrapper.py`, the wrapper scripts and `just wrapper-*` recipes, `gamdl-wrapper` and the `lossless`
   profile, `download-worker/docs/lossless-alac.md`.
 - Publish `media-worker` instead of `download-worker`; stop building and promoting an image with
@@ -737,24 +748,83 @@ During a deploy the previous release runs against the new schema and next to the
 a rollback runs it for good (#1477). Every change below is additive in one release and removed
 at least one release after nothing uses it.
 
-| Change                                       | Expand (this epic)                                                                                                   | Contract (later)                                                     |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Download jobs on `download_queue`            | New app routes to `download_queue:<id>`; the worker keeps consuming `download_queue` downloads from the old app      | Stop consuming them one release after P3 ships                       |
-| Job hash `job:<id>`                          | Same hash and fields; the app writes it for provider jobs; `result.provider` added beside `downloader`               | Drop `downloader`/`source_url_key` reads after step 4                |
-| `audio_source`                               | CHECK widened; `audio_provider`, `audio_provenance` added; contracts parse unknown as `unknown` a release before use | None needed                                                          |
-| Source links                                 | Track responses gain read-only `source_links: [{ kind, url }]` derived from the three columns (and `bandcamp`)       | Columns stay (owner decision); `source_links` becomes the UI's input |
-| `PATCH /api/tracks` link fields              | Unchanged: `apple_music_url`, `youtube_url`, `soundcloud_url` remain writable                                        | Unchanged                                                            |
-| `/api/status.wrapper`, `/api/health/wrapper` | Kept, derived from the provider check; `providers` added                                                             | Removed in P8 (the iOS app reads `providers` before that)            |
-| `/api/settings/gamdl`, `gamdl_settings`      | Kept and still read by the old release; new UI writes `provider_settings`; values copied once                        | Route removed in P8, table dropped a release later                   |
-| `/api/jobs/aac-fallbacks`                    | Kept, also reading `quality_fallback`                                                                                | Replaced by a `quality_fallback` filter on `/api/jobs` in P8         |
-| `POST /api/albums/{id}/download`             | Same request; response gains per-track `provider` and `no_provider`                                                  | —                                                                    |
-| `/api/tracks/analyze-async`                  | Same request; routes by link kind                                                                                    | —                                                                    |
-| `/api/jobs/{id}/outcome`                     | Kept for the old worker; new providers' results record the outcome                                                   | Removed after P8                                                     |
+| Change                                       | Expand (this epic)                                                                                                   | Contract (later)                                                   |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Download jobs on `download_queue`            | New app routes to `download_queue:<id>`; the worker keeps consuming `download_queue` downloads from the old app      | Stop consuming them one release after P3 ships                     |
+| Job hash `job:<id>`                          | Same hash and fields; the app writes it for provider jobs; `result.provider` added beside `downloader`               | Drop `downloader`/`source_url_key` reads after step 4              |
+| `audio_source`                               | CHECK widened; `audio_provider`, `audio_provenance` added; contracts parse unknown as `unknown` a release before use | None needed                                                        |
+| Source links                                 | `track_links` table, backfilled and kept in step with the three columns; track responses gain `source_links` (§8.1)  | Writers move to the table; columns become read-only, dropped later |
+| `PATCH /api/tracks` link fields              | Unchanged: `apple_music_url`, `youtube_url`, `soundcloud_url` remain writable                                        | Unchanged                                                          |
+| `/api/status.wrapper`, `/api/health/wrapper` | Kept, derived from the provider check; `providers` added                                                             | Removed in P8 (the iOS app reads `providers` before that)          |
+| `/api/settings/gamdl`, `gamdl_settings`      | Kept and still read by the old release; new UI writes `provider_settings`; values copied once                        | Route removed in P8, table dropped a release later                 |
+| `/api/jobs/aac-fallbacks`                    | Kept, also reading `quality_fallback`                                                                                | Replaced by a `quality_fallback` filter on `/api/jobs` in P8       |
+| `POST /api/albums/{id}/download`             | Same request; response gains per-track `provider` and `no_provider`                                                  | —                                                                  |
+| `/api/tracks/analyze-async`                  | Same request; routes by link kind                                                                                    | —                                                                  |
+| `/api/jobs/{id}/outcome`                     | Kept for the old worker; new providers' results record the outcome                                                   | Removed after P8                                                   |
 
-**A note on `source_links`.** A separate `track_source_links` table would be the fully neutral
-shape, but it duplicates three columns the owner wants kept and that the enrichment wizard, MCP
-and CLI write today. A derived array is the cheap step the owner asked for: the UI and the router
-read one shape, and nothing has to migrate. A table is open question Q4.
+### 8.1 Source links: a `track_links` table (Q4, under discussion)
+
+The owner leans towards a table, for flexibility. The draft below replaces the derived array the
+first draft recommended. Links stay in the core either way: a link is what enrichment found, not
+something a provider owns.
+
+```sql
+CREATE TABLE track_links (
+  id          bigserial PRIMARY KEY,
+  track_id    text    NOT NULL,
+  friend_id   integer NOT NULL,
+  kind        text    NOT NULL,   -- apple_music | youtube | soundcloud | a kind a provider declares
+  url         text    NOT NULL,   -- normalised
+  external_id text,               -- catalogue id when known (Apple song id, video id)
+  is_primary  boolean NOT NULL DEFAULT true,
+  origin      text    NOT NULL,   -- manual | enrichment | provider:<id> | column
+  confidence  real,               -- enrichment's match score, when it has one
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (track_id, friend_id) REFERENCES tracks (track_id, friend_id) ON DELETE CASCADE,
+  UNIQUE (track_id, friend_id, kind, url)
+);
+CREATE UNIQUE INDEX ON track_links (track_id, friend_id, kind) WHERE is_primary;
+```
+
+**What a table gives you that a derived array doesn't:**
+
+- **New kinds without a migration.** A community provider declares `bandcamp`, `spotify` or
+  `beatport` in its manifest, and the core stores links of that kind. A derived array is fixed to
+  columns, so every new service would need a new column.
+- **More than one link per kind:** an alternate version, another storefront, a fallback video. The
+  primary is the one the download router uses.
+- **Where each link came from, and how sure we are:** `origin` and `confidence` let the enrichment
+  wizard show and re-check weak matches, and stop an enrichment run from overwriting a manual edit.
+  `external_id` keeps the catalogue id that is currently thrown away after parsing the URL.
+- **Routing becomes a lookup:** for each link, find a healthy provider that accepts its kind.
+
+**The cost** is reach: `apple_music_url` is in 114 files (`youtube_url` in 93, `soundcloud_url`
+in 69), counting the repositories, the enrichment wizard, the player, contracts, the CLI and MCP.
+So the move has to be expand, then contract (#1477):
+
+1. **Expand (P1):** create the table and backfill it from the three columns (`origin = 'column'`).
+   A trigger on `tracks` mirrors any write to a column into the table, so the previous release,
+   which writes only columns, stays consistent. Track responses gain
+   `source_links: [{ kind, url, primary, origin }]` read from the table. The columns are still
+   returned.
+2. **Move the writers:** add `PUT/DELETE /api/tracks/{id}/links`. Move the enrichment wizard, track
+   edit, MCP and CLI onto it one at a time. While both exist, a table write for one of the three
+   legacy kinds also updates its column, using a guard so the two triggers don't loop. Other kinds
+   exist only in the table.
+3. **Move the readers:** the player, the router and the UI read `source_links`.
+4. **Contract (a release after nothing writes the columns):** the columns become read-only. Later
+   they can be dropped, or kept as a generated view if third-party scripts still read
+   `apple_music_url`. `PATCH /api/tracks` link fields stay as aliases for a deprecation window.
+
+Only step 1 blocks the provider work. Steps 2–4 can run alongside the providers, or after them.
+
+**Still open for the owner:**
+
+- One primary link per kind, plus any number of alternates? (Drafted that way.)
+- Album links too? Bandcamp, and Apple Music albums for album-scope jobs, are naturally album
+  links. Possible approaches are an `album_links` table of the same shape now, or later.
+- End state for the columns: drop them, or keep a view for compatibility?
 
 **CLI and MCP follow the API:**
 
@@ -784,30 +854,33 @@ read one shape, and nothing has to migrate. A table is open question Q4.
   Mitigation: one place builds `COMPOSE_CMD`, and a test asserts every call carries the overlays.
 - **R5. Long-poll and drain.** `jobs/next` holds a request open up to 15 s; the colour swap waits
   for open responses. Mitigation: keep the wait short and end long-polls early on `isDraining()`.
-- **R6. Bandcamp pages change.** As with #1397, a provider built on page structure breaks without
-  notice and is unofficial. Mitigation: opt-in, separate image, recorded fixtures.
+- **R6. Community providers break.** A third-party provider, especially one built on page
+  structure, can break or misbehave without notice. Mitigation: contract version checks at
+  registration, the provider token scope, paths limited to `.incoming/<id>/`, and the core
+  validating every file before it attaches it.
 - **R7. Public history.** gamdl and wrapper code stays in public git history after step 4. The
   owner accepted this.
 - **R8. Settings schema creep.** A generic settings form is a small UI framework. Mitigation: three
   field types, no nesting, no free text; anything richer stays in the provider's env.
 
-### Open questions for the owner
+### Owner decisions (2026-12-24)
 
-- **Q1. Queue claiming over REST (recommended) or direct `BRPOP` like `fingerprint-service`?**
-  REST adds leases and keeps Redis out of the contract; `BRPOP` is less work in P3.
-- **Q2. Where does yt-dlp go in step 3?** Into the private provider with Apple Music, its own
-  private provider, or dropped? (It's in the step 4 removal list either way.)
-- **Q3. Generic provider settings form (recommended) or provider settings only in env?** Env-only is
-  less work but loses the per-library quality choice the owner has in Settings today.
-- **Q4. Derived `source_links` (recommended) or a `track_source_links` table now?**
-- **Q5. Add a `provider` token scope** limited to the provider routes, or use `write` tokens?
-  Recommended: add it in P2, small and worth it for a private image holding a token.
-- **Q6. Bandcamp purchases:** build it, and if so in this repo (first-party, opt-in) or as its own
-  repo like any third-party provider?
-- **Q7. Rename the media list** (`download_queue` → `media_queue`) in P8, or keep the name forever?
-  Recommended: keep it; renaming costs a compatibility step for no user-visible gain.
-- **Q8. Watch-folder originals:** copy and keep (recommended), or offer `IMPORT_MOVE=true`?
-- **Q9. Does the in-repo `apple-music` provider stay runnable for other installs between P6 and the
-  step 4 decision,** or is it turned off in public builds as soon as the private one works?
-- **Q10. Remote capture:** is a second, self-contained listener that offers finished files (§4)
-  worth keeping in mind for #1664, or out of scope?
+- **Q1. Claim over REST** with leases, not direct `BRPOP`.
+- **Q2. yt-dlp becomes its own provider** (P7). Step 4 decides whether it stays public.
+- **Q3. A generic provider settings form** (§3.6).
+- **Q5. A `provider` token scope** in P2.
+- **Q6. Don't build Bandcamp purchases.** Bandcamp, Spotify and other services are left to
+  community providers (§5.2).
+- **Q7. Keep the name `download_queue`** for the core media jobs.
+- **Q8. The watch folder always keeps the originals.** There is no move option.
+- **Q10. Remote capture is deferred.** It can be added to #1664 later. It wouldn't make
+  identification easier: a record with no digital copy has no fingerprints to match, so a capture
+  device would still need the owner to name the album and side, just as the timeline editor does.
+
+### Still open
+
+- **Q4. Links table.** The owner leans towards a table. The draft and its sub-questions are in §8.1.
+- **Q9. Between P6 and the step 4 decision,** should the in-repo `apple-music` provider stay
+  runnable for other installs (opt-in `downloads` profile, as today), or be turned off in public
+  builds as soon as the owner's private provider works? Recommended: keep it runnable. Step 4 is
+  the point where it might leave, and turning it off earlier makes the same decision before the gate lifts.
