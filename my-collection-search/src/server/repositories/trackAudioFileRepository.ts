@@ -75,6 +75,19 @@ export const trackAudioFileRepository = {
     return rows[0]?.inserted ?? false;
   },
 
+  /**
+   * True when any track still uses `filename`, as its primary or as an alternate.
+   * Asked before a replaced file is deleted, so a file two rows share survives.
+   */
+  async isReferenced(filename: string): Promise<boolean> {
+    const { rows } = await dbQuery<{ referenced: boolean }>(
+      `SELECT (EXISTS (SELECT 1 FROM tracks WHERE local_audio_url = $1)
+           OR EXISTS (SELECT 1 FROM track_audio_files WHERE filename = $1)) AS referenced`,
+      [filename],
+    );
+    return rows[0]?.referenced ?? false;
+  },
+
   /** Unlink one alternate. The file on disk is not touched. */
   async remove(trackId: string, friendId: number, filename: string): Promise<boolean> {
     const { rowCount } = await dbQuery(

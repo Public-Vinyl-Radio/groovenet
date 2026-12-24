@@ -33,6 +33,14 @@ vi.mock("@/server/repositories/trackRepository", () => ({
   },
 }));
 
+vi.mock("@/server/repositories/trackLinkRepository", () => ({
+  trackLinkRepository: {
+    listForTrack: async () => [
+      { kind: "youtube", url: "https://youtu.be/x", primary: true, origin: "column" },
+    ],
+  },
+}));
+
 vi.mock("@/server/services/trackAudioFileService", () => ({
   trackAudioFileService: {
     listFiles: async () => [
@@ -149,6 +157,9 @@ describe("GET /api/tracks/[id]", () => {
     expect(body.audio_files.map((f: { filename: string }) => f.filename)).toEqual([
       "t1.flac",
       "t1.m4a",
+    ]);
+    expect(body.source_links).toEqual([
+      { kind: "youtube", url: "https://youtu.be/x", primary: true, origin: "column" },
     ]);
   });
 

@@ -1,4 +1,7 @@
 import {
+  audioSourceSchema,
+  trackAudioFileSchema,
+  trackSourceLinkSchema,
   audioMetadataBackfillRequestSchema,
   audioMetadataBackfillRunSchema,
   embeddedTagsBackfillRequestSchema,
@@ -343,7 +346,9 @@ it("validates persisted audio fields, including pg bigint strings", () => {
       audio_lossless: true,
     }),
   ).toMatchObject({ audio_source: "upload", audio_size_bytes: "123456" });
+  // Writers stay strict: a value the server does not write is rejected.
   expect(trackAudioFileFieldsSchema.safeParse({ audio_source: "spotify" }).success).toBe(false);
+  expect(trackAudioFileFieldsSchema.safeParse({ audio_source: "provider" }).success).toBe(false);
   expect(trackAudioFileFieldsSchema.safeParse({ audio_sample_rate: -1 }).success).toBe(false);
 });
 
@@ -509,5 +514,42 @@ describe("bulk track update contract (#1390)", () => {
       }).success,
     ).toBe(true);
     expect(trackJsonSchemas).toHaveProperty("TrackBulkUpdateResponse");
+  });
+});
+
+describe("lenient audio_source on read (#1675)", () => {
+  const track = { track_id: "t", friend_id: 1, title: "T", artist: "A", album: null };
+
+  it.each(["vinyl_master", "import", "provider", "from-the-future"])(
+    "parses %s as unknown",
+    (value) => {
+      expect(audioSourceSchema.parse(value)).toBe("unknown");
+      expect(trackSchema.parse({ ...track, audio_source: value }).audio_source).toBe("unknown");
+      expect(
+        trackAudioFileSchema.parse({ filename: "a.flac", primary: true, source: value }).source,
+      ).toBe("unknown");
+    },
+  );
+
+  it("keeps the values it knows, and null", () => {
+    expect(audioSourceSchema.parse("apple_music")).toBe("apple_music");
+    expect(trackSchema.parse({ ...track, audio_source: null }).audio_source).toBeNull();
+    expect(trackSchema.parse(track).audio_source).toBeUndefined();
+  });
+
+  it("carries the provider, provenance and source links", () => {
+    const parsed = trackSchema.parse({
+      ...track,
+      audio_provider: "apple-music",
+      audio_provenance: { recording_id: 3 },
+      source_links: [
+        { kind: "youtube", url: "https://youtu.be/x", primary: true, origin: "column" },
+      ],
+    });
+    expect(parsed.audio_provider).toBe("apple-music");
+    expect(parsed.source_links).toEqual([
+      { kind: "youtube", url: "https://youtu.be/x", primary: true, origin: "column" },
+    ]);
+    expect(trackSourceLinkSchema.safeParse({ kind: "youtube" }).success).toBe(false);
   });
 });

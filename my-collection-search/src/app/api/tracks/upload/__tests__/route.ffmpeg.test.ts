@@ -21,7 +21,14 @@ vi.mock("@/server/repositories/trackRepository", () => ({
   trackRepository: {
     updateTrackAnalysisByTrackId: mockUpdateTrackAnalysis,
     findTracksByTrackId: mockFindTracksByTrackId,
+    findTrackByTrackIdAndFriendId: vi.fn().mockResolvedValue({ track_id: "t1", friend_id: 1 }),
   },
+}));
+vi.mock("@/server/repositories/trackAudioFileRepository", () => ({
+  trackAudioFileRepository: { listAlternates: vi.fn().mockResolvedValue([]) },
+}));
+vi.mock("@/server/services/trackUpdateService", () => ({
+  applyTrackUpdate: vi.fn().mockResolvedValue({ status: 200, body: {} }),
 }));
 vi.mock("@/server/services/embeddingQueueService", () => ({
   embeddingQueueService: { enqueue: vi.fn() },

@@ -16,6 +16,7 @@ import {
   AlternateAudioError,
   trackAudioFileService,
 } from "@/server/services/trackAudioFileService";
+import { trackLinkRepository } from "@/server/repositories/trackLinkRepository";
 import { trackRatingRepository } from "@/server/repositories/trackRatingRepository";
 import { resolveRatingViewer, withViewerRatings } from "@/server/services/trackRatingService";
 
@@ -240,6 +241,7 @@ export async function applyTrackUpdate(raw: unknown, req: Request): Promise<Trac
     return json({
       ...rated,
       audio_files: await trackAudioFileService.listFiles(updated),
+      source_links: await trackLinkRepository.listForTrack(updated.track_id, updated.friend_id),
     });
   } catch (error) {
     console.error("Error updating track:", error);

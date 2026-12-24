@@ -5,6 +5,9 @@ const {
   mockMkdir,
   mockWriteFile,
   mockCopyFile,
+  mockRename,
+  mockChmod,
+  mockApplyTrackUpdate,
   mockUnlink,
   mockExecFile,
   mockRunFfprobe,
@@ -16,6 +19,9 @@ const {
   mockMkdir: vi.fn(),
   mockWriteFile: vi.fn(),
   mockCopyFile: vi.fn(),
+  mockRename: vi.fn(),
+  mockChmod: vi.fn(),
+  mockApplyTrackUpdate: vi.fn(),
   mockUnlink: vi.fn(),
   mockExecFile: vi.fn(),
   mockRunFfprobe: vi.fn(),
@@ -30,6 +36,9 @@ vi.mock("fs", () => {
     mkdir: mockMkdir,
     writeFile: mockWriteFile,
     copyFile: mockCopyFile,
+    rename: mockRename,
+    chmod: mockChmod,
+    stat: vi.fn().mockRejectedValue(new Error("ENOENT")),
     unlink: mockUnlink,
   };
   return { promises, default: { promises } };
@@ -52,7 +61,16 @@ vi.mock("@/server/repositories/trackRepository", () => ({
   trackRepository: {
     updateTrackAnalysisByTrackId: mockUpdateTrackAnalysis,
     findTracksByTrackId: mockFindTracksByTrackId,
+    findTrackByTrackIdAndFriendId: vi.fn().mockResolvedValue({ track_id: "t1", friend_id: 1 }),
   },
+}));
+
+vi.mock("@/server/repositories/trackAudioFileRepository", () => ({
+  trackAudioFileRepository: { listAlternates: vi.fn().mockResolvedValue([]) },
+}));
+
+vi.mock("@/server/services/trackUpdateService", () => ({
+  applyTrackUpdate: mockApplyTrackUpdate,
 }));
 
 vi.mock("@/server/services/embeddingQueueService", () => ({
@@ -60,6 +78,7 @@ vi.mock("@/server/services/embeddingQueueService", () => ({
 }));
 
 import { POST } from "../route";
+import { audioAttachService } from "@/server/services/audioAttachService";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -130,6 +149,9 @@ describe("POST /api/tracks/upload", () => {
     mockMkdir.mockResolvedValue(undefined);
     mockWriteFile.mockResolvedValue(undefined);
     mockCopyFile.mockResolvedValue(undefined);
+    mockRename.mockResolvedValue(undefined);
+    mockChmod.mockResolvedValue(undefined);
+    mockApplyTrackUpdate.mockResolvedValue({ status: 200, body: {} });
     mockUnlink.mockResolvedValue(undefined);
     mockExecFile.mockImplementation((_file: string, _args: string[], cb: ExecFileCallback) =>
       cb(null, "", ""),
@@ -335,6 +357,9 @@ describe("POST /api/tracks/upload storage (#1155)", () => {
     mockMkdir.mockResolvedValue(undefined);
     mockWriteFile.mockResolvedValue(undefined);
     mockCopyFile.mockResolvedValue(undefined);
+    mockRename.mockResolvedValue(undefined);
+    mockChmod.mockResolvedValue(undefined);
+    mockApplyTrackUpdate.mockResolvedValue({ status: 200, body: {} });
     mockUnlink.mockResolvedValue(undefined);
     mockExecFile.mockImplementation((_file: string, _args: string[], cb: ExecFileCallback) =>
       cb(null, "", ""),
@@ -361,9 +386,25 @@ describe("POST /api/tracks/upload storage (#1155)", () => {
     expect(res.status).toBe(200);
     expect(body).toMatchObject({ format: ext, lossless });
     expect(body.local_audio_url).toMatch(new RegExp(`^audio_\\d+_[0-9a-f-]{36}\\.${ext}$`));
-    expect(mockCopyFile).toHaveBeenCalledWith(
+    // Moved into the library through a hidden temp name, then renamed into place.
+    expect(mockRename).toHaveBeenNthCalledWith(
+      1,
       expect.stringMatching(/\.upload$/),
+      expect.stringMatching(/\.attach-[0-9a-f-]{36}\./),
+    );
+    expect(mockRename).toHaveBeenNthCalledWith(
+      2,
+      expect.stringMatching(/\.attach-/),
       expect.stringMatching(new RegExp(`${body.local_audio_url}$`)),
+    );
+    expect(mockApplyTrackUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        track_id: "t1",
+        friend_id: 1,
+        local_audio_url: body.local_audio_url,
+        audio_source: "upload",
+      }),
+      expect.anything(),
     );
     // Only the essentia WAV is made with ffmpeg.
     expect(ffmpegCalls()).toHaveLength(1);
@@ -383,10 +424,14 @@ describe("POST /api/tracks/upload storage (#1155)", () => {
 
     expect(res.status).toBe(200);
     expect(body).toMatchObject({ format: "flac", lossless: true });
-    expect(mockCopyFile).not.toHaveBeenCalled();
+    expect(mockRename).toHaveBeenCalledTimes(1);
     const flac = ffmpegCalls()[1];
     expect(flac).toEqual(expect.arrayContaining(["-c:a", "flac", "-map_metadata", "0", "0:v?"]));
-    expect(flac.at(-1)).toMatch(new RegExp(`${body.local_audio_url}$`));
+    expect(flac.at(-1)).toMatch(/\.attach-[0-9a-f-]{36}\.flac$/);
+    expect(mockRename).toHaveBeenCalledWith(
+      expect.stringMatching(/\.attach-/),
+      expect.stringMatching(new RegExp(`${body.local_audio_url}$`)),
+    );
     expect(mockUpdateTrackAnalysis).toHaveBeenCalledWith(
       "t1",
       expect.objectContaining({ local_audio_url: body.local_audio_url }),
@@ -449,6 +494,50 @@ describe("POST /api/tracks/upload storage (#1155)", () => {
     expect((await res.json()).error).toBe("ffmpeg conversion failed");
   });
 
+  it("returns 500 when the library cannot take the file, and does not touch the row", async () => {
+    mockRename.mockRejectedValue(new Error("read-only file system"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toBe("Storing the uploaded audio failed");
+    expect(mockApplyTrackUpdate).not.toHaveBeenCalled();
+    expect(mockUpdateTrackAnalysis).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("returns 500, not a success, when the track row cannot take the file", async () => {
+    mockApplyTrackUpdate.mockResolvedValue({ status: 500, body: { error: "db down" } });
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await POST(makeRequest());
+    const body = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(body.error).toBe("Could not update track with the uploaded audio");
+    expect(body.details).toContain("db down");
+    // The placed file was removed again, so nothing is left unreferenced.
+    expect(mockUnlink).toHaveBeenCalledWith(expect.stringMatching(/audio_\d+_[0-9a-f-]{36}\.mp3$/));
+    expect(mockUpdateTrackAnalysis).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("returns 500 if the attach service ever skips an upload", async () => {
+    vi.spyOn(audioAttachService, "attach").mockResolvedValueOnce({
+      status: "skipped",
+      reason: "has_audio",
+    });
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await POST(makeRequest());
+    const body = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(body.details).toBeUndefined();
+    errorSpy.mockRestore();
+  });
+
   it("returns 500 for an Essentia error response", async () => {
     vi.stubGlobal(
       "fetch",
@@ -476,7 +565,7 @@ describe("POST /api/tracks/upload storage (#1155)", () => {
 
     expect(res.status).toBe(500);
     expect(mockUpdateTrackAnalysis).not.toHaveBeenCalled();
-    expect(mockUnlink).toHaveBeenCalledWith(expect.stringMatching(/\.flac$/));
+    expect(mockUnlink).toHaveBeenCalledWith(expect.stringMatching(/\.attach-.*\.flac$/));
     errorSpy.mockRestore();
   });
 
