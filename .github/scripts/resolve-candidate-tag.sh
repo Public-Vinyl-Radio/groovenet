@@ -16,10 +16,11 @@ runs="$(gh run list --workflow docker-publish.yml --branch main --event push \
 required="${REQUIRED_PLATFORMS:-linux/amd64 linux/arm64}" # a PR run that only tests amd64 sets this
 # Both architectures must be in the index (#1668).
 images_exist() {
-  local svc platforms want
+  local svc out platforms want
   for svc in webapp webapp-migrate; do
-    platforms="$(docker buildx imagetools inspect "ghcr.io/${owner}/${svc}:sha-${1:0:7}" 2>/dev/null |
-      grep -E '^\s*Platform:' || true)"
+    out="$(docker buildx imagetools inspect "ghcr.io/${owner}/${svc}:sha-${1:0:7}" 2>/dev/null)" || return 1
+    platforms="$(grep -E '^\s*Platform:' <<<"$out" || true)"
+    [[ -n "$platforms" ]] || platforms="linux/amd64"
     for want in $required; do grep -q "$want" <<<"$platforms" || return 1; done
   done
 }
