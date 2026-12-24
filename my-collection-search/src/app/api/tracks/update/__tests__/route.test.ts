@@ -43,6 +43,14 @@ vi.mock("@/server/services/embeddingQueueService", () => ({
   embeddingQueueService: { enqueue: mockEnqueue },
 }));
 
+vi.mock("@/server/repositories/trackLinkRepository", () => ({
+  trackLinkRepository: {
+    listForTrack: async () => [
+      { kind: "youtube", url: "https://youtu.be/x", primary: true, origin: "column" },
+    ],
+  },
+}));
+
 vi.mock("@/server/services/trackAudioFileService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/services/trackAudioFileService")>()),
   trackAudioFileService: { linkAlternate: mockLinkAlternate, listFiles: mockListFiles },
@@ -717,7 +725,9 @@ describe("PATCH /api/tracks alternate_audio_url (#1310)", () => {
     expect(res.status).toBe(200);
     expect(mockUpdateTrack.mock.calls[0][0]).not.toHaveProperty("alternate_audio_url");
     expect(mockLinkAlternate).toHaveBeenCalledWith(updated, "t1.m4a", undefined);
-    expect((await res.json()).audio_files).toHaveLength(2);
+    const body = await res.json();
+    expect(body.audio_files).toHaveLength(2);
+    expect(body.source_links).toHaveLength(1);
   });
 
   it("passes the audio source through to the probe", async () => {

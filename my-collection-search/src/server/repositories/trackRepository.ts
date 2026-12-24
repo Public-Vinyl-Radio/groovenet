@@ -85,7 +85,13 @@ type UpdatableTrackFields = Partial<
 
 export type UpdateTrackInput = TrackRef &
   Omit<UpdatableTrackFields, "local_audio_url"> &
-  TrackAudioFileFields & { local_audio_url?: string | null };
+  TrackAudioFileFields & {
+    local_audio_url?: string | null;
+    /** The provider that supplied the file (#1675); null for built-in sources. */
+    audio_provider?: string | null;
+    /** What the source knew about the file; stored as jsonb. */
+    audio_provenance?: Record<string, unknown> | null;
+  };
 
 export type TrackWithLibraryIdentifierRow = Track & {
   library_identifier?: string | null;
@@ -143,6 +149,8 @@ const UPDATABLE_COLUMNS = {
   audio_size_bytes: "audio_size_bytes",
   audio_lossless: "audio_lossless",
   audio_probed_at: "audio_probed_at",
+  audio_provider: "audio_provider",
+  audio_provenance: "audio_provenance",
 
   title: "title",
   artist: "artist",

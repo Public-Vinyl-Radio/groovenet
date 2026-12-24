@@ -3,6 +3,7 @@ export * from "./liveSets.js";
 export * from "./playlists.js";
 export * from "./artistCredits.js";
 export * from "./tracks.js";
+export * from "./downloadProviders.js";
 export * from "./albums.js";
 export * from "./ownership.js";
 export * from "./albumAbout.js";

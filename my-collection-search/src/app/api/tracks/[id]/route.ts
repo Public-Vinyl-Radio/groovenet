@@ -3,6 +3,7 @@ import { toWireRow } from "@/lib/wireRow";
 import { trackDeleteResponseSchema, trackEntitySchema } from "@/api-contract/schemas";
 import { trackRepository } from "@/server/repositories/trackRepository";
 import { withArtistCredits } from "@/server/services/artistCreditService";
+import { trackLinkRepository } from "@/server/repositories/trackLinkRepository";
 import { trackAudioFileService } from "@/server/services/trackAudioFileService";
 import { withRequestRatings } from "@/server/services/trackRatingService";
 
@@ -73,7 +74,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       tracks: [credited],
     } = await withArtistCredits([], await withRequestRatings(request, [track]));
     const audio_files = await trackAudioFileService.listFiles(credited);
-    return NextResponse.json(trackEntitySchema.parse({ ...toWireRow(credited), audio_files }));
+    const source_links = await trackLinkRepository.listForTrack(
+      credited.track_id,
+      credited.friend_id,
+    );
+    return NextResponse.json(
+      trackEntitySchema.parse({ ...toWireRow(credited), audio_files, source_links }),
+    );
   } catch (error) {
     console.error("Error fetching track by id & friend_id:", error);
     return NextResponse.json({ error: "Failed to fetch track" }, { status: 500 });

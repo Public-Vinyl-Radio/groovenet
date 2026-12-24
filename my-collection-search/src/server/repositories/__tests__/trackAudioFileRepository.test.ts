@@ -63,4 +63,16 @@ describe("trackAudioFileRepository", () => {
     expect(sql).toContain("FROM tracks");
     expect(sql).toContain("FROM track_audio_files");
   });
+
+  it("says whether any track still uses a file, as primary or alternate", async () => {
+    dbQuery.mockResolvedValueOnce({ rows: [{ referenced: true }] });
+    expect(await trackAudioFileRepository.isReferenced("old.mp3")).toBe(true);
+    const sql = String(dbQuery.mock.calls[0][0]);
+    expect(sql).toContain("tracks WHERE local_audio_url = $1");
+    expect(sql).toContain("track_audio_files WHERE filename = $1");
+    expect(dbQuery.mock.calls[0][1]).toEqual(["old.mp3"]);
+
+    dbQuery.mockResolvedValueOnce({ rows: [] });
+    expect(await trackAudioFileRepository.isReferenced("gone.mp3")).toBe(false);
+  });
 });

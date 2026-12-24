@@ -35,17 +35,26 @@ export const genreFilterRefSchema = z.object({
 
 export const trackSearchModeSchema = z.enum(["lexical", "semantic", "hybrid"]);
 
-/** Provenance of the local audio file, independent of its available remote links. */
-export const audioSourceSchema = z.enum([
-  "apple_music",
-  "youtube",
-  "soundcloud",
-  "upload",
-  "unknown",
-]);
+/** The `audio_source` values this release writes. */
+export const AUDIO_SOURCES = ["apple_music", "youtube", "soundcloud", "upload", "unknown"] as const;
+
+/**
+ * What writers may send: the values above and nothing else. A value the server
+ * does not write yet is a 400, not a silent `unknown`.
+ */
+export const audioSourceWriteSchema = z.enum(AUDIO_SOURCES);
+
+/**
+ * Provenance of the local audio file, independent of its available remote links.
+ *
+ * Lenient on read (#1675): a value this client does not know parses as
+ * `"unknown"`, so a newer server can start writing `vinyl_master`, `import` or
+ * `provider` (epic #1665) without an older CLI failing to parse a track.
+ */
+export const audioSourceSchema = audioSourceWriteSchema.catch("unknown");
 
 export const trackAudioFileFieldsSchema = z.object({
-  audio_source: audioSourceSchema.nullish(),
+  audio_source: audioSourceWriteSchema.nullish(),
   audio_codec: z.string().nullish(),
   audio_container: z.string().nullish(),
   audio_sample_rate: z.number().int().positive().nullish(),
@@ -79,6 +88,20 @@ export const trackAudioFileSchema = z.object({
   source: audioSourceSchema.nullish(),
 });
 export type TrackAudioFile = z.infer<typeof trackAudioFileSchema>;
+
+/**
+ * Where a source link came from: `manual`, `enrichment`, `provider:<id>`, or
+ * `column` for a link mirrored from one of the legacy URL columns.
+ */
+export const trackSourceLinkSchema = z.object({
+  /** `apple_music`, `youtube`, `soundcloud`, or a kind a provider declares. */
+  kind: z.string(),
+  url: z.string(),
+  /** The one link per kind the download router uses; others are alternates. */
+  primary: z.boolean(),
+  origin: z.string(),
+});
+export type TrackSourceLink = z.infer<typeof trackSourceLinkSchema>;
 
 /** `POST /api/tracks/audio-files/backfill`: link `<stem>.m4a` files that sit beside a linked `<stem>.flac`. */
 export const trackAudioFilesBackfillResponseSchema = z.object({
@@ -217,6 +240,12 @@ export type IsrcBackfillRun = z.infer<typeof isrcBackfillRunSchema>;
  */
 const trackShape = z.object({
   ...trackAudioFileFieldsSchema.shape,
+  // Reads are lenient (#1675); writers keep the strict `audioSourceWriteSchema`.
+  audio_source: audioSourceSchema.nullish(),
+  /** The provider that supplied the file (#1675); null for built-in sources. */
+  audio_provider: z.string().nullish(),
+  /** Where the file came from, as the source reported it (a recording id, a URL). */
+  audio_provenance: z.record(z.string(), z.unknown()).nullish(),
   id: z.number().int().optional(),
   track_id: z.string(),
   friend_id: z.number().int(),
@@ -271,6 +300,12 @@ const trackShape = z.object({
   local_audio_url: z.string().nullable().optional(),
   /** Every linked audio file, the primary first (#1310). Present on single-track reads. */
   audio_files: z.array(trackAudioFileSchema).optional(),
+  /**
+   * Source links read from `track_links` (#1675, design §8.1). Read-only for now:
+   * `apple_music_url`, `youtube_url` and `soundcloud_url` stay and are still written.
+   * Present on single-track reads.
+   */
+  source_links: z.array(trackSourceLinkSchema).optional(),
   audio_file_album_art_url: z.string().nullable().optional(),
   /** The viewer's own rating (#1283): the current profile's, 0 when unrated. */
   star_rating: z.number().nullable().optional(),

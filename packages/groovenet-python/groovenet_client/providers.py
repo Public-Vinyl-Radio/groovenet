@@ -1,0 +1,224 @@
+"""Download provider contract v1 (epic #1665), mirrored from `@groovenet/contracts`.
+
+The Zod schemas in `packages/groovenet-contracts/src/downloadProviders.ts` are the
+source of truth; these TypedDicts are their wire shapes for a provider written in
+Python. They carry no behaviour. Add fields here only after the contract has them.
+"""
+
+from typing import Any, Literal, NotRequired, TypedDict
+
+PROVIDER_CONTRACT_VERSION = 1
+
+ProviderKind = Literal["fetch", "import"]
+ProviderScope = Literal["track", "album"]
+ProviderOp = Literal["fetch", "match"]
+ProviderFormat = Literal["flac", "alac", "m4a", "mp3", "opus", "wav"]
+ProviderHealthState = Literal["ok", "degraded", "down"]
+ProviderErrorCode = Literal[
+    "auth_required",
+    "subscription_required",
+    "not_found",
+    "region_unavailable",
+    "rate_limited",
+    "timeout",
+    "invalid_job",
+    "source_changed",
+    "internal",
+]
+
+# A short lowercase token: `apple_music`, `youtube`, or one a provider declares.
+LinkKind = str
+
+
+class ProviderAcceptsLinkKind(TypedDict):
+    link_kind: LinkKind
+
+
+class ProviderAcceptsUrlHost(TypedDict):
+    url_host: str
+
+
+ProviderAccepts = ProviderAcceptsLinkKind | ProviderAcceptsUrlHost
+
+
+class ProviderRateLimit(TypedDict):
+    requests: int
+    per_seconds: int
+
+
+class ProviderCapabilities(TypedDict):
+    match: bool
+    lossless: bool
+    formats: list[ProviderFormat]
+    needs_credentials: bool
+    max_concurrency: int
+    rate_limit: NotRequired[ProviderRateLimit]
+
+
+class ProviderSettingsOption(TypedDict):
+    value: str
+    label: str
+
+
+class ProviderSettingsField(TypedDict):
+    """One flat field: `enum` (with `options`), `boolean` or `integer` (with `min`/`max`)."""
+
+    type: Literal["enum", "boolean", "integer"]
+    key: str
+    label: str
+    default: str | bool | int
+    options: NotRequired[list[ProviderSettingsOption]]
+    min: NotRequired[int]
+    max: NotRequired[int]
+
+
+class ProviderSettingsSchema(TypedDict):
+    fields: list[ProviderSettingsField]
+
+
+class ProviderManifest(TypedDict):
+    contract: int
+    id: str
+    name: str
+    version: str
+    kind: ProviderKind
+    accepts: list[ProviderAccepts]
+    scopes: list[ProviderScope]
+    capabilities: ProviderCapabilities
+    settings_schema: NotRequired[ProviderSettingsSchema]
+
+
+class ProviderHealthCheck(TypedDict):
+    id: str
+    label: str
+    state: str
+    checked_at: str
+
+
+class ProviderHealth(TypedDict):
+    state: ProviderHealthState
+    detail: NotRequired[str]
+    checks: NotRequired[list[ProviderHealthCheck]]
+
+
+class ProviderHeartbeat(ProviderManifest):
+    health: ProviderHealth
+
+
+class ProviderJobTrack(TypedDict):
+    track_id: str
+    position: str | None
+    title: str
+    artist: str
+    duration_seconds: float | None
+    isrc: str | None
+    links: dict[LinkKind, str]
+
+
+class ProviderJobAlbum(TypedDict):
+    title: str
+    artist: str
+    year: str | None
+
+
+class ProviderJobTarget(TypedDict):
+    friend_id: int
+    release_id: str | None
+    album: NotRequired[ProviderJobAlbum]
+    tracks: list[ProviderJobTrack]
+
+
+class ProviderJobSource(TypedDict):
+    url: str
+    link_kind: LinkKind
+
+
+class ProviderJobReplace(TypedDict):
+    local_audio_url: str
+
+
+class ProviderJobOutput(TypedDict):
+    dir: str
+
+
+class ProviderJob(TypedDict):
+    contract: int
+    job_id: str
+    provider: str
+    op: ProviderOp
+    scope: ProviderScope
+    attempt: int
+    lease_seconds: int
+    target: ProviderJobTarget
+    source: ProviderJobSource | None
+    replace: NotRequired[ProviderJobReplace]
+    options: dict[str, Any]
+    output: ProviderJobOutput
+
+
+class ProviderProgress(TypedDict):
+    progress: float
+    stage: NotRequired[str]
+    log: NotRequired[list[str]]
+
+
+class ProviderError(TypedDict):
+    code: ProviderErrorCode
+    message: str
+    retryable: bool
+
+
+class ProviderFile(TypedDict):
+    """A file the provider wrote, `path` relative to `output.dir` (no `..`, not absolute)."""
+
+    path: str
+    track_id: NotRequired[str]
+    position: NotRequired[str]
+    format: str
+    codec: NotRequired[str]
+    sample_rate: NotRequired[int]
+    bit_depth: NotRequired[int]
+    bytes: int
+    sha256: NotRequired[str]
+
+
+class ProviderFetchedSource(TypedDict):
+    url: str
+    provider_ref: NotRequired[str]
+
+
+class ProviderQualityFallback(TypedDict):
+    requested: str
+    delivered: str
+    reason: str
+
+
+class FetchResult(TypedDict):
+    status: Literal["completed", "failed"]
+    error: NotRequired[ProviderError]
+    files: list[ProviderFile]
+    source: NotRequired[ProviderFetchedSource]
+    quality_fallback: NotRequired[ProviderQualityFallback]
+    details: NotRequired[dict[str, Any]]
+
+
+class MatchCandidateQuality(TypedDict):
+    lossless: bool
+    format: NotRequired[str]
+
+
+class MatchCandidate(TypedDict):
+    track_id: str
+    url: str
+    link_kind: LinkKind
+    confidence: float
+    title: NotRequired[str]
+    artist: NotRequired[str]
+    duration_seconds: NotRequired[float]
+    quality: NotRequired[MatchCandidateQuality]
+
+
+class MatchResult(TypedDict):
+    status: Literal["completed", "failed"]
+    error: NotRequired[ProviderError]
+    candidates: list[MatchCandidate]

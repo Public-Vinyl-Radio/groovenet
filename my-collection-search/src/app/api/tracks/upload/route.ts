@@ -15,7 +15,11 @@ import {
 import { trackRepository } from "@/server/repositories/trackRepository";
 import { embeddingQueueService } from "@/server/services/embeddingQueueService";
 import { trackAudioMetadataService } from "@/server/services/trackAudioMetadataService";
-import { uploadStorageFor, type UploadStorage } from "@/server/services/uploadAudioFormat";
+import {
+  audioAttachService,
+  audioLibraryDir,
+  inspectAudioFile,
+} from "@/server/services/audioAttachService";
 
 export const runtime = "nodejs"; // Ensure Node.js runtime for file system access
 
@@ -106,35 +110,6 @@ function persistRawAnalysis(
   }
 }
 
-/** Lossless to FLAC, keeping tags and an embedded cover. */
-function flacArgs(input: string, output: string): string[] {
-  return [
-    "-y",
-    "-i",
-    input,
-    "-map",
-    "0:a:0",
-    "-map",
-    "0:v?",
-    "-map_metadata",
-    "0",
-    "-c:a",
-    "flac",
-    "-c:v",
-    "copy",
-    output,
-  ];
-}
-
-async function storeUpload(storage: UploadStorage, uploadPath: string, dest: string) {
-  if (storage.action === "keep") {
-    // Copy, not rename: the audio directory is usually a separate volume.
-    await fs.copyFile(uploadPath, dest);
-  } else {
-    await execFileAsync("ffmpeg", flacArgs(uploadPath, dest));
-  }
-}
-
 async function removeIfPresent(filePath: string) {
   try {
     await fs.unlink(filePath);
@@ -168,7 +143,7 @@ export async function POST(req: NextRequest) {
   // Every path below is generated; neither file.name nor track_id is part of one.
   const baseName = `audio_${Date.now()}_${randomUUID()}`;
   const tmpDir = path.join(process.cwd(), "tmp", "uploads");
-  const audioDir = process.env.AUDIO_DIR || path.join(process.cwd(), "audio");
+  const audioDir = audioLibraryDir();
   const uploadPath = path.join(tmpDir, `${baseName}.upload`);
   const wavFileName = `${baseName}.wav`;
   const wavDest = path.join(audioDir, wavFileName);
@@ -179,14 +154,11 @@ export async function POST(req: NextRequest) {
     await fs.writeFile(uploadPath, Buffer.from(await file.arrayBuffer()));
 
     // What is stored is decided from the content, never the filename.
-    let storage: UploadStorage | null;
-    try {
-      storage = uploadStorageFor(await trackAudioMetadataService.runFfprobe(uploadPath));
-    } catch {
-      return NextResponse.json({ error: "File is not readable audio" }, { status: 400 });
-    }
-    if (!storage) {
-      return NextResponse.json({ error: "Unsupported audio format" }, { status: 415 });
+    const inspected = await inspectAudioFile(uploadPath);
+    if (!inspected.ok) {
+      return inspected.code === "not_readable"
+        ? NextResponse.json({ error: "File is not readable audio" }, { status: 400 })
+        : NextResponse.json({ error: "Unsupported audio format" }, { status: 415 });
     }
 
     // Mono WAV for Essentia, served to it through /api/audio.
@@ -225,20 +197,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const local_audio_url = `${baseName}.${storage.extension}`;
-    const audioDest = path.join(audioDir, local_audio_url);
-    try {
-      await storeUpload(storage, uploadPath, audioDest);
-    } catch (err) {
-      console.error("Storing the uploaded audio failed:", err);
-      await removeIfPresent(audioDest);
+    // Placement, the row update and the fingerprint queue are the attach service's;
+    // the analysis above is already in hand, so no analyze-local job is queued.
+    const target = existing.find((row) => row.friend_id === friendId) ?? existing[0];
+    const attached = await audioAttachService.attach({
+      friend_id: target.friend_id,
+      track_id,
+      file: uploadPath,
+      source: "upload",
+      policy: "replace",
+      naming: "unique",
+      queue: { analysis: false, coverArt: false },
+      request: req,
+    });
+    if (attached.status !== "attached") {
+      console.error("Attaching the uploaded audio failed:", attached);
       return NextResponse.json(
-        { error: "Storing the uploaded audio failed", details: String(err) },
+        {
+          error:
+            attached.status === "rejected" && attached.code === "store_failed"
+              ? "Storing the uploaded audio failed"
+              : "Could not update track with the uploaded audio",
+          details: attached.status === "rejected" ? attached.message : undefined,
+        },
         { status: 500 },
       );
     }
+    const { local_audio_url, storage } = attached;
 
-    // Update database
+    // The analysis applies to every friend row sharing the track_id, and so does the file.
     let friendIds: number[] = [];
     try {
       friendIds = await processAudioFile(local_audio_url, track_id, friendId, analysisResult);
