@@ -125,7 +125,7 @@ struct PlaylistDetailView: View {
                             showOfflineCopy = true
                         }
                     } else {
-                        Button("Keep Offline", systemImage: "arrow.down.circle") {
+                        Button(OfflineWording.keepOffline, systemImage: "arrow.down.circle") {
                             keepOffline()
                         }
                         .disabled(tracks.isEmpty || hasUnsavedOrderChanges || offlinePlaylists.isBusy)

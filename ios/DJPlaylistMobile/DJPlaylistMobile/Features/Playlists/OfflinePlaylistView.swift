@@ -49,7 +49,7 @@ struct OfflinePlaylistView: View {
                         Text("Preparing offline audio")
                     }
                 } else if zip(playlist.tracks, files).contains(where: { $0.isPlayable && $1 == nil }) {
-                    Button("Download Missing Audio", systemImage: "arrow.down.circle") {
+                    Button(OfflineWording.keepMissingAudio, systemImage: "arrow.down.circle") {
                         downloadMissingAudio(for: playlist)
                     }
                     .disabled(offlinePlaylists.isBusy)
@@ -58,14 +58,14 @@ struct OfflinePlaylistView: View {
                     Text(error.localizedDescription)
                         .foregroundStyle(Theme.muted)
                 }
-                Button("Play Downloaded Tracks", systemImage: "play.fill") {
+                Button(OfflineWording.playKeptTracks, systemImage: "play.fill") {
                     play(playlist)
                 }
                 .disabled(available == 0)
             }
 
             Section {
-                Button("Remove Offline Copy", systemImage: "trash", role: .destructive) {
+                Button(OfflineWording.removeOfflineCopy, systemImage: "trash", role: .destructive) {
                     do {
                         try offlinePlaylists.remove(playlist)
                         dismiss()
@@ -87,7 +87,7 @@ struct OfflinePlaylistView: View {
                             Text(track.displayArtist)
                                 .foregroundStyle(Theme.muted)
                             if files[index] == nil {
-                                Text(track.isPlayable ? "Download needed" : "No audio on server")
+                                Text(track.isPlayable ? OfflineWording.needsKeeping : "No audio on server")
                                     .font(.gn(.caption))
                                     .foregroundStyle(Theme.muted)
                             }

@@ -12,6 +12,28 @@ nonisolated struct NotificationPreference: Decodable, Equatable, Identifiable, S
     var id: String { category }
 }
 
+/// The server's answer: the categories, and whether it can send banners at all (#1656).
+/// `pushAvailable` is nil from a server that predates the field, which the app treats as
+/// "maybe", the same as before; false means the server has no APNs key for this build.
+nonisolated struct NotificationPreferencesList: Decodable, Equatable, Sendable {
+    let preferences: [NotificationPreference]
+    let pushAvailable: Bool?
+
+    private enum CodingKeys: String, CodingKey { case preferences, push }
+    private struct Push: Decodable { let available: Bool }
+
+    init(preferences: [NotificationPreference], pushAvailable: Bool?) {
+        self.preferences = preferences
+        self.pushAvailable = pushAvailable
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        preferences = try container.decode([NotificationPreference].self, forKey: .preferences)
+        pushAvailable = try container.decodeIfPresent(Push.self, forKey: .push)?.available
+    }
+}
+
 /// Reads and writes the paired profile's banner categories (#1579), with the household token,
 /// at the server this iPhone was paired with. The server holds the state, so the web Settings
 /// and this screen always agree.
@@ -30,17 +52,17 @@ nonisolated struct NotificationPreferencesService: Sendable {
         self.send = send
     }
 
-    func fetch() async throws -> [NotificationPreference] {
+    func fetch() async throws -> NotificationPreferencesList {
         try await request("GET", body: nil)
     }
 
     /// Changes one category; returns the full list as the server now has it.
-    func update(category: String, enabled: Bool) async throws -> [NotificationPreference] {
+    func update(category: String, enabled: Bool) async throws -> NotificationPreferencesList {
         let body = ["preferences": [["category": category, "enabled": enabled] as [String: Any]]]
         return try await request("PUT", body: body)
     }
 
-    private func request(_ method: String, body: [String: Any]?) async throws -> [NotificationPreference] {
+    private func request(_ method: String, body: [String: Any]?) async throws -> NotificationPreferencesList {
         guard let server = credentials.pairedServer, let token = credentials.token(for: server) else {
             throw Failure.notPaired
         }
@@ -55,7 +77,6 @@ nonisolated struct NotificationPreferencesService: Sendable {
         let (data, response) = try await send(request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? -1
         guard (200 ..< 300).contains(status) else { throw Failure.http(status) }
-        struct Envelope: Decodable { let preferences: [NotificationPreference] }
-        return try JSONDecoder().decode(Envelope.self, from: data).preferences
+        return try JSONDecoder().decode(NotificationPreferencesList.self, from: data)
     }
 }

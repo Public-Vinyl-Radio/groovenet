@@ -40,6 +40,8 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Groovenet connects to your own Groovenet server on your home network to load your record collection and play your music.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

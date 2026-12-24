@@ -221,7 +221,7 @@ final class BannerNotificationsTests: XCTestCase {
 
     func testReadsAndWritesPreferencesWithTheHouseholdToken() async throws {
         let service = preferencesService(json: listJSON)
-        let list = try await service.fetch()
+        let list = try await service.fetch().preferences
         XCTAssertEqual(list.map(\.category), ["download_failed", "wantlist_price"])
         XCTAssertEqual(list.map(\.enabled), [true, false])
         let get = try XCTUnwrap(log.requests.first)
@@ -300,6 +300,59 @@ final class BannerNotificationsTests: XCTestCase {
         XCTAssertEqual(registrations, 1)
     }
 
+    // MARK: Push gating (#1656)
+
+    private func list(push: String) -> String {
+        """
+        {"preferences":[{"category":"download_failed","label":"L","description":"D","enabled":true,"default":true}]\(push)}
+        """
+    }
+
+    func testReadsWhetherTheServerCanPush() async throws {
+        let yes = try await preferencesService(json: list(push: ",\"push\":{\"available\":true}")).fetch()
+        XCTAssertEqual(yes.pushAvailable, true)
+        let no = try await preferencesService(json: list(push: ",\"push\":{\"available\":false}")).fetch()
+        XCTAssertEqual(no.pushAvailable, false)
+        // A server from before the field says nothing: unknown, not "no".
+        let old = try await preferencesService(json: list(push: "")).fetch()
+        XCTAssertNil(old.pushAvailable)
+    }
+
+    func testAServerThatCannotPushGetsNoPromptAndNoSettings() async {
+        var registered = 0
+        let center = FakeCenter(status: .notDetermined)
+        let banners = BannerNotifications(
+            center: center, registerRemote: { registered += 1 }, sink: sink(),
+            preferencesService: preferencesService(json: list(push: ",\"push\":{\"available\":false}")),
+            clearBadgeCount: {}
+        )
+        XCTAssertTrue(banners.showsPushSettings, "shown until the server says otherwise")
+        await banners.loadPreferences()
+        XCTAssertEqual(banners.pushAvailable, false)
+        XCTAssertFalse(banners.showsPushSettings)
+        await banners.enable()
+        XCTAssertTrue(center.requested.isEmpty, "no permission prompt")
+        center.status = .authorized
+        await banners.refresh()
+        XCTAssertEqual(registered, 0, "no device token for a server that can't push")
+    }
+
+    func testAServerThatCanPushKeepsTheSettingsAndPrompt() async {
+        let center = FakeCenter(status: .notDetermined)
+        let banners = BannerNotifications(
+            center: center, registerRemote: {}, sink: sink(),
+            preferencesService: preferencesService(json: list(push: ",\"push\":{\"available\":true}")),
+            clearBadgeCount: {}
+        )
+        await banners.loadPreferences()
+        XCTAssertTrue(banners.showsPushSettings)
+        await banners.enable()
+        XCTAssertEqual(center.requested.count, 1)
+        banners.forgetRegistration()
+        XCTAssertNil(banners.pushAvailable)
+        XCTAssertTrue(banners.preferences.isEmpty)
+    }
+
     func testShowsBannersInTheForeground() {
         XCTAssertTrue(BannerNotifications.foregroundPresentation.contains(.banner))
     }
@@ -307,6 +360,6 @@ final class BannerNotificationsTests: XCTestCase {
     func testSettingsFooterSaysWhatIsMissing() {
         XCTAssertTrue(NotificationsSettingsSection.footer(status: .notDetermined, isPaired: false).contains("Pair"))
         XCTAssertTrue(NotificationsSettingsSection.footer(status: .denied, isPaired: true).contains("iOS Settings"))
-        XCTAssertTrue(NotificationsSettingsSection.footer(status: .on, isPaired: true).contains("failed download"))
+        XCTAssertTrue(NotificationsSettingsSection.footer(status: .on, isPaired: true).contains("something needs you"))
     }
 }

@@ -295,3 +295,59 @@ private final class UnregisterLog: @unchecked Sendable {
     func add(_ server: URL, _ token: String) { lock.withLock { all.append((server, token)) } }
     var calls: [(URL, String)] { lock.withLock { all } }
 }
+
+final class ServerSetupInputTests: XCTestCase {
+    func testAddressAloneJustConnects() {
+        XCTAssertEqual(ServerSetupInput.resolve(url: "  gn.local:3000 ", token: ""), .connect(URL(string: "http://gn.local:3000")!))
+        XCTAssertEqual(ServerSetupInput.resolve(url: "100.64.0.9:3000", token: "   "), .connect(URL(string: "http://100.64.0.9:3000")!))
+        XCTAssertEqual(ServerSetupInput.resolve(url: "https://gn.example", token: ""), .connect(URL(string: "https://gn.example")!))
+        // A path is fine when no token is involved (a server behind a reverse proxy).
+        XCTAssertEqual(ServerSetupInput.resolve(url: "https://gn.example/app", token: ""), .connect(URL(string: "https://gn.example/app")!))
+    }
+
+    func testBadAddressIsRejected() {
+        XCTAssertEqual(ServerSetupInput.resolve(url: "", token: ""), .invalid(ServerSetupInput.invalidURLMessage))
+        XCTAssertEqual(ServerSetupInput.resolve(url: "", token: "secret"), .invalid(ServerSetupInput.invalidURLMessage))
+    }
+
+    func testAddressAndTypedTokenPairWithoutAQRCode() {
+        let outcome = ServerSetupInput.resolve(url: "gn.local:3000", token: "  secret\n")
+        XCTAssertEqual(outcome, .pair(PairingLink(server: URL(string: "http://gn.local:3000")!, token: "secret")))
+        // A trailing slash is the same origin.
+        XCTAssertEqual(
+            ServerSetupInput.resolve(url: "https://gn.example/", token: "t"),
+            .pair(PairingLink(server: URL(string: "https://gn.example/")!, token: "t"))
+        )
+    }
+
+    func testTokenNeedsAnOriginAndAValidToken() {
+        XCTAssertEqual(ServerSetupInput.resolve(url: "https://gn.example/app", token: "t"), .invalid(ServerSetupInput.pathMessage))
+        XCTAssertEqual(ServerSetupInput.resolve(url: "gn.local", token: "two words"), .invalid(ServerSetupInput.invalidTokenMessage))
+        XCTAssertEqual(
+            ServerSetupInput.resolve(url: "gn.local", token: String(repeating: "x", count: 513)),
+            .invalid(ServerSetupInput.invalidTokenMessage)
+        )
+    }
+
+    func testAPastedPairingLinkBringsItsOwnServer() {
+        let link = "groovenet://pair?server=http%3A%2F%2Fother%3A3000&token=abc"
+        XCTAssertEqual(
+            ServerSetupInput.resolve(url: "", token: link),
+            .pair(PairingLink(server: URL(string: "http://other:3000")!, token: "abc"))
+        )
+        XCTAssertEqual(ServerSetupInput.resolve(url: "gn.local", token: "groovenet://pair?server=bad"), .invalid(ServerSetupInput.invalidTokenMessage))
+    }
+}
+
+final class OfflineWordingTests: XCTestCase {
+    func testNothingSaysDownload() {
+        for phrase in OfflineWording.all {
+            XCTAssertFalse(phrase.lowercased().contains("download"), phrase)
+        }
+    }
+
+    func testTrackAndPlaylistUseTheSameWords() {
+        XCTAssertEqual(OfflineWording.keepOffline, "Keep Offline")
+        XCTAssertEqual(OfflineWording.keptOffline, "Kept Offline")
+    }
+}

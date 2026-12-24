@@ -107,7 +107,7 @@ struct TrackDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button(isTrackDownloaded ? "Downloaded" : "Download", systemImage: isTrackDownloaded ? "checkmark.circle.fill" : "arrow.down.circle") {
+                    Button(isTrackDownloaded ? OfflineWording.keptOffline : OfflineWording.keepOffline, systemImage: isTrackDownloaded ? "checkmark.circle.fill" : "arrow.down.circle") {
                         Task { await downloadTrack() }
                     }
                     .disabled(isTrackDownloaded || isDownloading || !isTrackDownloadable)

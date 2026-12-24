@@ -118,8 +118,21 @@ export const notificationPreferenceSchema = z.object({
   default: z.boolean(),
 });
 
+/**
+ * Whether this server can send banners at all: `APNS_*` is configured (#1656).
+ * A server without it (every self-hosted install that isn't built for the
+ * app's team) can't push, so clients skip the permission prompt and hide push
+ * settings rather than offer something that can't work.
+ */
+export const notificationPushCapabilitySchema = z.object({
+  available: z.boolean().meta({
+    description: "True only when this server has APNs configured and can send banners",
+  }),
+});
+
 export const notificationPreferencesResponseSchema = z.object({
   preferences: z.array(notificationPreferenceSchema),
+  push: notificationPushCapabilitySchema,
 });
 
 export const notificationPreferencesUpdateSchema = z
@@ -142,6 +155,7 @@ export function notificationPreferenceList(stored: Record<string, boolean>) {
   }));
 }
 
+export type NotificationPushCapability = z.infer<typeof notificationPushCapabilitySchema>;
 export type NotificationPreference = z.infer<typeof notificationPreferenceSchema>;
 export type NotificationPreferencesResponse = z.infer<typeof notificationPreferencesResponseSchema>;
 export type NotificationPreferencesUpdate = z.infer<typeof notificationPreferencesUpdateSchema>;

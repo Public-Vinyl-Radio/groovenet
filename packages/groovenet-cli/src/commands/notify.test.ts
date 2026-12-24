@@ -90,6 +90,7 @@ describe("addNotifyCommands", () => {
 });
 
 const prefs = {
+  push: { available: true },
   preferences: [
     {
       category: "download_failed",

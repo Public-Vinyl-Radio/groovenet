@@ -355,7 +355,7 @@ final class OfflinePlaylistStore: ObservableObject {
         case incomplete
 
         var errorDescription: String? {
-            "Some playlist audio could not be downloaded."
+            OfflineWording.playlistKeepFailure
         }
     }
 }

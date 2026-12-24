@@ -39,6 +39,9 @@ final class BannerNotifications: ObservableObject {
     @Published var openedURL: URL?
     /// The paired profile's banner categories, as the server has them; empty until loaded.
     @Published private(set) var preferences: [NotificationPreference] = []
+    /// Whether the paired server can send banners (#1656): nil until it has said, false when it
+    /// has no APNs key for this build. False means no permission prompt and no push settings.
+    @Published private(set) var pushAvailable: Bool?
     /// Why the categories couldn't be read or saved, for the Settings footer.
     @Published private(set) var preferencesError: String?
 
@@ -77,7 +80,7 @@ final class BannerNotifications: ObservableObject {
     /// Reads the permission and, when banners are allowed, registers for a device token.
     func refresh() async {
         status = Self.status(for: await center.currentAuthorizationStatus())
-        if status == .on { registerRemote() }
+        if status == .on, showsPushSettings { registerRemote() }
     }
 
     /// The app became active: re-read the permission, and clear any badge (#1579). The server
@@ -90,7 +93,7 @@ final class BannerNotifications: ObservableObject {
     /// Reads the profile's categories from the server. Keeps the last list when it can't.
     func loadPreferences() async {
         do {
-            preferences = try await preferencesService.fetch()
+            apply(try await preferencesService.fetch())
             preferencesError = nil
         } catch {
             preferencesError = Self.message(for: error)
@@ -104,7 +107,7 @@ final class BannerNotifications: ObservableObject {
         let before = preferences
         preferences[index].enabled = enabled
         do {
-            preferences = try await preferencesService.update(category: category, enabled: enabled)
+            apply(try await preferencesService.update(category: category, enabled: enabled))
             preferencesError = nil
         } catch {
             preferences = before
@@ -112,6 +115,14 @@ final class BannerNotifications: ObservableObject {
             bannerLog.error("notification preferences save failed: \(error.localizedDescription, privacy: .public)")
         }
     }
+
+    private func apply(_ list: NotificationPreferencesList) {
+        preferences = list.preferences
+        pushAvailable = list.pushAvailable
+    }
+
+    /// Push settings are shown unless the server has said it can't push.
+    var showsPushSettings: Bool { pushAvailable != false }
 
     static func message(for error: Error) -> String {
         error as? NotificationPreferencesService.Failure == .notPaired
@@ -121,6 +132,8 @@ final class BannerNotifications: ObservableObject {
 
     /// Asks for permission: called from the Settings row only.
     func enable() async {
+        // A server with no APNs key for this build can't send anything: don't ask.
+        guard showsPushSettings else { return }
         do {
             _ = try await center.requestAuthorization(options: Self.authorizationOptions)
         } catch {
@@ -146,6 +159,8 @@ final class BannerNotifications: ObservableObject {
     /// Forgets the last report, after unpairing, so the next pairing reports again.
     func forgetRegistration() {
         lastReported = nil
+        pushAvailable = nil
+        preferences = []
     }
 
     /// A banner was tapped: hold its link for the router.
