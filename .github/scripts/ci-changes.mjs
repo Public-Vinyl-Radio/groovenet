@@ -8,6 +8,7 @@ const testKeys = [
   "contracts",
   "client",
   "player",
+  "player_macos",
   "swift_api",
   "cli",
   "python",
@@ -103,7 +104,18 @@ export function classify(files, { full = false, mainPush = false } = {}) {
     if (file.startsWith("packages/groovenet-client/"))
       enable("client", "player", "cli", "web", "migrate", "lint", "webapp");
     if (file.startsWith("packages/groovenet-player/")) enable("player", "cli", "migrate", "lint");
-    if (/^(packages\/groovenet-swift\/|ios\/DJPlaylistMobile\/)/.test(file)) enable("swift_api");
+    // macos-player-coverage (#1649) builds and tests the Swift helper and drives it
+    // from the smoke script through the daemon's build. index.ts is listed because
+    // it re-exports nowPlayingHelper/nowPlayingTarget, which the smoke imports from
+    // build/index.js. The rest of the daemon is covered by the Linux player job.
+    if (
+      /^packages\/groovenet-player\/(macos\/|scripts\/now-playing|src\/(nowPlaying[^/]*\.ts|index\.ts)$)/.test(
+        file,
+      )
+    )
+      enable("player_macos");
+    // swift-api-coverage tests only the Swift package; the iOS app has no job here.
+    if (file.startsWith("packages/groovenet-swift/")) enable("swift_api");
     // The play rule's shared fixture is replayed by the Swift port's tests too (#1434).
     if (file === "packages/groovenet-contracts/fixtures/play-threshold.json") enable("swift_api");
     if (

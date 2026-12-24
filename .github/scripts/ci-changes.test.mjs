@@ -69,14 +69,54 @@ test("server, migration and API edits retain contract and integration checks", (
   }
 });
 
-test("Swift package and iOS playlist changes select the macOS package tests", () => {
+test("Swift package changes select the macOS package tests; iOS app changes do not", () => {
   for (const path of [
     "packages/groovenet-swift/Package.swift",
     "packages/groovenet-swift/Tests/GroovenetAPITests/OfflinePlaylistTests.swift",
-    "ios/DJPlaylistMobile/DJPlaylistMobile/Services/OfflinePlaylistStore.swift",
   ]) {
     assert.deepEqual(enabled([path]), ["swift_api"], path);
   }
+  assert.equal(
+    classify(["ios/DJPlaylistMobile/DJPlaylistMobile/Services/OfflinePlaylistStore.swift"])
+      .swift_api,
+    false,
+  );
+});
+
+test("lockfile, contracts, client and daemon-only player changes leave the macOS player job off", () => {
+  for (const path of [
+    "package-lock.json",
+    "packages/groovenet-contracts/src/spins.ts",
+    "packages/groovenet-client/src/index.ts",
+    "packages/groovenet-player/src/server/store.ts",
+    "packages/groovenet-player/package.json",
+  ]) {
+    const result = classify([path]);
+    assert.equal(result.player, true, `${path}: player`);
+    assert.equal(result.player_macos, false, `${path}: player_macos`);
+  }
+});
+
+test("the Swift helper, its smoke test and the helper wiring select the macOS player job", () => {
+  for (const path of [
+    "packages/groovenet-player/macos/Package.swift",
+    "packages/groovenet-player/macos/Sources/main.swift",
+    "packages/groovenet-player/src/nowPlayingHelper.ts",
+    "packages/groovenet-player/src/nowPlayingHelper.test.ts",
+    "packages/groovenet-player/src/nowPlayingTarget.ts",
+    "packages/groovenet-player/src/index.ts",
+    "packages/groovenet-player/scripts/now-playing-smoke.mjs",
+    "packages/groovenet-player/scripts/now-playing.sh",
+  ]) {
+    assert.equal(classify([path]).player_macos, true, path);
+  }
+});
+
+test("full runs and CI-file edits turn both macOS jobs on", () => {
+  const full = classify([], { full: true });
+  assert.equal(full.player_macos, true);
+  assert.equal(full.swift_api, true);
+  assert.equal(classify([], { mainPush: true }).force_all, true);
 });
 
 test("the shared play-rule fixture also runs the Swift package tests", () => {
@@ -103,6 +143,7 @@ test("workflow and toolchain edits rerun tests; main always has every release im
       "client",
       "cli",
       "python",
+      "player_macos",
       "swift_api",
     ])
       assert.equal(result[key], true, `${path}: ${key}`);
