@@ -134,6 +134,7 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
+          REQUIRED_PLATFORMS: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64 linux/arm64' }}
         run: |
           case "$GITHUB_EVENT_NAME" in
             push) echo "tag=sha-${GITHUB_SHA:0:7}" >>"$GITHUB_OUTPUT" ;;
@@ -165,6 +166,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WAIT_DEADLINE_MINUTES: "20" # under timeout-minutes, so the clear error prints
+          # A PR only tests amd64, so it need not wait for arm64 (#1668).
+          REQUIRED_PLATFORMS: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64 linux/arm64' }}
         run: .github/scripts/wait-for-images.sh "${{ steps.tag.outputs.tag }}"
 
       - name: Note a missing Discogs token

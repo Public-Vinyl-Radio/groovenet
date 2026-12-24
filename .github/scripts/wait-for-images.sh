@@ -23,12 +23,13 @@ sha=""
 # Ready only when the index lists both architectures (#1668): the per-arch
 # builds push by digest and the merge job publishes the index last, but a tag
 # from before multi-arch has one platform and must not pass for ready.
+required="${REQUIRED_PLATFORMS:-linux/amd64 linux/arm64}" # a PR run that only tests amd64 sets this
 images_exist() {
-  local svc platforms
+  local svc platforms want
   for svc in webapp webapp-migrate; do
     platforms="$(docker buildx imagetools inspect "ghcr.io/${owner}/${svc}:${tag}" 2>/dev/null |
       grep -E '^\s*Platform:' || true)"
-    grep -q 'linux/amd64' <<<"$platforms" && grep -q 'linux/arm64' <<<"$platforms" || return 1
+    for want in $required; do grep -q "$want" <<<"$platforms" || return 1; done
   done
 }
 
