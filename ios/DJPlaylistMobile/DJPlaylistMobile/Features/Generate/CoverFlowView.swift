@@ -18,13 +18,13 @@ struct CoverFlowView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let cover = max(100, min((proxy.size.height - 76) / 1.45, proxy.size.width * 0.34))
+            let cover = max(100, min(proxy.size.height - 92, proxy.size.width * 0.42))
             let step = cover * 0.36
-            VStack(spacing: 0) {
+            ZStack(alignment: .bottom) {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 0) {
                         ForEach(Array(albums.enumerated()), id: \.element.id) { index, album in
-                            item(album, index: index, cover: cover, step: step)
+                            item(album, index: index, cover: cover, step: step, height: proxy.size.height - 10)
                         }
                     }
                     .scrollTargetLayout()
@@ -33,14 +33,14 @@ struct CoverFlowView: View {
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: scrollBinding, anchor: .center)
                 .safeAreaPadding(.horizontal, max(0, (proxy.size.width - step) / 2))
-                .frame(height: cover * 1.45)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .padding(.top, 10)
 
+                // The reflection may run behind the caption.
                 caption
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 24)
-                    .padding(.top, 2)
-                Spacer(minLength: 0)
+                    .padding(.bottom, 6)
             }
         }
         .sensoryFeedback(.selection, trigger: model.centreID) { old, new in old != nil && new != nil }
@@ -93,7 +93,7 @@ struct CoverFlowView: View {
 
     // MARK: Items
 
-    private func item(_ album: Album, index: Int, cover: CGFloat, step: CGFloat) -> some View {
+    private func item(_ album: Album, index: Int, cover: CGFloat, step: CGFloat, height: CGFloat) -> some View {
         let style = CoverFlowStyle(ownership: album.ownership)
         let flipped = model.isFlipped(album.id)
         let centre = model.centreIndex ?? 0
@@ -106,7 +106,10 @@ struct CoverFlowView: View {
             if !flipped {
                 GNCover(url: album.coverArtURL(relativeTo: serverURL), size: .small)
                     .frame(width: cover, height: cover)
-                    .opacity(style.opacity)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CoverSize.small.radius, style: .continuous)
+                            .fill(Theme.ground.opacity(style.dim))
+                    }
                     .scaleEffect(x: 1, y: -1)
                     .frame(height: cover * 0.4, alignment: .top)
                     .clipped()
@@ -116,7 +119,7 @@ struct CoverFlowView: View {
                     .accessibilityHidden(true)
             }
         }
-        .frame(width: step, height: cover * 1.45, alignment: .top)
+        .frame(width: step, height: height, alignment: .top)
         .scrollTransition(.interactive, axis: .horizontal) { content, phase in
             let value = phase.value
             return content
@@ -208,13 +211,12 @@ private struct CoverFace: View {
 
     private var front: some View {
         GNCover(url: coverURL, size: .small)
-            .opacity(style.opacity)
-            .overlay(alignment: .bottomLeading) {
-                if let label = style.tagLabel {
-                    GNTag(text: label, systemImage: style.tagSymbol)
-                        .padding(6)
-                }
-            }
+            .overlay { scrim }
+    }
+
+    private var scrim: some View {
+        RoundedRectangle(cornerRadius: CoverSize.small.radius, style: .continuous)
+            .fill(Theme.ground.opacity(style.dim))
     }
 
     private var back: some View {

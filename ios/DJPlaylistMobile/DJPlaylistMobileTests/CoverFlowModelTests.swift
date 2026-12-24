@@ -109,22 +109,20 @@ final class CoverFlowModelTests: XCTestCase {
 
     // MARK: Owned / wanted styling
 
-    func testOwnedIsPlainAndWantedIsDimmedWithATag() {
-        let owned = CoverFlowStyle(ownership: .owned)
-        XCTAssertEqual(owned.opacity, 1)
-        XCTAssertNil(owned.tagLabel)
-        XCTAssertFalse(owned.isDimmed)
-
-        let wanted = CoverFlowStyle(ownership: .wanted)
-        XCTAssertTrue(wanted.isDimmed)
-        XCTAssertEqual(wanted.tagLabel, "Wanted")
-        XCTAssertEqual(wanted.tagSymbol, "heart")
+    func testOwnedIsPlainAndWantedIsDimmed() {
+        XCTAssertEqual(CoverFlowStyle(ownership: .owned).dim, 0)
+        XCTAssertFalse(CoverFlowStyle(ownership: .owned).isDimmed)
+        XCTAssertTrue(CoverFlowStyle(ownership: .wanted).isDimmed)
     }
 
     func testPassedIsDimmedMoreThanWanted() {
-        let passed = CoverFlowStyle(ownership: .passed)
-        XCTAssertEqual(passed.tagLabel, "Passed")
-        XCTAssertLessThan(passed.opacity, CoverFlowStyle(ownership: .wanted).opacity)
+        XCTAssertGreaterThan(CoverFlowStyle(ownership: .passed).dim, CoverFlowStyle(ownership: .wanted).dim)
+    }
+
+    func testDimStaysBelowFullSoTheArtworkReadsThrough() {
+        for ownership in [Ownership.wanted, .passed] {
+            XCTAssertLessThan(CoverFlowStyle(ownership: ownership).dim, 1)
+        }
     }
 
     // MARK: Reduce Motion

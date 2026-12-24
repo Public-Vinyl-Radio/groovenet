@@ -80,23 +80,22 @@ struct CoverFlowModel: Equatable {
     }
 }
 
-/// How a cover looks for its ownership: owned is plain, wanted and passed are dimmed and tagged.
+/// How a cover looks for its ownership: owned is plain, wanted and passed are dimmed. The dim is
+/// a scrim over the artwork, never transparency, so overlapping covers stay solid. The Wanted tag
+/// shows under the centre cover, not on the cover.
 struct CoverFlowStyle: Equatable {
-    let opacity: Double
-    let tagLabel: String?
-    let tagSymbol: String?
+    /// How much of the ground colour is laid over the artwork, 0 for none.
+    let dim: Double
 
     init(ownership: Ownership) {
         switch ownership {
-        case .owned: opacity = 1
-        case .wanted: opacity = 0.55
-        case .passed: opacity = 0.4
+        case .owned: dim = 0
+        case .wanted: dim = 0.5
+        case .passed: dim = 0.65
         }
-        tagLabel = ownership.tagLabel
-        tagSymbol = ownership.tagSymbol
     }
 
-    var isDimmed: Bool { opacity < 1 }
+    var isDimmed: Bool { dim > 0 }
 }
 
 /// The motion of the view, with Reduce Motion flattening the tilt and replacing the flip.
