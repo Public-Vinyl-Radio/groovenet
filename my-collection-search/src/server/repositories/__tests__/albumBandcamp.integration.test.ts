@@ -78,11 +78,55 @@ describe("album Bandcamp repository (#1397)", () => {
     expect(await repo.getTarget(id("a"), friend)).toMatchObject({
       release_id: id("a"),
       artist: "Band",
+      credits: [],
       tracks: [],
       confirmed_url: null,
     });
     expect(await repo.getTarget(id("owned"), friend)).toBeNull();
   });
+
+  dbTest(
+    "reads the credited artists in order, following merges, skipping placeholders",
+    async () => {
+      const release = id("credits");
+      await addAlbum(release, friend, "wanted");
+      const albumId = (
+        await dbQuery<{ id: number }>(
+          "SELECT id FROM albums WHERE release_id = $1 AND friend_id = $2",
+          [release, friend],
+        )
+      ).rows[0].id;
+      const artist = async (name: string, extra = "", placeholder = false) =>
+        (
+          await dbQuery<{ id: number }>(
+            `INSERT INTO artists (name, sort_name, slug, is_placeholder${extra ? ", merged_into" : ""})
+           VALUES ($1, $1, $2, $3${extra ? ", $4" : ""}) RETURNING id`,
+            extra
+              ? [name, `${PREFIX}${name}`, placeholder, extra]
+              : [name, `${PREFIX}${name}`, placeholder],
+          )
+        ).rows[0].id;
+      const canonical = await artist("Frente Cumbiero");
+      const duplicate = await artist("Frente Cumbiero dup", String(canonical));
+      const second = await artist("Mad Professor");
+      const placeholder = await artist("Unknown", "", true);
+      const credit = (artistId: number, position: number) =>
+        dbQuery(
+          `INSERT INTO album_artists (album_id, artist_id, role, position, credited_as, source)
+         VALUES ($1, $2, 'primary', $3, 'x', 'manual')`,
+          [albumId, artistId, position],
+        );
+      await credit(second, 1);
+      await credit(duplicate, 0);
+      await credit(placeholder, 2);
+      expect((await repo.getTarget(release, friend))?.credits).toEqual([
+        "Frente Cumbiero",
+        "Mad Professor",
+      ]);
+      await dbQuery("DELETE FROM albums WHERE id = $1", [albumId]);
+      await dbQuery("DELETE FROM artists WHERE slug LIKE $1", [`${PREFIX}%`]);
+    },
+  );
 
   dbTest("lists wanted albums of libraries with the lookup on, never looked up first", async () => {
     const due = (await repo.listDue(7, 100)).filter((r) => r.release_id.startsWith(PREFIX));

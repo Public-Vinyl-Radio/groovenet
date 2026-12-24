@@ -256,3 +256,61 @@ describe("the pieces", () => {
     expect(canonicalUrl("  Not A URL ")).toBe("not a url");
   });
 });
+
+describe('"A meets B" credits (#1673)', () => {
+  // Hand-built from release 3169969's search: three pages, tracklists trimmed.
+  const tracks = ["Cumbia Dub", "Tierra", "Rio Abajo", "Sol y Luna"];
+  const wanted: WantedAlbum = {
+    title: "Frente Cumbiero Meets Mad Professor",
+    artist: "Frente Cumbiero Meets Mad Professor",
+    credits: ["Frente Cumbiero", "Mad Professor"],
+    tracks,
+  };
+  const searchHits = parseSearchResults({
+    auto: {
+      results: [
+        ["Frente Cumbiero", "frentecumbiero", "frente-cumbiero-meets-mad-professor"],
+        ["Mad Professor", "madprofessor", "frente-cumbiero-meets-mad-professor"],
+      ].map(([band, sub, slug], id) => ({
+        type: "a",
+        id,
+        name: "Frente Cumbiero Meets Mad Professor",
+        band_name: band,
+        item_url_path: `https://${sub}.bandcamp.com/album/${slug}`,
+      })),
+    },
+  });
+  const bandPage = (artist: string, list: string[]): BandcampAlbum => ({
+    url: "https://frentecumbiero.bandcamp.com/album/frente-cumbiero-meets-mad-professor",
+    title: "Frente Cumbiero Meets Mad Professor",
+    artist,
+    label: null,
+    tracks: list,
+    packages_known: true,
+    vinyl: [],
+    digital: null,
+  });
+
+  it("drops both hits without the credits, keeps both with them", () => {
+    const { credits: _credits, ...bare } = wanted;
+    expect(
+      rankCandidates(searchHits, { ...bare, artist: "Frente Cumbiero Mad Professor" }, new Set()),
+    ).toHaveLength(0);
+    expect(rankCandidates(searchHits, wanted, new Set()).map((h) => h.artist)).toEqual([
+      "Frente Cumbiero",
+      "Mad Professor",
+    ]);
+  });
+
+  it("matches the band's own page, and the other artist's page with renamed tracks", () => {
+    expect(assessAlbum(wanted, bandPage("Frente Cumbiero", tracks)).status).toBe("matched");
+    const dubs = bandPage("Mad Professor", [tracks[0], tracks[1], "VERSION", "VERSION"]);
+    expect(assessAlbum(wanted, dubs).status).toBe("possible");
+  });
+
+  it("splits on meets and presents without structured credits", () => {
+    expect(artistScore("Frente Cumbiero Meets Mad Professor", "Mad Professor")).toBe(1);
+    expect(artistScore("Mad Professor Presents Dub", "Dub")).toBe(1);
+    expect(artistScore("A", "B", ["B"])).toBe(1);
+  });
+});

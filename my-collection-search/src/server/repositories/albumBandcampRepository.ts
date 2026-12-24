@@ -18,6 +18,8 @@ export type BandcampTarget = {
   friend_id: number;
   title: string;
   artist: string;
+  /** Credited artists from `album_artists` (placeholders out, merges followed), in credit order. */
+  credits: string[];
   /** Discogs track titles in order. */
   tracks: string[];
   /** The page the owner confirmed: refreshes read it again instead of searching. */
@@ -53,6 +55,21 @@ export class AlbumBandcampRepository {
   async getTarget(releaseId: string, friendId: number): Promise<BandcampTarget | null> {
     const { rows } = await dbQuery<BandcampTarget>(
       `SELECT a.release_id, a.friend_id, a.title, a.artist,
+              COALESCE((SELECT array_agg(x.name ORDER BY x.position)
+                          FROM (SELECT DISTINCT ON (r.id) r.name, aa.position
+                                  FROM album_artists aa
+                                  CROSS JOIN LATERAL (
+                                    WITH RECURSIVE chain AS (
+                                      SELECT ar.id, ar.name, ar.merged_into, ar.is_placeholder, 0 AS depth
+                                        FROM artists ar WHERE ar.id = aa.artist_id
+                                      UNION ALL
+                                      SELECT n.id, n.name, n.merged_into, n.is_placeholder, c.depth + 1
+                                        FROM chain c JOIN artists n ON n.id = c.merged_into
+                                       WHERE c.depth < 10)
+                                    SELECT id, name FROM chain
+                                     WHERE merged_into IS NULL AND NOT is_placeholder) r
+                                 WHERE aa.album_id = a.id
+                                 ORDER BY r.id, aa.position) x), '{}') AS credits,
               COALESCE((SELECT array_agg(t.title ORDER BY t.position)
                           FROM tracks t
                          WHERE t.release_id = a.release_id AND t.friend_id = a.friend_id
