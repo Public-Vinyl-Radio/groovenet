@@ -1254,6 +1254,15 @@ Alert banners on the iOS app, per household profile, over direct APNs. Triggers 
   auth via `householdDeviceRoute`, shared with the lock-screen tokens). Kept apart from
   `now_playing_push_tokens`. A 410 / `BadDeviceToken` deletes the target; a revoked household
   token takes its targets out.
+- **APNs environment (#1610):** each token goes to its own host. The app sends
+  `environment: "sandbox" | "production"` with `POST /api/push/alert-tokens` and
+  `/api/push/now-playing-tokens`; it is stored in a nullable `environment` column on
+  `notification_targets` and `now_playing_push_tokens`. `ApnsClient.sendTo` keeps one HTTP/2
+  session per host (opened lazily, one shared JWT). Null means unknown (older build, or stored
+  before): it goes to the `APNS_ENV` host, and on `BadDeviceToken` is retried once on the other
+  host; the host that accepts is stored. Dropped only when both refuse, or on 410; a known
+  environment that gets `BadDeviceToken` is dropped with no retry. `APNS_ENV` is therefore only
+  the default for null-environment tokens.
 - **Delivery** is behind `Notifier` (`notifier.ts`); `ApnsNotifier` sends through
   `ApnsClient.send(token, payload, { type: "alert" })` (topic = bundle id, priority 10, 5 when
   passive). `deep_link` rides beside `aps`; the app routes it through its deep-link handling.

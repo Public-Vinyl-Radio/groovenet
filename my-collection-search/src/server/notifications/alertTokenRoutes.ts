@@ -17,6 +17,7 @@ export const registerAlertToken = handle(async (req, { tokenId, userId }) => {
     userId,
     channel: "apns",
     address: body.token,
+    environment: body.environment ?? null,
   });
   return noStoreJson({ registered: true, changed });
 });

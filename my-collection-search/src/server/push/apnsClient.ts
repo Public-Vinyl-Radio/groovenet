@@ -31,7 +31,8 @@ const NOWPLAYING_SUFFIX = ".push-type.nowplaying";
 
 /**
  * The APNs settings, or null when push is off: any of the key, key id, team id
- * or topic unset. `APNS_ENV` defaults to `sandbox`, which Xcode builds use.
+ * or topic unset. `APNS_ENV` is the host for tokens that report no environment
+ * (#1610; each token otherwise goes to its own), and defaults to `sandbox`.
  * A key that doesn't parse turns push off with a warning (never the key).
  */
 export function readApnsConfig(
@@ -216,15 +217,39 @@ function kindHeaders(kind: ApnsPushKind, topic: string): Record<string, string> 
   };
 }
 
+/** One transport for every host (tests), or a maker called once per host, lazily. */
+export type ApnsTransports = ApnsTransport | ((env: ApnsEnvironment) => ApnsTransport);
+
+/** Why one attempt on one host ended: `bad_token` is that host's BadDeviceToken. */
+type Attempt = "sent" | "gone" | "bad_token" | "failed";
+
+export type ApnsSendResult = {
+  outcome: PushOutcome;
+  /** The host the push was accepted on, when it was. */
+  environment?: ApnsEnvironment;
+};
+
 export class ApnsClient {
   private readonly jwt: ApnsJwt;
+  private readonly transports = new Map<ApnsEnvironment, ApnsTransport>();
 
   constructor(
     private readonly config: ApnsConfig,
-    private readonly transport: ApnsTransport = http2Transport(APNS_ORIGINS[config.env]),
+    private readonly source: ApnsTransports = (env) => http2Transport(APNS_ORIGINS[env]),
     now: () => number = Date.now,
   ) {
     this.jwt = new ApnsJwt(config, now);
+  }
+
+  /** One HTTP/2 session per host, made on first use; the JWT is shared. */
+  private transport(env: ApnsEnvironment): ApnsTransport {
+    if (typeof this.source !== "function") return this.source;
+    let transport = this.transports.get(env);
+    if (!transport) {
+      transport = this.source(env);
+      this.transports.set(env, transport);
+    }
+    return transport;
   }
 
   /**
@@ -235,13 +260,48 @@ export class ApnsClient {
     token: string,
     payload: unknown,
     kind: ApnsPushKind = NOWPLAYING_PUSH,
+    environment: ApnsEnvironment | null = null,
   ): Promise<PushOutcome> {
+    return (await this.sendTo(token, payload, kind, environment)).outcome;
+  }
+
+  /**
+   * Sends to the host of the token's own environment (#1610), `APNS_ENV`'s when
+   * it is unknown. A token of unknown environment that its host calls
+   * BadDeviceToken is tried once on the other host, and the result says which
+   * took it so the caller can remember. It is dropped only when both refuse, or
+   * on 410. A known environment is never retried elsewhere.
+   */
+  async sendTo(
+    token: string,
+    payload: unknown,
+    kind: ApnsPushKind = NOWPLAYING_PUSH,
+    environment: ApnsEnvironment | null = null,
+  ): Promise<ApnsSendResult> {
+    const first = environment ?? this.config.env;
+    const result = await this.attempt(first, token, payload, kind);
+    if (result === "bad_token" && !environment) {
+      const other: ApnsEnvironment = first === "sandbox" ? "production" : "sandbox";
+      const second = await this.attempt(other, token, payload, kind);
+      if (second === "sent") return { outcome: "sent", environment: other };
+      return { outcome: second === "failed" ? "failed" : "drop" };
+    }
+    if (result === "sent") return { outcome: "sent", environment: first };
+    return { outcome: result === "failed" ? "failed" : "drop" };
+  }
+
+  private async attempt(
+    env: ApnsEnvironment,
+    token: string,
+    payload: unknown,
+    kind: ApnsPushKind,
+  ): Promise<Attempt> {
     const body = JSON.stringify(payload);
     const headers = kindHeaders(kind, this.config.topic);
     for (let attempt = 0; ; attempt++) {
       let response: ApnsResponse;
       try {
-        response = await this.transport.post(
+        response = await this.transport(env).post(
           `/3/device/${token}`,
           {
             authorization: `bearer ${this.jwt.token()}`,
@@ -256,11 +316,8 @@ export class ApnsClient {
         return "failed";
       }
       if (response.status === 200) return "sent";
-      if (
-        response.status === 410 ||
-        (response.status === 400 && response.reason === "BadDeviceToken")
-      )
-        return "drop";
+      if (response.status === 410) return "gone";
+      if (response.status === 400 && response.reason === "BadDeviceToken") return "bad_token";
       if (
         response.status === 403 &&
         (response.reason === "ExpiredProviderToken" ||
@@ -278,6 +335,8 @@ export class ApnsClient {
   }
 
   close(): void {
-    this.transport.close();
+    if (typeof this.source !== "function") this.source.close();
+    for (const transport of this.transports.values()) transport.close();
+    this.transports.clear();
   }
 }

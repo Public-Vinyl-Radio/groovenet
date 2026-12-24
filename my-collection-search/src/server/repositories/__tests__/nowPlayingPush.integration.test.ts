@@ -76,6 +76,28 @@ describe("now-playing push tokens", () => {
     expect(rows.map((r) => r.api_token_id)).toEqual([deviceB]);
   });
 
+  dbTest("keeps the environment the app reports, and learns an unknown one (#1610)", async () => {
+    const env = async () =>
+      (await repo.liveSessions(PLAYER)).find((r) => r.api_token_id === deviceA)?.environment;
+    await repo.register(session(deviceA, hex("1")));
+    expect(await env()).toBeNull();
+    await repo.setEnvironment(hex("1"), "production");
+    expect(await env()).toBe("production");
+    // An older build re-reports the same token with none: what was learned stays.
+    await repo.register({ ...session(deviceA, hex("1")), serverUrl: "https://other.example" });
+    expect(await env()).toBe("production");
+    // A new token in the slot starts unknown; one reported with an environment keeps it.
+    await repo.register(session(deviceA, hex("2")));
+    expect(await env()).toBeNull();
+    await repo.register({ ...session(deviceA, hex("2")), environment: "sandbox" });
+    expect(await env()).toBe("sandbox");
+    expect(await repo.register({ ...session(deviceA, hex("2")), environment: "sandbox" })).toEqual({
+      changed: false,
+    });
+    await repo.register({ ...session(deviceA, hex("3")), environment: "production" });
+    expect(await env()).toBe("production");
+  });
+
   dbTest("skips ended sessions until the device registers again", async () => {
     await repo.register(session(deviceA, hex("c")));
     expect(await repo.liveSessions(PLAYER)).toHaveLength(2);

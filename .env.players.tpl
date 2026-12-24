@@ -9,9 +9,10 @@ APNS_KEY=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/APN
 APNS_KEY_ID=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/APNS_KEY_ID
 APNS_TEAM_ID=op://${GROOVENET_OP_VAULT:-Homelab}/${GROOVENET_OP_ITEM:-groovenet}/APNS_TEAM_ID
 APNS_TOPIC=groovenet.DJPlaylist-Mobile
-# production for TestFlight / App Store builds, which is how the owner's phone gets the app
-# (since #1597). Xcode-installed builds use sandbox tokens and won't get pushes until
-# per-token environments land (#1610).
+# Each token is sent to the APNs host it reports (#1610), so Xcode (sandbox) and TestFlight
+# (production) builds both work. This only applies to tokens with no environment (stored
+# before, or from older app builds); production is the default since TestFlight is how the
+# owner's phone gets the app (#1597).
 APNS_ENV=production
 PLAYER_LAN_INTERFACE=enp170s0
 PLAYER_AUDIO_MOUNT=music_data

@@ -1,5 +1,13 @@
-import { ApnsClient, type ApnsConfig, type PushOutcome } from "@/server/push/apnsClient";
-import type { NotificationChannel } from "@/server/repositories/notificationRepository";
+import {
+  ApnsClient,
+  type ApnsConfig,
+  type ApnsEnvironment,
+  type PushOutcome,
+} from "@/server/push/apnsClient";
+import {
+  notificationRepository,
+  type NotificationChannel,
+} from "@/server/repositories/notificationRepository";
 
 /**
  * Delivery behind one small interface (#1576), so a later channel (ntfy, a
@@ -20,7 +28,11 @@ export type BannerMessage = {
 export interface Notifier {
   readonly channel: NotificationChannel;
   /** `drop`: the address is gone for good. Never throws; never logs the address. */
-  send(address: string, message: BannerMessage): Promise<PushOutcome>;
+  send(
+    address: string,
+    message: BannerMessage,
+    environment?: ApnsEnvironment | null,
+  ): Promise<PushOutcome>;
   close(): void;
 }
 
@@ -43,18 +55,35 @@ export function apnsAlertPayload(message: BannerMessage) {
 export class ApnsNotifier implements Notifier {
   readonly channel = "apns" as const;
 
-  constructor(private readonly client: Pick<ApnsClient, "send" | "close">) {}
+  constructor(
+    private readonly client: Pick<ApnsClient, "sendTo" | "close">,
+    /** Stores the host that took a token whose environment was unknown (#1610). */
+    private readonly remember: (address: string, environment: ApnsEnvironment) => Promise<void> = (
+      address,
+      environment,
+    ) => notificationRepository.setTargetEnvironment(address, environment),
+  ) {}
 
   static fromConfig(config: ApnsConfig): ApnsNotifier {
     return new ApnsNotifier(new ApnsClient(config));
   }
 
-  send(address: string, message: BannerMessage): Promise<PushOutcome> {
-    return this.client.send(address, apnsAlertPayload(message), {
-      type: "alert",
-      passive: message.passive,
-      collapseId: message.collapseId,
-    });
+  async send(
+    address: string,
+    message: BannerMessage,
+    environment: ApnsEnvironment | null = null,
+  ): Promise<PushOutcome> {
+    const result = await this.client.sendTo(
+      address,
+      apnsAlertPayload(message),
+      { type: "alert", passive: message.passive, collapseId: message.collapseId },
+      environment,
+    );
+    if (result.environment && !environment) {
+      // Best effort: a failed write only means the next push learns it again.
+      await this.remember(address, result.environment).catch(() => undefined);
+    }
+    return result.outcome;
   }
 
   close(): void {

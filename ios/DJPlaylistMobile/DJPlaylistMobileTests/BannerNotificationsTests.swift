@@ -46,9 +46,9 @@ final class BannerNotificationsTests: XCTestCase {
         defaults.set(server.absoluteString, forKey: PairedCredentials.pairedServerURLKey)
     }
 
-    private func sink() -> ServerAlertTokenSink {
+    private func sink(environment: PushEnvironment? = nil) -> ServerAlertTokenSink {
         let log = log!
-        return ServerAlertTokenSink(credentials: PairedCredentials(defaults: defaults, store: store)) { request in
+        return ServerAlertTokenSink(credentials: PairedCredentials(defaults: defaults, store: store), environment: environment) { request in
             log.add(request)
             if let failure = log.failure { throw failure }
             let response = HTTPURLResponse(url: request.url!, statusCode: log.status, httpVersion: nil, headerFields: nil)!
@@ -69,6 +69,18 @@ final class BannerNotificationsTests: XCTestCase {
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer HOUSEHOLD")
         XCTAssertEqual(try body(request), ["token": "ab01"])
+    }
+
+    func testRegistrationCarriesTheBuildsPushEnvironment() async throws {
+        for environment in [PushEnvironment.sandbox, .production] {
+            log = RequestLog()
+            await sink(environment: environment).register(Data([0xAB, 0x01]))
+            XCTAssertEqual(try body(XCTUnwrap(log.requests.first)), ["token": "ab01", "environment": environment.rawValue])
+        }
+        // Deleting names no environment: the token is all the server needs.
+        log = RequestLog()
+        await sink(environment: .sandbox).unregister()
+        XCTAssertEqual(try body(XCTUnwrap(log.requests.first)), [:])
     }
 
     func testDeletesAllTokensForThePairingBeingForgotten() async throws {

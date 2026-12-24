@@ -80,6 +80,7 @@ function colour(
       startTokens: async () => [],
       endSessions: async () => {},
       drop: async () => {},
+      setEnvironment: async () => {},
     },
     push,
     follow: worker.follow,
@@ -218,6 +219,58 @@ describe("NowPlayingPushService", () => {
       expect.any(Object),
     );
     await blue.stop();
+  });
+});
+
+describe("default push (#1610)", () => {
+  it("sends each token to its own environment and remembers what it learned", async () => {
+    const { ApnsClient } = await import("../apnsClient");
+    const sendTo = vi
+      .spyOn(ApnsClient.prototype, "sendTo")
+      .mockResolvedValueOnce({ outcome: "sent", environment: "production" })
+      .mockResolvedValueOnce({ outcome: "sent", environment: "sandbox" })
+      .mockResolvedValueOnce({ outcome: "drop" });
+    const setEnvironment = vi.fn(async () => {});
+    const lease = sharedLease(Date.now);
+    const worker = fakeWorker();
+    const service = new NowPlayingPushService({
+      config,
+      workerUrl: "http://player-worker:8090",
+      apiKey: "k".repeat(32),
+      owner: "blue",
+      repo: {
+        ...lease,
+        liveSessions: async () => [
+          tokenRow({ environment: null }),
+          tokenRow({ id: "row-2", token: "bb".repeat(32), environment: "sandbox" }),
+          tokenRow({ id: "row-3", token: "cc".repeat(32), environment: null }),
+        ],
+        startTokens: async () => [],
+        endSessions: async () => {},
+        drop: async () => {},
+        setEnvironment,
+      },
+      follow: worker.follow,
+      draining: () => false,
+    });
+    await service.tick();
+    worker.list([player()]);
+    worker.snapshot(player({ volume: 60 }));
+    await vi.advanceTimersByTimeAsync(RENEW_MS);
+    expect(sendTo.mock.calls.map((c) => [c[0], c[3]])).toEqual([
+      ["aa".repeat(32), null],
+      ["bb".repeat(32), "sandbox"],
+      ["cc".repeat(32), null],
+    ]);
+    // Learned for the token that had none; nothing to store for a known one or a drop.
+    expect(setEnvironment).toHaveBeenCalledTimes(1);
+    expect(setEnvironment).toHaveBeenCalledWith("aa".repeat(32), "production");
+    setEnvironment.mockRejectedValueOnce(new Error("db down"));
+    sendTo.mockResolvedValueOnce({ outcome: "sent", environment: "sandbox" });
+    worker.snapshot(player({ volume: 20 }));
+    await vi.advanceTimersByTimeAsync(RENEW_MS);
+    await service.stop();
+    sendTo.mockRestore();
   });
 });
 

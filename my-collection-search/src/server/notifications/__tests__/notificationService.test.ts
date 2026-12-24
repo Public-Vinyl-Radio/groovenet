@@ -34,8 +34,18 @@ const row: ClaimedNotification = {
   dedupe_key: null,
   attempts: 0,
 };
-const targetA: NotificationTarget = { id: "t1", channel: "apns", address: TOKEN_A };
-const targetB: NotificationTarget = { id: "t2", channel: "apns", address: TOKEN_B };
+const targetA: NotificationTarget = {
+  id: "t1",
+  channel: "apns",
+  address: TOKEN_A,
+  environment: null,
+};
+const targetB: NotificationTarget = {
+  id: "t2",
+  channel: "apns",
+  address: TOKEN_B,
+  environment: "sandbox",
+};
 
 /** A notifier that never reaches Apple: it answers each address from `outcomes`. */
 function fakeNotifier(outcomes: Record<string, PushOutcome | Error> = {}) {

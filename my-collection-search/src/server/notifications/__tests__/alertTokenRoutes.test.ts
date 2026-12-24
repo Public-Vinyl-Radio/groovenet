@@ -35,7 +35,22 @@ describe("POST /api/push/alert-tokens", () => {
       userId: "user-1",
       channel: "apns",
       address: TOKEN.toLowerCase(),
+      environment: null,
     });
+  });
+
+  it("stores the environment the app reports, and refuses an unknown one", async () => {
+    for (const environment of ["sandbox", "production"]) {
+      await POST(request("POST", { token: TOKEN, environment }));
+      expect(repo.registerTarget).toHaveBeenLastCalledWith(
+        expect.objectContaining({ environment }),
+      );
+    }
+    repo.registerTarget.mockClear();
+    expect((await POST(request("POST", { token: TOKEN, environment: "staging" }))).status).toBe(
+      400,
+    );
+    expect(repo.registerTarget).not.toHaveBeenCalled();
   });
 
   it("refuses a missing or malformed token and unknown fields", async () => {

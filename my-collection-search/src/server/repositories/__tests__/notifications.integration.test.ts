@@ -121,6 +121,42 @@ describe("notification targets", () => {
     expect(await repo.countTargets(userId)).toBe(0);
   });
 
+  dbTest(
+    "keep the environment the app reports, and learn one that was unknown (#1610)",
+    async () => {
+      const env = async () =>
+        (
+          await dbQuery<{ environment: string | null }>(
+            "SELECT environment FROM notification_targets WHERE address = $1",
+            [hex("a")],
+          )
+        ).rows[0].environment;
+      await repo.registerTarget(target(deviceA, hex("a")));
+      expect(await env()).toBeNull();
+      await repo.setTargetEnvironment(hex("a"), "production");
+      expect(await env()).toBe("production");
+      // An older build reports none: what was learned stays, and nothing changed.
+      expect(await repo.registerTarget(target(deviceA, hex("a")))).toEqual({ changed: false });
+      expect(await env()).toBe("production");
+      // The app reporting another environment (a reinstall) replaces it.
+      expect(
+        await repo.registerTarget({ ...target(deviceA, hex("a")), environment: "sandbox" }),
+      ).toEqual({ changed: true });
+      expect(await env()).toBe("sandbox");
+      expect(
+        await repo.registerTarget({ ...target(deviceA, hex("a")), environment: "sandbox" }),
+      ).toEqual({ changed: false });
+      expect(
+        await dbQuery("SELECT 1 FROM notification_targets WHERE environment = 'sandbox'"),
+      ).toHaveProperty("rowCount", 1);
+      await expect(
+        dbQuery("UPDATE notification_targets SET environment = 'staging' WHERE address = $1", [
+          hex("a"),
+        ]),
+      ).rejects.toThrow();
+    },
+  );
+
   dbTest("go with the household token they paired with", async () => {
     const extra = await dbQuery<{ id: string }>(
       `INSERT INTO api_tokens (user_id, name, scope, token_hash) VALUES ($1, 'c', 'write', $2) RETURNING id`,

@@ -42,6 +42,7 @@ export function tokenRow(over: Partial<NowPlayingTokenRow> = {}): NowPlayingToke
     player_id: "lounge",
     session_id: "player-lounge",
     server_url: "https://groovenet.example.ts.net",
+    environment: null,
     ...over,
   };
 }

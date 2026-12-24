@@ -46,7 +46,12 @@ export type NowPlayingPushDeps = {
     typeof nowPlayingPushRepository,
     "liveSessions" | "startTokens" | "endSessions" | "drop"
   >;
-  push: (token: string, payload: unknown) => Promise<PushOutcome>;
+  /** `environment` is the token's APNs host, null when unknown (#1610). */
+  push: (
+    token: string,
+    payload: unknown,
+    environment: NowPlayingTokenRow["environment"],
+  ) => Promise<PushOutcome>;
   now?: () => number;
   timing?: Partial<NowPlayingPushTiming>;
 };
@@ -221,7 +226,7 @@ export class NowPlayingPushSender {
   }
 
   private async send(row: NowPlayingTokenRow, payload: unknown): Promise<void> {
-    const outcome = await this.deps.push(row.token, payload);
+    const outcome = await this.deps.push(row.token, payload, row.environment);
     if (outcome === "drop") {
       // Logged by row id only: the token is a device credential.
       console.info(`[now-playing-push] dropping token ${row.id}: APNs rejected it`);

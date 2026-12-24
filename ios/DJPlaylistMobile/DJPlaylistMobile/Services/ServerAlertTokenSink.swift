@@ -12,9 +12,16 @@ nonisolated struct ServerAlertTokenSink: Sendable {
 
     let credentials: PairedCredentials
     let send: Send
+    /// The APNs host this build's token belongs to (#1610); left out of the request when unknown.
+    let environment: PushEnvironment?
 
-    init(credentials: PairedCredentials = PairedCredentials(), send: @escaping Send = { try await URLSession.shared.data(for: $0) }) {
+    init(
+        credentials: PairedCredentials = PairedCredentials(),
+        environment: PushEnvironment? = PushEnvironment.current,
+        send: @escaping Send = { try await URLSession.shared.data(for: $0) }
+    ) {
         self.credentials = credentials
+        self.environment = environment
         self.send = send
     }
 
@@ -22,7 +29,9 @@ nonisolated struct ServerAlertTokenSink: Sendable {
     /// registration, which also covers a token that changed.
     func register(_ deviceToken: Data) async {
         guard let server = credentials.pairedServer, let token = credentials.token(for: server) else { return }
-        await request("POST", body: ["token": deviceToken.pushTokenHex], server: server, token: token)
+        var body = ["token": deviceToken.pushTokenHex]
+        if let environment { body["environment"] = environment.rawValue }
+        await request("POST", body: body, server: server, token: token)
     }
 
     /// Deletes this iPhone's banner tokens. `pairing` names the server and household token when

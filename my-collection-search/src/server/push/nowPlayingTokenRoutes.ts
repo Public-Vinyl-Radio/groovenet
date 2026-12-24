@@ -30,6 +30,7 @@ export const registerNowPlayingToken = handle(async (req, { tokenId, userId }) =
     token: body.token,
     playerId: body.kind === "session" ? (body.player_id as string) : null,
     sessionId: body.kind === "session" ? (body.session_id as string) : null,
+    environment: body.environment ?? null,
     serverUrl: (body.server_url ?? requestOrigin(req)).replace(/\/+$/, ""),
   });
   return json({ registered: true, changed });
