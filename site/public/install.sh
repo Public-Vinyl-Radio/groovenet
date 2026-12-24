@@ -33,7 +33,7 @@ BUNDLE_FILES=".env.example bundle.env colour-swap.sh docker-compose.bluegreen.ym
 # Members every bundle has. The blue/green files (#1477) are optional: releases
 # before them have none, and this script must still install those.
 BUNDLE_REQUIRED=".env.example bundle.env docker-compose.images.yml docker-compose.local.yml docker-compose.yml"
-# Services pinned to amd64 on ARM hosts (the images are amd64 only).
+# Services an older installer pinned to amd64 on ARM hosts (see remove_legacy_platform_pin).
 GROOVENET_SERVICES="app app-blue app-green migrate essentia ga-service fingerprint-service fingerprint-set-worker download-worker"
 
 # --- Output --------------------------------------------------------------------
@@ -352,12 +352,10 @@ normalise_profiles() {
 # --- Platform and Docker -------------------------------------------------------
 
 OS=
-ARCH=
 USE_SUDO=0
 
 detect_platform() {
   OS=$(uname -s)
-  ARCH=$(uname -m)
   case $OS in
     Linux | Darwin) ;;
     *) die "$OS is not supported. Groovenet installs on Linux, or on macOS with Docker already running." ;;
@@ -607,23 +605,40 @@ compose_file_list() {
   printf '%s' "$_list"
 }
 
-# The images are amd64 only. An ARM host (Apple silicon, a Pi) runs them under
-# emulation, which is slower but works when Docker has it set up.
-write_platform_override() {
-  case $ARCH in
-    arm64 | aarch64)
-      warn "this is an ARM machine and the Groovenet images are amd64 only; they will run under emulation (slower)."
-      _all=$(env POSTGRES_PASSWORD=x docker compose --project-directory "$BUNDLE_DIR" --profile '*' config --services 2>/dev/null) || _all=
-      {
-        echo "# Written by the installer: the images are amd64 only."
-        echo "services:"
-        for _s in $GROOVENET_SERVICES; do
-          case " $(printf '%s' "$_all" | tr '\n' ' ') " in *" $_s "*) printf '  %s:\n    platform: linux/amd64\n' "$_s" ;; esac
-        done
-      } >"$DIR/docker-compose.platform.yml"
-      ;;
-    *) rm -f "$DIR/docker-compose.platform.yml" ;;
-  esac
+# The images are multi-arch (amd64 + arm64), so an ARM host (Apple silicon, a
+# Pi, Graviton) runs them natively. Releases before that had the installer write
+# docker-compose.platform.yml to pin the Groovenet services to amd64; remove what
+# it wrote so an upgraded ARM install pulls the native image. Only those lines go:
+# anything else in the file (an edit of the owner's) stays, and a file the
+# installer never wrote is not touched.
+remove_legacy_platform_pin() {
+  _pf="$DIR/docker-compose.platform.yml"
+  [ -f "$_pf" ] || return 0
+  _stripped=$(awk -v svcs="$GROOVENET_SERVICES" '
+    BEGIN { n = split(svcs, a, " "); for (i = 1; i <= n; i++) ours[a[i]] = 1 }
+    function flush() { if (held != "") { print held; held = "" } }
+    /^# Written by the installer: the images are amd64 only\.$/ { next }
+    {
+      if (held != "") {
+        if ($0 == "    platform: linux/amd64") { held = ""; next }
+        flush()
+      }
+      if ($0 ~ /^  [A-Za-z0-9_.-]+:$/) {
+        name = substr($0, 3, length($0) - 3)
+        if (name in ours) { held = $0; next }
+      }
+      print
+    }
+    END { flush() }
+  ' "$_pf") || return 0
+  # Nothing but the empty `services:` key is left: the installer wrote all of it.
+  if [ -z "$(printf '%s\n' "$_stripped" | grep -v '^services:$' | grep -v '^[[:space:]]*$' || true)" ]; then
+    rm -f "$_pf"
+  else
+    printf '%s\n' "$_stripped" >"$_pf.new"
+    mv "$_pf.new" "$_pf"
+  fi
+  say "Removed the amd64 pin this installer wrote earlier; the images now run natively on ARM."
 }
 
 # --- Private tailnet access -----------------------------------------------------
@@ -795,7 +810,7 @@ install_files() {
       rm -f "$DIR/$_f"
     fi
   done
-  write_platform_override
+  remove_legacy_platform_pin
   _fafter=$(cat "$DIR"/docker-compose*.yml 2>/dev/null | cksum)
   [ "$_fbefore" = "$_fafter" ] || CHANGED=1
 

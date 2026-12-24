@@ -13,10 +13,15 @@ tip="${TIP_SHA:-$(git rev-parse origin/main)}"
 runs="$(gh run list --workflow docker-publish.yml --branch main --event push \
   --limit "${RESOLVE_RUN_LIMIT:-50}" --json databaseId,headSha,status,conclusion,url)"
 
+required="${REQUIRED_PLATFORMS:-linux/amd64 linux/arm64}" # a PR run that only tests amd64 sets this
+# Both architectures must be in the index (#1668).
 images_exist() {
-  local svc
+  local svc out platforms want
   for svc in webapp webapp-migrate; do
-    docker buildx imagetools inspect "ghcr.io/${owner}/${svc}:sha-${1:0:7}" >/dev/null 2>&1 || return 1
+    out="$(docker buildx imagetools inspect "ghcr.io/${owner}/${svc}:sha-${1:0:7}" 2>/dev/null)" || return 1
+    platforms="$(grep -E '^\s*Platform:' <<<"$out" || true)"
+    [[ -n "$platforms" ]] || platforms="linux/amd64"
+    for want in $required; do grep -q "$want" <<<"$platforms" || return 1; done
   done
 }
 

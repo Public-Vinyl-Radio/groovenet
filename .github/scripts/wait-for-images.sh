@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Wait until the images a clean-install job pulls exist in GHCR.
+# Wait until the images a clean-install job pulls exist in GHCR, with both
+# linux/amd64 and linux/arm64 in the index.
 #   wait-for-images.sh TAG
 # The push to main also starts docker-publish, which builds sha-<short> after
 # its tests pass. While waiting, this watches that publish run: once it has
@@ -19,10 +20,17 @@ interval="${WAIT_INTERVAL_SECONDS:-30}"
 sha=""
 [[ "$tag" == sha-* ]] && sha="${tag#sha-}"
 
+# Ready only when the index lists both architectures (#1668): the per-arch
+# builds push by digest and the merge job publishes the index last, but a tag
+# from before multi-arch has one platform and must not pass for ready.
+required="${REQUIRED_PLATFORMS:-linux/amd64 linux/arm64}" # a PR run that only tests amd64 sets this
 images_exist() {
-  local svc
+  local svc out platforms want
   for svc in webapp webapp-migrate; do
-    docker buildx imagetools inspect "ghcr.io/${owner}/${svc}:${tag}" >/dev/null 2>&1 || return 1
+    out="$(docker buildx imagetools inspect "ghcr.io/${owner}/${svc}:${tag}" 2>/dev/null)" || return 1
+    platforms="$(grep -E '^\s*Platform:' <<<"$out" || true)"
+    [[ -n "$platforms" ]] || platforms="linux/amd64"
+    for want in $required; do grep -q "$want" <<<"$platforms" || return 1; done
   done
 }
 

@@ -265,8 +265,10 @@ To test before releasing, `just deploy-rc` deploys the tip of `main` as a
 release candidate: the `sha-<short>` images CI already built, which a release
 later promotes unchanged. See "Testing a release candidate" in `RELEASING.md`.
 
-Images are built for **amd64 only**, deliberately — the homelab targets are
-amd64 and QEMU emulation in CI is too slow to be worth it.
+Images are multi-arch (**linux/amd64 + linux/arm64**, #1668), each architecture
+built natively (`ubuntu-24.04` and `ubuntu-24.04-arm`, no QEMU) by the reusable
+`docker-image.yml`, pushed by digest and merged into one tag. A base or stock
+image pinned by digest must be a multi-arch index; `promote` re-tags the index.
 
 Version source of truth is the root `package.json`, mirrored into
 `my-collection-search/package.json` for the About page.

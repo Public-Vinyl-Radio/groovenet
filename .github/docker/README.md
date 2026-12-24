@@ -25,6 +25,8 @@ use their `GITHUB_TOKEN` to pull the repository-linked package. Dependabot and
 fork PRs only reuse already-published recipes; changing the recipe in a
 read-only PR requires a maintainer to publish that recipe first.
 
+The CI base image is **linux/amd64 only**: every job that uses it runs on an
+amd64 runner, and the arm64 jobs of the published images (#1668) do not use it.
 New recipes are built for **linux/amd64 only**, loaded locally, checked for the
 requested Node/npm versions, ffmpeg/ffprobe, libchromaprint and Docker Compose,
 then pushed. The test jobs retain their own ffprobe/Chromaprint assertions.

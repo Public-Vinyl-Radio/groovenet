@@ -132,6 +132,11 @@ then swap the label to `autorelease: tagged`.
 
 ## Deploying a release (homelab)
 
+Every image is published as a multi-arch index (linux/amd64 + linux/arm64). Each
+architecture builds on its own native runner and the merge job tags the index
+(`docker-image.yml`, #1668); `promote` re-tags the index, so a release carries
+both. Check with `docker buildx imagetools inspect ghcr.io/public-vinyl-radio/webapp:vX.Y.Z`.
+
 Images are published to GHCR; deploy is always a local pull on the box (nothing
 in CI touches your homelab). The convenient path:
 

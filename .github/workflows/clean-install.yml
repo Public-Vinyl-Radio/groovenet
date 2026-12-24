@@ -4,6 +4,7 @@ name: clean-install
 # migrations and the first Discogs import:
 #   clean-install  the README quick start (#1239)
 #   install-script the one-line installer (#1072), then a rerun that must be a no-op
+# Both run on amd64 and arm64 runners, pulling the published multi-arch images.
 # They need the images the main-branch push builds and are slow, so PRs run only
 # the installer job, and only when the installer or its inputs change (against
 # the images of main's tip). Run either by hand against any tag with
@@ -45,7 +46,13 @@ concurrency:
 jobs:
   clean-install:
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest # amd64, which is all the images are built for
+    name: clean-install (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    # Native runners, one per architecture the images are published for (#1668).
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -90,12 +97,20 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: clean-install-logs
+          name: clean-install-logs-${{ matrix.arch }}
           path: ${{ runner.temp }}/clean-install-logs
           if-no-files-found: ignore
 
   install-script:
-    runs-on: ubuntu-latest # amd64; also has Docker, sudo and /srv, like a fresh VPS
+    name: install-script (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # A PR runs amd64 only: arm64 adds a second slow end-to-end run. Pushes to
+        # main and manual runs cover both architectures (#1668).
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["amd64"]' || '["amd64","arm64"]') }}
+    # Both have Docker, sudo and /srv, like a fresh VPS.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -103,10 +118,12 @@ jobs:
           fetch-depth: 0 # origin/main and release tags
 
       - name: ShellCheck
+        if: matrix.arch == 'amd64'
         run: |
           shellcheck site/public/install.sh scripts/install/*.sh scripts/lib/*.sh scripts/clean-install-test.sh .github/scripts/wait-for-images.sh .github/scripts/resolve-candidate-tag.sh .github/scripts/image-wait.test.sh
 
       - name: Installer unit tests (bash and dash)
+        if: matrix.arch == 'amd64'
         run: |
           scripts/install/unit_test.sh
           TEST_SH=dash scripts/install/unit_test.sh
@@ -117,6 +134,7 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
+          REQUIRED_PLATFORMS: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64 linux/arm64' }}
         run: |
           case "$GITHUB_EVENT_NAME" in
             push) echo "tag=sha-${GITHUB_SHA:0:7}" >>"$GITHUB_OUTPUT" ;;
@@ -148,6 +166,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WAIT_DEADLINE_MINUTES: "20" # under timeout-minutes, so the clear error prints
+          # A PR only tests amd64, so it need not wait for arm64 (#1668).
+          REQUIRED_PLATFORMS: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64 linux/arm64' }}
         run: .github/scripts/wait-for-images.sh "${{ steps.tag.outputs.tag }}"
 
       - name: Note a missing Discogs token
@@ -175,6 +195,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: install-script-logs
+          name: install-script-logs-${{ matrix.arch }}
           path: ${{ runner.temp }}/install-script-logs
           if-no-files-found: ignore
