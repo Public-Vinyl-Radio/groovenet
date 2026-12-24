@@ -80,6 +80,12 @@ struct MainTabView: View {
                 router.showSettings = true
             }
         }
+        #if DEBUG
+        .onAppear {
+            if CoverFlowFixtures.isEnabled { router.selectedTab = .albums }
+            if CoverFlowFixtures.has("-GroovenetCoverFlowLandscape") { CoverFlowFixtures.rotateToLandscape() }
+        }
+        #endif
         .environment(\.openPlaylists) { router.selectedTab = .playlists }
         .environment(\.openAlbums) { router.selectedTab = .albums }
         .sheet(isPresented: $router.showSettings) {
