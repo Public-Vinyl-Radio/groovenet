@@ -139,7 +139,7 @@ Legend: **core** = stays in core (link or matching), **provider** = moves to a p
 
 | Touchpoint                                                                                                       | Where                                                                                                                                                                                                                             | Verdict                                                                        |
 | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `apple_music_url`, `youtube_url`, `soundcloud_url` columns and Track fields                                      | `tracks` table; [`contracts/src/tracks.ts` L242–243, L504–505](../../packages/groovenet-contracts/src/tracks.ts#L242); `processedTrackSchema` in [`providers.ts` L24–26](../../packages/groovenet-contracts/src/providers.ts#L24) | core (links). Mirrored into a `track_links` table (§8.1, Q4)                   |
+| `apple_music_url`, `youtube_url`, `soundcloud_url` columns and Track fields                                      | `tracks` table; [`contracts/src/tracks.ts` L242–243, L504–505](../../packages/groovenet-contracts/src/tracks.ts#L242); `processedTrackSchema` in [`providers.ts` L24–26](../../packages/groovenet-contracts/src/providers.ts#L24) | core (links). Mirrored into `track_links` (§8.1, Q4)                           |
 | Apple Music catalogue search and album match (MusicKit developer keys)                                           | `/api/providers/apple-music/search`, `/api/providers/apple-music/album-match`, `appleMusicCatalogService.ts`, `appleMusicAlbumService.ts`; `APPLE_MUSIC_*` in [`.env.example` L61–64](../../.env.example#L61-L64)                 | core (matching). These are official API calls, not downloads                   |
 | YouTube music search                                                                                             | `/api/providers/youtube/music-search`; `YOUTUBE_API_KEY`                                                                                                                                                                          | core (matching)                                                                |
 | Enrichment wizard link picking                                                                                   | [`EnrichmentTrackStep.tsx` L60, L68](../../my-collection-search/src/components/enrichment/EnrichmentTrackStep.tsx#L60), `EnrichmentAlbumView.tsx`                                                                                 | core                                                                           |
@@ -632,8 +632,8 @@ the owner approves them after reviewing this doc.
   add nullable `audio_provider text` and `audio_provenance jsonb`. Additive only.
 - Contracts first: `audioSourceSchema` parses unknown values as `"unknown"` (a lenient parse)
   one release before the server writes any new value.
-- If Q4 settles on the table: `track_links` with the backfill and the column-mirroring trigger,
-  and `source_links` on track responses (§8.1, step 1 only).
+- `track_links` and `album_links`, the backfill from the three columns, the column-mirroring
+  trigger, and `source_links` on track responses (§8.1, step 1 only).
 
 **Acceptance:** unit tests for the primary/alternate rule matching the Python tests case for case;
 an integration test (glob suite) that attaches a fixture FLAC, sees the row updated, a fingerprint
@@ -748,24 +748,25 @@ During a deploy the previous release runs against the new schema and next to the
 a rollback runs it for good (#1477). Every change below is additive in one release and removed
 at least one release after nothing uses it.
 
-| Change                                       | Expand (this epic)                                                                                                   | Contract (later)                                                   |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Download jobs on `download_queue`            | New app routes to `download_queue:<id>`; the worker keeps consuming `download_queue` downloads from the old app      | Stop consuming them one release after P3 ships                     |
-| Job hash `job:<id>`                          | Same hash and fields; the app writes it for provider jobs; `result.provider` added beside `downloader`               | Drop `downloader`/`source_url_key` reads after step 4              |
-| `audio_source`                               | CHECK widened; `audio_provider`, `audio_provenance` added; contracts parse unknown as `unknown` a release before use | None needed                                                        |
-| Source links                                 | `track_links` table, backfilled and kept in step with the three columns; track responses gain `source_links` (§8.1)  | Writers move to the table; columns become read-only, dropped later |
-| `PATCH /api/tracks` link fields              | Unchanged: `apple_music_url`, `youtube_url`, `soundcloud_url` remain writable                                        | Unchanged                                                          |
-| `/api/status.wrapper`, `/api/health/wrapper` | Kept, derived from the provider check; `providers` added                                                             | Removed in P8 (the iOS app reads `providers` before that)          |
-| `/api/settings/gamdl`, `gamdl_settings`      | Kept and still read by the old release; new UI writes `provider_settings`; values copied once                        | Route removed in P8, table dropped a release later                 |
-| `/api/jobs/aac-fallbacks`                    | Kept, also reading `quality_fallback`                                                                                | Replaced by a `quality_fallback` filter on `/api/jobs` in P8       |
-| `POST /api/albums/{id}/download`             | Same request; response gains per-track `provider` and `no_provider`                                                  | —                                                                  |
-| `/api/tracks/analyze-async`                  | Same request; routes by link kind                                                                                    | —                                                                  |
-| `/api/jobs/{id}/outcome`                     | Kept for the old worker; new providers' results record the outcome                                                   | Removed after P8                                                   |
+| Change                                       | Expand (this epic)                                                                                                   | Contract (later)                                                     |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Download jobs on `download_queue`            | New app routes to `download_queue:<id>`; the worker keeps consuming `download_queue` downloads from the old app      | Stop consuming them one release after P3 ships                       |
+| Job hash `job:<id>`                          | Same hash and fields; the app writes it for provider jobs; `result.provider` added beside `downloader`               | Drop `downloader`/`source_url_key` reads after step 4                |
+| `audio_source`                               | CHECK widened; `audio_provider`, `audio_provenance` added; contracts parse unknown as `unknown` a release before use | None needed                                                          |
+| Source links                                 | `track_links` table, backfilled and kept in step with the three columns; track responses gain `source_links` (§8.1)  | Writers move to the table; columns replaced by a view, dropped later |
+| `PATCH /api/tracks` link fields              | Unchanged: `apple_music_url`, `youtube_url`, `soundcloud_url` remain writable                                        | Unchanged                                                            |
+| `/api/status.wrapper`, `/api/health/wrapper` | Kept, derived from the provider check; `providers` added                                                             | Removed in P8 (the iOS app reads `providers` before that)            |
+| `/api/settings/gamdl`, `gamdl_settings`      | Kept and still read by the old release; new UI writes `provider_settings`; values copied once                        | Route removed in P8, table dropped a release later                   |
+| `/api/jobs/aac-fallbacks`                    | Kept, also reading `quality_fallback`                                                                                | Replaced by a `quality_fallback` filter on `/api/jobs` in P8         |
+| `POST /api/albums/{id}/download`             | Same request; response gains per-track `provider` and `no_provider`                                                  | —                                                                    |
+| `/api/tracks/analyze-async`                  | Same request; routes by link kind                                                                                    | —                                                                    |
+| `/api/jobs/{id}/outcome`                     | Kept for the old worker; new providers' results record the outcome                                                   | Removed after P8                                                     |
 
-### 8.1 Source links: a `track_links` table (Q4, under discussion)
+### 8.1 Source links: `track_links` and `album_links` tables (Q4, decided)
 
-The owner leans towards a table, for flexibility. The draft below replaces the derived array the
-first draft recommended. Links stay in the core either way: a link is what enrichment found, not
+**Decided (2026-12-24):** tables, for flexibility, in place of the derived array the first draft
+recommended. One primary link per kind plus any number of alternates; album links as well as
+track links; the legacy columns end as a view, to save rework. Links stay in the core either way: a link is what enrichment found, not
 something a provider owns.
 
 ```sql
@@ -785,7 +786,20 @@ CREATE TABLE track_links (
   UNIQUE (track_id, friend_id, kind, url)
 );
 CREATE UNIQUE INDEX ON track_links (track_id, friend_id, kind) WHERE is_primary;
+
+-- Same shape, keyed by album: Bandcamp purchases, Apple Music albums for album-scope jobs.
+CREATE TABLE album_links (
+  -- id, kind, url, external_id, is_primary, origin, confidence, timestamps as above
+  release_id  integer NOT NULL,
+  friend_id   integer NOT NULL,
+  FOREIGN KEY (release_id, friend_id) REFERENCES albums (release_id, friend_id) ON DELETE CASCADE,
+  UNIQUE (release_id, friend_id, kind, url)
+);
 ```
+
+An album-scope job prefers an album link the provider accepts. Otherwise it falls back to the
+tracks' own links. `album_bandcamp` (#1397, wantlist lookups) stays as it is; it can move into
+`album_links` later, as a separate change.
 
 **What a table gives you that a derived array doesn't:**
 
@@ -813,18 +827,14 @@ So the move has to be expand, then contract (#1477):
    legacy kinds also updates its column, using a guard so the two triggers don't loop. Other kinds
    exist only in the table.
 3. **Move the readers:** the player, the router and the UI read `source_links`.
-4. **Contract (a release after nothing writes the columns):** the columns become read-only. Later
-   they can be dropped, or kept as a generated view if third-party scripts still read
-   `apple_music_url`. `PATCH /api/tracks` link fields stay as aliases for a deprecation window.
+4. **Contract (a release after nothing writes the columns):** a view, `track_legacy_links`,
+   pivots each track's primary `apple_music`, `youtube` and `soundcloud` links into columns with
+   the old names. The shared track queries join it in place of the columns, so code that reads
+   `apple_music_url` from a row, and the API fields of the same name, keep working unchanged. The
+   columns are dropped a release after nothing reads them directly. `PATCH /api/tracks` link
+   fields stay as aliases that write to `track_links`.
 
 Only step 1 blocks the provider work. Steps 2–4 can run alongside the providers, or after them.
-
-**Still open for the owner:**
-
-- One primary link per kind, plus any number of alternates? (Drafted that way.)
-- Album links too? Bandcamp, and Apple Music albums for album-scope jobs, are naturally album
-  links. Possible approaches are an `album_links` table of the same shape now, or later.
-- End state for the columns: drop them, or keep a view for compatibility?
 
 **CLI and MCP follow the API:**
 
@@ -868,6 +878,8 @@ Only step 1 blocks the provider work. Steps 2–4 can run alongside the provider
 - **Q1. Claim over REST** with leases, not direct `BRPOP`.
 - **Q2. yt-dlp becomes its own provider** (P7). Step 4 decides whether it stays public.
 - **Q3. A generic provider settings form** (§3.6).
+- **Q4. Link tables:** `track_links` and `album_links`. One primary link per kind plus
+  alternates. The legacy columns end as a view (§8.1).
 - **Q5. A `provider` token scope** in P2.
 - **Q6. Don't build Bandcamp purchases.** Bandcamp, Spotify and other services are left to
   community providers (§5.2).
@@ -879,7 +891,6 @@ Only step 1 blocks the provider work. Steps 2–4 can run alongside the provider
 
 ### Still open
 
-- **Q4. Links table.** The owner leans towards a table. The draft and its sub-questions are in §8.1.
 - **Q9. Between P6 and the step 4 decision,** should the in-repo `apple-music` provider stay
   runnable for other installs (opt-in `downloads` profile, as today), or be turned off in public
   builds as soon as the owner's private provider works? Recommended: keep it runnable. Step 4 is
