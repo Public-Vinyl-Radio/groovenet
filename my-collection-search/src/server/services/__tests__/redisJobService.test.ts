@@ -10,6 +10,7 @@ const mockPipeline = vi.hoisted(() => ({
   hgetall: vi.fn(),
   del: vi.fn(),
   zrem: vi.fn(),
+  rpush: vi.fn(),
   exec: vi.fn(),
 }));
 
@@ -19,6 +20,7 @@ const mockRedis = vi.hoisted(() => ({
   pipeline: vi.fn(),
   lrange: vi.fn(),
   lpush: vi.fn(),
+  hsetnx: vi.fn(),
   zrangebyscore: vi.fn(),
   zrem: vi.fn(),
   del: vi.fn(),
@@ -29,7 +31,10 @@ const settingsRepo = vi.hoisted(() => ({
   findGamdlSettingsByFriendId: vi.fn(),
 }));
 
+const providerJobs = vi.hoisted(() => ({ routeDownload: vi.fn() }));
+
 vi.mock("@/lib/redis", () => ({ getRedisConnection: () => mockRedis }));
+vi.mock("@/server/services/providerJobService", () => ({ providerJobService: providerJobs }));
 
 vi.mock("@/server/repositories/settingsRepository", () => ({
   settingsRepository: settingsRepo,
@@ -42,6 +47,7 @@ vi.mock("uuid", () => ({ v4: vi.fn(() => "test-job-id") }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  providerJobs.routeDownload.mockResolvedValue(false);
 
   // Pipeline chains return this, exec returns empty by default
   mockPipeline.hset.mockReturnThis();
@@ -49,6 +55,7 @@ beforeEach(() => {
   mockPipeline.expire.mockReturnThis();
   mockPipeline.hgetall.mockReturnThis();
   mockPipeline.del.mockReturnThis();
+  mockPipeline.rpush.mockReturnThis();
   mockPipeline.zrem.mockReturnThis();
   mockPipeline.exec.mockResolvedValue([]);
 
@@ -182,9 +189,65 @@ describe("createCoverArtAlbumJob()", () => {
   });
 });
 
+// ─── updateJob / markJobStarted (#1677) ───────────────────────────────────────
+
+describe("updateJob()", () => {
+  it("writes the fields, bumps the recency index and keeps the active expiry", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1234);
+    await makeService().updateJob("j1", { status: "processing", progress: 40 });
+
+    expect(mockPipeline.hset).toHaveBeenCalledWith("job:j1", {
+      status: "processing",
+      progress: 40,
+      updated_at: 1234,
+    });
+    expect(mockPipeline.zadd).toHaveBeenCalledWith("jobs:updated", 1234, "j1");
+    expect(mockPipeline.expire).toHaveBeenCalledWith("job:j1", 604800);
+    expect(mockPipeline.rpush).not.toHaveBeenCalled();
+    expect(mockPipeline.exec).toHaveBeenCalled();
+  });
+
+  it("gives a terminal job the shorter expiry, and appends log lines with the active one", async () => {
+    await makeService().updateJob("j1", { status: "failed" }, { terminal: true, logs: ["a", "b"] });
+
+    expect(mockPipeline.expire).toHaveBeenCalledWith("job:j1", 259200);
+    expect(mockPipeline.rpush).toHaveBeenCalledWith("job:j1:logs", "a", "b");
+    expect(mockPipeline.expire).toHaveBeenCalledWith("job:j1:logs", 604800);
+  });
+
+  it("appends nothing for an empty log list", async () => {
+    await makeService().updateJob("j1", { status: "queued" }, { logs: [] });
+    expect(mockPipeline.rpush).not.toHaveBeenCalled();
+  });
+});
+
+describe("markJobStarted()", () => {
+  it("sets started_at only when it is not already there", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(99);
+    await makeService().markJobStarted("j1");
+    expect(mockRedis.hsetnx).toHaveBeenCalledWith("job:j1", "started_at", 99);
+  });
+});
+
 // ─── createDownloadJob ────────────────────────────────────────────────────────
 
 describe("createDownloadJob()", () => {
+  it("leaves the job to a provider queue when one accepts a link, and queues nothing else", async () => {
+    providerJobs.routeDownload.mockResolvedValue(true);
+    const data = { track_id: "t1", friend_id: 1, youtube_url: "https://youtu.be/x" };
+
+    await expect(makeService().createDownloadJob(data)).resolves.toBe("test-job-id");
+
+    expect(providerJobs.routeDownload).toHaveBeenCalledWith("test-job-id", data);
+    expect(mockRedis.lpush).not.toHaveBeenCalled();
+    expect(settingsRepo.ensureGamdlSettings).not.toHaveBeenCalled();
+  });
+
+  it("falls back to download_queue exactly as before when no provider takes it", async () => {
+    await makeService().createDownloadJob({ track_id: "t1", friend_id: 1 });
+    expect(mockRedis.lpush).toHaveBeenCalledWith("download_queue", expect.any(String));
+  });
+
   it("fetches gamdl settings and merges them into the payload", async () => {
     settingsRepo.findGamdlSettingsByFriendId.mockResolvedValue({
       audio_quality: "lossless",

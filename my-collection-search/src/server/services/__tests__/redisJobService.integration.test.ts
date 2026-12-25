@@ -15,6 +15,12 @@ vi.mock("@/server/repositories/settingsRepository", () => ({
   },
 }));
 
+// So is the provider registry (Postgres): no provider is claiming, so downloads take the shared queue.
+vi.mock("@/server/services/providerRegistryService", () => ({
+  providerRegistryService: { list: vi.fn().mockResolvedValue([]) },
+  providerQueueKey: (id: string) => `download_queue:${id}`,
+}));
+
 const RUN = process.env.RUN_REDIS_TESTS === "1";
 
 describe.skipIf(!RUN)("RedisJobService (Redis integration)", () => {

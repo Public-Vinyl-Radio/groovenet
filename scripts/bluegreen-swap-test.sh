@@ -13,8 +13,11 @@
 #   3. opens a rate-limited download of a large static file through the proxy,
 #      swaps to green while it runs, then does the same swapping back to blue;
 #   4. polls /api/health through the proxy every 250 ms the whole time.
+#   5. queues two download jobs for a stand-in provider (#1677), leases one,
+#      swaps again, and checks the lease and the queue both survived: the new
+#      colour renews the lease and hands over the job that was still waiting.
 # It passes when every download completes byte for byte, every poll got a 200,
-# and exactly one colour runs after each swap. Everything it creates is removed
+# exactly one colour runs after each swap, and no provider job is lost. Everything it creates is removed
 # on exit. It never touches the `dj-playlist` project or any other project.
 #
 # Environment: BLUEGREEN_TEST_STREAM_SECONDS (how long each download lasts, 30),
@@ -159,6 +162,48 @@ swap_during_stream() {
 }
 swap_during_stream green 1
 swap_during_stream blue 2
+
+# Provider queues (#1677, design 8): jobs live in Redis, claimed over REST with a lease, so
+# either colour can serve them. A stand-in provider claims one job before the swap and the
+# other after it. Images from before provider queues have no such route; the step says so.
+json_field() { python3 -c 'import json, sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
+post_json() { curl -sS --max-time 20 -X POST -H 'Content-Type: application/json' -d "${2:-}" "$base$1"; }
+code_of() { curl -s -o /dev/null --max-time 20 -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "$2" "$base$1"; }
+provider_queue_survives_swap() {
+  local to="$1"
+  step "Provider queue across a swap to $to"
+  if [[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/providers")" != 200 ]]; then
+    ok "skipped: $tag has no provider queues"
+    return
+  fi
+  local heartbeat='{"contract":1,"id":"swap-test","name":"Swap test","version":"1.0.0","kind":"fetch","accepts":[{"link_kind":"youtube"}],"scopes":["track"],"capabilities":{"match":false,"lossless":false,"formats":["m4a"],"needs_credentials":false,"max_concurrency":1},"health":{"state":"ok"}}'
+  [[ "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' -d "$heartbeat" "$base/api/providers/swap-test")" == 200 ]] || die "the stand-in provider could not register"
+  # A provider is routed to once it has asked for a job.
+  [[ "$(code_of /api/providers/swap-test/jobs/next?wait=0 '')" == 204 ]] || die "expected no job on an empty queue"
+
+  local leased queued
+  leased="$(post_json /api/tracks/analyze-async '{"track_id":"swap-leased","friend_id":1,"youtube_url":"https://youtu.be/swap-leased"}' | json_field jobId)"
+  [[ "$(post_json '/api/providers/swap-test/jobs/next?wait=0' | json_field job_id)" == "$leased" ]] || die "the first job was not leased"
+  queued="$(post_json /api/tracks/analyze-async '{"track_id":"swap-queued","friend_id":1,"youtube_url":"https://youtu.be/swap-queued"}' | json_field jobId)"
+  ok "one job leased and one waiting, on the old colour"
+
+  swap
+  [[ "$(cat "$work/live")" == "$to" ]] || die "expected $to to be recorded live"
+
+  [[ "$(code_of "/api/provider-jobs/$leased/progress" '{"progress":50}')" == 200 ]] || die "the new colour did not renew the lease the old one granted"
+  [[ "$(post_json '/api/providers/swap-test/jobs/next?wait=0' | json_field job_id)" == "$queued" ]] || die "the waiting job was lost in the swap"
+  ok "the lease survived and the new colour handed over the waiting job"
+
+  local failure='{"status":"failed","files":[],"error":{"code":"not_found","message":"swap test","retryable":false}}'
+  for job in "$leased" "$queued"; do
+    [[ "$(post_json "/api/provider-jobs/$job/result" "$failure" | json_field outcome)" == failed ]] || die "job $job did not end as failed"
+    [[ "$(curl -fsS "$base/api/jobs/$job" | python3 -c 'import json, sys; print(json.load(sys.stdin)["state"])')" == failed ]] || die "job $job is not recorded as failed"
+  done
+  [[ "$(code_of /api/providers/swap-test/jobs/next?wait=0 '')" == 204 ]] || die "a job is still queued after both were reported"
+  ok "both jobs were reported on the new colour and none was lost"
+  [[ "$(running_services)" == "app-$to db proxy redis " ]] || die "unexpected services: $(running_services)"
+}
+provider_queue_survives_swap green
 
 touch "$work/stop-polling"
 wait "$poller_pid" || true

@@ -232,3 +232,13 @@ class ProviderHeartbeatResponse(TypedDict):
     routable: bool
     contract_supported: bool
     supported_contract: int
+
+
+class ProviderProgressResponse(TypedDict):
+    lease_expires_at: str
+
+
+class ProviderResultResponse(TypedDict):
+    """`requeued` means the job goes back to a queue: a retry, or the track's next source."""
+
+    outcome: Literal["completed", "failed", "requeued"]

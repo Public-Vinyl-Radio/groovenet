@@ -113,7 +113,7 @@ export class RedisJobService {
     };
   }
 
-  private async persistJobMetadata(
+  async persistJobMetadata(
     job_id: string,
     payload: Record<string, string | number>,
   ): Promise<void> {
@@ -183,18 +183,6 @@ export class RedisJobService {
 
   async createDownloadJob(data: Omit<DownloadJobData, "job_id">): Promise<string> {
     const job_id = uuidv4();
-
-    // Fetch gamdl settings for the friend if not already provided
-    const gamdlSettings = data.friend_id ? await this.getGamdlSettings(data.friend_id) : {};
-
-    // Merge provided data with fetched settings (provided data takes precedence)
-    const jobData: DownloadJobData = {
-      ...gamdlSettings,
-      ...data,
-      job_type: "download",
-      job_id,
-    };
-
     const now = Date.now();
 
     // Store job metadata
@@ -210,6 +198,27 @@ export class RedisJobService {
       job_type: "download",
       release_id: data.release_id || "",
     });
+
+    // A provider that is claiming over REST and accepts one of the track's links gets
+    // the job on its own queue (#1677). Otherwise it goes on `download_queue` exactly as
+    // before, for the worker that BRPOPs it. Imported lazily: the provider job service
+    // writes job records through this one.
+    const { providerJobService } = await import("@/server/services/providerJobService");
+    if (await providerJobService.routeDownload(job_id, data)) {
+      console.log(`Created download job ${job_id} for track ${data.track_id} (provider queue)`);
+      return job_id;
+    }
+
+    // Fetch gamdl settings for the friend if not already provided
+    const gamdlSettings = data.friend_id ? await this.getGamdlSettings(data.friend_id) : {};
+
+    // Merge provided data with fetched settings (provided data takes precedence)
+    const jobData: DownloadJobData = {
+      ...gamdlSettings,
+      ...data,
+      job_type: "download",
+      job_id,
+    };
 
     // Add job to simple Redis queue (will be picked up by Python worker)
     await this.redis.lpush("download_queue", JSON.stringify(jobData));
@@ -391,6 +400,37 @@ export class RedisJobService {
     await this.redis.lpush("download_queue", JSON.stringify(jobData));
     console.log(`Created analyze-local job ${job_id} for track ${data.track_id}`);
     return job_id;
+  }
+
+  /**
+   * Write fields onto a job's record, the way the worker does, and keep the recency
+   * index and expiry in step. A terminal status gets the shorter expiry.
+   */
+  async updateJob(
+    job_id: string,
+    fields: Record<string, string | number>,
+    options: { terminal?: boolean; logs?: string[] } = {},
+  ): Promise<void> {
+    const now = Date.now();
+    const pipeline = this.redis.pipeline();
+    pipeline.hset(`job:${job_id}`, { ...fields, updated_at: now });
+    pipeline.zadd(this.updatedIndexKey, now, job_id);
+    pipeline.expire(
+      `job:${job_id}`,
+      options.terminal
+        ? parseInt(process.env.JOB_TTL_TERMINAL_SECONDS || "259200", 10)
+        : this.activeJobTtlSeconds,
+    );
+    if (options.logs?.length) {
+      pipeline.rpush(`job:${job_id}:logs`, ...options.logs);
+      pipeline.expire(`job:${job_id}:logs`, this.activeJobTtlSeconds);
+    }
+    await pipeline.exec();
+  }
+
+  /** Record that a job started, once: later claims keep the first `started_at`. */
+  async markJobStarted(job_id: string): Promise<void> {
+    await this.redis.hsetnx(`job:${job_id}`, "started_at", Date.now());
   }
 
   async getJobStatus(job_id: string): Promise<JobStatus | null> {

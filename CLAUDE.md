@@ -76,10 +76,15 @@ deploys" in `RELEASING.md`.
 
 **Import** — Discogs API → parse → Postgres → visible in the app.
 
-**Download and analyse** — the app pushes a job onto the Redis list
-`download_queue`; `download-worker` pops it, downloads with gamdl or yt-dlp,
-writes to the shared `/audio` volume, calls essentia-api for BPM/key/mood, then
-writes results back through the app's REST API.
+**Download and analyse** — the app queues a download on the list of a provider
+that is claiming and accepts one of the track's links, `download_queue:<provider>`
+(`apple-music`, `yt-dlp`), and otherwise on the shared `download_queue`.
+`download-worker` claims provider jobs over REST with a lease (a worker killed
+mid-download loses it, and the app's reaper requeues the job), downloads with
+gamdl or yt-dlp into `/audio/.incoming/<provider>/`, and reports the files; the
+app validates and attaches them and queues the `analyze-local` job, which the
+worker pops from `download_queue` and runs through essentia-api for
+BPM/key/mood (#1677, epic #1665).
 
 **Playlist optimisation** — the app posts the selected tracks to ga-service
 `/optimize`, which returns an ordering tuned for BPM and key transitions.

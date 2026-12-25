@@ -231,6 +231,22 @@ class TestRunOnce:
 
         assert flushed == [1]
 
+    def test_a_claimed_provider_job_skips_the_wait_on_the_list(self, no_provider_claims, fake_redis, monkeypatch):
+        no_provider_claims.return_value = True
+        flushed = []
+        monkeypatch.setattr(worker_main, "maybe_flush", lambda: flushed.append(1))
+        fake_redis.lpush(worker_main.QUEUE_KEY, json.dumps(job(job_type="fix-duration")))
+
+        worker_main.run_once()
+
+        assert flushed == [1]
+        assert fake_redis.llen(worker_main.QUEUE_KEY) == 1  # left for the next pass
+
+    def test_asks_for_provider_jobs_each_pass_then_waits_on_the_list(self, no_provider_claims):
+        worker_main.run_once()
+
+        no_provider_claims.assert_called_once_with()
+
     def test_does_nothing_more_when_the_queue_is_empty(self, handlers, fake_redis):
         worker_main.run_once()
 

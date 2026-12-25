@@ -6,7 +6,15 @@ from urllib.parse import quote
 
 import requests
 
-from .providers import ProviderHeartbeat, ProviderHeartbeatResponse
+from .providers import (
+    FetchResult,
+    ProviderHeartbeat,
+    ProviderHeartbeatResponse,
+    ProviderJob,
+    ProviderProgress,
+    ProviderProgressResponse,
+    ProviderResultResponse,
+)
 from .types import (
     CoverArtResult,
     FileStats,
@@ -130,6 +138,38 @@ class GroovenetClient:
             "PUT", f"/api/providers/{quote(provider_id, safe='')}", json=heartbeat, timeout=timeout
         ) as response:
             return cast(ProviderHeartbeatResponse, response.json())
+
+    def next_provider_job(
+        self, provider_id: str, wait: int = 15, *, timeout: float | None = None
+    ) -> ProviderJob | None:
+        """Claim the next leased job for this provider, or None after `wait` seconds (0-15) with none.
+
+        The request is held open for up to `wait` seconds, so `timeout` must be longer than that.
+        """
+        with self._request(
+            "POST", f"/api/providers/{quote(provider_id, safe='')}/jobs/next", params={"wait": wait}, timeout=timeout
+        ) as response:
+            if response.status_code == 204:
+                return None
+            return cast(ProviderJob, response.json())
+
+    def report_provider_progress(
+        self, job_id: str, payload: ProviderProgress, *, timeout: float | None = None
+    ) -> ProviderProgressResponse:
+        """Progress on a claimed job; also renews its lease. HTTP 409 means the lease is gone: stop."""
+        with self._request(
+            "POST", f"/api/provider-jobs/{quote(job_id, safe='')}/progress", json=payload, timeout=timeout
+        ) as response:
+            return cast(ProviderProgressResponse, response.json())
+
+    def report_provider_result(
+        self, job_id: str, payload: FetchResult, *, timeout: float | None = None
+    ) -> ProviderResultResponse:
+        """The result of a claimed job. The app attaches the files and records the outcome."""
+        with self._request(
+            "POST", f"/api/provider-jobs/{quote(job_id, safe='')}/result", json=payload, timeout=timeout
+        ) as response:
+            return cast(ProviderResultResponse, response.json())
 
     def post_usage(self, buckets: list[UsageBucket], *, timeout: float | None = None) -> UsageIngestResult:
         with self._request("POST", "/api/telemetry/usage", json={"buckets": buckets}, timeout=timeout) as response:

@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock
 
 import pytest
 import requests
@@ -130,6 +130,41 @@ HEARTBEAT_RESPONSE = {
 }
 
 
+PROVIDER_JOB = {
+    "contract": 1,
+    "job_id": "j1",
+    "provider": "apple-music",
+    "op": "fetch",
+    "scope": "track",
+    "attempt": 1,
+    "lease_seconds": 90,
+    "target": {
+        "friend_id": 1,
+        "release_id": None,
+        "tracks": [
+            {
+                "track_id": "t1",
+                "position": None,
+                "title": "S",
+                "artist": "A",
+                "duration_seconds": None,
+                "isrc": None,
+                "links": {"apple_music": "https://music.apple.com/x"},
+            }
+        ],
+    },
+    "source": {"url": "https://music.apple.com/x", "link_kind": "apple_music"},
+    "options": {"quality": "best"},
+    "output": {"dir": "j1-1"},
+}
+PROVIDER_PROGRESS = {"progress": 40, "stage": "downloading", "log": ["a"]}
+PROVIDER_RESULT = {
+    "status": "completed",
+    "files": [{"path": "t1.flac", "track_id": "t1", "format": "flac", "bytes": 5}],
+    "quality_fallback": {"requested": "lossless", "delivered": "aac", "reason": "wrapper_signed_out"},
+}
+
+
 @dataclass
 class RequestCase:
     name: str
@@ -165,6 +200,30 @@ CASES = [
         "/api/providers/apple-music",
         {"json": HEARTBEAT},
         HEARTBEAT_RESPONSE,
+    ),
+    RequestCase(
+        "next_provider_job",
+        ("apple-music", 3),
+        "POST",
+        "/api/providers/apple-music/jobs/next",
+        {"params": {"wait": 3}},
+        PROVIDER_JOB,
+    ),
+    RequestCase(
+        "report_provider_progress",
+        ("j/1", PROVIDER_PROGRESS),
+        "POST",
+        "/api/provider-jobs/j%2F1/progress",
+        {"json": PROVIDER_PROGRESS},
+        {"lease_expires_at": "2026-12-24T12:00:00.000Z"},
+    ),
+    RequestCase(
+        "report_provider_result",
+        ("j/1", PROVIDER_RESULT),
+        "POST",
+        "/api/provider-jobs/j%2F1/result",
+        {"json": PROVIDER_RESULT},
+        {"outcome": "completed"},
     ),
     RequestCase("upsert_fingerprint", (UPSERT,), "POST", "/api/fingerprints", {"json": UPSERT}),
     RequestCase("record_file_stats", (STATS,), "PATCH", "/api/fingerprints", {"json": STATS}),
@@ -473,4 +532,17 @@ def test_optional_bearer_header(session, monkeypatch, explicit, environment, exp
         timeout=30,
         allow_redirects=False,
         json=TRACK,
+    )
+
+
+def test_next_provider_job_is_none_when_nothing_is_queued(session):
+    session.request.return_value = response(204)
+    assert GroovenetClient(session=session).next_provider_job("yt-dlp", 0, timeout=5) is None
+    session.request.assert_called_once_with(
+        "POST",
+        "http://app:3000/api/providers/yt-dlp/jobs/next",
+        headers=ANY,
+        timeout=5,
+        allow_redirects=False,
+        params={"wait": 0},
     )

@@ -27,6 +27,14 @@ def no_provider_heartbeat(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_provider_claims(monkeypatch):
+    """run_once would otherwise ask an app for provider jobs (#1677)."""
+    mock = MagicMock(return_value=False)
+    monkeypatch.setattr("worker.main.claim_provider_jobs", mock)
+    return mock
+
+
+@pytest.fixture(autouse=True)
 def reported_outcomes(monkeypatch):
     """Stop download jobs calling the app when they end; tests can assert on it."""
     mock = MagicMock()

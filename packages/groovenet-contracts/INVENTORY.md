@@ -178,6 +178,9 @@ is closed; #606 owns them (its album half is migrated).
 | POST | `/api/playlists/genetic` | playlists | contracts | Orders by the active `playlists` ranking profile; `ranking` overrides it (#1193). |
 | GET | `/api/providers` | download providers | contracts | `downloadProviders.ts`; the registry with health and queue depth (#1676). |
 | PUT | `/api/providers/{id}` | download providers | contracts | `downloadProviders.ts`; a provider's heartbeat and manifest; a `provider` token may call it (#1676). |
+| POST | `/api/providers/{id}/jobs/next` | download providers | contracts | `downloadProviders.ts`; claims a leased job, 204 when none (#1677). |
+| POST | `/api/provider-jobs/{jobId}/progress` | download providers | contracts | `downloadProviders.ts`; progress, and the lease renewal (#1677). |
+| POST | `/api/provider-jobs/{jobId}/result` | download providers | contracts | `downloadProviders.ts`; the result; the app attaches the files and records the outcome (#1677). |
 | POST | `/api/providers/apple-music/album-match` | providers & Discogs | contracts |  |
 | POST | `/api/providers/apple-music/search` | providers & Discogs | contracts |  |
 | GET | `/api/providers/discogs/release-lookup` | providers & Discogs | contracts |  |

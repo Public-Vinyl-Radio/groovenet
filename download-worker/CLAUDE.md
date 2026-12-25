@@ -18,6 +18,7 @@ worker/
   audio_utils.py     ffprobe wrappers, local file fetch, cleanup
   app_api.py         shared GroovenetClient / requests.Session
   providers.py       registers `apple-music` and `yt-dlp` with the app (#1676)
+  provider_jobs.py   claims their leased jobs over REST and reports files (#1677)
   usage.py           outbound-call counters: JSON log line + batched POST (#1520)
   track_api.py       Essentia call + writes back via groovenet_client
   types.py           JobData / JobResult TypedDicts
@@ -142,6 +143,24 @@ arrive, as AAC), never `down`. `main.probe_wrapper` feeds it through `record_wra
 **Keep writing the `wrapper:session` key** too: an older app reads it and ignores providers, and
 the new app falls back to it when no `session` check has arrived. Heartbeats are best-effort and
 log a warning on failure; an app without the route (older release) simply never lists the worker.
+
+**Provider queues (#1677).** The app routes a download to `download_queue:<provider>` when a
+provider that is claiming accepts one of the track's links (apple music first, then YouTube, then
+SoundCloud; a failure moves to the next link). `provider_jobs.py` asks for those through
+`POST /api/providers/{id}/jobs/next?wait=0` each pass of `run_once`, before the `BRPOP`, so the
+loop takes a job from each provider's queue and otherwise waits on `download_queue` for 2 s. A
+claim is a **lease** (90 s): `LeaseKeeper` renews it from a thread with `progress` calls while
+gamdl or yt-dlp blocks the loop, and a worker that dies stops renewing, so the app's reaper puts
+the job back (3 attempts). The worker downloads into `/app/audio/.incoming/<provider>/<job
+output dir>/` and reports the files in `POST /api/provider-jobs/{id}/result`; **the app** then
+validates, places and attaches them, queues analysis and records the job and its outcome. The
+worker does not `PATCH` the track, move into the library, enqueue analysis or call `/outcome` for
+these jobs. A 409 on progress or result means the lease was lost: log it and move on. The old
+`BRPOP` path (`download_audio`, `apple-upgrade`, the media jobs) is unchanged, and still serves
+anything the previous release queued and any app that has no provider routes. The app only routes
+to a provider that has asked for a job recently, so a worker from before this change is never
+sent one. Per-library settings arrive as the job's `options`, under the job field names
+`download_with_gamdl` already reads; `APPLE_MUSIC_SETTINGS` in `providers.py` is their schema.
 
 ## Apple upgrade (#1053)
 
