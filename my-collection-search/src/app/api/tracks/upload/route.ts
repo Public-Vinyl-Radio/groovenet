@@ -14,7 +14,6 @@ import {
 } from "@/lib/essentiaKey";
 import { trackRepository } from "@/server/repositories/trackRepository";
 import { embeddingQueueService } from "@/server/services/embeddingQueueService";
-import { trackAudioMetadataService } from "@/server/services/trackAudioMetadataService";
 import {
   audioAttachService,
   audioLibraryDir,

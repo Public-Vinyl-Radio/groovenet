@@ -26,7 +26,7 @@
     "test:redis": "RUN_REDIS_TESTS=1 vitest run --no-file-parallelism src/server/services/__tests__/redisJobService.integration.test.ts src/server/services/__tests__/ingestMetricsService.integration.test.ts src/server/services/__tests__/embeddingQueueService.integration.test.ts",
     "test:e2e": "playwright test",
     "typecheck": "tsc6 --noEmit",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "migrate": "node-pg-migrate",
     "psql": "docker compose exec db psql -U djplaylist -d djplaylist",

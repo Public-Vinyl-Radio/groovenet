@@ -8,7 +8,7 @@ import {
   type AlbumTextRow,
 } from "@/server/repositories/albumOfTheDayRepository";
 import { formatSides, type Candidate } from "./candidates";
-import { agoLabel, whenLabel } from "./dates";
+import { agoLabel } from "./dates";
 import type { AlbumEngine, EngineContext, PickFallback, ScoredCandidate } from "./engines";
 
 /**

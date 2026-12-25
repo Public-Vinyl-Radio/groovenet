@@ -44,6 +44,8 @@ export default function RetroSlider({
   // The end event reports the controlled value, which a key press hasn't
   // re-rendered yet: commit the last value this slider reported instead.
   const last = React.useRef<number | null>(null);
+  // Zag labels each thumb, so it takes a list rather than a single string.
+  const thumbLabels = [label];
   return (
     <Slider.Root
       width={width ?? "100%"}
@@ -53,7 +55,7 @@ export default function RetroSlider({
       max={max}
       disabled={disabled}
       step={step}
-      aria-label={[label]}
+      aria-label={thumbLabels}
       getAriaValueText={valueText === undefined ? undefined : () => valueText}
       thumbAlignment="center"
       onValueChange={(e) => {

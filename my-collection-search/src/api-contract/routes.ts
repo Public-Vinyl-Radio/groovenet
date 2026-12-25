@@ -344,7 +344,6 @@ const trackSearchResponseBase: Record<string, unknown> = {
 
 const TRACK_REF = { $ref: "#/components/schemas/Track" };
 const componentRef = (name: string) => ({ $ref: `#/components/schemas/${name}` });
-const TRACK_GENRE_REF = { $ref: "#/components/schemas/TrackGenre" };
 const ALBUM_ARTWORK_STATE_REF = { $ref: "#/components/schemas/AlbumArtworkState" };
 
 const appearanceExample = {
