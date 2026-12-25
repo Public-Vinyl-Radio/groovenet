@@ -92,6 +92,15 @@ services:
         volume:
           subpath: .incoming/yt-dlp
 
+  provider-watch-folder:
+    volumes:
+      - ${IMPORT_DIR:-./import}:/app/import:ro
+      - type: volume
+        source: worktree_audio
+        target: /app/incoming
+        volume:
+          subpath: .incoming/watch-folder
+
   # Library indexing (#277) reads the same reference audio the worker writes,
   # so it has to follow it into the dev audio volume or it would fingerprint
   # another stack's library.

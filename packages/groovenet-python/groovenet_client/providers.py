@@ -242,3 +242,53 @@ class ProviderResultResponse(TypedDict):
     """`requeued` means the job goes back to a queue: a retry, or the track's next source."""
 
     outcome: Literal["completed", "failed", "requeued"]
+
+
+class ImportTags(TypedDict, total=False):
+    """Tags read from an imported file; `track_number` is as tagged ("3", "3/12", "A2")."""
+
+    title: str
+    artist: str
+    album: str
+    album_artist: str
+    track_number: str
+    isrc: str
+    discogs_release_id: str
+    year: str
+
+
+class ImportOfferFile(TypedDict):
+    """A file an import provider found. `path` is relative to the folder it watches."""
+
+    sha256: str
+    path: str
+    size_bytes: int
+    duration_seconds: float | None
+    format: str
+    tags: ImportTags
+
+
+class ImportOffersBody(TypedDict):
+    contract: Literal[1]
+    files: list[ImportOfferFile]
+
+
+class ImportOfferDecision(TypedDict):
+    sha256: str
+    status: Literal["accepted", "review", "known", "skipped"]
+
+
+class ImportOffersResponse(TypedDict):
+    offers: list[ImportOfferDecision]
+
+
+class ImportAcceptedOffer(TypedDict):
+    offer_id: int
+    sha256: str
+    path: str
+    output_dir: str
+
+
+class ImportNextResponse(TypedDict):
+    scan_requested: bool
+    accepted: list[ImportAcceptedOffer]

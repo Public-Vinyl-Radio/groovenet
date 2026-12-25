@@ -397,6 +397,154 @@ export const providerResultResponseSchema = z.object({
 });
 export type ProviderResultResponse = z.infer<typeof providerResultResponseSchema>;
 
+// ─── Import offers (watch folder, §5.1) ──────────────────────────────────────
+
+const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** Tags an import provider read from a file. The core does the matching, so all are optional. */
+export const importTagsSchema = z.strictObject({
+  title: z.string().optional(),
+  artist: z.string().optional(),
+  album: z.string().optional(),
+  album_artist: z.string().optional(),
+  /** As tagged: "3", "3/12" or a vinyl position such as "A2". */
+  track_number: z.string().optional(),
+  isrc: z.string().optional(),
+  /** The Discogs release id, from a tag or a MusicBrainz-style custom field. */
+  discogs_release_id: z.string().optional(),
+  year: z.string().optional(),
+});
+export type ImportTags = z.infer<typeof importTagsSchema>;
+
+/** One file an import provider found. `path` is relative to the folder it watches. */
+export const importOfferFileSchema = z.strictObject({
+  sha256: sha256Schema,
+  path: z.string().min(1),
+  size_bytes: z.number().int().nonnegative(),
+  duration_seconds: z.number().nonnegative().nullable(),
+  format: z.string(),
+  tags: importTagsSchema,
+});
+export type ImportOfferFile = z.infer<typeof importOfferFileSchema>;
+
+export const IMPORT_OFFERS_MAX_FILES = 200;
+
+/** `POST /api/providers/{id}/offers`. */
+export const importOffersBodySchema = z.strictObject({
+  contract: z.literal(1),
+  files: z.array(importOfferFileSchema).min(1).max(IMPORT_OFFERS_MAX_FILES),
+});
+export type ImportOffersBody = z.infer<typeof importOffersBodySchema>;
+
+/**
+ * What the core made of an offer: `accepted` (a confident match, to be copied), `review`
+ * (the owner decides), `known` (offered before: nothing to do) or `skipped`.
+ */
+export const IMPORT_OFFER_DECISIONS = ["accepted", "review", "known", "skipped"] as const;
+export const importOffersResponseSchema = z.object({
+  offers: z.array(z.object({ sha256: sha256Schema, status: z.enum(IMPORT_OFFER_DECISIONS) })),
+});
+export type ImportOffersResponse = z.infer<typeof importOffersResponseSchema>;
+
+/** An accepted offer waiting for the provider to copy the file into `output_dir`. */
+export const importAcceptedOfferSchema = z.object({
+  offer_id: z.number().int(),
+  sha256: sha256Schema,
+  path: z.string(),
+  /** Relative to the provider's incoming mount. */
+  output_dir: z.string(),
+});
+export type ImportAcceptedOffer = z.infer<typeof importAcceptedOfferSchema>;
+
+/**
+ * `POST /api/providers/{id}/offers/next`: offers to copy, and whether the owner asked for a
+ * scan now. An accepted offer is handed out again until its result arrives.
+ */
+export const importNextResponseSchema = z.object({
+  scan_requested: z.boolean(),
+  accepted: z.array(importAcceptedOfferSchema),
+});
+export type ImportNextResponse = z.infer<typeof importNextResponseSchema>;
+
+export const IMPORT_OFFER_STATUSES = [
+  "accepted",
+  "review",
+  "attached",
+  "skipped",
+  "failed",
+] as const;
+export const importOfferStatusSchema = z.enum(IMPORT_OFFER_STATUSES);
+export type ImportOfferStatus = z.infer<typeof importOfferStatusSchema>;
+
+export const IMPORT_POLICIES = ["fill", "replace"] as const;
+export const importPolicySchema = z.enum(IMPORT_POLICIES);
+export type ImportPolicy = z.infer<typeof importPolicySchema>;
+
+export const IMPORT_MATCH_METHODS = [
+  "discogs_release",
+  "isrc",
+  "album_track",
+  "artist_title",
+  "manual",
+] as const;
+export const importMatchMethodSchema = z.enum(IMPORT_MATCH_METHODS);
+export type ImportMatchMethod = z.infer<typeof importMatchMethodSchema>;
+
+/** A track an offer might belong to, shown in the review list. */
+export const importCandidateSchema = z.object({
+  track_id: z.string(),
+  title: z.string(),
+  artist: z.string(),
+  album: z.string().nullable(),
+  position: z.string().nullable(),
+  has_audio: z.boolean(),
+  method: importMatchMethodSchema,
+});
+export type ImportCandidate = z.infer<typeof importCandidateSchema>;
+
+/** One row of the Imports review list. */
+export const importOfferSchema = z.object({
+  id: z.number().int(),
+  provider: providerIdSchema,
+  status: importOfferStatusSchema,
+  path: z.string(),
+  sha256: sha256Schema,
+  size_bytes: z.number().int(),
+  duration_seconds: z.number().nullable(),
+  format: z.string(),
+  tags: importTagsSchema,
+  track_id: z.string().nullable(),
+  policy: importPolicySchema,
+  /** Why it is in review: `no_match`, `ambiguous` or `has_audio`. */
+  reason: z.string().nullable(),
+  candidates: z.array(importCandidateSchema),
+  error: z.string().nullable(),
+  created_at: z.string(),
+});
+export type ImportOffer = z.infer<typeof importOfferSchema>;
+
+/** `GET /api/imports`. */
+export const importOffersListSchema = z.object({
+  results: z.array(importOfferSchema),
+  counts: z.record(z.string(), z.number().int()),
+  /** Whether an import provider is registered, so the page can say what to set up. */
+  provider_registered: z.boolean(),
+});
+export type ImportOffersList = z.infer<typeof importOffersListSchema>;
+
+/** `POST /api/imports/{id}`: attach the file to a track, or skip it. */
+export const importResolveBodySchema = z.union([
+  z.strictObject({
+    action: z.literal("attach"),
+    track_id: z.string().min(1),
+    policy: importPolicySchema,
+  }),
+  z.strictObject({ action: z.literal("skip") }),
+]);
+export type ImportResolveBody = z.infer<typeof importResolveBodySchema>;
+
+export const importScanResponseSchema = z.object({ requested: z.boolean() });
+
 // ─── OpenAPI ──────────────────────────────────────────────────────────────────
 
 export const downloadProviderJsonSchemas = {
@@ -412,4 +560,11 @@ export const downloadProviderJsonSchemas = {
   ProviderHeartbeatResponse: z.toJSONSchema(providerHeartbeatResponseSchema),
   FetchResult: z.toJSONSchema(fetchResultSchema),
   MatchResult: z.toJSONSchema(matchResultSchema),
+  ImportOffersBody: z.toJSONSchema(importOffersBodySchema),
+  ImportOffersResponse: z.toJSONSchema(importOffersResponseSchema),
+  ImportNextResponse: z.toJSONSchema(importNextResponseSchema),
+  ImportOffersList: z.toJSONSchema(importOffersListSchema),
+  ImportResolveBody: z.toJSONSchema(importResolveBodySchema),
+  ImportOffer: z.toJSONSchema(importOfferSchema),
+  ImportScanResponse: z.toJSONSchema(importScanResponseSchema),
 };

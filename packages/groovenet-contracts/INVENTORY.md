@@ -179,6 +179,12 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/providers` | download providers | contracts | `downloadProviders.ts`; the registry with health and queue depth (#1676). |
 | PUT | `/api/providers/{id}` | download providers | contracts | `downloadProviders.ts`; a provider's heartbeat and manifest; a `provider` token may call it (#1676). |
 | POST | `/api/providers/{id}/jobs/next` | download providers | contracts | `downloadProviders.ts`; claims a leased job, 204 when none (#1677). |
+| POST | `/api/providers/{id}/offers` | download providers | contracts | `downloadProviders.ts`; an import provider's offer of files; the app matches them (#1679). |
+| POST | `/api/providers/{id}/offers/next` | download providers | contracts | `downloadProviders.ts`; accepted offers to copy, and a scan request (#1679). |
+| POST | `/api/providers/{id}/offers/{offerId}/result` | download providers | contracts | `downloadProviders.ts`; the copied file, which the app attaches (#1679). |
+| GET | `/api/imports` | download providers | contracts | `downloadProviders.ts`; the Imports review list (#1679). |
+| POST | `/api/imports/{id}` | download providers | contracts | `downloadProviders.ts`; attach a file in review to a track, or skip it (#1679). |
+| POST | `/api/imports/scan` | download providers | contracts | `downloadProviders.ts`; "Scan now" for the import providers (#1679). |
 | POST | `/api/provider-jobs/{jobId}/progress` | download providers | contracts | `downloadProviders.ts`; progress, and the lease renewal (#1677). |
 | POST | `/api/provider-jobs/{jobId}/result` | download providers | contracts | `downloadProviders.ts`; the result; the app attaches the files and records the outcome (#1677). |
 | POST | `/api/providers/apple-music/album-match` | providers & Discogs | contracts |  |
