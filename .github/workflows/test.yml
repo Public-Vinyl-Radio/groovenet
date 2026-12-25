@@ -832,7 +832,17 @@ jobs:
 
       - uses: ./.github/actions/setup-npm
         with:
-          cache-dependency-path: my-collection-search/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            my-collection-search/package-lock.json
+
+      # The app imports runtime values from @groovenet/contracts, which resolves
+      # to its build output, so build it before the tests load the app code.
+      - name: Install workspace dependencies
+        run: npm ci --prefix ..
+
+      - name: Build shared contracts
+        run: npm run build --workspace=@groovenet/contracts --prefix ..
 
       - name: Install dependencies
         run: npm ci
