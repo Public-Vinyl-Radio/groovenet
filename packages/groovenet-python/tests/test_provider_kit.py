@@ -317,3 +317,28 @@ def test_failures_without_an_error_hook_are_still_contained(tmp_path):
     app = Broken()
     kit.run_job(make_job(), crash, app.as_client(), app.as_client(), str(tmp_path))
     kit.run_job(make_job(job_id="j2"), crash, app.as_client(), app.as_client(), str(tmp_path))
+
+
+def test_the_heartbeat_repeats_until_stopped(tmp_path):
+    stop = threading.Event()
+
+    class Counting(StubApp):
+        def register_provider(self, provider_id, heartbeat, *, timeout=None):
+            result = super().register_provider(provider_id, heartbeat, timeout=timeout)
+            if len(self.heartbeats) == 3:
+                stop.set()
+            return result
+
+    app = Counting()
+    kit.run(
+        MANIFEST,
+        write_file(),
+        incoming_dir=str(tmp_path),
+        alive_file=str(tmp_path / "alive"),
+        client_factory=app.as_client,
+        stop=stop,
+        install_signal_handlers=False,
+        heartbeat_interval=0.01,
+        claim_wait=0,
+    )
+    assert len(app.heartbeats) >= 3
