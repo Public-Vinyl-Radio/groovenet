@@ -172,7 +172,8 @@ jobs:
       - name: Download digests
         uses: actions/download-artifact@v8
         with:
-          pattern: digests-${{ inputs.name }}-*
+          # Both architectures by name: `digests-webapp-*` also matched webapp-migrate's.
+          pattern: digests-${{ inputs.name }}-{amd64,arm64}
           path: ${{ runner.temp }}/digests
           merge-multiple: true
 
