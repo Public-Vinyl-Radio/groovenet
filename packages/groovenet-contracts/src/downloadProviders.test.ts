@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  IMPORT_OFFERS_MAX_FILES,
+  importNextResponseSchema,
+  importOfferSchema,
+  importOffersBodySchema,
+  importOffersListSchema,
+  importOffersResponseSchema,
+  importResolveBodySchema,
+  importScanResponseSchema,
   PROVIDER_HEARTBEAT_STALE_SECONDS,
   PROVIDER_LEASE_SECONDS,
   PROVIDER_MAX_ATTEMPTS,
@@ -336,5 +344,87 @@ describe("queue and lease constants (#1677)", () => {
     }
     expect(providerResultResponseSchema.safeParse({ outcome: "lost" }).success).toBe(false);
     expect(downloadProviderJsonSchemas.ProviderResult).toBeTruthy();
+  });
+});
+
+describe("import offers (#1679)", () => {
+  const sha256 = "a".repeat(64);
+  const file = {
+    sha256,
+    path: "rips/a.flac",
+    size_bytes: 10,
+    duration_seconds: null,
+    format: "flac",
+    tags: { title: "Song", discogs_release_id: "123" },
+  };
+
+  it("parses an offer of files and refuses an empty or oversized one", () => {
+    expect(importOffersBodySchema.parse({ contract: 1, files: [file] }).files).toHaveLength(1);
+    expect(importOffersBodySchema.safeParse({ contract: 1, files: [] }).success).toBe(false);
+    const many = Array.from({ length: IMPORT_OFFERS_MAX_FILES + 1 }, () => file);
+    expect(importOffersBodySchema.safeParse({ contract: 1, files: many }).success).toBe(false);
+    expect(importOffersBodySchema.safeParse({ contract: 2, files: [file] }).success).toBe(false);
+  });
+
+  it("refuses unknown tags and a bad hash", () => {
+    const tags = { ...file.tags, mood: "x" };
+    expect(
+      importOffersBodySchema.safeParse({ contract: 1, files: [{ ...file, tags }] }).success,
+    ).toBe(false);
+    expect(
+      importOffersBodySchema.safeParse({ contract: 1, files: [{ ...file, sha256: "zz" }] }).success,
+    ).toBe(false);
+  });
+
+  it("parses what the app answers", () => {
+    expect(
+      importOffersResponseSchema.parse({ offers: [{ sha256, status: "known" }] }),
+    ).toBeTruthy();
+    expect(
+      importOffersResponseSchema.safeParse({ offers: [{ sha256, status: "lost" }] }).success,
+    ).toBe(false);
+    expect(
+      importNextResponseSchema.parse({
+        scan_requested: true,
+        accepted: [{ offer_id: 1, sha256, path: "a.flac", output_dir: "offer-1" }],
+      }),
+    ).toBeTruthy();
+    expect(importScanResponseSchema.parse({ requested: false })).toEqual({ requested: false });
+  });
+
+  it("parses the review list and the owner's decision", () => {
+    const offer = {
+      id: 1,
+      provider: "watch-folder",
+      status: "review",
+      path: "a.flac",
+      sha256,
+      size_bytes: 1,
+      duration_seconds: 1,
+      format: "flac",
+      tags: {},
+      track_id: null,
+      policy: "fill",
+      reason: "no_match",
+      candidates: [],
+      error: null,
+      created_at: "2026-12-25T00:00:00.000Z",
+    };
+    expect(importOfferSchema.parse(offer)).toEqual(offer);
+    expect(
+      importOffersListSchema.parse({
+        results: [offer],
+        counts: { review: 1 },
+        provider_registered: true,
+      }),
+    ).toBeTruthy();
+    expect(importResolveBodySchema.parse({ action: "skip" })).toEqual({ action: "skip" });
+    expect(
+      importResolveBodySchema.parse({ action: "attach", track_id: "t", policy: "replace" }),
+    ).toBeTruthy();
+    expect(importResolveBodySchema.safeParse({ action: "attach", track_id: "t" }).success).toBe(
+      false,
+    );
+    expect(downloadProviderJsonSchemas.ImportOffersBody).toBeTruthy();
   });
 });

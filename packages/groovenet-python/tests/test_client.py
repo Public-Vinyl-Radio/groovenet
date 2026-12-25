@@ -158,6 +158,8 @@ PROVIDER_JOB = {
     "output": {"dir": "j1-1"},
 }
 PROVIDER_PROGRESS = {"progress": 40, "stage": "downloading", "log": ["a"]}
+IMPORT_OFFERS = {"contract": 1, "files": []}
+
 PROVIDER_RESULT = {
     "status": "completed",
     "files": [{"path": "t1.flac", "track_id": "t1", "format": "flac", "bytes": 5}],
@@ -222,6 +224,30 @@ CASES = [
         ("j/1", PROVIDER_RESULT),
         "POST",
         "/api/provider-jobs/j%2F1/result",
+        {"json": PROVIDER_RESULT},
+        {"outcome": "completed"},
+    ),
+    RequestCase(
+        "offer_files",
+        ("watch-folder", IMPORT_OFFERS),
+        "POST",
+        "/api/providers/watch-folder/offers",
+        {"json": IMPORT_OFFERS},
+        {"offers": []},
+    ),
+    RequestCase(
+        "next_import_offers",
+        ("watch-folder",),
+        "POST",
+        "/api/providers/watch-folder/offers/next",
+        {},
+        {"scan_requested": False, "accepted": []},
+    ),
+    RequestCase(
+        "report_import_result",
+        ("watch-folder", 7, PROVIDER_RESULT),
+        "POST",
+        "/api/providers/watch-folder/offers/7/result",
         {"json": PROVIDER_RESULT},
         {"outcome": "completed"},
     ),

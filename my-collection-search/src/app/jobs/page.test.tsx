@@ -97,6 +97,13 @@ describe("JobsPage header", () => {
     await waitFor(() => expect(jobs.clear).toHaveBeenCalledTimes(1));
   });
 
+  it("links to the Imports page from the ⋯ menu", async () => {
+    const { user } = renderWithProviders(<JobsPage />);
+    await openMenu(user);
+    await user.click(await screen.findByRole("menuitem", { name: "Imports" }));
+    expect(navigation.push).toHaveBeenCalledWith("/imports");
+  });
+
   it("offers only Refresh when there is nothing to clear", async () => {
     jobs.total = 0;
     const { user } = renderWithProviders(<JobsPage />);

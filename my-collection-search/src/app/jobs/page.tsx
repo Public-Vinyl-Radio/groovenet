@@ -338,6 +338,12 @@ function JobsPageContent() {
       onSelect: () => refetch(),
       disabled: isLoading,
     },
+    {
+      type: "action" as const,
+      value: "imports",
+      label: "Imports",
+      onSelect: () => router.push("/imports"),
+    },
     ...(summary.total > 0
       ? [
           {

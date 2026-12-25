@@ -101,6 +101,10 @@ services:
     container_name: groovenet_provider_ytdlp
     restart: unless-stopped
 
+  provider-watch-folder:
+    container_name: groovenet_provider_watch_folder
+    restart: unless-stopped
+
 # Every volume below is external and its name comes from a required env var
 # with no fallback default. A literal shared default (e.g. "teststack_db_data")
 # is exactly what let two differently-named deploys (PROJECT_NAME=dj-playlist

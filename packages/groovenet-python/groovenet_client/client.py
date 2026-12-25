@@ -8,6 +8,9 @@ import requests
 
 from .providers import (
     FetchResult,
+    ImportNextResponse,
+    ImportOffersBody,
+    ImportOffersResponse,
     ProviderHeartbeat,
     ProviderHeartbeatResponse,
     ProviderJob,
@@ -168,6 +171,34 @@ class GroovenetClient:
         """The result of a claimed job. The app attaches the files and records the outcome."""
         with self._request(
             "POST", f"/api/provider-jobs/{quote(job_id, safe='')}/result", json=payload, timeout=timeout
+        ) as response:
+            return cast(ProviderResultResponse, response.json())
+
+    def offer_files(
+        self, provider_id: str, payload: ImportOffersBody, *, timeout: float | None = None
+    ) -> ImportOffersResponse:
+        """An import provider's offer: files it found, with tags and hash. The app does the matching."""
+        with self._request(
+            "POST", f"/api/providers/{quote(provider_id, safe='')}/offers", json=payload, timeout=timeout
+        ) as response:
+            return cast(ImportOffersResponse, response.json())
+
+    def next_import_offers(self, provider_id: str, *, timeout: float | None = None) -> ImportNextResponse:
+        """Accepted offers to copy, and whether the owner asked for a scan now."""
+        with self._request(
+            "POST", f"/api/providers/{quote(provider_id, safe='')}/offers/next", timeout=timeout
+        ) as response:
+            return cast(ImportNextResponse, response.json())
+
+    def report_import_result(
+        self, provider_id: str, offer_id: int, payload: FetchResult, *, timeout: float | None = None
+    ) -> ProviderResultResponse:
+        """The result of copying one accepted offer; the app attaches the file."""
+        with self._request(
+            "POST",
+            f"/api/providers/{quote(provider_id, safe='')}/offers/{int(offer_id)}/result",
+            json=payload,
+            timeout=timeout,
         ) as response:
             return cast(ProviderResultResponse, response.json())
 

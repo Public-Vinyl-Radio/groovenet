@@ -35,6 +35,14 @@ import { z } from "zod";
 import {
   fingerprintFileStatsResponseSchema,
   providerHeartbeatResponseSchema,
+  importNextResponseSchema,
+  importOfferSchema,
+  importOffersBodySchema,
+  importOffersListSchema,
+  importOffersResponseSchema,
+  importResolveBodySchema,
+  importScanResponseSchema,
+  fetchResultSchema,
   providerHeartbeatSchema,
   providerJobSchema,
   providerProgressResponseSchema,
@@ -2151,6 +2159,152 @@ const downloadProviderContracts: ApiContractRoute[] = [
         "400": jsonError("Invalid result"),
         "404": jsonError("No such job"),
         "409": jsonError("The job is no longer leased to this provider"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "offerImportFiles",
+    method: "post",
+    path: "/api/providers/{id}/offers",
+    summary:
+      "Files an import provider found, with tags, duration and hash. The app matches them: confident matches are accepted, the rest wait in the Imports review list",
+    tags: ["Providers"],
+    bodySchema: importOffersBodySchema,
+    successSchema: importOffersResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [providerIdParam],
+      requestBody: {
+        required: true,
+        content: { "application/json": { schema: componentRef("ImportOffersBody") } },
+      },
+      responses: {
+        "200": {
+          description: "What the app decided for each file",
+          content: { "application/json": { schema: componentRef("ImportOffersResponse") } },
+        },
+        "400": jsonError("Invalid provider id or offers"),
+        "404": jsonError("No such import provider"),
+        "409": jsonError("The household owner has no library to import into"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "nextImportOffers",
+    method: "post",
+    path: "/api/providers/{id}/offers/next",
+    summary:
+      "Accepted offers this import provider should copy into its incoming directory, and whether the owner asked for a scan now",
+    tags: ["Providers"],
+    successSchema: importNextResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [providerIdParam],
+      responses: {
+        "200": {
+          description: "Offers to copy; one is handed out again until its result arrives",
+          content: { "application/json": { schema: componentRef("ImportNextResponse") } },
+        },
+        "400": jsonError("Invalid provider id"),
+        "404": jsonError("No such import provider"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "reportImportOfferResult",
+    method: "post",
+    path: "/api/providers/{id}/offers/{offerId}/result",
+    summary:
+      "The result of copying an accepted offer. The app validates and attaches the file, then clears the incoming directory",
+    tags: ["Providers"],
+    bodySchema: fetchResultSchema,
+    successSchema: providerResultResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [
+        providerIdParam,
+        { name: "offerId", in: "path", required: true, schema: { type: "integer", minimum: 1 } },
+      ],
+      requestBody: {
+        required: true,
+        content: { "application/json": { schema: componentRef("FetchResult") } },
+      },
+      responses: {
+        "200": {
+          description: "Recorded: completed (attached) or failed",
+          content: { "application/json": { schema: componentRef("ProviderResultResponse") } },
+        },
+        "400": jsonError("Invalid result"),
+        "404": jsonError("No such offer"),
+        "409": jsonError("The offer is no longer waiting for a file"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "listImports",
+    method: "get",
+    path: "/api/imports",
+    summary: "The Imports review list: files waiting for a decision, accepted ones, and failures",
+    tags: ["Providers"],
+    successSchema: importOffersListSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      responses: {
+        "200": {
+          description: "Offers and counts by status",
+          content: { "application/json": { schema: componentRef("ImportOffersList") } },
+        },
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "resolveImport",
+    method: "post",
+    path: "/api/imports/{id}",
+    summary: "Settle a file in review: attach it to a track (fill or replace), or skip it",
+    tags: ["Providers"],
+    bodySchema: importResolveBodySchema,
+    successSchema: importOfferSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [
+        { name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } },
+      ],
+      requestBody: {
+        required: true,
+        content: { "application/json": { schema: componentRef("ImportResolveBody") } },
+      },
+      responses: {
+        "200": {
+          description: "The offer after the decision",
+          content: { "application/json": { schema: componentRef("ImportOffer") } },
+        },
+        "400": jsonError("Invalid id or body"),
+        "404": jsonError("No such offer or track"),
+        "409": jsonError("The offer was already settled"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "scanImports",
+    method: "post",
+    path: "/api/imports/scan",
+    summary: "Ask the import providers to scan their folder at their next poll",
+    tags: ["Providers"],
+    successSchema: importScanResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      responses: {
+        "200": {
+          description: "`requested` is false when no import provider is registered",
+          content: { "application/json": { schema: componentRef("ImportScanResponse") } },
+        },
         "500": jsonError("Server error"),
       },
     },

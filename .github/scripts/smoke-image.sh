@@ -48,7 +48,7 @@ case "$kind" in
   download-worker)
     docker run --rm --entrypoint gamdl "$img" --help >/dev/null
     docker run --rm --entrypoint python "$img" -c \
-      "import providers.apple_music.download, providers.ytdlp.download, worker.main; from groovenet_client.provider import run; from pywidevine import PSSH, Cdm"
+      "import providers.apple_music.download, providers.ytdlp.download, providers.watch_folder.scanner, worker.main; from groovenet_client.provider import run; from pywidevine import PSSH, Cdm"
     echo "download-worker image runs gamdl"
     ;;
 

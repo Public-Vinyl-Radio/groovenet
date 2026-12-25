@@ -13,6 +13,8 @@ function providerScopeAllows(method: string, path: string): boolean {
   return (
     (method === "PUT" && /^\/api\/providers\/[^/]+$/.test(path)) ||
     (method === "POST" && /^\/api\/providers\/[^/]+\/jobs\/next$/.test(path)) ||
+    (method === "POST" &&
+      /^\/api\/providers\/[^/]+\/offers(?:\/next|\/\d+\/result)?$/.test(path)) ||
     (method === "POST" && /^\/api\/provider-jobs\/[^/]+\/(?:progress|result)$/.test(path)) ||
     (method === "POST" && path === "/api/telemetry/usage")
   );

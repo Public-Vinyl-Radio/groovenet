@@ -157,7 +157,7 @@ services:
         for d in /app/dumps /app/discogs_exports /app/cookies /app/essentia-data /app/public/uploads/album-covers; do fix_tree "$$d"; done
         for d in /app/audio /app/audio-ingest /app/set-recordings; do fix_media "$$d"; done
         # Each download provider mounts only its own subdirectory (#1678), which must exist.
-        for p in apple-music yt-dlp; do
+        for p in apple-music yt-dlp watch-folder; do
           mkdir -p "/app/audio/.incoming/$$p" && chown 1001:1001 /app/audio/.incoming "/app/audio/.incoming/$$p" \
             || echo "volume-perms: could not prepare /app/audio/.incoming/$$p (continuing)"
         done
@@ -412,6 +412,49 @@ services:
         target: /app/incoming
         volume:
           subpath: .incoming/yt-dlp
+    restart: unless-stopped
+
+  # The watch-folder import provider (#1679, epic #1665): files you already have. It reads
+  # IMPORT_DIR (read-only) on a timer, offers what it finds to the app, which matches it, and
+  # copies only accepted files into its own incoming directory. Originals are never moved,
+  # renamed or deleted. Same image, no Redis, no Postgres, no library.
+  provider-watch-folder:
+    <<: *hardening
+    mem_limit: ${PROVIDER_WATCH_FOLDER_MEM_LIMIT:-512m}
+    stop_grace_period: 30s
+    tmpfs:
+      - /home/groovenet:size=16m,uid=1001,gid=1001,mode=0700
+      - /tmp:size=64m,uid=1001,gid=1001,mode=1777
+    profiles: [imports, all]
+    build:
+      context: .
+      dockerfile: download-worker/Dockerfile
+    command: ["python", "-m", "providers.watch_folder"]
+    healthcheck:
+      test: ["CMD", "python", "-m", "groovenet_client.provider.healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    environment:
+      APP_URL: http://app:3000
+      GROOVENET_TOKEN: ${GROOVENET_TOKEN:-}
+      IMPORT_DIR: /app/import
+      IMPORT_SCAN_SECONDS: ${IMPORT_SCAN_SECONDS:-300}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-0.3.2}
+      SENTRY_SERVICE: provider-watch-folder
+    depends_on:
+      volume-perms:
+        condition: service_completed_successfully
+    volumes:
+      # Read-only: the provider cannot change what you already have.
+      - ${IMPORT_DIR:-./import}:/app/import:ro
+      - type: volume
+        source: music_data
+        target: /app/incoming
+        volume:
+          subpath: .incoming/watch-folder
     restart: unless-stopped
 
   # Private, owner-built Apple libraries. Never push this image to a registry.

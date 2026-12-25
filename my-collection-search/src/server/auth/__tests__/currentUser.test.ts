@@ -254,6 +254,9 @@ describe("provider scope (#1676)", () => {
       ["POST", "/api/providers/apple-music/jobs/next"],
       ["POST", "/api/provider-jobs/j1/progress"],
       ["POST", "/api/provider-jobs/j1/result"],
+      ["POST", "/api/providers/watch-folder/offers"],
+      ["POST", "/api/providers/watch-folder/offers/next"],
+      ["POST", "/api/providers/watch-folder/offers/12/result"],
       ["POST", "/api/telemetry/usage"],
     ])
       expect(scopeAllows("provider", method, path), `${method} ${path}`).toBe(true);
@@ -266,6 +269,10 @@ describe("provider scope (#1676)", () => {
       ["DELETE", "/api/providers/apple-music"],
       ["PUT", "/api/providers/apple-music/extra"],
       ["POST", "/api/provider-jobs/j1/other"],
+      ["GET", "/api/providers/watch-folder/offers"],
+      ["POST", "/api/providers/watch-folder/offers/x/result"],
+      ["POST", "/api/imports/scan"],
+      ["GET", "/api/imports"],
       ["GET", "/api/telemetry/usage"],
     ])
       expect(scopeAllows("provider", method, path), `${method} ${path}`).toBe(false);

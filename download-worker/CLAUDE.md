@@ -89,6 +89,18 @@ Postgres. A bind-mounted audio directory needs the `/app/incoming` entry overrid
 `<audio dir>/.incoming/<provider>:/app/incoming`. Each has its own scratch volumes
 (`/app/downloads` is wiped after every job, so they must not share one).
 
+`provider-watch-folder` (profile `imports`, `python -m providers.watch_folder`, #1679) is the
+import provider: `kind: "import"`, no jobs. It mounts `IMPORT_DIR` **read-only** and scans it
+every `IMPORT_SCAN_SECONDS` (300; `scanner.py`), not with inotify (unreliable on Docker Desktop
+and network shares). A file is offered once its size and mtime agree across two scans, with its
+ffprobe tags, duration and sha256, to `POST /api/providers/watch-folder/offers`. **The app
+matches** (`importMatchService`: Discogs release id, ISRC, album artist + album + track,
+artist + title within 3 s); anything not confident waits on the Imports page. It then asks
+`offers/next` for accepted offers, copies each file into its own incoming directory and reports
+it; the app attaches the copy. Originals are never moved, renamed or deleted. It runs from the
+kit's `tick` (the kit's claim loop finds no jobs for it), so the kit is unchanged. Seen files
+live in memory: after a restart it rehashes and the app answers `known`.
+
 `download.py` in each provider holds the downloader. gamdl is for Apple Music; yt-dlp runs a
 four-strategy ladder — android, iOS, web, then default extraction — and a strategy that exits
 0 without producing a file is treated as a failure so the ladder continues.

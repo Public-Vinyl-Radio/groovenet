@@ -64,7 +64,7 @@ Postgres is the only datastore. Search is Postgres full-text + trigram, and
 similarity is pgvector — there is no separate search service.
 
 `docker-compose.yml` defines: `app`, `migrate`, `db`, `essentia`, `ga-service`,
-`redis`, `download-worker`, `provider-apple-music`, `provider-ytdlp`,
+`redis`, `download-worker`, `provider-apple-music`, `provider-ytdlp`, `provider-watch-folder`,
 `fingerprint-service`, `fingerprint-set-worker`.
 Production and the installer add `docker-compose.bluegreen.yml` (#1477): `app`
 runs as `app-blue` and `app-green` behind `proxy`, which takes over the `app`,
@@ -149,7 +149,8 @@ the worktree env file: use `just worktree-up --profile fingerprint` (repeat or
 comma-separate profiles), `just worktree-services add downloads`,
 `just worktree-services remove downloads`, and `just worktree-services list`.
 Before testing, agents should add the profile their issue needs: `downloads`
-for downloads and analysis, `fingerprint` for play tracking, ingest and fingerprint indexing, `sets` for set
+for downloads and analysis, `imports` for the watch folder (its `IMPORT_DIR` is a scratch
+folder in `.worktree/import`, never a real music folder), `fingerprint` for play tracking, ingest and fingerprint indexing, `sets` for set
 derivation, and `optimize` for playlist ordering.
 Other work needs no extra services. `analysis` runs Essentia alone; `all` runs
 every optional service except the owner-built wrapper. `lossless` is a separate

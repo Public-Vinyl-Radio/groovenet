@@ -303,7 +303,7 @@ ensure_worktree_db_password() {
 normalize_profiles() {
   local input="${1//,/ }" profile result=""
   for profile in $input; do
-    case "$profile" in analysis|downloads|fingerprint|sets|optimize|lossless|all) ;; *) usage_error "Unknown profile: $profile" ;; esac
+    case "$profile" in analysis|downloads|imports|fingerprint|sets|optimize|lossless|all) ;; *) usage_error "Unknown profile: $profile" ;; esac
     case ",$result," in *",$profile,"*) ;; *) result="${result:+$result,}$profile" ;; esac
   done
   printf '%s' "$result"
@@ -338,6 +338,12 @@ default_worktree_audio_mount() {
 ensure_worktree_audio_mount_env() {
   local env_file="$1"
   local default_mount
+
+  # The watch folder reads a scratch folder inside the worktree, never a real music folder.
+  if ! grep -q '^IMPORT_DIR=' "$env_file"; then
+    mkdir -p "$WORKTREE_STATE_DIR/import"
+    printf 'IMPORT_DIR=%s\n' "$WORKTREE_STATE_DIR/import" >>"$env_file"
+  fi
 
   default_mount="$(default_worktree_audio_mount)"
   [[ -n "$default_mount" ]] || return 0
