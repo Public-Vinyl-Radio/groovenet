@@ -19,7 +19,6 @@ import {
 } from "@/server/services/backupTargets";
 import type {
   BackupPolicy,
-  BackupRetentionPreset,
   BackupSnapshotSummary,
   BackupStatus,
   BackupTarget,

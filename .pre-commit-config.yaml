@@ -56,25 +56,25 @@ repos:
     hooks:
       - id: eslint
         name: eslint (my-collection-search)
-        entry: bash -c 'cd my-collection-search && exec ./node_modules/.bin/eslint --fix --no-warn-ignored -- "${@#my-collection-search/}"' --
+        entry: bash -c 'cd my-collection-search && exec ./node_modules/.bin/eslint --fix --max-warnings 0 --no-warn-ignored -- "${@#my-collection-search/}"' --
         language: system
         files: ^my-collection-search/.*\.(ts|tsx|js|jsx|mjs)$
         pass_filenames: true
       - id: eslint-groovenet-client
         name: eslint (groovenet-client)
-        entry: bash -c 'cd packages/groovenet-client && exec ../../node_modules/.bin/eslint --fix --no-warn-ignored -- "${@#packages/groovenet-client/}"' --
+        entry: bash -c 'cd packages/groovenet-client && exec ../../node_modules/.bin/eslint --fix --max-warnings 0 --no-warn-ignored -- "${@#packages/groovenet-client/}"' --
         language: system
         files: ^packages/groovenet-client/.*\.(ts|tsx|js|jsx|mjs)$
         pass_filenames: true
       - id: eslint-groovenet-cli
         name: eslint (groovenet-cli)
-        entry: bash -c 'cd packages/groovenet-cli && exec ../../node_modules/.bin/eslint --fix --no-warn-ignored -- "${@#packages/groovenet-cli/}"' --
+        entry: bash -c 'cd packages/groovenet-cli && exec ../../node_modules/.bin/eslint --fix --max-warnings 0 --no-warn-ignored -- "${@#packages/groovenet-cli/}"' --
         language: system
         files: ^packages/groovenet-cli/.*\.(ts|tsx|js|jsx|mjs)$
         pass_filenames: true
       - id: eslint-mcp-server
         name: eslint (mcp-server)
-        entry: bash -c 'cd mcp-server && exec ../node_modules/.bin/eslint --fix --no-warn-ignored -- "${@#mcp-server/}"' --
+        entry: bash -c 'cd mcp-server && exec ../node_modules/.bin/eslint --fix --max-warnings 0 --no-warn-ignored -- "${@#mcp-server/}"' --
         language: system
         files: ^mcp-server/.*\.(ts|tsx|js|jsx|mjs)$
         pass_filenames: true

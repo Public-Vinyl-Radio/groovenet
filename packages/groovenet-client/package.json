@@ -19,7 +19,7 @@
     "build": "tsc6",
     "typecheck": "tsc6 --noEmit",
     "dev": "tsc6 --watch",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage --coverage.reporter=lcov",
     "test:watch": "vitest"

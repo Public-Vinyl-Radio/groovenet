@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  StoredDay,
-  StoredDayWithPicks,
-  StoredPick,
-} from "@/server/repositories/albumOfTheDayRepository";
+import type { StoredDayWithPicks, StoredPick } from "@/server/repositories/albumOfTheDayRepository";
 import {
   CATEGORY,
   formatBanner,

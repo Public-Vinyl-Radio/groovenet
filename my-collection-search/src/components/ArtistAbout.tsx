@@ -6,7 +6,6 @@ import {
   Field,
   Flex,
   Image,
-  Input,
   Link,
   RadioGroup,
   Stack,

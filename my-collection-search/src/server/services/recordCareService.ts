@@ -26,7 +26,6 @@ import {
 import {
   recordCopyRepository,
   type Queryable,
-  type RecordCareCounts,
   type RecordCareRow,
   type RecordCopyRow,
 } from "@/server/repositories/recordCopyRepository";
