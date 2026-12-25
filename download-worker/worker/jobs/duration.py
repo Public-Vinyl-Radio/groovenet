@@ -1,9 +1,10 @@
 import time
 import traceback
 
+from common.observability import capture_exception
+
 from ..audio_utils import ensure_local_audio_file, get_duration_seconds
 from ..config import logger
-from ..observability import capture_exception
 from ..redis_utils import append_job_logs, update_job_status
 from ..track_api import update_track_duration
 from ..types import JobData, JobResult

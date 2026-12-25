@@ -12,7 +12,7 @@ from unittest.mock import Mock
 import pytest
 from mutagen.flac import FLAC
 from mutagen.mp4 import MP4, MP4Cover, MP4FreeForm
-from worker import lossless
+from providers.apple_music import lossless
 
 pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg required")
 PNG = base64.b64decode(

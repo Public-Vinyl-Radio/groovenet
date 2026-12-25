@@ -22,7 +22,7 @@ def handlers(monkeypatch):
         "analyze_local_audio",
         "extract_embedded_cover_art",
         "extract_embedded_cover_art_album",
-        "download_audio",
+        "reject_legacy_download",
     ]
     fakes = {name: make(name) for name in names}
     for name, fake in fakes.items():
@@ -34,6 +34,8 @@ def handlers(monkeypatch):
         worker_main,
         "JOB_HANDLERS",
         {
+            "apple-upgrade": fakes["reject_legacy_download"],
+            "apple_upgrade": fakes["reject_legacy_download"],
             "fix-duration": fakes["fix_duration"],
             "fix_duration": fakes["fix_duration"],
             "analyze-local": fakes["analyze_local_audio"],
@@ -69,6 +71,8 @@ class TestSelectHandler:
     @pytest.mark.parametrize(
         "job_type,expected",
         [
+            ("apple-upgrade", "reject_legacy_download"),
+            ("apple_upgrade", "reject_legacy_download"),
             ("fix-duration", "fix_duration"),
             ("fix_duration", "fix_duration"),
             ("analyze-local", "analyze_local_audio"),
@@ -89,13 +93,13 @@ class TestSelectHandler:
         worker_main.select_handler(job(job_type="extract-cover-art-album"))(job())
         assert handlers[0][0] == "extract_embedded_cover_art_album"
 
-    def test_defaults_to_download(self, handlers):
+    def test_defaults_to_the_legacy_download_rejection(self, handlers):
         worker_main.select_handler(job())(job())
-        assert handlers[0][0] == "download_audio"
+        assert handlers[0][0] == "reject_legacy_download"
 
-    def test_unknown_job_type_falls_through_to_download(self, handlers):
+    def test_unknown_job_type_falls_through_to_the_rejection(self, handlers):
         worker_main.select_handler(job(job_type="not-a-real-type"))(job())
-        assert handlers[0][0] == "download_audio"
+        assert handlers[0][0] == "reject_legacy_download"
 
     def test_local_audio_without_remote_urls_is_analyzed_in_place(self, handlers, monkeypatch):
         monkeypatch.setattr(worker_main, "has_download_urls", lambda j: False)
@@ -104,12 +108,12 @@ class TestSelectHandler:
 
         assert handlers[0][0] == "analyze_local_audio"
 
-    def test_local_audio_with_remote_urls_still_downloads(self, handlers, monkeypatch):
+    def test_local_audio_with_remote_urls_is_a_download_this_worker_no_longer_runs(self, handlers, monkeypatch):
         monkeypatch.setattr(worker_main, "has_download_urls", lambda j: True)
 
         worker_main.select_handler(job(local_audio_url="/audio/t1.flac", youtube_url="https://y.test/x"))(job())
 
-        assert handlers[0][0] == "download_audio"
+        assert handlers[0][0] == "reject_legacy_download"
 
     def test_explicit_job_type_wins_over_local_audio(self, handlers, monkeypatch):
         monkeypatch.setattr(worker_main, "has_download_urls", lambda j: False)
@@ -118,12 +122,12 @@ class TestSelectHandler:
 
         assert handlers[0][0] == "fix_duration"
 
-    def test_no_local_audio_url_goes_to_download(self, handlers, monkeypatch):
+    def test_no_local_audio_url_is_a_download_this_worker_no_longer_runs(self, handlers, monkeypatch):
         monkeypatch.setattr(worker_main, "has_download_urls", lambda j: False)
 
         worker_main.select_handler(job())(job())
 
-        assert handlers[0][0] == "download_audio"
+        assert handlers[0][0] == "reject_legacy_download"
 
 
 class TestVerifyRedis:
@@ -231,22 +235,6 @@ class TestRunOnce:
 
         assert flushed == [1]
 
-    def test_a_claimed_provider_job_skips_the_wait_on_the_list(self, no_provider_claims, fake_redis, monkeypatch):
-        no_provider_claims.return_value = True
-        flushed = []
-        monkeypatch.setattr(worker_main, "maybe_flush", lambda: flushed.append(1))
-        fake_redis.lpush(worker_main.QUEUE_KEY, json.dumps(job(job_type="fix-duration")))
-
-        worker_main.run_once()
-
-        assert flushed == [1]
-        assert fake_redis.llen(worker_main.QUEUE_KEY) == 1  # left for the next pass
-
-    def test_asks_for_provider_jobs_each_pass_then_waits_on_the_list(self, no_provider_claims):
-        worker_main.run_once()
-
-        no_provider_claims.assert_called_once_with()
-
     def test_does_nothing_more_when_the_queue_is_empty(self, handlers, fake_redis):
         worker_main.run_once()
 
@@ -284,16 +272,6 @@ class TestMain:
         worker_main.main()
 
         assert ran == []
-
-    def test_starts_the_provider_heartbeat_once_redis_is_up(self, monkeypatch, no_provider_heartbeat):
-        monkeypatch.setattr(worker_main, "verify_redis", lambda: False)
-        worker_main.main()
-        no_provider_heartbeat.assert_not_called()
-
-        monkeypatch.setattr(worker_main, "verify_redis", lambda: True)
-        monkeypatch.setattr(worker_main, "run_once", lambda: (_ for _ in ()).throw(KeyboardInterrupt))
-        worker_main.main()
-        no_provider_heartbeat.assert_called_once_with()
 
     def test_loops_until_interrupted(self, monkeypatch):
         monkeypatch.setattr(worker_main, "verify_redis", lambda: True)

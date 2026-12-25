@@ -89,9 +89,14 @@ export const providerJobService = {
   /**
    * Queue a download for a track on the provider that accepts its best link. False
    * when no provider that is claiming accepts any of them, so the caller falls back
-   * to the shared `download_queue` exactly as before.
+   * to the shared `download_queue` exactly as before. `replace` marks an upgrade of the
+   * file the track has now.
    */
-  async routeDownload(jobId: string, data: Omit<DownloadJobData, "job_id">): Promise<boolean> {
+  async routeDownload(
+    jobId: string,
+    data: Omit<DownloadJobData, "job_id">,
+    replace?: { local_audio_url: string },
+  ): Promise<boolean> {
     let providers: Awaited<ReturnType<typeof providerRegistryService.list>>;
     try {
       providers = await providerRegistryService.list();
@@ -149,6 +154,8 @@ export const providerJobService = {
           ],
         },
         source: { url: first.url, link_kind: first.link_kind },
+        // An upgrade (#1053): the attach service keeps the old file until the row accepts the new.
+        ...(replace ? { replace } : {}),
         output: { dir: outputDirFor(jobId, 1) },
       },
       chain: rest,

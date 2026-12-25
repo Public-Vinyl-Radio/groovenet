@@ -156,6 +156,11 @@ services:
         }
         for d in /app/dumps /app/discogs_exports /app/cookies /app/essentia-data /app/public/uploads/album-covers; do fix_tree "$$d"; done
         for d in /app/audio /app/audio-ingest /app/set-recordings; do fix_media "$$d"; done
+        # Each download provider mounts only its own subdirectory (#1678), which must exist.
+        for p in apple-music yt-dlp; do
+          mkdir -p "/app/audio/.incoming/$$p" && chown 1001:1001 /app/audio/.incoming "/app/audio/.incoming/$$p" \
+            || echo "volume-perms: could not prepare /app/audio/.incoming/$$p (continuing)"
+        done
         exit 0
     volumes:
       - ${APP_AUDIO_MOUNT:-music_data:/app/audio}
@@ -293,12 +298,12 @@ services:
       retries: 5
       start_period: 10s
 
+  # The core media worker (#1678): analysis, cover art and duration jobs on `download_queue`.
+  # Downloading moved into the two provider services below, which share this image.
   download-worker:
     <<: *hardening
     mem_limit: ${DOWNLOAD_WORKER_MEM_LIMIT:-1536m}
-    # Downloads are staged in /app/downloads and tracks fetched for local analysis
-    # land in /tmp: gigabytes for lossless albums, so these are volumes on disk,
-    # not tmpfs. HOME holds the yt-dlp and gamdl caches.
+    # Tracks fetched for local analysis land in /tmp: a volume on disk, not tmpfs.
     tmpfs:
       - /home/groovenet:size=64m,uid=1001,gid=1001,mode=0700
     profiles: [downloads, all]
@@ -309,9 +314,6 @@ services:
       REDIS_URL: redis://redis:6379
       DATABASE_URL: postgres://${POSTGRES_USER:-djplaylist}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-djplaylist}
       GROOVENET_TOKEN: ${GROOVENET_TOKEN:-}
-      GAMDL_COOKIE_FILE: /app/cookies/gamdl_cookies.txt
-      GAMDL_WRAPPER_URL: ${GAMDL_WRAPPER_URL:-}
-      COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
       ESSENTIA_DATA_DIR: /app/essentia-data
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-0.3.2}
@@ -324,12 +326,92 @@ services:
       volume-perms:
         condition: service_completed_successfully
     volumes:
-      - worker_downloads:/app/downloads
       - worker_tmp:/tmp
       - ${WORKER_AUDIO_MOUNT:-music_data:/app/audio}
       - album_covers:/app/public/uploads/album-covers
-      - cookie_data:/app/cookies # Shared cookie storage with app service
       - essentia_data:/app/essentia-data
+    restart: unless-stopped
+
+  # Download providers (#1678, epic #1665): the same image, one process each. A provider
+  # needs the app URL, a token and its own incoming directory: no Redis, no Postgres, no
+  # library. It claims jobs from the app over REST, writes files into /app/incoming (the
+  # library's `.incoming/<provider>/`, mounted by subpath) and reports them; the app
+  # validates, places and attaches them. A bind-mounted audio directory needs the entry
+  # for /app/incoming overridden with `<audio dir>/.incoming/<provider>:/app/incoming`.
+  provider-apple-music:
+    <<: *hardening
+    mem_limit: ${DOWNLOAD_WORKER_MEM_LIMIT:-1536m}
+    stop_grace_period: 30s
+    tmpfs:
+      - /home/groovenet:size=64m,uid=1001,gid=1001,mode=0700
+    profiles: [downloads, all]
+    build:
+      context: .
+      dockerfile: download-worker/Dockerfile
+    command: ["python", "-m", "providers.apple_music"]
+    healthcheck:
+      test: ["CMD", "python", "-m", "groovenet_client.provider.healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    environment:
+      APP_URL: http://app:3000
+      GROOVENET_TOKEN: ${GROOVENET_TOKEN:-}
+      GAMDL_COOKIE_FILE: /app/cookies/gamdl_cookies.txt
+      GAMDL_WRAPPER_URL: ${GAMDL_WRAPPER_URL:-}
+      COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-0.3.2}
+      SENTRY_SERVICE: provider-apple-music
+    depends_on:
+      volume-perms:
+        condition: service_completed_successfully
+    volumes:
+      - apple_music_downloads:/app/downloads
+      - apple_music_tmp:/tmp
+      - type: volume
+        source: music_data
+        target: /app/incoming
+        volume:
+          subpath: .incoming/apple-music
+      - cookie_data:/app/cookies # Shared cookie storage with app service
+    restart: unless-stopped
+
+  provider-ytdlp:
+    <<: *hardening
+    mem_limit: ${DOWNLOAD_WORKER_MEM_LIMIT:-1536m}
+    stop_grace_period: 30s
+    tmpfs:
+      - /home/groovenet:size=64m,uid=1001,gid=1001,mode=0700
+    profiles: [downloads, all]
+    build:
+      context: .
+      dockerfile: download-worker/Dockerfile
+    command: ["python", "-m", "providers.ytdlp"]
+    healthcheck:
+      test: ["CMD", "python", "-m", "groovenet_client.provider.healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    environment:
+      APP_URL: http://app:3000
+      GROOVENET_TOKEN: ${GROOVENET_TOKEN:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-0.3.2}
+      SENTRY_SERVICE: provider-ytdlp
+    depends_on:
+      volume-perms:
+        condition: service_completed_successfully
+    volumes:
+      - ytdlp_downloads:/app/downloads
+      - ytdlp_tmp:/tmp
+      - type: volume
+        source: music_data
+        target: /app/incoming
+        volume:
+          subpath: .incoming/yt-dlp
     restart: unless-stopped
 
   # Private, owner-built Apple libraries. Never push this image to a registry.
@@ -437,6 +519,10 @@ volumes:
   essentia_data:
   audio_ingest:
   set_recordings:
-  # Scratch space for download-worker (see its tmpfs comment). Disposable.
-  worker_downloads:
+  # Scratch space for the media worker and each download provider. Disposable. A provider
+  # clears its downloads directory after every job, so each has its own.
   worker_tmp:
+  apple_music_downloads:
+  apple_music_tmp:
+  ytdlp_downloads:
+  ytdlp_tmp:

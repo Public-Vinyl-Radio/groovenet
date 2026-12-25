@@ -106,6 +106,20 @@ describe("routeDownload", () => {
     expect(jobs.updateJob).toHaveBeenCalledWith("job-1", { provider: "apple-music" });
   });
 
+  it("marks an upgrade with the file it replaces", async () => {
+    registry.list.mockResolvedValue([apple]);
+    claiming("apple-music");
+    await providerJobService.routeDownload(
+      "job-1",
+      { track_id: "t1", friend_id: 1, apple_music_url: "https://music.apple.com/x" },
+      { local_audio_url: "t1.opus" },
+    );
+    const record = await providerJobService.get("job-1");
+    expect(record?.job.replace).toEqual({ local_audio_url: "t1.opus" });
+    await providerJobService.routeDownload("job-2", data);
+    expect((await providerJobService.get("job-2"))?.job.replace).toBeUndefined();
+  });
+
   it("skips a link no claiming provider accepts", async () => {
     registry.list.mockResolvedValue([apple, ytdlp]);
     claiming("yt-dlp");

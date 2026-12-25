@@ -67,13 +67,30 @@ services:
   ga-service:
 
   download-worker:
-    environment:
-      GAMDL_COOKIE_FILE: /app/cookies/gamdl_cookies.txt
     volumes:
       - ${WORKER_AUDIO_MOUNT:-worktree_audio:/app/audio}
       - ${WORKER_ALBUM_COVERS_SRC:-${HOME}/groovenet-covers}:/app/public/uploads/album-covers
       - essentia_data:/app/essentia-data
+
+  # The download providers (#1678) write into the dev audio volume's incoming directories.
+  # For a bind-mounted audio directory, override these with
+  # `<audio dir>/.incoming/<provider>:/app/incoming` in the worktree's own overlay.
+  provider-apple-music:
+    volumes:
+      - type: volume
+        source: worktree_audio
+        target: /app/incoming
+        volume:
+          subpath: .incoming/apple-music
       - cookie_data:/app/cookies:ro
+
+  provider-ytdlp:
+    volumes:
+      - type: volume
+        source: worktree_audio
+        target: /app/incoming
+        volume:
+          subpath: .incoming/yt-dlp
 
   # Library indexing (#277) reads the same reference audio the worker writes,
   # so it has to follow it into the dev audio volume or it would fingerprint

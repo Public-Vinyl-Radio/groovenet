@@ -65,12 +65,15 @@ COPY download-worker/ /app/download-worker/
 # the `volume-perms` service. HOME holds the gamdl and yt-dlp caches.
 RUN groupadd --gid 1001 groovenet && \
     useradd --uid 1001 --gid 1001 --create-home --shell /usr/sbin/nologin groovenet && \
-    mkdir -p /app/audio /app/downloads /app/cookies /app/essentia-data /app/public/uploads/album-covers && \
-    chown groovenet:groovenet /app/audio /app/downloads /app/cookies /app/essentia-data /app/public/uploads/album-covers
+    mkdir -p /app/audio /app/incoming /app/downloads /app/cookies /app/essentia-data /app/public/uploads/album-covers && \
+    chown groovenet:groovenet /app/audio /app/incoming /app/downloads /app/cookies /app/essentia-data /app/public/uploads/album-covers
 USER groovenet
 
-# The worker has no HTTP server; liveness is a recent heartbeat key in Redis
-# refreshed by the main loop (worker.healthcheck reads it).
+# One image, three entrypoints (#1678): the media worker (the default CMD) and the two
+# download providers, which compose starts with `command: python -m providers.<name>`.
+# The media worker has no HTTP server; liveness is a recent heartbeat key in Redis
+# refreshed by the main loop (worker.healthcheck reads it). The providers have no Redis;
+# compose gives them groovenet_client.provider.healthcheck (an "alive" file) instead.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD python -m worker.healthcheck
 

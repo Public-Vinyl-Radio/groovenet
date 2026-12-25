@@ -19,27 +19,10 @@ def patch_redis(fake_redis, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_provider_heartbeat(monkeypatch):
-    """main() would otherwise start a thread that heartbeats to an app (#1676)."""
-    mock = MagicMock()
-    monkeypatch.setattr("worker.main.start_heartbeat_thread", mock)
-    return mock
-
-
-@pytest.fixture(autouse=True)
-def no_provider_claims(monkeypatch):
-    """run_once would otherwise ask an app for provider jobs (#1677)."""
-    mock = MagicMock(return_value=False)
-    monkeypatch.setattr("worker.main.claim_provider_jobs", mock)
-    return mock
-
-
-@pytest.fixture(autouse=True)
 def reported_outcomes(monkeypatch):
-    """Stop download jobs calling the app when they end; tests can assert on it."""
+    """Stop jobs calling the app when they end; tests can assert on it."""
     mock = MagicMock()
-    monkeypatch.setattr("worker.jobs.download.report_job_outcome", mock)
-    monkeypatch.setattr("worker.jobs.apple_upgrade.report_job_outcome", mock)
+    monkeypatch.setattr("worker.jobs.legacy_download.report_job_outcome", mock)
     return mock
 
 
@@ -48,7 +31,7 @@ def fresh_usage(monkeypatch):
     """Each test starts with empty usage counters and never posts them to an app."""
     import time
 
-    from worker import usage
+    from common import usage
 
     usage._buckets.clear()
     monkeypatch.setattr(usage, "_last_flush", time.monotonic())

@@ -35,6 +35,19 @@ No retries are installed on the Session. `fetch_audio` streams without buffering
 and its caller must close the response. Both workers identify as `worker`, the
 app's recognised pipeline source. Docker builds use the repository root.
 
+## The provider kit (#1678)
+
+`groovenet_client.provider` turns a manifest and a `fetch(job, ctx)` function into a download
+provider: `run(manifest, fetch, health)` sends the heartbeat from a thread every 30 s, long-polls
+`jobs/next`, renews each lease from a thread, reports the result, and drains on SIGTERM. The
+kit enforces the contract rules (every claimed job gets a result, `ctx.output_dir` is the only
+place to write, result paths stay inside it, a job of another contract is refused);
+`FetchFailed(code, message, retryable)` is how `fetch` fails a job with a contract error code.
+`groovenet_client.provider.testing` has `StubApp` and `check_fetch` for a provider's own tests, and
+`python -m groovenet_client.provider.healthcheck` is its container HEALTHCHECK (an alive file,
+`PROVIDER_ALIVE_FILE`). `PROVIDER_INCOMING_DIR` (default `/app/incoming`) is the provider's one mount.
+It adds no endpoints: it uses the four provider methods of `GroovenetClient`.
+
 ## Household API tokens (#1282)
 
 `GROOVENET_TOKEN` optionally supplies `Authorization: Bearer` for app requests.

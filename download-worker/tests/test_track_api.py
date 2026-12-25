@@ -129,7 +129,7 @@ class TestAnalyzeAudioFile:
 
 class TestAppIdentification:
     def test_client_names_the_worker_and_reuses_session(self):
-        from worker.app_api import get_groovenet_client
+        from common.app_api import get_groovenet_client
 
         client = get_groovenet_client()
         assert client.headers == {"X-Groovenet-Client": "worker"}

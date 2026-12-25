@@ -9,8 +9,8 @@ from types import SimpleNamespace
 import pytest
 import requests
 from gamdl.api import WrapperApi
-from worker import main as worker_main
-from worker import wrapper, wrapper_cli
+from providers.apple_music import __main__ as worker_main
+from providers.apple_music import manifest, wrapper, wrapper_cli
 
 INFO = {
     "version": "1.0.0",
@@ -333,31 +333,34 @@ def test_session_state_is_unreachable_when_the_wrapper_cannot_be_used(stub, faul
     assert wrapper.session_state(url) == "unreachable"
 
 
-def test_startup_probe_publishes_the_session_for_the_app(stub, monkeypatch, fake_redis):
+def test_startup_probe_records_the_session_for_the_providers_health(stub, monkeypatch):
     monkeypatch.setenv("GAMDL_WRAPPER_URL", stub.url)
+    monkeypatch.setattr(manifest, "_wrapper_session", None)
     stub.state = "logged_out"
     worker_main.probe_wrapper()
-    status = json.loads(fake_redis.get("wrapper:session"))
-    assert status["state"] == "signed_out"
-    assert isinstance(status["checked_at"], int)
+    assert manifest._wrapper_session[0] == "signed_out"
+    assert manifest.apple_music_health()["state"] == "degraded"
 
 
-def test_probe_publishes_nothing_without_a_wrapper(monkeypatch, fake_redis):
+def test_probe_records_nothing_without_a_wrapper(monkeypatch):
     monkeypatch.delenv("GAMDL_WRAPPER_URL", raising=False)
     monkeypatch.delenv("COMPOSE_PROFILES", raising=False)
+    monkeypatch.setattr(manifest, "_wrapper_session", None)
     worker_main.probe_wrapper()
-    assert fake_redis.get("wrapper:session") is None
+    assert manifest._wrapper_session is None
 
 
-def test_refresh_rechecks_only_after_the_interval(stub, monkeypatch, fake_redis):
+def test_tick_rechecks_only_after_the_interval_and_flushes_usage(stub, monkeypatch):
+    flushed = []
+    monkeypatch.setattr(worker_main, "maybe_flush", lambda: flushed.append(1))
     monkeypatch.setenv("GAMDL_WRAPPER_URL", stub.url)
     monkeypatch.setattr(worker_main, "_last_wrapper_check", float("-inf"))
-    worker_main.refresh_wrapper_status()
-    assert json.loads(fake_redis.get("wrapper:session"))["state"] == "signed_in"
+    worker_main.tick()
+    assert manifest._wrapper_session[0] == "signed_in"
     stub.state = "logged_out"
-    fake_redis.delete("wrapper:session")
-    worker_main.refresh_wrapper_status()  # just checked: skipped
-    assert fake_redis.get("wrapper:session") is None
+    worker_main.tick()  # just checked: skipped
+    assert manifest._wrapper_session[0] == "signed_in"
     monkeypatch.setattr(worker_main, "_last_wrapper_check", worker_main.time.monotonic() - 1000)
-    worker_main.refresh_wrapper_status()
-    assert json.loads(fake_redis.get("wrapper:session"))["state"] == "signed_out"
+    worker_main.tick()
+    assert manifest._wrapper_session[0] == "signed_out"
+    assert flushed == [1, 1, 1]

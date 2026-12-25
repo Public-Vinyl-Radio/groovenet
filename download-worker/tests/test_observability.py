@@ -2,7 +2,7 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from worker import observability
+from common import observability
 
 
 def test_init_sentry_is_noop_without_dsn(monkeypatch):

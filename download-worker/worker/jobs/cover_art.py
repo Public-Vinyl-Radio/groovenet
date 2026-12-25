@@ -3,12 +3,13 @@ import time
 import traceback
 from urllib.parse import quote
 
-from ..app_api import get_groovenet_client
+from common.app_api import get_groovenet_client
+from common.observability import capture_exception
+from common.subprocess_utils import run_subprocess
+
 from ..audio_utils import ensure_local_audio_file, get_embedded_art_stream_index
 from ..config import logger
-from ..observability import capture_exception
 from ..redis_utils import append_job_logs, update_job_status
-from ..subprocess_utils import run_subprocess
 from ..track_api import update_track_album_art_url
 from ..types import JobData, JobResult
 
