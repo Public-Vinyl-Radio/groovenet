@@ -104,6 +104,32 @@ PAGE = {
 }
 
 
+HEARTBEAT = {
+    "contract": 1,
+    "id": "apple-music",
+    "name": "Apple Music",
+    "version": "1.0.0",
+    "kind": "fetch",
+    "accepts": [{"link_kind": "apple_music"}],
+    "scopes": ["track", "album"],
+    "capabilities": {
+        "match": False,
+        "lossless": True,
+        "formats": ["flac", "m4a"],
+        "needs_credentials": True,
+        "max_concurrency": 1,
+    },
+    "health": {"state": "ok"},
+}
+HEARTBEAT_RESPONSE = {
+    "id": "apple-music",
+    "state": "ok",
+    "routable": True,
+    "contract_supported": True,
+    "supported_contract": 1,
+}
+
+
 @dataclass
 class RequestCase:
     name: str
@@ -132,6 +158,14 @@ CASES = [
     RequestCase("report_ingest_result", ("i/1", INGEST), "POST", "/api/audio/ingest/i%2F1/result", {"json": INGEST}),
     RequestCase("claim_set_derivation", ("d/1",), "POST", "/api/set-derivations/d%2F1/claim", {}),
     RequestCase("report_set_result", ("d/1", SET), "POST", "/api/set-derivations/d%2F1/result", {"json": SET}),
+    RequestCase(
+        "register_provider",
+        ("apple-music", HEARTBEAT),
+        "PUT",
+        "/api/providers/apple-music",
+        {"json": HEARTBEAT},
+        HEARTBEAT_RESPONSE,
+    ),
     RequestCase("upsert_fingerprint", (UPSERT,), "POST", "/api/fingerprints", {"json": UPSERT}),
     RequestCase("record_file_stats", (STATS,), "PATCH", "/api/fingerprints", {"json": STATS}),
     RequestCase(

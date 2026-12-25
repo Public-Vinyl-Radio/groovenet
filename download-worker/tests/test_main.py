@@ -269,6 +269,16 @@ class TestMain:
 
         assert ran == []
 
+    def test_starts_the_provider_heartbeat_once_redis_is_up(self, monkeypatch, no_provider_heartbeat):
+        monkeypatch.setattr(worker_main, "verify_redis", lambda: False)
+        worker_main.main()
+        no_provider_heartbeat.assert_not_called()
+
+        monkeypatch.setattr(worker_main, "verify_redis", lambda: True)
+        monkeypatch.setattr(worker_main, "run_once", lambda: (_ for _ in ()).throw(KeyboardInterrupt))
+        worker_main.main()
+        no_provider_heartbeat.assert_called_once_with()
+
     def test_loops_until_interrupted(self, monkeypatch):
         monkeypatch.setattr(worker_main, "verify_redis", lambda: True)
         calls = []

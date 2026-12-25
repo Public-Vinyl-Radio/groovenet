@@ -34,6 +34,9 @@ import {
 import { z } from "zod";
 import {
   fingerprintFileStatsResponseSchema,
+  providerHeartbeatResponseSchema,
+  providerHeartbeatSchema,
+  providersListResponseSchema,
   ingestClaimResponseSchema,
   ingestResultResponseSchema,
   setDerivationClaimResponseSchema,
@@ -2005,6 +2008,64 @@ const jsonError = (description: string) => ({
   description,
   content: { "application/json": { schema: errorResponseSchemaObject } },
 });
+
+const providerIdParam = {
+  name: "id",
+  in: "path",
+  required: true,
+  description: "The provider id: lowercase letters, digits and hyphens, 2–32 characters",
+  schema: { type: "string", pattern: "^[a-z][a-z0-9-]{1,31}$" },
+};
+
+// ─── Download providers (#1676, epic #1665) ──────────────────────────────────
+
+const downloadProviderContracts: ApiContractRoute[] = [
+  {
+    operationId: "listDownloadProviders",
+    method: "get",
+    path: "/api/providers",
+    summary: "Every download provider that has registered, with its health and queue depth",
+    tags: ["Providers"],
+    successSchema: providersListResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      responses: {
+        "200": {
+          description:
+            "One entry per provider ever registered; a provider that stopped sending heartbeats is listed as down",
+          content: { "application/json": { schema: componentRef("ProvidersListResponse") } },
+        },
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "registerDownloadProvider",
+    method: "put",
+    path: "/api/providers/{id}",
+    summary:
+      "A download provider's heartbeat (start, then every 30 s): its manifest and current health. A contract this release does not speak is listed as incompatible and never routed to",
+    tags: ["Providers"],
+    bodySchema: providerHeartbeatSchema,
+    successSchema: providerHeartbeatResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [providerIdParam],
+      requestBody: {
+        required: true,
+        content: { "application/json": { schema: componentRef("ProviderHeartbeat") } },
+      },
+      responses: {
+        "200": {
+          description: "Recorded; says whether the provider is routable",
+          content: { "application/json": { schema: componentRef("ProviderHeartbeatResponse") } },
+        },
+        "400": jsonError("Invalid heartbeat, or the body id does not match the URL"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+];
 
 const setDerivationContracts: ApiContractRoute[] = [
   {
@@ -7432,6 +7493,7 @@ export const apiContractRoutes: ApiContractRoute[] = [
   ...embeddingModelSettingsContracts,
   ...audioIngestContracts,
   ...setDerivationContracts,
+  ...downloadProviderContracts,
   ...backupContracts,
   ...recordCareContracts,
   ...recordCareSessionContracts,

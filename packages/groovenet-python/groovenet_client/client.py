@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 import requests
 
+from .providers import ProviderHeartbeat, ProviderHeartbeatResponse
 from .types import (
     CoverArtResult,
     FileStats,
@@ -120,6 +121,15 @@ class GroovenetClient:
     def record_file_stats(self, payload: FileStats) -> None:
         with self._request("PATCH", "/api/fingerprints", json=payload):
             pass
+
+    def register_provider(
+        self, provider_id: str, heartbeat: ProviderHeartbeat, *, timeout: float | None = None
+    ) -> ProviderHeartbeatResponse:
+        """A download provider's heartbeat: its manifest and health, at start and every 30 s."""
+        with self._request(
+            "PUT", f"/api/providers/{quote(provider_id, safe='')}", json=heartbeat, timeout=timeout
+        ) as response:
+            return cast(ProviderHeartbeatResponse, response.json())
 
     def post_usage(self, buckets: list[UsageBucket], *, timeout: float | None = None) -> UsageIngestResult:
         with self._request("POST", "/api/telemetry/usage", json={"buckets": buckets}, timeout=timeout) as response:

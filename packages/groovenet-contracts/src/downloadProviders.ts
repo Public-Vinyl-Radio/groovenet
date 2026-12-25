@@ -173,6 +173,73 @@ export const providerHeartbeatSchema = providerManifestSchema.extend({
 });
 export type ProviderHeartbeat = z.infer<typeof providerHeartbeatSchema>;
 
+// ─── Registry status (§3.5) ───────────────────────────────────────────────────
+
+/** The contract versions this release serves. A manifest outside the range is listed, never routed. */
+export const MIN_SUPPORTED_PROVIDER_CONTRACT = 1;
+export const MAX_SUPPORTED_PROVIDER_CONTRACT = PROVIDER_CONTRACT_VERSION;
+
+/** A heartbeat older than this means the provider is down, whatever it last reported. */
+export const PROVIDER_HEARTBEAT_STALE_SECONDS = 90;
+
+export function isSupportedProviderContract(contract: number): boolean {
+  return (
+    Number.isInteger(contract) &&
+    contract >= MIN_SUPPORTED_PROVIDER_CONTRACT &&
+    contract <= MAX_SUPPORTED_PROVIDER_CONTRACT
+  );
+}
+
+/** `incompatible` is a contract this release does not speak; the rest are the provider's own health. */
+export const PROVIDER_STATES = ["ok", "degraded", "down", "incompatible"] as const;
+export const providerStateSchema = z.enum(PROVIDER_STATES);
+export type ProviderState = z.infer<typeof providerStateSchema>;
+
+/** One provider as `GET /api/providers` and `GET /api/status` list it. */
+export const providerStatusSchema = z.object({
+  id: providerIdSchema,
+  name: z.string(),
+  version: z.string(),
+  kind: providerKindSchema,
+  /** The contract the provider's last heartbeat named. */
+  contract: z.number().int(),
+  /** The owner's per-provider switch; a disabled provider is never routed. */
+  enabled: z.boolean(),
+  /** What the app makes of it: a stale heartbeat reads `down`. */
+  state: providerStateSchema,
+  /** Enabled, contract supported, heartbeat fresh and not `down` (§3.5). */
+  routable: z.boolean(),
+  /** Why it is not `ok`, in a few words. */
+  detail: z.string().optional(),
+  /** What the provider reported, as it reported it. */
+  health: providerHealthSchema,
+  /** Absent for an incompatible contract, whose manifest the app cannot read. */
+  accepts: z.array(providerAcceptsSchema).optional(),
+  scopes: z.array(providerScopeSchema).optional(),
+  capabilities: providerCapabilitiesSchema.optional(),
+  first_seen_at: z.string().meta(dateTime),
+  last_heartbeat_at: z.string().meta(dateTime),
+  heartbeat_age_seconds: z.number().int().nonnegative(),
+  /** Jobs waiting on `download_queue:<id>`. */
+  queue_depth: z.number().int().nonnegative(),
+});
+export type ProviderStatus = z.infer<typeof providerStatusSchema>;
+
+/** `GET /api/providers`. */
+export const providersListResponseSchema = z.object({ providers: z.array(providerStatusSchema) });
+export type ProvidersListResponse = z.infer<typeof providersListResponseSchema>;
+
+/** `PUT /api/providers/{id}`: how the app took the heartbeat. */
+export const providerHeartbeatResponseSchema = z.object({
+  id: providerIdSchema,
+  state: providerStateSchema,
+  routable: z.boolean(),
+  contract_supported: z.boolean(),
+  /** The newest contract this app speaks, so an incompatible provider can say what to upgrade to. */
+  supported_contract: z.number().int(),
+});
+export type ProviderHeartbeatResponse = z.infer<typeof providerHeartbeatResponseSchema>;
+
 // ─── Jobs (§3.2, §3.4) ────────────────────────────────────────────────────────
 
 export const providerJobTrackSchema = z.strictObject({
@@ -308,6 +375,9 @@ export const downloadProviderJsonSchemas = {
   ProviderHeartbeat: z.toJSONSchema(providerHeartbeatSchema),
   ProviderJob: z.toJSONSchema(providerJobSchema),
   ProviderProgress: z.toJSONSchema(providerProgressSchema),
+  ProviderStatus: z.toJSONSchema(providerStatusSchema),
+  ProvidersListResponse: z.toJSONSchema(providersListResponseSchema),
+  ProviderHeartbeatResponse: z.toJSONSchema(providerHeartbeatResponseSchema),
   FetchResult: z.toJSONSchema(fetchResultSchema),
   MatchResult: z.toJSONSchema(matchResultSchema),
 };

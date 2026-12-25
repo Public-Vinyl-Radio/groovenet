@@ -28,7 +28,7 @@ then the sole profile, otherwise `null`. The stable UUID identifies the user for
 personal ratings and playlist ownership.
 
 Settings → API tokens lets the owner create a named token for any profile with a
-`read`, `write` or `ingest` scope, see its last use and revoke it. Tokens contain
+`read`, `write`, `ingest` or `provider` scope, see its last use and revoke it. Tokens contain
 32 random bytes, appear only in the creation response, and are hashed at rest.
 Verification uses a constant-time digest comparison. Lists never include hashes
 or plaintext credentials. Do not put a token in a URL or commit it to a file.
@@ -111,6 +111,10 @@ With enforcement enabled, a valid bearer takes precedence over a device cookie:
 - `ingest`: POST audio ingest, ingest/set claim and result callbacks, and
   GET/POST/PATCH reference fingerprints. It cannot administer indexing, read
   arbitrary library endpoints or mutate tracks.
+- `provider` (#1676): a download provider's own routes only: `PUT /api/providers/{id}` (its
+  heartbeat), `POST /api/providers/{id}/jobs/next`, `POST /api/provider-jobs/{id}/progress`
+  and `/result`, and `POST /api/telemetry/usage`. It reads and writes nothing in the library.
+  A `write` token still works for a provider registered before this scope existed.
 
 Without a bearer, an unexpired device cookie permits browser requests. Profile
 listing and selection remain available without credentials so new LAN browsers

@@ -117,6 +117,8 @@ describe("POST /api/push/now-playing-tokens", () => {
     expect((await POST(request("POST", { kind: "start", token: TOKEN }))).status).toBe(401);
     bearerIdentity.mockResolvedValueOnce({ user, scope: "ingest", tokenId: "pi" });
     expect((await POST(request("POST", { kind: "start", token: TOKEN }))).status).toBe(403);
+    bearerIdentity.mockResolvedValueOnce({ user, scope: "provider", tokenId: "worker" });
+    expect((await POST(request("POST", { kind: "start", token: TOKEN }))).status).toBe(403);
   });
 
   it("answers 500 without echoing anything when storage fails", async () => {

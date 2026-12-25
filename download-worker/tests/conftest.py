@@ -19,6 +19,14 @@ def patch_redis(fake_redis, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_provider_heartbeat(monkeypatch):
+    """main() would otherwise start a thread that heartbeats to an app (#1676)."""
+    mock = MagicMock()
+    monkeypatch.setattr("worker.main.start_heartbeat_thread", mock)
+    return mock
+
+
+@pytest.fixture(autouse=True)
 def reported_outcomes(monkeypatch):
     """Stop download jobs calling the app when they end; tests can assert on it."""
     mock = MagicMock()

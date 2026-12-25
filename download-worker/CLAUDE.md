@@ -17,6 +17,7 @@ worker/
   subprocess_utils.py
   audio_utils.py     ffprobe wrappers, local file fetch, cleanup
   app_api.py         shared GroovenetClient / requests.Session
+  providers.py       registers `apple-music` and `yt-dlp` with the app (#1676)
   usage.py           outbound-call counters: JSON log line + batched POST (#1520)
   track_api.py       Essentia call + writes back via groovenet_client
   types.py           JobData / JobResult TypedDicts
@@ -131,6 +132,16 @@ at startup and every `WRAPPER_CHECK_INTERVAL` (120 s) from `run_once`, and
 (`signed_in`, `signed_out`, `unreachable`). The app reads it for the System page and
 `GET /api/health/wrapper`. An install with no wrapper never writes the key, so nothing
 shows. Keep the key in step with `wrapperSessionService.ts`.
+
+**Provider registry (#1676).** The worker is two built-in download providers, `apple-music`
+and `yt-dlp`, and `providers.py` sends each one's manifest and health to `PUT
+/api/providers/{id}` every 30 s from a daemon thread (a download blocks the main loop for
+minutes, and the app calls a provider down after 90 s of silence). The wrapper session is the
+`apple-music` provider's `session` check; a lost session makes it `degraded` (downloads still
+arrive, as AAC), never `down`. `main.probe_wrapper` feeds it through `record_wrapper_session`.
+**Keep writing the `wrapper:session` key** too: an older app reads it and ignores providers, and
+the new app falls back to it when no `session` check has arrived. Heartbeats are best-effort and
+log a warning on failure; an app without the route (older release) simply never lists the worker.
 
 ## Apple upgrade (#1053)
 

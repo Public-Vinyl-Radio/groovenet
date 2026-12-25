@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { providerStatusSchema } from "./downloadProviders.js";
 import { audioSourceSchema } from "./tracks.js";
 
 /** `GET /api/health`: liveness only. Does no database or Redis work. */
@@ -54,6 +55,8 @@ export const statusResponseSchema = z.object({
   checkedAt: z.string(),
   /** Only present when the lossless profile is on and the worker reports a session. */
   wrapper: wrapperSessionSchema.optional(),
+  /** Download providers and their health (#1676). Absent from an older release. */
+  providers: z.array(providerStatusSchema).optional(),
 });
 
 /** `GET /api/health/wrapper`: 200 when healthy or not configured, 503 otherwise. */

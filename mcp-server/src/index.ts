@@ -546,6 +546,12 @@ const tools = [
     },
   },
   {
+    name: "list_providers",
+    description:
+      "List the download providers (Apple Music, yt-dlp, and any others that registered) with their state (ok, degraded, down or incompatible), whether downloads are routed to them, heartbeat age, queue depth and checks such as the Apple Music session. Use it to say why a download is not starting.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
     name: "list_ranking_profiles",
     description:
       "List the ranking profiles (presets Default, Beatmatcher and Selector, then the library's own) and which one is active for suggestions, related tracks, recommendations and playlist ordering (playlists). Pick one when building a playlist: pass its id as `profile` to get_recommendations, then order the picks with generate_ai_playlist.",
@@ -1748,6 +1754,29 @@ ${track.soundcloud_url ? `- SoundCloud: ${track.soundcloud_url}` : ""}
           },
         ],
       };
+    }
+
+    case "list_providers": {
+      const { providers } = await client.listDownloadProviders();
+      if (providers.length === 0) {
+        return { content: [{ type: "text", text: "No download provider has registered." }] };
+      }
+      const lines = providers.map((p) => {
+        const checks = (p.health.checks ?? []).map(
+          (check) => `${check.label}: ${check.state.replace(/_/g, " ")}`,
+        );
+        const notes = [
+          p.state,
+          p.routable ? "routable" : "not routed",
+          ...(p.enabled ? [] : ["disabled"]),
+          `heartbeat ${p.heartbeat_age_seconds}s ago`,
+          `queue ${p.queue_depth}`,
+          ...(p.detail ? [p.detail] : []),
+          ...checks,
+        ];
+        return `• ${p.id}  ${p.name} ${p.version} (${notes.join("; ")})`;
+      });
+      return { content: [{ type: "text", text: `Download providers:\n\n${lines.join("\n")}` }] };
     }
 
     case "list_ranking_profiles": {

@@ -6,11 +6,15 @@ const mocks = vi.hoisted(() => ({
   checkEmbeddingProvider: vi.fn(),
   getQueueHealth: vi.fn(),
   readWrapperSession: vi.fn(),
+  listProviders: vi.fn(),
 }));
 vi.mock("@/lib/serverDb", () => ({ dbQuery: mocks.dbQuery }));
 vi.mock("@/lib/redis", () => ({ getRedisConnection: () => ({ ping: mocks.ping }) }));
 vi.mock("@/server/services/wrapperSessionService", () => ({
   readWrapperSession: mocks.readWrapperSession,
+}));
+vi.mock("@/server/services/providerRegistryService", () => ({
+  providerRegistryService: { list: mocks.listProviders },
 }));
 vi.mock("@/server/services/embeddingHealthService", () => ({
   checkEmbeddingProvider: mocks.checkEmbeddingProvider,
@@ -37,10 +41,24 @@ describe("GET /api/status", () => {
     mocks.getQueueHealth.mockResolvedValue({ paused: false, queueDepth: 2, failedCount: 1 });
     fetchMock.mockResolvedValue({ ok: true, status: 200 });
     mocks.readWrapperSession.mockResolvedValue(null);
+    mocks.listProviders.mockResolvedValue([]);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+
+  it("lists the download providers (#1676)", async () => {
+    const providers = [{ id: "apple-music", state: "ok", routable: true }];
+    mocks.listProviders.mockResolvedValue(providers);
+    expect((await (await GET()).json()).providers).toEqual(providers);
+  });
+
+  it("leaves providers out when the registry cannot be read", async () => {
+    mocks.listProviders.mockRejectedValue(new Error("db down"));
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(await response.json()).not.toHaveProperty("providers");
   });
 
   it("leaves the wrapper out when no worker reports a session", async () => {

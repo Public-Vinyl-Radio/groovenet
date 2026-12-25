@@ -15,7 +15,7 @@ export type HouseholdDevice = { tokenId: string; userId: string };
 async function device(req: Request): Promise<HouseholdDevice | NextResponse> {
   const identity = await bearerIdentity(req);
   if (!identity?.tokenId) return noStoreJson({ error: "A household token is required" }, 401);
-  if (identity.scope === "ingest")
+  if (identity.scope === "ingest" || identity.scope === "provider")
     return noStoreJson({ error: "Token scope does not allow this request" }, 403);
   return { tokenId: identity.tokenId, userId: identity.user.id };
 }

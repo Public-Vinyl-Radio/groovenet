@@ -5,11 +5,25 @@ import type { TokenScope } from "@/types/user";
 /** POSTs that only read: a body too long for a query string, never a write (#1618). */
 const READ_ONLY_POSTS = new Set(["POST /api/tracks/batch"]);
 
+/**
+ * What a `provider` token may call (#1676, design Q5): register, claim jobs, report on
+ * them and post its own usage. Nothing that reads or changes the library.
+ */
+function providerScopeAllows(method: string, path: string): boolean {
+  return (
+    (method === "PUT" && /^\/api\/providers\/[^/]+$/.test(path)) ||
+    (method === "POST" && /^\/api\/providers\/[^/]+\/jobs\/next$/.test(path)) ||
+    (method === "POST" && /^\/api\/provider-jobs\/[^/]+\/(?:progress|result)$/.test(path)) ||
+    (method === "POST" && path === "/api/telemetry/usage")
+  );
+}
+
 /** Deliberately exact: ingest credentials cannot administer indexing or read the library. */
 export function scopeAllows(scope: TokenScope, method: string, path: string): boolean {
   if (scope === "write") return true;
   if (scope === "read")
     return ["GET", "HEAD", "OPTIONS"].includes(method) || READ_ONLY_POSTS.has(`${method} ${path}`);
+  if (scope === "provider") return providerScopeAllows(method, path);
   return (
     (method === "POST" && path === "/api/audio/ingest") ||
     (method === "POST" && /^\/api\/audio\/ingest\/[^/]+\/(?:claim|result)$/.test(path)) ||
