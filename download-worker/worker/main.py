@@ -12,6 +12,7 @@ from .jobs.cover_art import extract_embedded_cover_art, extract_embedded_cover_a
 from .jobs.download import download_audio, has_download_urls
 from .jobs.duration import fix_duration
 from .observability import capture_exception, init_sentry
+from .providers import record_wrapper_session, start_heartbeat_thread
 from .redis_utils import write_wrapper_status
 from .types import JobData, JobResult
 from .usage import flush, maybe_flush
@@ -134,6 +135,7 @@ def probe_wrapper() -> None:
         _last_wrapper_check = time.monotonic()
         state = session_state(url)
         write_wrapper_status(state)
+        record_wrapper_session(state)
         if state == "signed_in":
             logger.info("Wrapper v2 1.0.0 amd64 session is ready")
         else:
@@ -158,6 +160,7 @@ def main() -> None:
     probe_wrapper()
     if not verify_redis():
         return
+    start_heartbeat_thread()
 
     while True:
         try:

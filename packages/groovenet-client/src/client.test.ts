@@ -813,6 +813,12 @@ describe("GroovenetClient spin endpoints", () => {
     expect(requestMock.mock.calls[1][0]).toMatchObject({ params: { days: 30 } });
   });
 
+  it("listDownloadProviders reads the registry (#1676)", async () => {
+    const client = clientReturning({ providers: [] });
+    expect(await client.listDownloadProviders()).toEqual({ providers: [] });
+    expect(requestMock.mock.calls[0][0]).toMatchObject({ method: "GET", url: "/providers" });
+  });
+
   it("getNotificationStatus reads the delivery state", async () => {
     const client = clientReturning({ push: { enabled: false, environment: null } });
     await client.getNotificationStatus();

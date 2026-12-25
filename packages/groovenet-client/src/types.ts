@@ -77,6 +77,8 @@ export type {
   AlbumOfTheDayEngineStats,
 } from "@groovenet/contracts";
 
+export type { ProviderState, ProviderStatus, ProvidersListResponse } from "@groovenet/contracts";
+
 export type {
   NotificationPreference,
   NotificationPreferencesResponse,

@@ -223,6 +223,7 @@ import type {
   OptimizedPlaylist,
   RankingApplied,
   RankingRef,
+  ProvidersListResponse,
   NotificationPreferencesResponse,
   NotificationPreferencesUpdate,
   NotificationStatusResponse,
@@ -1095,6 +1096,14 @@ export class GroovenetClient {
    */
   async getNotificationStatus(): Promise<NotificationStatusResponse> {
     return this.request<NotificationStatusResponse>("GET", "/notifications/status");
+  }
+
+  /**
+   * Download providers and their health (#1676): state, heartbeat age, queue depth and
+   * whether each would be routed to. A provider that stopped reporting is listed as down.
+   */
+  async listDownloadProviders(): Promise<ProvidersListResponse> {
+    return this.request<ProvidersListResponse>("GET", "/providers");
   }
 
   /** Which banner categories the calling profile receives (#1579). */

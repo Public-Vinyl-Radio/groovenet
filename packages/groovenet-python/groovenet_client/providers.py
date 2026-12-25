@@ -222,3 +222,13 @@ class MatchResult(TypedDict):
     status: Literal["completed", "failed"]
     error: NotRequired[ProviderError]
     candidates: list[MatchCandidate]
+
+
+class ProviderHeartbeatResponse(TypedDict):
+    """`PUT /api/providers/{id}`: how the app took the heartbeat."""
+
+    id: str
+    state: Literal["ok", "degraded", "down", "incompatible"]
+    routable: bool
+    contract_supported: bool
+    supported_contract: int

@@ -44,6 +44,7 @@ Tools, grouped:
 - **discovery** — `get_recommendations` (optional `profile`: ranked best first by
   that ranking profile, constraint failures left out), `find_similar_identity`,
   `find_similar_vibe`, `get_similar_genres`
+- **download providers** (#1676) — `list_providers`
 - **ranking profiles** (#1192) — `list_ranking_profiles`, `set_ranking_profile`
   (changes the app's active profile; `get_recommendations` with `profile` tries
   one without changing anything)

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  PROVIDER_HEARTBEAT_STALE_SECONDS,
+  isSupportedProviderContract,
+  providerStatusSchema,
   KNOWN_LINK_KINDS,
   PROVIDER_CONTRACT_VERSION,
   PROVIDER_ERROR_CODES,
@@ -273,8 +276,41 @@ describe("download provider contract", () => {
       "ProviderProgress",
       "FetchResult",
       "MatchResult",
+      "ProviderStatus",
+      "ProvidersListResponse",
+      "ProviderHeartbeatResponse",
     ] as const) {
       expect(downloadProviderJsonSchemas[name], name).toBeDefined();
     }
+  });
+});
+
+describe("registry status", () => {
+  it("supports exactly the contracts this release speaks", () => {
+    expect(isSupportedProviderContract(1)).toBe(true);
+    expect(isSupportedProviderContract(0)).toBe(false);
+    expect(isSupportedProviderContract(2)).toBe(false);
+    expect(isSupportedProviderContract(1.5)).toBe(false);
+    expect(PROVIDER_HEARTBEAT_STALE_SECONDS).toBe(90);
+  });
+
+  it("parses a status with and without a readable manifest", () => {
+    const base = {
+      id: "apple-music",
+      name: "Apple Music",
+      version: "1.0.0",
+      kind: "fetch",
+      contract: 1,
+      enabled: true,
+      state: "ok",
+      routable: true,
+      health: { state: "ok" },
+      first_seen_at: "2026-12-24T00:00:00.000Z",
+      last_heartbeat_at: "2026-12-24T00:00:00.000Z",
+      heartbeat_age_seconds: 3,
+      queue_depth: 0,
+    };
+    expect(providerStatusSchema.safeParse(base).success).toBe(true);
+    expect(providerStatusSchema.safeParse({ ...base, state: "stale" }).success).toBe(false);
   });
 });

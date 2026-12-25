@@ -2,6 +2,7 @@
 import { Box, Flex, Grid, Link, Spinner, Table, Text } from "@chakra-ui/react";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { StatusTag } from "@/components/ui/RoleTags";
+import DownloadProviders, { reportsWrapperSession } from "@/components/system/DownloadProviders";
 import WrapperSession from "@/components/system/WrapperSession";
 import { useStatusInfo, useUpdateInfo, useVersionInfo } from "@/hooks/useSystemInfo";
 
@@ -179,7 +180,12 @@ export default function SystemStatus() {
           )}
         </Box>
       </Grid>
-      {status.data?.wrapper ? <WrapperSession session={status.data.wrapper} /> : null}
+      {status.data?.providers?.length ? (
+        <DownloadProviders providers={status.data.providers} />
+      ) : null}
+      {status.data?.wrapper && !reportsWrapperSession(status.data.providers) ? (
+        <WrapperSession session={status.data.wrapper} />
+      ) : null}
       <Text
         display={{ base: "block", md: "none" }}
         fontFamily="mono"

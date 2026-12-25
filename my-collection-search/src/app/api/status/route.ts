@@ -6,6 +6,7 @@ import { dbQuery } from "@/lib/serverDb";
 import { getRedisConnection } from "@/lib/redis";
 import { checkEmbeddingProvider } from "@/server/services/embeddingHealthService";
 import { readWrapperSession } from "@/server/services/wrapperSessionService";
+import { providerRegistryService } from "@/server/services/providerRegistryService";
 import { embeddingQueueService } from "@/server/services/embeddingQueueService";
 
 // Server-side health fan-out for the About page. The browser can't reach the
@@ -126,10 +127,14 @@ export async function GET() {
   // already visible in the redis row above, so it just leaves this out.
   const wrapper = await withTimeout(readWrapperSession(), TIMEOUT_MS).catch(() => null);
 
+  // A database failure is already visible in the database row above.
+  const providers = await withTimeout(providerRegistryService.list(), TIMEOUT_MS).catch(() => null);
+
   const body: StatusResponse = {
     services,
     checkedAt: new Date().toISOString(),
     ...(wrapper ? { wrapper } : {}),
+    ...(providers ? { providers } : {}),
   };
   return NextResponse.json(body);
 }

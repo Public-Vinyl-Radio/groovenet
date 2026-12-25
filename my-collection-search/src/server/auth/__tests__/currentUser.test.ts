@@ -247,6 +247,37 @@ describe("central API scope enforcement", () => {
   });
 });
 
+describe("provider scope (#1676)", () => {
+  it("allows only the provider routes", () => {
+    for (const [method, path] of [
+      ["PUT", "/api/providers/apple-music"],
+      ["POST", "/api/providers/apple-music/jobs/next"],
+      ["POST", "/api/provider-jobs/j1/progress"],
+      ["POST", "/api/provider-jobs/j1/result"],
+      ["POST", "/api/telemetry/usage"],
+    ])
+      expect(scopeAllows("provider", method, path), `${method} ${path}`).toBe(true);
+    for (const [method, path] of [
+      ["GET", "/api/providers"],
+      ["GET", "/api/tracks"],
+      ["PATCH", "/api/tracks"],
+      ["POST", "/api/audio/ingest"],
+      ["POST", "/api/fingerprints"],
+      ["DELETE", "/api/providers/apple-music"],
+      ["PUT", "/api/providers/apple-music/extra"],
+      ["POST", "/api/provider-jobs/j1/other"],
+      ["GET", "/api/telemetry/usage"],
+    ])
+      expect(scopeAllows("provider", method, path), `${method} ${path}`).toBe(false);
+  });
+
+  it("keeps write tokens working for providers registered before the scope", () => {
+    expect(scopeAllows("write", "PUT", "/api/providers/apple-music")).toBe(true);
+    expect(scopeAllows("read", "PUT", "/api/providers/apple-music")).toBe(false);
+    expect(scopeAllows("ingest", "PUT", "/api/providers/apple-music")).toBe(false);
+  });
+});
+
 describe("legacy player-key compatibility", () => {
   it.each(["/api/players", "/api/players/lounge"])(
     "maps the configured player key to owner/write on %s",

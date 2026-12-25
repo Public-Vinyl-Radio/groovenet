@@ -11,7 +11,7 @@ export const selectProfileSchema = z.object({ user_id: z.uuid() });
 export const tokenBodySchema = z.object({
   name,
   user_id: z.uuid(),
-  scope: z.enum(["read", "write", "ingest"]),
+  scope: z.enum(["read", "write", "ingest", "provider"]),
 });
 export const revokeTokenSchema = z.object({ id: z.uuid() });
 export const suggestionPreferenceSchema = z.object({ include_wanted: z.boolean() });
@@ -27,7 +27,7 @@ const token = z.object({
   id: z.uuid(),
   user_id: z.uuid(),
   name,
-  scope: z.enum(["read", "write", "ingest"]),
+  scope: z.enum(["read", "write", "ingest", "provider"]),
   created_at: z.string(),
   last_used_at: z.string().nullable(),
   revoked_at: z.string().nullable(),
@@ -51,7 +51,7 @@ const definitions = [
     undefined,
     z.object({
       user: user.pick({ id: true, name: true, is_owner: true }),
-      scope: z.enum(["read", "write", "ingest"]),
+      scope: z.enum(["read", "write", "ingest", "provider"]),
     }),
   ],
   ["createHouseholdProfile", "post", "/api/profiles", profileBodySchema, user],

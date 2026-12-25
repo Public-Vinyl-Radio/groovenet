@@ -219,7 +219,7 @@ function ProfilesList({
   );
 }
 
-const SCOPES: TokenScope[] = ["read", "write", "ingest"];
+const SCOPES: TokenScope[] = ["read", "write", "ingest", "provider"];
 
 type Secret = { token: string; owner: string; scope: TokenScope };
 

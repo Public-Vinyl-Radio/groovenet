@@ -114,3 +114,70 @@ it("shows a wrapper session that has never been checked without a time", async (
   const row = await screen.findByLabelText("Wrapper session");
   expect(row.textContent).not.toContain("Last checked");
 });
+
+const provider = (overrides: object = {}) => ({
+  id: "apple-music",
+  name: "Apple Music",
+  version: "1.0.0",
+  kind: "fetch",
+  contract: 1,
+  enabled: true,
+  state: "ok",
+  routable: true,
+  health: { state: "ok" },
+  first_seen_at: "2026-12-24T00:00:00.000Z",
+  last_heartbeat_at: "2026-12-24T12:00:00.000Z",
+  heartbeat_age_seconds: 12,
+  queue_depth: 3,
+  ...overrides,
+});
+
+it("shows no provider section when none has registered (#1676)", async () => {
+  api.fetchStatusInfo.mockResolvedValue({ services: [], providers: [] });
+  renderWithProviders(<SystemStatus />);
+  await screen.findByText("0 OF 0 SERVICES UP");
+  expect(screen.queryByLabelText("Download providers")).toBeNull();
+});
+it("lists each download provider with state, heartbeat, queue and checks (#1676)", async () => {
+  api.fetchStatusInfo.mockResolvedValue({
+    services: [],
+    providers: [
+      provider({
+        health: {
+          state: "ok",
+          checks: [
+            { id: "session", label: "Session", state: "signed_out", checked_at: "2026-12-24" },
+          ],
+        },
+      }),
+      provider({
+        id: "yt-dlp",
+        name: "yt-dlp",
+        state: "down",
+        routable: false,
+        enabled: false,
+        detail: "No heartbeat for 200 s",
+        heartbeat_age_seconds: 200,
+      }),
+    ],
+    // The old field is still sent; a provider that reports the session replaces its card.
+    wrapper: { state: "signed_out" },
+  });
+  renderWithProviders(<SystemStatus />);
+  const section = await screen.findByLabelText("Download providers");
+  expect(section.textContent).toContain("Apple Music");
+  expect(section.textContent).toContain("Session: signed out");
+  expect(section.textContent).toContain("Heartbeat 12 s ago · queue 3");
+  expect(section.textContent).toContain("No heartbeat for 200 s");
+  expect(section.textContent).toContain("disabled · not routed");
+  expect(screen.queryByLabelText("Wrapper session")).toBeNull();
+});
+it("keeps the wrapper card when no provider reports the session (#1676)", async () => {
+  api.fetchStatusInfo.mockResolvedValue({
+    services: [],
+    providers: [provider()],
+    wrapper: { state: "signed_in" },
+  });
+  renderWithProviders(<SystemStatus />);
+  expect(await screen.findByLabelText("Wrapper session")).toBeTruthy();
+});

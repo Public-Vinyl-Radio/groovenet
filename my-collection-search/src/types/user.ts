@@ -7,7 +7,7 @@ export type User = {
   discogs_username: string | null;
   tailscale_login: string | null;
 };
-export type TokenScope = "read" | "write" | "ingest";
+export type TokenScope = "read" | "write" | "ingest" | "provider";
 export type TokenInfo = {
   id: string;
   user_id: string;
