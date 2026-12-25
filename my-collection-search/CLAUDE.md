@@ -668,6 +668,23 @@ after` on hover or focus (icon, desktop row layout) and in its menu. The modal a
 - Download outcomes: download-worker POSTs `/api/jobs/{jobId}/outcome` (no body)
   once a download job is terminal in Redis; the route reads the job and records
   `track_download_completed`/`_failed`, once per job (`markOutcomeReported`).
+  A provider job (#1677) never calls it: `providerResultService` records the outcome itself
+  through the same `reportJobOutcome` (`jobOutcomeService.ts`), which reads `result.provider`
+  and still understands `downloader`/`source_url_key`.
+- **Provider queues (#1677).** `providerJobService.ts` owns `download_queue:<id>` (job ids),
+  `download_processing:<id>`, the lease zset `download_leases:<id>`, the payload
+  `download_job:<jobId>` and `provider_claimed:<id>` (set by `jobs/next` and progress; routing
+  only picks a provider that set it recently, so a heartbeat alone is never enough). `claim`
+  moves a job with LMOVE; the reaper (an `instrumentation.ts` timer, safe in both colours: it
+  acts only on a job it takes off a processing list) requeues an expired lease up to 3
+  attempts, then moves to the track's next link, then fails with `lease_expired`.
+  `createDownloadJob` falls back to `download_queue` exactly as before when nothing routes
+  (also when the registry cannot be read). Files arrive in `<AUDIO_DIR>/.incoming/<provider>/
+<job_id>-<attempt>/`; `providerResultService` validates the paths, attaches through
+  `audioAttachService` (no cover-art job: the downloaders never queued one) and removes the
+  directory; a sweeper removes any left after a day. `provider_settings` holds the options a
+  job carries; `/api/settings/gamdl` still writes `gamdl_settings` for the previous release and
+  mirrors into it. `src/test-utils/fakeRedis.ts` is the in-memory Redis the unit tests use.
 - `ANALYTICS_PROVIDER=none|posthog`, `POSTHOG_KEY`, `POSTHOG_HOST` are read at
   runtime. The browser gets its config from the root layout (`AnalyticsInit`), not
   from `NEXT_PUBLIC_` vars, because CI builds the image before any deploy config

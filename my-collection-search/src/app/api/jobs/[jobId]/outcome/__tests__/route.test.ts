@@ -152,6 +152,14 @@ describe("POST /api/jobs/{jobId}/outcome", () => {
     expect(analyticsEvents.events).toEqual([]);
   });
 
+  it("answers 500 with a fallback message when something other than an Error is thrown", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    jobs.getJobStatus.mockRejectedValue("");
+    const res = await report();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "Failed to report job outcome" });
+  });
+
   it("answers 500 when Redis fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     jobs.getJobStatus.mockRejectedValue(new Error("connection reset"));

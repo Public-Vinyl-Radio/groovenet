@@ -15,6 +15,18 @@ import { z } from "zod";
  * are allowed within a version; anything a v1 provider would misread is v2.
  */
 
+/**
+ * How long a claimed job stays leased without a progress call (#1677). A provider
+ * renews by reporting progress; an expired lease sends the job back to its queue.
+ */
+export const PROVIDER_LEASE_SECONDS = 90;
+
+/** Claims before a job that keeps losing its lease is failed with `lease_expired`. */
+export const PROVIDER_MAX_ATTEMPTS = 3;
+
+/** The longest `jobs/next` holds a request open. Short, so a colour swap is never kept waiting. */
+export const PROVIDER_MAX_WAIT_SECONDS = 15;
+
 /** The contract version this release speaks. Manifests and jobs carry it. */
 export const PROVIDER_CONTRACT_VERSION = 1;
 
@@ -291,6 +303,13 @@ export const providerProgressSchema = z.strictObject({
 });
 export type ProviderProgress = z.infer<typeof providerProgressSchema>;
 
+/** How `POST /api/provider-jobs/{jobId}/progress` took the report. */
+export const providerProgressResponseSchema = z.object({
+  /** When the renewed lease runs out unless the provider reports again. */
+  lease_expires_at: z.string().meta(dateTime),
+});
+export type ProviderProgressResponse = z.infer<typeof providerProgressResponseSchema>;
+
 // ─── Results (§3.4) ───────────────────────────────────────────────────────────
 
 /**
@@ -368,6 +387,16 @@ export type MatchResult = z.infer<typeof matchResultSchema>;
 export const providerResultSchema = z.union([fetchResultSchema, matchResultSchema]);
 export type ProviderResult = z.infer<typeof providerResultSchema>;
 
+/**
+ * What the app did with a result: `completed` and `failed` are final; `requeued` means
+ * the job goes back to a queue (a retryable failure, or the next source for the track).
+ */
+export const PROVIDER_RESULT_OUTCOMES = ["completed", "failed", "requeued"] as const;
+export const providerResultResponseSchema = z.object({
+  outcome: z.enum(PROVIDER_RESULT_OUTCOMES),
+});
+export type ProviderResultResponse = z.infer<typeof providerResultResponseSchema>;
+
 // ─── OpenAPI ──────────────────────────────────────────────────────────────────
 
 export const downloadProviderJsonSchemas = {
@@ -375,6 +404,9 @@ export const downloadProviderJsonSchemas = {
   ProviderHeartbeat: z.toJSONSchema(providerHeartbeatSchema),
   ProviderJob: z.toJSONSchema(providerJobSchema),
   ProviderProgress: z.toJSONSchema(providerProgressSchema),
+  ProviderProgressResponse: z.toJSONSchema(providerProgressResponseSchema),
+  ProviderResult: z.toJSONSchema(providerResultSchema),
+  ProviderResultResponse: z.toJSONSchema(providerResultResponseSchema),
   ProviderStatus: z.toJSONSchema(providerStatusSchema),
   ProvidersListResponse: z.toJSONSchema(providersListResponseSchema),
   ProviderHeartbeatResponse: z.toJSONSchema(providerHeartbeatResponseSchema),

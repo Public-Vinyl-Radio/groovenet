@@ -21,6 +21,7 @@ import { getDefaultTrackMetadataPrompt } from "@/lib/serverPrompts";
 import { resolveCorners, type CornerId } from "@/app/corners";
 import { resolveShadows, type ShadowId } from "@/app/shadows";
 import { AppearanceRequestError } from "@/server/appearanceRequestError";
+import { providerSettingsService } from "@/server/services/providerSettingsService";
 import { friendRepository } from "@/server/repositories/friendRepository";
 import type { GamdlSettings, GamdlSettingsUpdate } from "@/types/gamdl";
 import {
@@ -214,7 +215,9 @@ export class SettingsService {
     updates: GamdlSettingsUpdate,
   ): Promise<GamdlSettings | null> {
     await settingsRepository.ensureGamdlSettings(friendId);
-    return settingsRepository.updateGamdlSettings(friendId, updates);
+    const settings = await settingsRepository.updateGamdlSettings(friendId, updates);
+    if (settings) await providerSettingsService.mirrorGamdl(friendId, settings);
+    return settings;
   }
 
   async resetGamdlSettings(friendId: number): Promise<GamdlSettings> {
@@ -222,6 +225,7 @@ export class SettingsService {
     if (!settings) {
       throw new Error("Failed to reset settings");
     }
+    await providerSettingsService.mirrorGamdl(friendId, settings);
     return settings;
   }
 }

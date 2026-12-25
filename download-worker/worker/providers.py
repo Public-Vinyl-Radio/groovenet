@@ -19,7 +19,7 @@ from .config import logger
 
 #: Seconds between heartbeats. The app calls a provider down after 90 s of silence.
 HEARTBEAT_INTERVAL = 30
-WORKER_VERSION = "1.0.0"
+WORKER_VERSION = "1.1.0"
 
 APPLE_MUSIC_ID = "apple-music"
 YT_DLP_ID = "yt-dlp"
@@ -54,6 +54,57 @@ def apple_music_health() -> ProviderHealth:
     return health
 
 
+def _quality_options() -> list[dict[str, str]]:
+    return [
+        {"value": "best", "label": "Best available"},
+        {"value": "lossless", "label": "Lossless (needs the wrapper)"},
+        {"value": "high", "label": "High (AAC 256 kbps)"},
+        {"value": "standard", "label": "Standard"},
+    ]
+
+
+#: The old gamdl settings as the provider's settings schema (#1677, design 3.6). Keys are the
+#: job fields the downloader reads, so the app's `options` pass straight through.
+APPLE_MUSIC_SETTINGS: dict = {
+    "fields": [
+        {"type": "enum", "key": "quality", "label": "Audio quality", "default": "best", "options": _quality_options()},
+        {
+            "type": "integer",
+            "key": "sample_rate_cap",
+            "label": "Sample rate cap (Hz)",
+            "default": 48000,
+            "min": 44100,
+            "max": 192000,
+        },
+        {
+            "type": "boolean",
+            "key": "lossless_fallback",
+            "label": "Fall back to AAC when lossless fails",
+            "default": True,
+        },
+        {"type": "boolean", "key": "save_cover", "label": "Save cover art", "default": False},
+        {
+            "type": "enum",
+            "key": "cover_format",
+            "label": "Cover format",
+            "default": "jpg",
+            "options": [{"value": v, "label": v.upper()} for v in ("jpg", "png", "raw")],
+        },
+        {"type": "boolean", "key": "save_lyrics", "label": "Save lyrics", "default": False},
+        {
+            "type": "enum",
+            "key": "lyrics_format",
+            "label": "Lyrics format",
+            "default": "lrc",
+            "options": [{"value": v, "label": v.upper()} for v in ("lrc", "srt", "ttml")],
+        },
+        {"type": "boolean", "key": "overwrite_existing", "label": "Overwrite existing files", "default": False},
+        {"type": "boolean", "key": "skip_music_videos", "label": "Skip music videos", "default": True},
+        {"type": "integer", "key": "max_retries", "label": "Retries", "default": 3, "min": 0, "max": 10},
+    ]
+}
+
+
 def heartbeats() -> list[tuple[str, ProviderHeartbeat]]:
     """The manifest and current health of each built-in provider."""
     apple: ProviderHeartbeat = {
@@ -71,6 +122,7 @@ def heartbeats() -> list[tuple[str, ProviderHeartbeat]]:
             "needs_credentials": True,
             "max_concurrency": 1,
         },
+        "settings_schema": APPLE_MUSIC_SETTINGS,  # type: ignore[typeddict-item]
         "health": apple_music_health(),
     }
     yt_dlp: ProviderHeartbeat = {

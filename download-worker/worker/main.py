@@ -12,6 +12,7 @@ from .jobs.cover_art import extract_embedded_cover_art, extract_embedded_cover_a
 from .jobs.download import download_audio, has_download_urls
 from .jobs.duration import fix_duration
 from .observability import capture_exception, init_sentry
+from .provider_jobs import claim_provider_jobs
 from .providers import record_wrapper_session, start_heartbeat_thread
 from .redis_utils import write_wrapper_status
 from .types import JobData, JobResult
@@ -112,6 +113,12 @@ def run_once() -> None:
     """One pass of the worker loop: heartbeat, wait for a job, handle it."""
     write_heartbeat()
     refresh_wrapper_status()
+
+    # Downloads the app routed to a provider queue (#1677) are claimed over REST. A job
+    # takes minutes, so go round again at once instead of waiting on the list.
+    if claim_provider_jobs():
+        maybe_flush()
+        return
 
     logger.info("Waiting for jobs...")
     job_data = redis_conn.brpop(QUEUE_KEY, timeout=BRPOP_TIMEOUT)

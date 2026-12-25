@@ -23,7 +23,7 @@
     "test:watch": "vitest",
     "test:integration": "RUN_DB_TESTS=1 vitest run -c vitest.integration.config.ts",
     "test:destructive": "RUN_DB_TESTS=1 vitest run -c vitest.destructive.config.ts",
-    "test:redis": "RUN_REDIS_TESTS=1 vitest run --no-file-parallelism src/server/services/__tests__/redisJobService.integration.test.ts src/server/services/__tests__/ingestMetricsService.integration.test.ts src/server/services/__tests__/embeddingQueueService.integration.test.ts",
+    "test:redis": "RUN_REDIS_TESTS=1 vitest run --no-file-parallelism src/server/services/__tests__/redisJobService.integration.test.ts src/server/services/__tests__/ingestMetricsService.integration.test.ts src/server/services/__tests__/embeddingQueueService.integration.test.ts src/server/services/__tests__/providerJobService.integration.test.ts",
     "test:e2e": "playwright test",
     "typecheck": "tsc6 --noEmit",
     "lint": "eslint .",

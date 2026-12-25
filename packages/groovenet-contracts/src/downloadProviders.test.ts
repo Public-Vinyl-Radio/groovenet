@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   PROVIDER_HEARTBEAT_STALE_SECONDS,
+  PROVIDER_LEASE_SECONDS,
+  PROVIDER_MAX_ATTEMPTS,
+  PROVIDER_MAX_WAIT_SECONDS,
+  providerProgressResponseSchema,
+  providerResultResponseSchema,
   isSupportedProviderContract,
   providerStatusSchema,
   KNOWN_LINK_KINDS,
@@ -312,5 +317,24 @@ describe("registry status", () => {
     };
     expect(providerStatusSchema.safeParse(base).success).toBe(true);
     expect(providerStatusSchema.safeParse({ ...base, state: "stale" }).success).toBe(false);
+  });
+});
+
+describe("queue and lease constants (#1677)", () => {
+  it("keeps the long-poll under the lease, and the lease renewable", () => {
+    expect(PROVIDER_MAX_WAIT_SECONDS).toBeLessThan(PROVIDER_LEASE_SECONDS);
+    expect(PROVIDER_LEASE_SECONDS).toBeLessThan(PROVIDER_HEARTBEAT_STALE_SECONDS + 1);
+    expect(PROVIDER_MAX_ATTEMPTS).toBe(3);
+  });
+
+  it("parses what the progress and result routes answer", () => {
+    expect(
+      providerProgressResponseSchema.parse({ lease_expires_at: "2026-12-24T12:00:00.000Z" }),
+    ).toBeTruthy();
+    for (const outcome of ["completed", "failed", "requeued"]) {
+      expect(providerResultResponseSchema.parse({ outcome })).toEqual({ outcome });
+    }
+    expect(providerResultResponseSchema.safeParse({ outcome: "lost" }).success).toBe(false);
+    expect(downloadProviderJsonSchemas.ProviderResult).toBeTruthy();
   });
 });

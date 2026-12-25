@@ -7,8 +7,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(level
 logger = logging.getLogger(__name__)
 
 # How long the loop blocks on brpop waiting for a job. Lives here rather than in
-# main so its relationship to SOCKET_TIMEOUT below is visible in one place.
-BRPOP_TIMEOUT = 5
+# main so its relationship to SOCKET_TIMEOUT below is visible in one place. Short, so
+# the provider queues the app owns (#1677) are asked for jobs every couple of seconds.
+BRPOP_TIMEOUT = 2
 
 # redis-py 8 applies a 5s socket read timeout by default. Left alone that is
 # exactly BRPOP_TIMEOUT, so on every idle cycle the socket read times out racing

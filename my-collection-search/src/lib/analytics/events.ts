@@ -193,8 +193,9 @@ export type AnalyticsEvents = {
   // `album_download_queued` and `audio_fetch_queued`, the download success rate.
   track_download_completed: ServerSource & {
     track_id: string;
-    downloader: "gamdl" | "yt-dlp";
-    url_kind: "apple_music" | "youtube" | "soundcloud";
+    /** `gamdl` and `yt-dlp` as always; any other provider reports its own id. */
+    downloader: string;
+    url_kind: string;
     duration_ms: number | null;
     analysis_ok: boolean;
   };

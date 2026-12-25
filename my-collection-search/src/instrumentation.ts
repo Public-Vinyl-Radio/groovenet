@@ -9,6 +9,10 @@ export async function register() {
     // long jobs also skip starting while this process drains.
     const { watchForShutdown } = await import("@/server/services/drainState");
     watchForShutdown();
+    // Returns a provider job whose lease ran out to its queue (#1677). Idempotent: it
+    // acts only on a job it takes off a processing list, so both colours may run it.
+    const { startProviderJobReaper } = await import("@/server/services/providerJobService");
+    startProviderJobReaper();
     // Counts of outbound calls and AI usage, flushed to Postgres about every
     // minute (#1519). It adds to the hourly rows, so both colours can run it.
     const { startUsageRollup } = await import("@/server/services/apiUsageService");

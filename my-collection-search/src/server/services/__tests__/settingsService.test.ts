@@ -33,6 +33,10 @@ vi.mock("@/server/repositories/friendRepository", () => ({
 vi.mock("@/server/repositories/settingsRepository", () => ({
   settingsRepository: repo,
 }));
+const mirrorGamdl = vi.hoisted(() => vi.fn());
+vi.mock("@/server/services/providerSettingsService", () => ({
+  providerSettingsService: { mirrorGamdl },
+}));
 
 import { settingsService } from "../settingsService";
 
@@ -402,6 +406,14 @@ describe("SettingsService — gamdl settings", () => {
     expect(repo.ensureGamdlSettings).toHaveBeenCalledWith(1);
     expect(repo.updateGamdlSettings).toHaveBeenCalledWith(1, { sample_rate_cap: 96000 });
     expect(res).toEqual({ friend_id: 1 });
+    // The Apple Music provider's settings follow, for the new path (#1677).
+    expect(mirrorGamdl).toHaveBeenCalledWith(1, { friend_id: 1 });
+  });
+
+  it("does not mirror an update that changed nothing", async () => {
+    repo.updateGamdlSettings.mockResolvedValueOnce(null);
+    await expect(settingsService.updateGamdlSettings(1, {})).resolves.toBeNull();
+    expect(mirrorGamdl).not.toHaveBeenCalled();
   });
 
   it("throws when reset returns nothing", async () => {
@@ -413,5 +425,6 @@ describe("SettingsService — gamdl settings", () => {
     const reset = { friend_id: 1, cookies_path: null };
     repo.resetGamdlSettings.mockResolvedValueOnce(reset);
     await expect(settingsService.resetGamdlSettings(1)).resolves.toBe(reset);
+    expect(mirrorGamdl).toHaveBeenCalledWith(1, reset);
   });
 });

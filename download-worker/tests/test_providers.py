@@ -95,3 +95,23 @@ def test_probing_the_wrapper_records_the_session(monkeypatch):
     monkeypatch.setattr("worker.wrapper.session_state", lambda url: "signed_out")
     worker_main.probe_wrapper()
     assert providers._wrapper_session[0] == "signed_out"
+
+
+def test_apple_music_publishes_the_gamdl_settings_as_its_schema():
+    schema = by_id()["apple-music"]["settings_schema"]
+    keys = [field["key"] for field in schema["fields"]]
+    # The job fields the downloader reads, so the app's `options` pass straight through (#1677).
+    assert keys == [
+        "quality",
+        "sample_rate_cap",
+        "lossless_fallback",
+        "save_cover",
+        "cover_format",
+        "save_lyrics",
+        "lyrics_format",
+        "overwrite_existing",
+        "skip_music_videos",
+        "max_retries",
+    ]
+    assert all(field["type"] in {"enum", "boolean", "integer"} for field in schema["fields"])
+    assert "settings_schema" not in by_id()["yt-dlp"]
