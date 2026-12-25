@@ -1,28 +1,17 @@
-"""The worker's two built-in download providers, registered with the app (#1676, epic #1665).
+"""The ``apple-music`` provider's manifest, health and settings schema (#1676, #1678, epic #1665).
 
-``apple-music`` (gamdl) and ``yt-dlp`` are the same process today, so this one worker
-sends a heartbeat for each. The app lists them, derives their health from how recently
-they reported, and shows the wrapper's session as the Apple Music provider's ``session``
-check. Registration is best-effort: an older app has no route for it, and a failed
-heartbeat must never affect a download.
+The app lists the provider, derives its state from how recently it reported, and shows the
+wrapper's session as its ``session`` check. The kit (``groovenet_client.provider``) sends the
+heartbeat; this module says what to put in it.
 """
 
-import os
-import threading
 import time
 from datetime import UTC, datetime
 
-from groovenet_client import GroovenetClient
-from groovenet_client.providers import PROVIDER_CONTRACT_VERSION, ProviderHealth, ProviderHeartbeat
+from groovenet_client.providers import PROVIDER_CONTRACT_VERSION, ProviderHealth, ProviderManifest
 
-from .config import logger
-
-#: Seconds between heartbeats. The app calls a provider down after 90 s of silence.
-HEARTBEAT_INTERVAL = 30
-WORKER_VERSION = "1.1.0"
-
+PROVIDER_VERSION = "1.2.0"
 APPLE_MUSIC_ID = "apple-music"
-YT_DLP_ID = "yt-dlp"
 
 #: The session as the wrapper probe last saw it: (state, unix seconds), or None without a wrapper.
 _wrapper_session: tuple[str, float] | None = None
@@ -105,13 +94,12 @@ APPLE_MUSIC_SETTINGS: dict = {
 }
 
 
-def heartbeats() -> list[tuple[str, ProviderHeartbeat]]:
-    """The manifest and current health of each built-in provider."""
-    apple: ProviderHeartbeat = {
+def manifest() -> ProviderManifest:
+    return {
         "contract": PROVIDER_CONTRACT_VERSION,
         "id": APPLE_MUSIC_ID,
         "name": "Apple Music",
-        "version": WORKER_VERSION,
+        "version": PROVIDER_VERSION,
         "kind": "fetch",
         "accepts": [{"link_kind": "apple_music"}],
         "scopes": ["track", "album"],
@@ -123,57 +111,4 @@ def heartbeats() -> list[tuple[str, ProviderHeartbeat]]:
             "max_concurrency": 1,
         },
         "settings_schema": APPLE_MUSIC_SETTINGS,  # type: ignore[typeddict-item]
-        "health": apple_music_health(),
     }
-    yt_dlp: ProviderHeartbeat = {
-        "contract": PROVIDER_CONTRACT_VERSION,
-        "id": YT_DLP_ID,
-        "name": "yt-dlp",
-        "version": WORKER_VERSION,
-        "kind": "fetch",
-        "accepts": [{"link_kind": "youtube"}, {"link_kind": "soundcloud"}],
-        "scopes": ["track"],
-        "capabilities": {
-            "match": False,
-            "lossless": False,
-            "formats": ["m4a", "mp3", "opus"],
-            "needs_credentials": False,
-            "max_concurrency": 1,
-        },
-        "health": {"state": "ok"},
-    }
-    return [(APPLE_MUSIC_ID, apple), (YT_DLP_ID, yt_dlp)]
-
-
-def send_heartbeats(client: GroovenetClient) -> None:
-    """One heartbeat per provider. Each is independent: one failing does not skip the other."""
-    for provider_id, heartbeat in heartbeats():
-        try:
-            response = client.register_provider(provider_id, heartbeat, timeout=10)
-        except Exception as error:
-            logger.warning("Provider heartbeat for %s failed: %s", provider_id, error)
-            continue
-        if not response["contract_supported"]:
-            logger.warning(
-                "The app does not speak provider contract %s (it speaks %s); %s will not be routed",
-                PROVIDER_CONTRACT_VERSION,
-                response["supported_contract"],
-                provider_id,
-            )
-
-
-def _heartbeat_loop(stop: threading.Event) -> None:
-    # Its own client: a Session is not shared across threads, and a download blocks the
-    # main loop for minutes, far longer than the app waits before calling a provider down.
-    client = GroovenetClient(os.getenv("APP_URL", "http://app:3000"), timeout=10, client_name="worker")
-    while True:
-        send_heartbeats(client)
-        if stop.wait(HEARTBEAT_INTERVAL):
-            return
-
-
-def start_heartbeat_thread() -> threading.Event:
-    """Heartbeat both providers from a daemon thread; set the returned event to stop it."""
-    stop = threading.Event()
-    threading.Thread(target=_heartbeat_loop, args=(stop,), name="provider-heartbeat", daemon=True).start()
-    return stop

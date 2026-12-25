@@ -211,7 +211,7 @@ API: `/session/credentials` exports account tokens to trusted clients.
 
 ### First sign-in, 2FA and expired sessions
 
-`just wrapper-login` runs the login client inside the existing download worker
+`just wrapper-login` runs the login client inside the existing `provider-apple-music` container
 with an explicit Docker TTY (`docker exec -it`). It bypasses Compose/1Password
 injection so output-masking pipes cannot remove the hidden-input terminal; the
 worker already has its configured environment. Run it from an interactive
@@ -357,7 +357,7 @@ A track can have two files: `<track_id>.flac` (the lossless master) and
   (`alternate_audio_url` on `PATCH /api/tracks`); it does not fetch a second AAC.
   An AAC download for a track that already has a FLAC links the new `.m4a` as
   the alternate and leaves the FLAC primary, so a re-download never clobbers it.
-  See `plan_audio_links` in `worker/jobs/download.py`.
+  The app's attach service does this now (#1678): the provider only writes the file.
 - **API and UI.** `GET /api/tracks/{id}` and the `PATCH` response carry
   `audio_files` (primary first); the track's file info lists "Also stored".
   The orphan scan treats linked alternates as referenced.
@@ -642,7 +642,7 @@ Start these only after step 2 has been done by hand with a real account.
 OwnTone engines mount the audio library read-only and run as `nobody`, so every
 published file must be world-readable. gamdl and `NamedTemporaryFile` stage
 files as 0600, and moves keep that mode. The worker therefore sets 0644 on each
-file as it lands in `/app/audio` (and on the FLAC temp file before it replaces
+file in its incoming directory (the app's rename into `/app/audio` keeps it) (and on the FLAC temp file before it replaces
 the ALAC). Files are never made group- or world-writable and ownership is not
 changed.
 

@@ -1,39 +1,50 @@
 # download-worker
 
-Pops jobs off Redis, downloads audio, runs it through essentia-api, and writes
-the results back through the app's REST API. No HTTP server of its own —
-liveness is a Redis heartbeat key that the container HEALTHCHECK reads.
+One image, three processes (#1678, epic #1665): the **core media worker**, which pops
+analysis, cover-art and duration jobs off Redis, runs them through essentia-api and writes
+the results back through the app's REST API; and two **download providers**,
+`python -m providers.apple_music` (gamdl) and `python -m providers.ytdlp`, which claim
+download jobs from the app over REST and write files into their own incoming directory. None
+of them has an HTTP server. The media worker's liveness is a Redis heartbeat key that the
+container HEALTHCHECK reads; a provider's is an "alive" file its heartbeat thread touches
+(`groovenet_client.provider.healthcheck`).
 
 Python 3.12+, managed with `uv`.
 
 ## Layout
 
 ```
-worker/
+common/              shared by both sides, imports neither: logger, Sentry, outbound-call
+                     usage counters (#1520), subprocess wrapper, the GroovenetClient
+worker/              the core media worker
   main.py            loop, dispatch, heartbeat, startup probe
-  config.py          logger, redis_conn, HEARTBEAT_KEY/TTL
+  config.py          redis_conn, HEARTBEAT_KEY/TTL (re-exports the logger)
   healthcheck.py     `python -m worker.healthcheck` for HEALTHCHECK
   redis_utils.py     job status + log append
-  subprocess_utils.py
-  audio_utils.py     ffprobe wrappers, local file fetch, cleanup
-  app_api.py         shared GroovenetClient / requests.Session
-  providers.py       registers `apple-music` and `yt-dlp` with the app (#1676)
-  provider_jobs.py   claims their leased jobs over REST and reports files (#1677)
-  usage.py           outbound-call counters: JSON log line + batched POST (#1520)
+  audio_utils.py     ffprobe wrappers, local file fetch
   track_api.py       Essentia call + writes back via groovenet_client
   types.py           JobData / JobResult TypedDicts
   jobs/
-    download.py      gamdl + yt-dlp, the bulk of the logic
     analyze.py       analyse an already-local file
-    apple_upgrade.py swap a YouTube/SoundCloud file for its Apple version (#1053)
     cover_art.py     extract embedded art (track); the album job asks the app
                      to match it against the Discogs cover (#494)
     duration.py      fix a wrong duration
+    legacy_download.py  fails a `download`/`apple-upgrade` job it can no longer run
+providers/           download providers; nothing here imports `worker`
+  fetching.py        make_fetch(downloader): scratch file -> incoming dir -> FetchResult
+  files.py           audio file discovery, 0644, scratch cleanup
+  apple_music/       __main__ (the process), manifest (health, settings schema),
+                     download (gamdl), lossless, wrapper, wrapper_cli
+  ytdlp/             __main__, manifest, download (the four-strategy ladder)
 ```
 
-## The loop
+The provider loop itself (heartbeat thread, long-poll claim, lease renewal, result report,
+SIGTERM drain) is the kit in `packages/groovenet-python` (`groovenet_client.provider`); a
+provider is a manifest plus a downloader.
 
-`main()` is deliberately thin — startup probe, then `while True: run_once()`
+## The media loop
+
+`main()` is deliberately thin: startup probe, then `while True: run_once()`
 with the backoff. Everything else is a named function you can call directly in a
 test:
 
@@ -48,8 +59,10 @@ test:
 
 Routing is a `JOB_HANDLERS` dict keyed by the aliases the queue may use (both
 `fix-duration` and `fix_duration`, and so on). A job with no recognised type
-that names `local_audio_url` but no remote URL is analysed in place rather than
-sent to the downloader.
+that names `local_audio_url` but no remote URL is analysed in place. A `download` or
+`apple-upgrade` job (from the release before the split, or queued while no provider was
+claiming) cannot be served any more: `reject_legacy_download` fails it with the reason and
+reports the outcome, rather than leaving it in the queue.
 
 Errors are caught at three levels on purpose: a bad heartbeat is logged and
 ignored, a bad job is logged and skipped so one payload cannot stop the worker,
@@ -57,19 +70,28 @@ and a connection error backs off 5s while anything else backs off 1s.
 
 ## Queue contract
 
-The queue is the Redis list **`download_queue`** (underscore, not hyphen).
+The media jobs are on the Redis list **`download_queue`** (underscore, not hyphen):
+`analyze-local`, `extract-cover-art(-album)`, `fix-duration`. Downloads are not: the app
+queues them on `download_queue:<provider>` and the providers claim them over REST (below).
 
 ```bash
 docker compose exec redis redis-cli LLEN download_queue
-docker compose logs -f download-worker
+docker compose logs -f download-worker provider-apple-music provider-ytdlp
 ```
 
-## Downloading
+## Downloading (providers)
 
-`download.py` tries gamdl for Apple Music and yt-dlp for everything else.
-yt-dlp runs a four-strategy ladder — android, iOS, web, then default extraction
-— and a strategy that exits 0 without producing a file is treated as a failure
-so the ladder continues.
+Each provider is a compose service in the `downloads` profile (`provider-apple-music`,
+`provider-ytdlp`) running this image with its own `command`. It needs `APP_URL`, a token and
+**one mounted directory**, `/app/incoming`: the audio volume's `.incoming/<provider>/`,
+mounted by subpath, so a provider can neither read nor write the library. No Redis, no
+Postgres. A bind-mounted audio directory needs the `/app/incoming` entry overridden with
+`<audio dir>/.incoming/<provider>:/app/incoming`. Each has its own scratch volumes
+(`/app/downloads` is wiped after every job, so they must not share one).
+
+`download.py` in each provider holds the downloader. gamdl is for Apple Music; yt-dlp runs a
+four-strategy ladder — android, iOS, web, then default extraction — and a strategy that exits
+0 without producing a file is treated as a failure so the ladder continues.
 
 gamdl (4.x) runs **in-process through its Python API** (`run_gamdl`:
 `AppleMusicApi` → `MediaResolver.from_url` → `Downloader.download`), not as a
@@ -92,13 +114,6 @@ gamdl decrypts on its own, and without pywidevine they fail with "Widevine
 backend not installed"), and pyplayready pins an old `cryptography`. The
 URL-mismatch guard compares the song and album IDs in the URL with what Apple's
 catalog returned and logs `URL MISMATCH` to the job; it never fails the job.
-
-Analysis is not run inline. After the file is moved and `local_audio_url` is
-written, `enqueue_analyze_job` (`redis_utils.py`) pushes an `analyze-local` job
-on `download_queue`, so an Essentia failure is captured and marks _that_ job
-failed. The download job still completes with `analysis_status: 'queued'` and
-`analysis_job_id`; if the enqueue itself fails it is sent to Sentry and the job
-completes with `analysis_status: 'failed'` and `analysis_error`.
 
 Audio quality is one of `best`, `high`, `standard`, `lossless`. The first
 three use AAC on cookies. Lossless uses Wrapper v2 **1.0.0** with exactly
@@ -127,57 +142,46 @@ boundary. Stub tests use a local HTTP server; no APK or real wrapper is needed.
 above would otherwise hide it. A fallback records `fallback: "aac"` and
 `fallback_reason` (`wrapper_signed_out` or `download_error`) in the job result, and the
 Jobs page shows "Completed: AAC fallback". The app cannot reach the wrapper (an
-internal-only sidecar), so the worker reports the session itself: `session_state` runs
-at startup and every `WRAPPER_CHECK_INTERVAL` (120 s) from `run_once`, and
-`write_wrapper_status` stores `{state, checked_at}` under the Redis key `wrapper:session`
-(`signed_in`, `signed_out`, `unreachable`). The app reads it for the System page and
-`GET /api/health/wrapper`. An install with no wrapper never writes the key, so nothing
-shows. Keep the key in step with `wrapperSessionService.ts`.
+internal-only sidecar), so the provider reports the session itself: `session_state` runs
+at startup and every `WRAPPER_CHECK_INTERVAL` (120 s) from the claim loop's `tick`, and
+`record_wrapper_session` keeps `(signed_in | signed_out | unreachable, time)` for the
+provider's `session` health check. The app reads it for the System page and
+`GET /api/health/wrapper` (`wrapperSessionService.ts`). An install with no wrapper never
+reports a check, so nothing shows.
 
-**Provider registry (#1676).** The worker is two built-in download providers, `apple-music`
-and `yt-dlp`, and `providers.py` sends each one's manifest and health to `PUT
-/api/providers/{id}` every 30 s from a daemon thread (a download blocks the main loop for
+**Provider registry and queues (#1676, #1677, #1678).** The kit sends each provider's manifest
+and health to `PUT /api/providers/{id}` every 30 s from a thread (a download blocks the loop for
 minutes, and the app calls a provider down after 90 s of silence). The wrapper session is the
-`apple-music` provider's `session` check; a lost session makes it `degraded` (downloads still
-arrive, as AAC), never `down`. `main.probe_wrapper` feeds it through `record_wrapper_session`.
-**Keep writing the `wrapper:session` key** too: an older app reads it and ignores providers, and
-the new app falls back to it when no `session` check has arrived. Heartbeats are best-effort and
-log a warning on failure; an app without the route (older release) simply never lists the worker.
+`apple-music` provider's `session` check (`manifest.apple_music_health`); a lost session makes it
+`degraded` (downloads still arrive, as AAC), never `down`. The `wrapper:session` Redis key is no
+longer written: a provider has no Redis, and the app reads the session check instead (an older
+app's System page shows no wrapper row while the old release runs).
 
-**Provider queues (#1677).** The app routes a download to `download_queue:<provider>` when a
-provider that is claiming accepts one of the track's links (apple music first, then YouTube, then
-SoundCloud; a failure moves to the next link). `provider_jobs.py` asks for those through
-`POST /api/providers/{id}/jobs/next?wait=0` each pass of `run_once`, before the `BRPOP`, so the
-loop takes a job from each provider's queue and otherwise waits on `download_queue` for 2 s. A
-claim is a **lease** (90 s): `LeaseKeeper` renews it from a thread with `progress` calls while
-gamdl or yt-dlp blocks the loop, and a worker that dies stops renewing, so the app's reaper puts
-the job back (3 attempts). The worker downloads into `/app/audio/.incoming/<provider>/<job
-output dir>/` and reports the files in `POST /api/provider-jobs/{id}/result`; **the app** then
-validates, places and attaches them, queues analysis and records the job and its outcome. The
-worker does not `PATCH` the track, move into the library, enqueue analysis or call `/outcome` for
-these jobs. A 409 on progress or result means the lease was lost: log it and move on. The old
-`BRPOP` path (`download_audio`, `apple-upgrade`, the media jobs) is unchanged, and still serves
-anything the previous release queued and any app that has no provider routes. The app only routes
-to a provider that has asked for a job recently, so a worker from before this change is never
-sent one. Per-library settings arrive as the job's `options`, under the job field names
-`download_with_gamdl` already reads; `APPLE_MUSIC_SETTINGS` in `providers.py` is their schema.
+The app routes a download to `download_queue:<provider>` when a provider that is claiming accepts
+one of the track's links (apple music first, then YouTube, then SoundCloud; a failure moves to the
+next link); an Apple upgrade (#1053) is the same job with `replace`. The kit asks for jobs through
+`POST /api/providers/{id}/jobs/next` (a long poll, 10 s). A claim is a **lease** (90 s): the kit
+renews it from a thread with `progress` calls while gamdl or yt-dlp blocks, and a provider that
+dies stops renewing, so the app's reaper puts the job back (3 attempts). `make_fetch` runs the
+downloader into `/app/downloads`, moves the file into `/app/incoming/<job output dir>/`, and the
+result lists it; **the app** then validates, places and attaches it, picks the primary file
+(FLAC first) and queues analysis. A provider does not `PATCH` the track, move into the library,
+enqueue analysis or call `/outcome`. A 409 on progress or result means the lease was lost: the
+kit logs it and moves on. Per-library settings arrive as the job's `options`, under the job field
+names `download_with_gamdl` reads; `APPLE_MUSIC_SETTINGS` in `manifest.py` is their schema.
 
 ## Apple upgrade (#1053)
 
-`apple-upgrade` jobs carry only `apple_music_url` and the `local_audio_url` being
-replaced. `upgrade_to_apple` downloads into a scratch directory of its own,
-probes the result (`probe_audio_file`), publishes it as `<track_id>-apple.<ext>`
-beside the old file, and only then PATCHes the track (`local_audio_url`,
-`audio_source: apple_music`). The old file is deleted after the app accepted the
-swap; a failure before that removes what the job wrote and leaves the track
-untouched, with the error on the job ("The existing file was kept."). A new
-`analyze-local` job is queued for the new file. Tests use a fake download only.
+The app queues an upgrade as a provider job for `apple-music` with `replace: {local_audio_url}`;
+the provider only fetches the Apple file, and the app's attach service (policy `replace`) keeps
+the old file until the track row has accepted the new one. The worker no longer has an
+`apple-upgrade` handler: one that reaches `download_queue` is failed by `reject_legacy_download`.
 
 ## Talking to the app
 
-Every call to the app uses the shared `GroovenetClient` from `app_api.py`
+Every call to the app uses the shared `GroovenetClient` from `common/app_api.py`
 and sends `X-Groovenet-Client: worker`, so the analytics events it causes count as pipeline work, not
-as someone using the web app. When a download job ends, `report_job_outcome`
+as someone using the web app. When a legacy job is failed, `report_job_outcome`
 POSTs `/api/jobs/{job_id}/outcome` with no body — the app reads the outcome from
 the job's Redis record, so it must be called after `update_job_status` writes the
 terminal status. Best-effort: a failed report is logged, never fails the job.
@@ -185,11 +189,11 @@ terminal status. Best-effort: a failed report is logged, never fails the job.
 ## Tests
 
 ```bash
-uv run --group dev pytest                     # ~370 tests
-uv run --group dev pytest --cov=worker --cov-report=term-missing
+uv run --group dev pytest                     # ~540 tests
+uv run --group dev pytest --cov=. --cov-report=term-missing
 ```
 
-Coverage sits at ~96%. `tests/conftest.py` provides a `fake_redis` fixture
+Coverage sits at ~98%. `tests/conftest.py` provides a `fake_redis` fixture
 (fakeredis) and patches `redis_conn` everywhere it is held.
 
 Two things worth knowing when adding tests:

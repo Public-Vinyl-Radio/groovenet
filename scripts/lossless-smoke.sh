@@ -21,7 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd() / "download-worker"))
-from worker.lossless import convert_alac_to_flac
+from providers.apple_music.lossless import convert_alac_to_flac
 root = Path(sys.argv[1])
 alac = root / "sample.m4a"
 subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=96000:duration=30", "-c:a", "alac", "-sample_fmt", "s32p", str(alac)], check=True)

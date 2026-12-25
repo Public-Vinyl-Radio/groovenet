@@ -1,50 +1,14 @@
 import json
 import os
-import shutil
 from typing import TYPE_CHECKING
 
-from .app_api import get_groovenet_client
+from common.app_api import get_groovenet_client
+from common.subprocess_utils import run_subprocess
+
 from .config import logger
-from .subprocess_utils import run_subprocess
 
 if TYPE_CHECKING:
     from .types import JobData
-
-
-LIBRARY_FILE_MODE = 0o644
-
-
-def make_library_readable(path: str) -> None:
-    """Set a published audio file to 0644 so other containers can read it.
-
-    gamdl, ffmpeg temp files and Python's NamedTemporaryFile all create 0600
-    files, and the OwnTone engines run as another user on a read-only mount.
-    An explicit chmod keeps the result independent of the process umask. A
-    failure is logged, not raised: the download itself already succeeded.
-    """
-    try:
-        os.chmod(path, LIBRARY_FILE_MODE)
-    except OSError as e:
-        logger.warning(f"Could not make {path} world-readable: {e}")
-
-
-def cleanup_download_directory(download_dir: str, track_id: str) -> None:
-    try:
-        for item in os.listdir(download_dir):
-            item_path = os.path.join(download_dir, item)
-            try:
-                if os.path.isdir(item_path):
-                    shutil.rmtree(item_path)
-                    logger.info(f"Cleaned up directory: {item}")
-                elif os.path.isfile(item_path):
-                    os.unlink(item_path)
-                    logger.info(f"Cleaned up file: {item}")
-            except Exception as e:
-                logger.warning(f"Could not clean up {item}: {e}")
-        logger.info(f"Download directory cleanup completed for track {track_id}")
-    except Exception as e:
-        logger.error(f"Download directory cleanup failed: {e}")
-        raise
 
 
 def extract_year_from_tag(value: str) -> int | None:
@@ -129,40 +93,6 @@ def get_duration_seconds(
     if duration <= 0:
         raise Exception("ffprobe returned non-positive duration")
     return int(round(duration))
-
-
-def probe_audio_file(file_path: str) -> dict:
-    """ffprobe a file and require a readable audio stream with a positive duration.
-
-    Returns ``{"codec": str, "duration": float}`` and raises otherwise, so a
-    truncated or non-audio download is never swapped in for a good file (#1053).
-    """
-    if not os.path.isfile(file_path) or os.path.getsize(file_path) == 0:
-        raise Exception("Downloaded file is missing or empty")
-    cmd = [
-        "ffprobe",
-        "-v",
-        "error",
-        "-select_streams",
-        "a:0",
-        "-show_entries",
-        "stream=codec_name:format=duration",
-        "-of",
-        "json",
-        file_path,
-    ]
-    result = run_subprocess(cmd, timeout=30)
-    if result.returncode != 0:
-        raise Exception(f"ffprobe failed: {result.stderr.strip()}")
-    try:
-        data = json.loads(result.stdout or "{}")
-        codec = data["streams"][0]["codec_name"]
-        duration = float(data["format"]["duration"])
-    except (KeyError, IndexError, TypeError, ValueError) as e:
-        raise Exception(f"Downloaded file has no readable audio stream: {e}")
-    if duration <= 0:
-        raise Exception("Downloaded file has no audio duration")
-    return {"codec": codec, "duration": duration}
 
 
 def get_embedded_art_stream_index(

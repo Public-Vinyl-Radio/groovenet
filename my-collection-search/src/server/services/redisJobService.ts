@@ -264,6 +264,27 @@ export class RedisJobService {
       job_type: "apple-upgrade",
       release_id: data.release_id || "",
     });
+    // The apple-music provider fetches the file and the attach service replaces the old one
+    // (#1678). The worker no longer runs `apple-upgrade` itself; without a provider the job
+    // goes to the shared queue, where the media worker fails it with a reason.
+    const { providerJobService } = await import("@/server/services/providerJobService");
+    if (
+      await providerJobService.routeDownload(
+        job_id,
+        {
+          track_id: data.track_id,
+          friend_id: data.friend_id,
+          apple_music_url: data.apple_music_url,
+          release_id: data.release_id ?? null,
+        },
+        { local_audio_url: data.local_audio_url },
+      )
+    ) {
+      console.log(
+        `Created Apple upgrade job ${job_id} for track ${data.track_id} (provider queue)`,
+      );
+      return job_id;
+    }
     await this.redis.lpush("download_queue", JSON.stringify(jobData));
     console.log(`Created Apple upgrade job ${job_id} for track ${data.track_id}`);
     return job_id;

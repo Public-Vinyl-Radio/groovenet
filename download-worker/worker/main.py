@@ -4,19 +4,15 @@ import traceback
 from collections.abc import Callable
 
 import redis
+from common.observability import capture_exception, init_sentry
+from common.usage import flush, maybe_flush
 
-from .config import BRPOP_TIMEOUT, HEARTBEAT_KEY, HEARTBEAT_TTL, WRAPPER_CHECK_INTERVAL, logger, redis_conn
+from .config import BRPOP_TIMEOUT, HEARTBEAT_KEY, HEARTBEAT_TTL, logger, redis_conn
 from .jobs.analyze import analyze_local_audio
-from .jobs.apple_upgrade import upgrade_to_apple
 from .jobs.cover_art import extract_embedded_cover_art, extract_embedded_cover_art_album
-from .jobs.download import download_audio, has_download_urls
 from .jobs.duration import fix_duration
-from .observability import capture_exception, init_sentry
-from .provider_jobs import claim_provider_jobs
-from .providers import record_wrapper_session, start_heartbeat_thread
-from .redis_utils import write_wrapper_status
+from .jobs.legacy_download import has_download_urls, reject_legacy_download
 from .types import JobData, JobResult
-from .usage import flush, maybe_flush
 
 QUEUE_KEY = "download_queue"
 
@@ -25,8 +21,11 @@ JobHandler = Callable[[JobData], JobResult]
 #: Explicit job types, keyed by the aliases the queue may use. Anything not
 #: listed here falls through to :func:`select_handler`'s content-based routing.
 JOB_HANDLERS: dict[str, JobHandler] = {
-    "apple-upgrade": upgrade_to_apple,
-    "apple_upgrade": upgrade_to_apple,
+    # Downloads moved to the provider containers (#1678). A job the previous release queued
+    # for them is failed with a reason instead of sitting in the queue forever. A plain
+    # `download` job is not listed: it may still be a local file to analyse (select_handler).
+    "apple-upgrade": reject_legacy_download,
+    "apple_upgrade": reject_legacy_download,
     "fix-duration": fix_duration,
     "fix_duration": fix_duration,
     "analyze-local": analyze_local_audio,
@@ -47,7 +46,7 @@ def select_handler(job: JobData) -> JobHandler:
     """Pick the handler for a job.
 
     An explicit job_type wins. Otherwise a job that names local audio but no
-    remote URL is analyzed in place rather than sent to the downloader.
+    remote URL is analyzed in place; anything else is a download this worker no longer runs.
     """
     handler = JOB_HANDLERS.get(normalize_job_type(job))
     if handler is not None:
@@ -60,7 +59,7 @@ def select_handler(job: JobData) -> JobHandler:
         )
         return analyze_local_audio
 
-    return download_audio
+    return reject_legacy_download
 
 
 def verify_redis() -> bool:
@@ -112,14 +111,6 @@ def process_job(job_json: str) -> JobResult | None:
 def run_once() -> None:
     """One pass of the worker loop: heartbeat, wait for a job, handle it."""
     write_heartbeat()
-    refresh_wrapper_status()
-
-    # Downloads the app routed to a provider queue (#1677) are claimed over REST. A job
-    # takes minutes, so go round again at once instead of waiting on the list.
-    if claim_provider_jobs():
-        maybe_flush()
-        return
-
     logger.info("Waiting for jobs...")
     job_data = redis_conn.brpop(QUEUE_KEY, timeout=BRPOP_TIMEOUT)
 
@@ -130,44 +121,13 @@ def run_once() -> None:
     maybe_flush()
 
 
-_last_wrapper_check = float("-inf")  # never checked; monotonic() can be small on a fresh boot
-
-
-def probe_wrapper() -> None:
-    from .wrapper import session_state, wrapper_url
-
-    global _last_wrapper_check
-    url = wrapper_url()
-    if url:
-        _last_wrapper_check = time.monotonic()
-        state = session_state(url)
-        write_wrapper_status(state)
-        record_wrapper_session(state)
-        if state == "signed_in":
-            logger.info("Wrapper v2 1.0.0 amd64 session is ready")
-        else:
-            logger.warning("Lossless unavailable: Wrapper v2 session is %s", state.replace("_", " "))
-
-
-def refresh_wrapper_status() -> None:
-    """Re-check the session at most every WRAPPER_CHECK_INTERVAL seconds.
-
-    Apple can end a session at any time, so the status the app shows must not wait
-    for a download to find out. An install without the wrapper does nothing here.
-    """
-    if time.monotonic() - _last_wrapper_check >= WRAPPER_CHECK_INTERVAL:
-        probe_wrapper()
-
-
 def main() -> None:
     init_sentry()
-    logger.info("Starting download worker...")
+    logger.info("Starting media worker...")
     logger.info(f"Connecting to Redis: {redis_conn.connection_pool.connection_kwargs}")
 
-    probe_wrapper()
     if not verify_redis():
         return
-    start_heartbeat_thread()
 
     while True:
         try:

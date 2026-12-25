@@ -1,5 +1,5 @@
 """Coverage for audio_utils paths the original suite left untested:
-directory cleanup, ffprobe metadata/stream parsing, and local file fetching."""
+ffprobe metadata/stream parsing, and local file fetching."""
 
 import json
 import os
@@ -8,7 +8,6 @@ from unittest.mock import patch
 
 import pytest
 from worker.audio_utils import (
-    cleanup_download_directory,
     ensure_local_audio_file,
     extract_year_from_tag,
     get_audio_metadata_year,
@@ -23,53 +22,6 @@ def make_proc(returncode=0, stdout="", stderr=""):
 
 def probe(**format_tags):
     return json.dumps({"format": {"tags": format_tags}})
-
-
-# ---------------------------------------------------------------------------
-# cleanup_download_directory
-# ---------------------------------------------------------------------------
-
-
-class TestCleanupDownloadDirectory:
-    def test_removes_files_and_directories(self, tmp_path):
-        (tmp_path / "a.m4a").write_text("x")
-        nested = tmp_path / "Album"
-        nested.mkdir()
-        (nested / "b.m4a").write_text("y")
-
-        cleanup_download_directory(str(tmp_path), "t1")
-
-        assert list(tmp_path.iterdir()) == []
-
-    def test_is_a_noop_on_an_empty_directory(self, tmp_path):
-        cleanup_download_directory(str(tmp_path), "t1")
-
-        assert list(tmp_path.iterdir()) == []
-
-    def test_keeps_going_when_one_entry_cannot_be_removed(self, tmp_path, monkeypatch):
-        (tmp_path / "a.m4a").write_text("x")
-        (tmp_path / "b.m4a").write_text("y")
-        failed = []
-
-        real_unlink = os.unlink
-
-        def flaky(path):
-            if path.endswith("a.m4a"):
-                failed.append(path)
-                raise PermissionError("locked")
-            real_unlink(path)
-
-        monkeypatch.setattr("worker.audio_utils.os.unlink", flaky)
-
-        cleanup_download_directory(str(tmp_path), "t1")
-
-        # The failure is logged and skipped; the other file is still removed.
-        assert failed
-        assert [p.name for p in tmp_path.iterdir()] == ["a.m4a"]
-
-    def test_raises_when_the_directory_cannot_be_listed(self, tmp_path):
-        with pytest.raises(Exception):
-            cleanup_download_directory(str(tmp_path / "does-not-exist"), "t1")
 
 
 # ---------------------------------------------------------------------------

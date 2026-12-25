@@ -593,6 +593,29 @@ describe("createAppleUpgradeJob()", () => {
     expect(payload.soundcloud_url).toBeUndefined();
   });
 
+  it("goes to the apple-music provider with the file to replace when one is claiming", async () => {
+    providerJobs.routeDownload.mockResolvedValue(true);
+    const id = await makeService().createAppleUpgradeJob({
+      track_id: "t1",
+      friend_id: 1,
+      apple_music_url: "https://music.apple.com/x",
+      local_audio_url: "t1.opus",
+      release_id: "r1",
+    });
+    expect(id).toBe("test-job-id");
+    expect(providerJobs.routeDownload).toHaveBeenCalledWith(
+      "test-job-id",
+      {
+        track_id: "t1",
+        friend_id: 1,
+        apple_music_url: "https://music.apple.com/x",
+        release_id: "r1",
+      },
+      { local_audio_url: "t1.opus" },
+    );
+    expect(mockRedis.lpush).not.toHaveBeenCalled();
+  });
+
   it("works without a release id", async () => {
     await makeService().createAppleUpgradeJob({
       track_id: "t1",

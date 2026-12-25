@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 import requests
-from worker import usage
+from common import usage
 
 AT = datetime(2026, 12, 16, 10, 42, 7, tzinfo=UTC)
 

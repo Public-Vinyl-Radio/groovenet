@@ -274,11 +274,11 @@ build-fingerprint-service:
 
 rebuild-download-worker: check-compose
   {{op_env}} {{compose_cmd}} -f docker-compose.yml build --no-cache download-worker
-  {{op_env}} {{compose_cmd}} -f docker-compose.yml up -d --force-recreate download-worker
+  {{op_env}} {{compose_cmd}} -f docker-compose.yml up -d --force-recreate download-worker provider-apple-music provider-ytdlp
 
 rebuild-download-worker-worktree:
   bash --noprofile --norc -c 'source ./scripts/worktree/lib.sh && compose_exec build --no-cache download-worker'
-  bash --noprofile --norc -c 'source ./scripts/worktree/lib.sh && compose_exec up -d --force-recreate download-worker'
+  bash --noprofile --norc -c 'source ./scripts/worktree/lib.sh && compose_exec up -d --force-recreate download-worker provider-apple-music provider-ytdlp'
 
 rebuild-containers services="app essentia ga-service download-worker fingerprint-service fingerprint-set-worker":
   {{buildkit_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml build {{services}}

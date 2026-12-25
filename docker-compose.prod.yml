@@ -87,8 +87,18 @@ services:
       # Keep worker and app pointed at the same backing store for /app/audio.
       - ${WORKER_AUDIO_MOUNT:-music_data:/app/audio}
       - album_covers:/app/public/uploads/album-covers
-      - cookie_data:/app/cookies
       - essentia_data:/app/essentia-data
+    restart: unless-stopped
+
+  # The download providers (#1678) mount only their incoming directory of the audio volume.
+  # With a bind-mounted WORKER_AUDIO_MOUNT, point these at `<audio dir>/.incoming/<provider>`
+  # in .env.host's overlay instead (a short-syntax entry for /app/incoming replaces these).
+  provider-apple-music:
+    container_name: groovenet_provider_apple_music
+    restart: unless-stopped
+
+  provider-ytdlp:
+    container_name: groovenet_provider_ytdlp
     restart: unless-stopped
 
 # Every volume below is external and its name comes from a required env var

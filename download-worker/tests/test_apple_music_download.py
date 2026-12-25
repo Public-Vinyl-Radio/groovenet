@@ -15,8 +15,9 @@ from gamdl.drm import DrmConfigurationError, DrmLicenseError
 from gamdl.exceptions import GamdlError
 from gamdl.media import SongCodec
 from gamdl.media.exceptions import MediaNotFoundError, MediaNotStreamableError, UnsupportedMediaError
-from worker.jobs import download
-from worker.jobs.download import (
+from providers import files
+from providers.apple_music import download, manifest
+from providers.apple_music.download import (
     DEFAULT_CODEC_PRIORITY,
     LOSSLESS_CODEC_PRIORITY,
     GamdlOutcome,
@@ -259,7 +260,7 @@ def result(media, status="downloaded", path="/out/a.m4a", codec=SongCodec.AAC):
 
 
 class FakeGamdl:
-    """Installs fakes for gamdl's API in worker.jobs.download and records calls."""
+    """Installs fakes for gamdl's API in providers.apple_music.download and records calls."""
 
     def __init__(self, monkeypatch, *, subscription=True):
         self.media: list[FakeMedia] = []
@@ -634,7 +635,7 @@ def test_find_audio_files_respects_max_depth(tmp_path):
     write_audio(tmp_path / "a" / "b" / "deep.m4a")
     found: list[str] = []
 
-    download._find_audio_files(str(tmp_path), found, max_depth=0, current_depth=1)
+    files.find_audio_files(str(tmp_path), found, max_depth=0, current_depth=1)
 
     assert found == []
 
@@ -642,7 +643,7 @@ def test_find_audio_files_respects_max_depth(tmp_path):
 def test_find_audio_files_tolerates_an_unreadable_directory(tmp_path):
     found: list[str] = []
 
-    download._find_audio_files(str(tmp_path / "missing"), found)
+    files.find_audio_files(str(tmp_path / "missing"), found)
 
     assert found == []
 
@@ -716,7 +717,8 @@ def test_failed_lossless_aac_retry_is_opt_out(cookies, tmp_path, monkeypatch, fa
         ("ffmpeg conversion failed", "download_error"),
     ],
 )
-def test_fallback_records_why_the_file_is_aac(cookies, tmp_path, monkeypatch, fake_redis, message, reason):
+def test_fallback_records_why_the_file_is_aac(cookies, tmp_path, monkeypatch, message, reason):
+    monkeypatch.setattr(manifest, "_wrapper_session", None)
     path = write_audio(tmp_path / "aac.m4a")
 
     async def run(url, output_dir, codec_priority, **kwargs):
@@ -729,8 +731,10 @@ def test_fallback_records_why_the_file_is_aac(cookies, tmp_path, monkeypatch, fa
     info = {}
     assert download_with_gamdl(TRACK_URL, str(tmp_path), "1", {"quality": "lossless"}, [], info) == path
     assert info == {"fallback": "aac", "fallback_reason": reason}
-    published = fake_redis.get("wrapper:session")
-    assert (published is not None) == (reason == "wrapper_signed_out")
+    # A signed-out session is what the provider reports in its health; any other failure is not.
+    assert (manifest._wrapper_session is not None) == (reason == "wrapper_signed_out")
+    if manifest._wrapper_session:
+        assert manifest._wrapper_session[0] == "signed_out"
 
 
 def test_fallback_without_a_collector_still_downloads(cookies, tmp_path, monkeypatch, fake_redis):

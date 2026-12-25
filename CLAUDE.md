@@ -49,7 +49,7 @@ there rather than expanding this file.
          │                   ▼    ▼
          │   ┌──────────────────┐ ┌─────────────────────┐
          ├───┤ download-worker  │ │ fingerprint-service │
-         │   │  (no HTTP port)  │ │   (no HTTP port)    │
+         │   │ (media, no HTTP) │ │   (no HTTP port)    │
          │   └────────┬─────────┘ └─────────────────────┘
          │ via API    │
          │            ▼
@@ -64,7 +64,8 @@ Postgres is the only datastore. Search is Postgres full-text + trigram, and
 similarity is pgvector — there is no separate search service.
 
 `docker-compose.yml` defines: `app`, `migrate`, `db`, `essentia`, `ga-service`,
-`redis`, `download-worker`, `fingerprint-service`, `fingerprint-set-worker`.
+`redis`, `download-worker`, `provider-apple-music`, `provider-ytdlp`,
+`fingerprint-service`, `fingerprint-set-worker`.
 Production and the installer add `docker-compose.bluegreen.yml` (#1477): `app`
 runs as `app-blue` and `app-green` behind `proxy`, which takes over the `app`,
 `myapp` and `webapp` names, and `scripts/colour-swap.sh` swaps the colours on
@@ -79,12 +80,14 @@ deploys" in `RELEASING.md`.
 **Download and analyse** — the app queues a download on the list of a provider
 that is claiming and accepts one of the track's links, `download_queue:<provider>`
 (`apple-music`, `yt-dlp`), and otherwise on the shared `download_queue`.
-`download-worker` claims provider jobs over REST with a lease (a worker killed
-mid-download loses it, and the app's reaper requeues the job), downloads with
-gamdl or yt-dlp into `/audio/.incoming/<provider>/`, and reports the files; the
+`provider-apple-music` and `provider-ytdlp` (the `download-worker` image, one process
+each, #1678) claim provider jobs over REST with a lease (a provider killed
+mid-download loses it, and the app's reaper requeues the job), download with
+gamdl or yt-dlp into their own `.incoming/<provider>/` mount, and report the files; the
 app validates and attaches them and queues the `analyze-local` job, which the
-worker pops from `download_queue` and runs through essentia-api for
-BPM/key/mood (#1677, epic #1665).
+`download-worker` media worker pops from `download_queue` and runs through essentia-api for
+BPM/key/mood (#1677, epic #1665). A provider needs only the app URL, a token and that
+one directory: no Redis, no Postgres, no library.
 
 **Playlist optimisation** — the app posts the selected tracks to ga-service
 `/optimize`, which returns an ordering tuned for BPM and key transitions.

@@ -233,7 +233,7 @@ if [[ "$1" == ps ]]; then
     [[ "${TEST_EMPTY:-}" == 1 ]] || echo synthetic-project
   else
     [[ "$*" == *"com.docker.compose.project=synthetic-project"* ]]
-    [[ "$*" == *"com.docker.compose.service=download-worker"* ]]
+    [[ "$*" == *"com.docker.compose.service=provider-apple-music"* ]]
     [[ "${TEST_NO_WORKER:-}" == 1 ]] || echo synthetic-worker
   fi
 else
@@ -251,8 +251,8 @@ fi
             self.assertEqual(run("status").returncode, 0)
             text = trace.read_text()
             self.assertEqual(text.splitlines(), [
-                "exec -it synthetic-worker python -m worker.wrapper_cli login",
-                "exec synthetic-worker python -m worker.wrapper_cli status",
+                "exec -it synthetic-worker python -m providers.apple_music.wrapper_cli login",
+                "exec synthetic-worker python -m providers.apple_music.wrapper_cli status",
             ])
             self.assertNotEqual(run("invalid").returncode, 0)
             env["TEST_NO_WORKER"] = "1"
