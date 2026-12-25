@@ -369,12 +369,14 @@ export function addRecordsCommands(program: Command): void {
   )
     .option("--size <n>", "Records in a new stack", boundedIntOption(1))
     .option("--discard", "Discard the open stack without logging it")
-    .action(async (opts: Common & { size?: number; discard?: boolean }) =>
+    .option("--reset", "Discard the open stack's unfinished records and pull a fresh one")
+    .action(async (opts: Common & { size?: number; discard?: boolean; reset?: boolean }) =>
       handle(async () => {
         const client = makeClient();
         const fid = friendId(opts);
         if (opts.discard) {
           if (opts.size) throw new Error("--size cannot be used with --discard.");
+          if (opts.reset) throw new Error("--reset cannot be used with --discard.");
           const [open] = (await client.listRecordCareStacks({ friend_id: fid, status: "open" }))
             .items;
           if (!open) throw new Error("No open stack to discard.");
@@ -386,6 +388,7 @@ export function addRecordsCommands(program: Command): void {
         const result = await client.pullRecordCareStack({
           friend_id: fid,
           ...(opts.size ? { size: opts.size } : {}),
+          ...(opts.reset ? { reset: true } : {}),
           source: "cli",
         });
         if (opts.json) {

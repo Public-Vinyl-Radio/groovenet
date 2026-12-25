@@ -6,6 +6,7 @@ import { SectionLabel } from "@/components/ui/SectionLabel";
 import { StatusTag } from "@/components/ui/RoleTags";
 import Artwork from "@/components/player/Artwork";
 import { ViewModeSwitch } from "@/components/layout/ListHeader";
+import HeaderMenu, { type HeaderMenuEntry } from "@/components/layout/HeaderMenu";
 import type { TrackViewMode } from "@/hooks/useTrackViewMode";
 import ChoreCard from "./ChoreCard";
 import ShelfCode from "./ShelfCode";
@@ -211,6 +212,8 @@ type Props = {
   view?: { mode: TrackViewMode; onChange: (mode: TrackViewMode) => void };
   /** The ⋯ menu on each row that has a stack slot (the pulled stack, #1010). */
   itemActions?: StackItemActions;
+  /** A ⋯ menu at the header's end, whatever is selected (the pulled stack's Reset and Clear). */
+  menu?: { label: string; entries: HeaderMenuEntry[] };
 };
 
 /**
@@ -229,6 +232,7 @@ export default function ChoreGroup({
   more,
   view,
   itemActions,
+  menu,
 }: Props) {
   if (rows.length === 0) return null;
   const keys = rows.map((row) => row.key);
@@ -294,6 +298,7 @@ export default function ChoreGroup({
         >
           {allSelected ? "CLEAR SECTION" : "SELECT SECTION"}
         </HeaderButton>
+        {menu && <HeaderMenu placement="phone" label={menu.label} entries={menu.entries} />}
       </Flex>
       {grid ? (
         <Box

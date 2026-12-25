@@ -240,6 +240,8 @@ describe("care session tools over MCP stdio", { timeout: 15_000 }, () => {
     assert.deepEqual(lastBody(), { friend_id: 1, size: 5, source: "mcp" });
     await call("pull_care_stack", {});
     assert.deepEqual(lastBody(), { friend_id: 1, source: "mcp" });
+    await call("pull_care_stack", { size: 20, reset: true });
+    assert.deepEqual(lastBody(), { friend_id: 1, size: 20, reset: true, source: "mcp" });
     await call("list_care_sessions", { limit: 3 });
     assert.deepEqual(requests.at(-1).query, { friend_id: "1", limit: "3", offset: "0" });
   });

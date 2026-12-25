@@ -16,10 +16,12 @@ import {
   moreInBacklog,
   rowKey,
   spunMeta,
-  STACK_SIZE,
   stackItemRow,
   todoCount,
 } from "@/components/chores/choresWording";
+import StackSizeDialog from "@/components/chores/StackSizeDialog";
+import { STACK_SIZE_PRESETS, useStackSize } from "@/components/chores/stackSize";
+import HeaderMenu, { type HeaderMenuEntry } from "@/components/layout/HeaderMenu";
 import { toaster } from "@/components/ui/toaster";
 import {
   useOpenRecordCareStackQuery,
@@ -47,8 +49,6 @@ const BACKLOG_PAGE = 20;
 
 // The column shows a few live entries; ask for some spare for the undone ones.
 const CARE_LOG_LIMIT = 10;
-
-const PULL_LABEL = `PULL NEXT STACK OF ${STACK_SIZE}`;
 
 type Tab = "todo" | "log";
 const panelId = (tab: string) => `chores-panel-${tab}`;
@@ -130,13 +130,18 @@ function ChorePageContent() {
   );
   const {
     pullStack,
+    resetStack,
     discardStack,
     replaceItem,
     replaceItems,
     replacePending,
     pullPending,
     discardPending,
+    resetPending,
   } = useRecordCareStackMutations(friendId);
+  const [stackSize, setStackSize] = useStackSize();
+  // "custom": the pull menu's size prompt; "reset": Reset stack's.
+  const [sizeDialog, setSizeDialog] = React.useState<"custom" | "reset" | null>(null);
   const { logSession, voidSession, voidPending } = useRecordCareSessionMutations(friendId);
   const [logOpen, setLogOpen] = React.useState(false);
   // The Already done form (#1010): stack slots to take out, and any other
@@ -206,9 +211,10 @@ function ChorePageContent() {
       return next;
     });
 
-  const pull = async () => {
+  const pull = async (size = stackSize) => {
     try {
-      const result = await pullStack(STACK_SIZE);
+      setStackSize(size);
+      const result = await pullStack(size);
       restoredStackId.current = result.stack.id;
       setSelected(new Set(result.stack.items.map((item) => rowKey(item))));
     } catch (error) {
@@ -220,21 +226,41 @@ function ChorePageContent() {
     }
   };
 
-  // CLEAR discards a pulled stack; an ad-hoc pick is only deselected.
-  const clear = async () => {
-    if (stack) {
-      try {
-        await discardStack(stack.id);
-      } catch (error) {
-        toaster.create({
-          title: "Couldn't clear the stack",
-          description: errorText(error),
-          type: "error",
-        });
-        return;
-      }
+  // Clear stack (its ⋯ menu) puts the unfinished records back in the queue.
+  // Logged care stays; the stack's records leave the selection.
+  const clearStack = async () => {
+    // Only the stack's own menu calls this, so a stack is open.
+    try {
+      await discardStack(stack!.id);
+    } catch (error) {
+      toaster.create({
+        title: "Couldn't clear the stack",
+        description: errorText(error),
+        type: "error",
+      });
+      return;
     }
-    setSelected(new Set());
+    setSelected((current) => new Set([...current].filter((key) => !stackKeys.has(key))));
+  };
+
+  // The selection bar's CLEAR discards the stack only while the selection is
+  // all of it; any other pick, an ad-hoc one included, is only deselected.
+  const clear = async () => {
+    if (selectedStack) await clearStack();
+    else setSelected(new Set());
+  };
+
+  // Reset stack: one request discards what is left and pulls a fresh stack.
+  const reset = async (size: number) => {
+    setStackSize(size);
+    const result = await resetStack(size);
+    restoredStackId.current = result.stack.id;
+    setSelected(new Set(result.stack.items.map((item) => rowKey(item))));
+    toaster.create({
+      title: "Stack reset",
+      description: `${result.stack.items.length} records pulled. Logged care is unchanged.`,
+      type: "success",
+    });
   };
 
   // After records leave the stack: they leave the selection too, and a stack
@@ -379,8 +405,28 @@ function ChorePageContent() {
   const todoLabel = todo === null ? "TO DO" : `TO DO · ${todo.toLocaleString("en-US")}`;
   const nothingToPull = todo === 0 && !stack;
 
+  const pullLabel = `PULL STACK OF ${stackSize}`;
+  const sizeOptions = [...new Set([...STACK_SIZE_PRESETS, stackSize])]
+    .sort((a, b) => a - b)
+    .map((n) => ({ value: String(n), label: String(n) }));
+  const sizeEntries: HeaderMenuEntry[] = [
+    {
+      type: "radio",
+      label: "Stack size",
+      value: String(stackSize),
+      options: sizeOptions,
+      onChange: (value) => setStackSize(Number(value)),
+    },
+    {
+      type: "action",
+      value: "custom-size",
+      label: "Custom size…",
+      onSelect: () => setSizeDialog("custom"),
+    },
+  ];
+
   const pullAction: HeaderAction = {
-    label: PULL_LABEL,
+    label: pullLabel,
     onClick: () => void pull(),
     loading: pullPending,
     disabled: !enabled || nothingToPull,
@@ -402,7 +448,10 @@ function ChorePageContent() {
           <PageHeader.Title meta={progress ? choresMeta(progress) : undefined} metaOnPhone={false}>
             Chores
           </PageHeader.Title>
-          <PageHeader.Actions actions={[pullAction]} />
+          <PageHeader.Actions
+            actions={[pullAction]}
+            desktop={<HeaderMenu label="Stack size" entries={sizeEntries} />}
+          />
           <PageHeader.Tabs>
             <Tabs.List
               aria-label="Chores"
@@ -497,6 +546,23 @@ function ChorePageContent() {
             rows={stackRows}
             view={{ mode: stackView.viewMode, onChange: stackView.setViewMode }}
             itemActions={itemActions}
+            menu={{
+              label: "Stack actions",
+              entries: [
+                {
+                  type: "action",
+                  value: "reset-stack",
+                  label: "Reset stack…",
+                  onSelect: () => setSizeDialog("reset"),
+                },
+                {
+                  type: "action",
+                  value: "clear-stack",
+                  label: "Clear stack",
+                  onSelect: () => void clearStack(),
+                },
+              ],
+            }}
             {...shared}
           />
         )}
@@ -569,19 +635,21 @@ function ChorePageContent() {
               borderColor="border.ink"
             />
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            h="48px"
-            mr="var(--gn-shadow-room)"
-            boxShadow="sm"
-            display={{ base: "flex", md: "none" }}
-            onClick={pullAction.onClick}
-            loading={pullPending}
-            disabled={pullAction.disabled}
-          >
-            {PULL_LABEL}
-          </Button>
+          <Flex display={{ base: "flex", md: "none" }} gap={1} mr="var(--gn-shadow-room)">
+            <Button
+              flex="1"
+              size="sm"
+              variant="outline"
+              h="48px"
+              boxShadow="sm"
+              onClick={pullAction.onClick}
+              loading={pullPending}
+              disabled={pullAction.disabled}
+            >
+              {pullLabel}
+            </Button>
+            <HeaderMenu placement="phone" label="Stack size" entries={sizeEntries} />
+          </Flex>
         </Stack>
         <Stack gap="18px">{groups}</Stack>
         <ChoresSelectionBar
@@ -614,6 +682,25 @@ function ChorePageContent() {
           undoError={undoError}
         />
       </Box>
+
+      <StackSizeDialog
+        open={sizeDialog === "custom"}
+        onOpenChange={(open) => !open && setSizeDialog(null)}
+        title="CUSTOM STACK SIZE"
+        description="How many records to pull. It is remembered on this device."
+        initialSize={stackSize}
+        confirmLabel="PULL STACK"
+        onConfirm={(size) => pull(size)}
+      />
+      <StackSizeDialog
+        open={sizeDialog === "reset"}
+        onOpenChange={(open) => !open && setSizeDialog(null)}
+        title={stack?.stack_no != null ? `RESET STACK ${stack.stack_no}` : "RESET STACK"}
+        description="Puts the records not done yet back in the queue and pulls a fresh stack with the same number. Care you have logged stays."
+        initialSize={Math.min(100, Math.max(1, stack?.items.length ?? stackSize))}
+        confirmLabel={resetPending ? "RESETTING…" : "RESET STACK"}
+        onConfirm={reset}
+      />
 
       <LogCareDialog
         mode="done"

@@ -127,6 +127,61 @@ describe("RecordCareSessionRepository", () => {
     expect(client.query.mock.calls[2][0]).toContain("removed_at IS NULL");
   });
 
+  it("finds a stack's live items for some copies, locked, and none for no copies", async () => {
+    const client = clientReturning([{ id: 21 }]);
+    await expect(repo.liveItemsForCopies(client, 5, [])).resolves.toEqual([]);
+    expect(client.query).not.toHaveBeenCalled();
+    await expect(repo.liveItemsForCopies(client, 5, [3, 9])).resolves.toEqual([{ id: 21 }]);
+    expect(client.query.mock.calls[0][0]).toContain("FOR UPDATE OF i");
+    expect(client.query.mock.calls[0][1]).toEqual([5, [3, 9]]);
+  });
+
+  it("finds items cleaned since the pull, on the pool or inside a transaction", async () => {
+    const client = clientReturning([{ id: 21, session_id: 10 }]);
+    await expect(repo.staleItems(client, 5)).resolves.toEqual([{ id: 21, session_id: 10 }]);
+    expect(client.query.mock.calls[0][0]).toContain("ra.created_at > s.created_at");
+    expect(client.query.mock.calls[0][0]).toContain("ra.voided_at IS NULL");
+    expect(client.query.mock.calls[0][1]).toEqual([5]);
+
+    dbQuery.mockResolvedValue({ rows: [] });
+    await expect(repo.staleItems(null, 5)).resolves.toEqual([]);
+    expect(dbQuery).toHaveBeenCalledWith(expect.any(String), [5]);
+  });
+
+  it("restores what a session took out of an open stack, and its refills", async () => {
+    const client = {
+      query: vi
+        .fn()
+        .mockResolvedValueOnce({
+          rows: [
+            { id: 21, replacement_item_id: 30 },
+            { id: 22, replacement_item_id: null },
+          ],
+        })
+        .mockResolvedValue({ rows: [] }),
+    };
+    await expect(repo.restoreItemsRemovedBy(client, 8)).resolves.toBe(2);
+    expect(client.query.mock.calls[0][0]).toContain("s.status = 'open'");
+    expect(client.query.mock.calls[0][1]).toEqual([8]);
+    expect(client.query.mock.calls[1][1]).toEqual([[21, 22]]);
+    expect(client.query.mock.calls[2][0]).toContain("removed_reason = 'skipped'");
+    expect(client.query.mock.calls[2][1]).toEqual([[30]]);
+
+    const none = clientReturning([]);
+    await expect(repo.restoreItemsRemovedBy(none, 8)).resolves.toBe(0);
+    expect(none.query).toHaveBeenCalledTimes(1);
+
+    // Nothing refilled: the refills' update is not sent.
+    const noRefill = {
+      query: vi
+        .fn()
+        .mockResolvedValueOnce({ rows: [{ id: 21, replacement_item_id: null }] })
+        .mockResolvedValue({ rows: [] }),
+    };
+    await repo.restoreItemsRemovedBy(noRefill, 8);
+    expect(noRefill.query).toHaveBeenCalledTimes(2);
+  });
+
   it("marks a session logged, voided or discarded", async () => {
     const client = clientReturning([{ id: 5 }]);
     await repo.markLogged(client, 5, "mcp");

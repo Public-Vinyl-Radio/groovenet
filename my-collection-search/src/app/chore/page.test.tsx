@@ -41,6 +41,7 @@ const emptyLog = { items: [], total: 0, limit: 10, offset: 0 };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  window.localStorage.clear();
   username.current = { friend: { id: 7 }, isHydrated: true };
   api.getRecordCareQueue.mockResolvedValue(queueFixture());
   api.getRecordCareProgress.mockResolvedValue(progressFixture);
@@ -106,7 +107,7 @@ describe("Chores page", () => {
     expect(await screen.findByText(/NOTHING LEFT TO CLEAN/)).toBeTruthy();
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "PULL NEXT STACK OF 10" }).hasAttribute("disabled"),
+        screen.getByRole("button", { name: "PULL STACK OF 10" }).hasAttribute("disabled"),
       ).toBe(true),
     );
   });
@@ -209,7 +210,7 @@ describe("Chores page", () => {
     const { user } = await renderPage();
     api.listRecordCareStacks.mockResolvedValue({ ...noStack, items: [stack] });
 
-    await user.click(screen.getByRole("button", { name: "PULL NEXT STACK OF 10" }));
+    await user.click(screen.getByRole("button", { name: "PULL STACK OF 10" }));
 
     expect(api.pullRecordCareStack).toHaveBeenCalledWith({ friend_id: 7, size: 10 });
     const group = await screen.findByRole("article", { name: "STACK 2 · PULLED" });
@@ -228,14 +229,14 @@ describe("Chores page", () => {
 
     await user.click(checkbox(/Album 6/));
     expect(checked(/Album 6/)).toBe(false);
-    await user.click(screen.getByRole("button", { name: "PULL NEXT STACK OF 10" }));
+    await user.click(screen.getByRole("button", { name: "PULL STACK OF 10" }));
     await waitFor(() => expect(checked(/Album 6/)).toBe(true));
   });
 
   it("toasts a failed pull", async () => {
     api.pullRecordCareStack.mockRejectedValue(new Error("no copies"));
     const { user } = await renderPage();
-    await user.click(screen.getByRole("button", { name: "PULL NEXT STACK OF 10" }));
+    await user.click(screen.getByRole("button", { name: "PULL STACK OF 10" }));
     await waitFor(() =>
       expect(toaster.create).toHaveBeenCalledWith(
         expect.objectContaining({ title: "Couldn't pull a stack", description: "no copies" }),
@@ -246,7 +247,7 @@ describe("Chores page", () => {
   it("toasts a non-Error rejection as text", async () => {
     api.pullRecordCareStack.mockRejectedValue("offline");
     const { user } = await renderPage();
-    await user.click(screen.getByRole("button", { name: "PULL NEXT STACK OF 10" }));
+    await user.click(screen.getByRole("button", { name: "PULL STACK OF 10" }));
     await waitFor(() =>
       expect(toaster.create).toHaveBeenCalledWith(
         expect.objectContaining({ description: "offline" }),
@@ -352,10 +353,171 @@ describe("Chores page", () => {
     api.pullRecordCareStack.mockResolvedValue({ stack: stackFixture([6]), created: true });
     const { user } = await renderPage();
     const desktop = within(screen.getByTestId("page-header-desktop-actions"));
-    await user.click(desktop.getByRole("button", { name: "PULL NEXT STACK OF 10", hidden: true }));
+    await user.click(desktop.getByRole("button", { name: "PULL STACK OF 10", hidden: true }));
     expect(api.pullRecordCareStack).toHaveBeenCalledWith({ friend_id: 7, size: 10 });
     // Phones pull from under the overview, not the bar.
     expect(screen.queryByTestId("page-header-phone-actions")).toBeNull();
+  });
+
+  describe("stack size, reset and clear (#1686)", () => {
+    const openStack = () => {
+      const stack = stackFixture([6, 7]);
+      api.listRecordCareStacks.mockResolvedValue({ ...noStack, items: [stack] });
+      return stack;
+    };
+    const chooseMenu = async (
+      user: { click: (el: Element) => Promise<void> },
+      trigger: string,
+      item: RegExp,
+    ) => {
+      await user.click(screen.getAllByRole("button", { name: trigger })[0]);
+      await user.click(await screen.findByRole("menuitem", { name: item }));
+    };
+
+    it("pulls the size picked in the menu and remembers it", async () => {
+      api.pullRecordCareStack.mockResolvedValue({ stack: stackFixture([6]), created: true });
+      const { user } = await renderPage();
+
+      await user.click(screen.getAllByRole("button", { name: "Stack size" })[0]);
+      await user.click(await screen.findByRole("menuitemradio", { name: "20" }));
+      await user.click(screen.getByRole("button", { name: "PULL STACK OF 20" }));
+
+      expect(api.pullRecordCareStack).toHaveBeenCalledWith({ friend_id: 7, size: 20 });
+      expect(window.localStorage.getItem("choresStackSize")).toBe("20");
+    });
+
+    it("starts from the size this device pulled last", async () => {
+      window.localStorage.setItem("choresStackSize", "5");
+      await renderPage();
+      expect(await screen.findByRole("button", { name: "PULL STACK OF 5" })).toBeTruthy();
+    });
+
+    it("ignores a stored size that is not a size", async () => {
+      window.localStorage.setItem("choresStackSize", "500");
+      await renderPage();
+      expect(screen.getByRole("button", { name: "PULL STACK OF 10" })).toBeTruthy();
+    });
+
+    it("pulls a custom size, and refuses one out of range", async () => {
+      api.pullRecordCareStack.mockResolvedValue({ stack: stackFixture([6]), created: true });
+      const { user } = await renderPage();
+
+      await chooseMenu(user, "Stack size", /Custom size/);
+      const dialog = screen.getByRole("dialog");
+      const field = within(dialog).getByLabelText("Records in the stack");
+      fireEvent.change(field, { target: { value: "0" } });
+      await user.click(within(dialog).getByRole("button", { name: "PULL STACK" }));
+      expect(within(dialog).getByText(/whole number from 1 to 100/)).toBeTruthy();
+      expect(api.pullRecordCareStack).not.toHaveBeenCalled();
+
+      fireEvent.change(field, { target: { value: "35" } });
+      await user.click(within(dialog).getByRole("button", { name: "PULL STACK" }));
+      await waitFor(() =>
+        expect(api.pullRecordCareStack).toHaveBeenCalledWith({ friend_id: 7, size: 35 }),
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getByRole("button", { name: "PULL STACK OF 35" })).toBeTruthy();
+    });
+
+    it("keeps Reset and Clear in the stack's menu with nothing selected", async () => {
+      openStack();
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+      const group = screen.getByRole("article", { name: "STACK 2 · PULLED" });
+      await user.click(within(group).getByRole("button", { name: "CLEAR SECTION" }));
+      expect(checked(/Album 6/)).toBe(false);
+
+      await user.click(within(group).getByRole("button", { name: "Stack actions" }));
+      expect(await screen.findByRole("menuitem", { name: /Reset stack/ })).toBeTruthy();
+      expect(screen.getByRole("menuitem", { name: "Clear stack" })).toBeTruthy();
+    });
+
+    it("clears the stack from its menu without a selection", async () => {
+      const stack = openStack();
+      api.discardRecordCareStack.mockResolvedValue({ stack, success: true });
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+      await user.click(checkbox(/Album 6/));
+      api.listRecordCareStacks.mockResolvedValue(noStack);
+
+      await chooseMenu(user, "Stack actions", /Clear stack/);
+
+      expect(api.discardRecordCareStack).toHaveBeenCalledWith(50, 7);
+      await waitFor(() => expect(screen.queryByRole("article", { name: /PULLED/ })).toBeNull());
+    });
+
+    it("resets the stack to the size asked, and selects the fresh one", async () => {
+      openStack();
+      const fresh = { ...stackFixture([8, 9, 10]), id: 51 };
+      api.pullRecordCareStack.mockResolvedValue({ stack: fresh, created: true });
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      await chooseMenu(user, "Stack actions", /Reset stack/);
+      const dialog = screen.getByRole("dialog");
+      // The field starts at the stack's current size.
+      const field = within(dialog).getByLabelText("Records in the stack") as HTMLInputElement;
+      expect(field.value).toBe("2");
+      fireEvent.change(field, { target: { value: "20" } });
+      api.listRecordCareStacks.mockResolvedValue({ ...noStack, items: [fresh] });
+      await user.click(within(dialog).getByRole("button", { name: "RESET STACK" }));
+
+      await waitFor(() =>
+        expect(api.pullRecordCareStack).toHaveBeenCalledWith({
+          friend_id: 7,
+          size: 20,
+          reset: true,
+        }),
+      );
+      await waitFor(() => expect(checked(/Album 8/)).toBe(true));
+      expect(toaster.create).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Stack reset" }),
+      );
+      expect(window.localStorage.getItem("choresStackSize")).toBe("20");
+    });
+
+    it("shows a failed reset in the dialog and keeps the stack", async () => {
+      openStack();
+      api.pullRecordCareStack.mockRejectedValue(
+        new Error("Every record in the queue has been cleaned"),
+      );
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+
+      await chooseMenu(user, "Stack actions", /Reset stack/);
+      const dialog = screen.getByRole("dialog");
+      await user.click(within(dialog).getByRole("button", { name: "RESET STACK" }));
+
+      expect(await within(dialog).findByText(/Every record in the queue/)).toBeTruthy();
+      expect(api.discardRecordCareStack).not.toHaveBeenCalled();
+    });
+
+    it("logs a partial stack selection as copies, and CLEAR only deselects it", async () => {
+      openStack();
+      api.logRecordCareSession.mockResolvedValue({
+        session: { ...stackFixture([6]), id: 77, stack_no: null, status: "logged" },
+        actions: [],
+        copies: [],
+      });
+      const { user } = renderWithProviders(<ChorePage />);
+      await waitFor(() => expect(checked(/Album 6/)).toBe(true));
+      await user.click(checkbox(/Album 7/));
+
+      await user.click(within(bar()).getByRole("button", { name: "CLEAR" }));
+      expect(api.discardRecordCareStack).not.toHaveBeenCalled();
+      expect(checked(/Album 6/)).toBe(false);
+
+      await user.click(checkbox(/Album 6/));
+      await user.click(within(bar()).getByRole("button", { name: "LOG CARE →" }));
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByText("LOG CARE · 1 RECORD")).toBeTruthy();
+      await user.click(within(dialog).getByRole("button", { name: /^SAVE FOR 1/ }));
+      await waitFor(() =>
+        expect(api.logRecordCareSession).toHaveBeenCalledWith(
+          expect.objectContaining({ copies: [{ release_id: "rel-6" }] }),
+        ),
+      );
+    });
   });
 
   it("names each panel by its tab", async () => {

@@ -141,14 +141,14 @@ API_BASE=http://localhost:3000/api
 # API_KEY=your-key-if-needed
 ```
 
-| Variable                      | Description                                                                      |
-| ----------------------------- | -------------------------------------------------------------------------------- |
-| `API_BASE`                    | Groovenet API URL (default `http://localhost:3000/api`)                          |
-| `API_KEY`                     | Optional API key                                                                 |
-| `GROOVENET_CA_CERT`           | Optional path to a PEM CA bundle to trust (private CA); verification stays on    |
-| `DEFAULT_FRIEND_ID`           | Friend used when a tool call omits `friend_id` (default `1`)                     |
-| `GROOVENET_PLAYER_SOCKET`     | Player daemon socket (default `~/.groovenet/player/player.sock`, the CLI's path) |
-| `GROOVENET_PLAYER_TIMEOUT_MS` | Per-request limit for player calls (default `15000`)                             |
+| Variable                      | Description                                                                                                                                                                                                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_BASE`                    | Groovenet API URL (default `http://localhost:3000/api`)                                                                                                                                                                                                     |
+| `API_KEY`                     | Optional API key                                                                                                                                                                                                                                            |
+| `GROOVENET_CA_CERT`           | Optional path to a PEM CA bundle to trust (private CA); verification stays on                                                                                                                                                                               |
+| `DEFAULT_FRIEND_ID`           | Friend used when a tool call omits `friend_id` (default `1`). **Set it to your library's friend id:** with the default, care tools such as `get_care_queue` and `list_care_sessions` read friend 1's data and come back empty for any other library (#1686) |
+| `GROOVENET_PLAYER_SOCKET`     | Player daemon socket (default `~/.groovenet/player/player.sock`, the CLI's path)                                                                                                                                                                            |
+| `GROOVENET_PLAYER_TIMEOUT_MS` | Per-request limit for player calls (default `15000`)                                                                                                                                                                                                        |
 
 ### Private CA (self-signed or Caddy local CA)
 

@@ -277,6 +277,98 @@ export class RecordCareSessionRepository {
     );
   }
 
+  /**
+   * The stack's live items whose copy is one of `copyIds`, an item on an
+   * implicit default copy counting as that copy once logging made it real.
+   */
+  async liveItemsForCopies(
+    client: Queryable,
+    sessionId: number,
+    copyIds: number[],
+  ): Promise<Array<{ id: number }>> {
+    if (copyIds.length === 0) return [];
+    const { rows } = await client.query<{ id: number }>(
+      `SELECT i.id
+       FROM record_care_session_items i
+       JOIN record_care_sessions s ON s.id = i.session_id
+       LEFT JOIN record_copies d
+         ON i.copy_id IS NULL AND d.friend_id = s.friend_id AND d.release_id = i.release_id
+        AND d.is_default AND d.deleted_at IS NULL
+       WHERE i.session_id = $1 AND i.removed_at IS NULL
+         AND COALESCE(i.copy_id, d.id) = ANY($2::int[])
+       ORDER BY i.position
+       FOR UPDATE OF i`,
+      [sessionId, copyIds],
+    );
+    return rows;
+  }
+
+  /**
+   * Live items of the open stack whose copy has a live cleaning logged after
+   * the stack was pulled (from the web, the CLI or MCP), with the session the
+   * latest such cleaning belongs to. Locks nothing: a cheap check before a write.
+   */
+  async staleItems(
+    client: Queryable | null,
+    sessionId: number,
+  ): Promise<Array<{ id: number; session_id: number | null }>> {
+    const { rows } = await (client ?? pool).query<{ id: number; session_id: number | null }>(
+      `SELECT i.id,
+         (SELECT ra.session_id FROM record_actions ra
+          WHERE ra.copy_id = COALESCE(i.copy_id, d.id) AND ra.action_type = 'cleaned'
+            AND ra.voided_at IS NULL AND ra.created_at > s.created_at
+          ORDER BY ra.created_at DESC, ra.id DESC LIMIT 1) AS session_id
+       FROM record_care_session_items i
+       JOIN record_care_sessions s ON s.id = i.session_id
+       LEFT JOIN record_copies d
+         ON i.copy_id IS NULL AND d.friend_id = s.friend_id AND d.release_id = i.release_id
+        AND d.is_default AND d.deleted_at IS NULL
+       WHERE i.session_id = $1 AND i.removed_at IS NULL
+         AND EXISTS (
+           SELECT 1 FROM record_actions ra
+           WHERE ra.copy_id = COALESCE(i.copy_id, d.id) AND ra.action_type = 'cleaned'
+             AND ra.voided_at IS NULL AND ra.created_at > s.created_at)
+       ORDER BY i.position`,
+      [sessionId],
+    );
+    return rows;
+  }
+
+  /**
+   * Put back the items a session took out, for a stack still open, and take
+   * out the records that refilled their slots (unless they were taken out
+   * already). Returns how many came back.
+   */
+  async restoreItemsRemovedBy(client: Queryable, loggedSessionId: number): Promise<number> {
+    const { rows } = await client.query<{ id: number; replacement_item_id: number | null }>(
+      `SELECT i.id, i.replacement_item_id
+       FROM record_care_session_items i
+       JOIN record_care_sessions s ON s.id = i.session_id
+       WHERE i.removed_session_id = $1 AND s.status = 'open'
+       ORDER BY i.id
+       FOR UPDATE OF i`,
+      [loggedSessionId],
+    );
+    if (rows.length === 0) return 0;
+    await client.query(
+      `UPDATE record_care_session_items
+       SET removed_at = NULL, removed_reason = NULL, removed_session_id = NULL,
+           replacement_item_id = NULL
+       WHERE id = ANY($1::int[])`,
+      [rows.map((row) => row.id)],
+    );
+    const replacements = rows.flatMap((row) => row.replacement_item_id ?? []);
+    if (replacements.length > 0) {
+      await client.query(
+        `UPDATE record_care_session_items
+         SET removed_at = NOW(), removed_reason = 'skipped'
+         WHERE id = ANY($1::int[]) AND removed_at IS NULL`,
+        [replacements],
+      );
+    }
+    return rows.length;
+  }
+
   /** Add a record to the end of the stack's slots; returns its item id. */
   async insertReplacementItem(
     client: Queryable,

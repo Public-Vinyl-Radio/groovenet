@@ -170,6 +170,7 @@ groovenet records log --stack 2 inspected
 groovenet records sessions              # the care log; --limit n
 groovenet records void --session 31     # undo a whole session (reopens its stack)
 groovenet records stack --discard       # drop the open stack without logging
+groovenet records stack --reset --size 20  # discard what is left and pull a fresh stack, same number
 ```
 
 `clean`, `sleeve` and `log` take either a release or `--stack N`, never both.

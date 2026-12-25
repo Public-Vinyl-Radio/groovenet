@@ -631,6 +631,16 @@ describe("records commands", () => {
       expect(JSON.parse(raw.join(""))).toEqual({ stack, created: true });
     });
 
+    it("resets the open stack: discards what is left and pulls a fresh one", async () => {
+      await parse("stack", "--reset", "--size", "20");
+      expect(api.pullRecordCareStack).toHaveBeenCalledWith({
+        friend_id: 2,
+        size: 20,
+        reset: true,
+        source: "cli",
+      });
+    });
+
     it("discards the open stack", async () => {
       await parse("stack", "--discard");
       expect(api.discardRecordCareStack).toHaveBeenCalledWith(31, 2);
@@ -645,6 +655,9 @@ describe("records commands", () => {
       expect(process.exitCode).toBe(1);
       process.exitCode = undefined;
       await parse("stack", "--discard", "--size", "3");
+      expect(process.exitCode).toBe(1);
+      process.exitCode = undefined;
+      await parse("stack", "--discard", "--reset");
       expect(process.exitCode).toBe(1);
       expect(api.discardRecordCareStack).not.toHaveBeenCalled();
     });
