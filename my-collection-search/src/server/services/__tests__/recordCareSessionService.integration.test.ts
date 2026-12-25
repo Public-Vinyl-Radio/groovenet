@@ -586,3 +586,167 @@ describe("estimated care and replacing stack records (#1010)", () => {
     );
   });
 });
+
+describe("one stack, one set of records (#1686)", () => {
+  const logOnItsOwn = (releaseId: string) =>
+    recordCareService.logAction({
+      friend_id: friendA,
+      release_id: releaseId,
+      action_type: "cleaned",
+      occurred_at: new Date().toISOString(),
+    });
+  const liveArtists = (stack: { items: Array<{ album_artist: string | null }> }) =>
+    stack.items.map((item) => item.album_artist);
+  // The queue's first four records, then a stack of the first two: the rest of
+  // the library's albums sort among the fixtures, so nothing here assumes a name.
+  const pullTwoOfFour = async () => {
+    const probe = await service.pullStack({ friend_id: friendA, size: 4 });
+    await service.discardStack(probe.stack.id, friendA);
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 2 });
+    return { stack, next: probe.stack.items.slice(2).map((item) => item.album_artist) };
+  };
+  const itemCount = async (sessionId: number) =>
+    (
+      await dbQuery<{ n: number }>(
+        `SELECT count(*)::int AS n FROM record_care_session_items WHERE session_id = $1`,
+        [sessionId],
+      )
+    ).rows[0].n;
+
+  dbTest("a log of some of the stack's records ticks them off and refills the slots", async () => {
+    const { stack, next } = await pullTwoOfFour();
+    const [first, second] = stack.items;
+
+    const logged = await service.logSession({
+      friend_id: friendA,
+      // A partial selection is an ad-hoc session, not the stack's own log.
+      copies: [{ release_id: first.release_id }],
+      action_types: ["cleaned"],
+    });
+
+    expect(logged.session.stack_no).toBeNull();
+    const after = (await service.getStack(stack.id, friendA))!;
+    expect(after.status).toBe("open");
+    expect(liveArtists(after)).toEqual([second.album_artist, next[0]]);
+    const { rows } = await dbQuery<{ removed_reason: string; removed_session_id: number }>(
+      `SELECT removed_reason, removed_session_id FROM record_care_session_items WHERE id = $1`,
+      [first.id],
+    );
+    expect(rows[0]).toEqual({ removed_reason: "done", removed_session_id: logged.session.id });
+
+    // Undo gives the record back and takes the refill out again.
+    await service.voidSession(logged.session.id, friendA);
+    const undone = (await service.getStack(stack.id, friendA))!;
+    expect(liveArtists(undone)).toEqual(liveArtists(stack));
+  });
+
+  dbTest("logging every record of the stack as copies leaves it refilled, not empty", async () => {
+    const { stack, next } = await pullTwoOfFour();
+    await service.logSession({
+      friend_id: friendA,
+      copies: stack.items.map((item) => ({ release_id: item.release_id })),
+      action_types: ["cleaned"],
+    });
+    const after = (await service.getStack(stack.id, friendA))!;
+    expect(liveArtists(after)).toEqual(next);
+  });
+
+  dbTest("repairs a stack on read for care logged on its own, and only once", async () => {
+    const { stack, next } = await pullTwoOfFour();
+    await logOnItsOwn(stack.items[0].release_id);
+
+    // Two processes loading the stack at once (both colours during a deploy).
+    const loads = await Promise.all(
+      Array.from({ length: 4 }, () => service.getStack(stack.id, friendA)),
+    );
+
+    for (const load of loads) {
+      expect(liveArtists(load!)).toEqual([stack.items[1].album_artist, next[0]]);
+    }
+    // Two original slots and exactly one refill, however many repairs ran.
+    expect(await itemCount(stack.id)).toBe(3);
+    const open = await service.listStacks({
+      friend_id: friendA,
+      status: "open",
+      limit: 20,
+      offset: 0,
+    });
+    expect(liveArtists(open[0])).toEqual([stack.items[1].album_artist, next[0]]);
+    expect(await itemCount(stack.id)).toBe(3);
+  });
+
+  dbTest("does not count cleaning that was voided, or done before the pull", async () => {
+    await logOnItsOwn("stacks-r4");
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 3 });
+    // r4 was cleaned before the pull, so the queue left it out; nothing is stale.
+    const before = await itemCount(stack.id);
+    await service.getStack(stack.id, friendA);
+    expect(await itemCount(stack.id)).toBe(before);
+
+    const { action } = await logOnItsOwn(stack.items[0].release_id);
+    await recordCareService.voidAction(action.id, friendA);
+    await service.getStack(stack.id, friendA);
+    expect(await itemCount(stack.id)).toBe(before);
+  });
+
+  dbTest("clears a stack whose every record was cleaned and the queue has no more", async () => {
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 100 });
+    for (const item of stack.items) await logOnItsOwn(item.release_id);
+
+    const after = (await service.getStack(stack.id, friendA))!;
+    expect(after.status).toBe("discarded");
+    expect(after.items).toEqual([]);
+  });
+
+  dbTest("resets: the same number, a new size, logged care untouched", async () => {
+    const first = await service.pullStack({ friend_id: friendA, size: 3 });
+    const done = first.stack.items[0];
+    // The stack's first record is cleaned on its own, then the stack is reset.
+    await service.logSession({
+      friend_id: friendA,
+      copies: [{ release_id: done.release_id }],
+      action_types: ["cleaned"],
+    });
+
+    const reset = await service.pullStack({ friend_id: friendA, size: 2, reset: true });
+
+    expect(reset.created).toBe(true);
+    expect(reset.stack.id).not.toBe(first.stack.id);
+    expect(reset.stack.stack_no).toBe(first.stack.stack_no);
+    expect(reset.stack.items).toHaveLength(2);
+    // The cleaned record stays out; the unfinished ones went back to the queue.
+    expect(reset.stack.items.map((item) => item.release_id)).not.toContain(done.release_id);
+    await expect(service.getStack(first.stack.id, friendA)).resolves.toMatchObject({
+      status: "discarded",
+    });
+    const { rows } = await dbQuery<{ n: number }>(
+      `SELECT count(*)::int AS n FROM record_actions WHERE friend_id = $1 AND voided_at IS NULL`,
+      [friendA],
+    );
+    expect(rows[0].n).toBe(1);
+  });
+
+  dbTest("a reset with nothing to pull keeps the stack", async () => {
+    const { stack } = await service.pullStack({ friend_id: friendA, size: 4 });
+    // Every record cleaned straight in the database, without the repair running.
+    await dbQuery(
+      `INSERT INTO record_copies (friend_id, release_id, is_default)
+       SELECT friend_id, release_id, true FROM albums WHERE friend_id = $1`,
+      [friendA],
+    );
+    await dbQuery(
+      `INSERT INTO record_actions (copy_id, friend_id, action_type, occurred_at)
+       SELECT id, friend_id, 'cleaned', NOW() FROM record_copies WHERE friend_id = $1`,
+      [friendA],
+    );
+
+    await expect(service.pullStack({ friend_id: friendA, reset: true, size: 2 })).rejects.toThrow(
+      "Every record in the queue has been cleaned",
+    );
+    const { rows } = await dbQuery<{ status: string }>(
+      `SELECT status FROM record_care_sessions WHERE id = $1`,
+      [stack.id],
+    );
+    expect(rows[0].status).toBe("open");
+  });
+});

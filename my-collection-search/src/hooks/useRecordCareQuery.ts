@@ -233,6 +233,15 @@ export function useRecordCareStackMutations(friendId: number) {
     },
   });
 
+  // Reset discards the open stack's unfinished records and pulls a new one in one request.
+  const resetMutation = useMutation({
+    mutationFn: (size: number) => pullRecordCareStack({ friend_id: friendId, size, reset: true }),
+    onSuccess: async (result) => {
+      setOpenStack(result.stack);
+      await invalidate();
+    },
+  });
+
   // A removal returns the stack as it now is: a refilled one, or a cleared
   // one when nothing was left to fill it.
   const afterReplace = async (result: RecordCareStackReplaceResponse) => {
@@ -267,6 +276,8 @@ export function useRecordCareStackMutations(friendId: number) {
 
   return {
     pullStack: pullMutation.mutateAsync,
+    resetStack: resetMutation.mutateAsync,
+    resetPending: resetMutation.isPending,
     discardStack: discardMutation.mutateAsync,
     replaceItem: replaceItemMutation.mutateAsync,
     replaceItems: replaceItemsMutation.mutateAsync,

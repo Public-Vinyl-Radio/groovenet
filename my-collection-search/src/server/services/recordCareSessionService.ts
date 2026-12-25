@@ -56,6 +56,8 @@ export type PullStackInput = {
   friend_id: number;
   size?: number;
   copies?: RecordCareCopyRef[];
+  /** Discard the open stack's remaining records and pull afresh, in one transaction. */
+  reset?: boolean;
   source?: RecordCareSource;
 };
 
@@ -136,8 +138,9 @@ function dedupeItems(items: RecordCareSessionItemInput[]): RecordCareSessionItem
 export async function defaultStackCandidates(
   friendId: number,
   size: number,
+  excluded?: Array<{ copy_id: number | null; release_id: string }>,
 ): Promise<RecordCareSessionItemInput[]> {
-  return (await flattenedRecordCareQueue(friendId))
+  return (await flattenedRecordCareQueue(friendId, new Date(), excluded))
     .slice(0, size)
     .map(({ release_id, copy_id }) => ({ release_id, copy_id }));
 }
@@ -153,13 +156,19 @@ export class RecordCareSessionService {
     return withDbTransaction(async (client) => {
       await recordCareSessionRepository.lockFriendStacks(client, input.friend_id);
       const open = await recordCareSessionRepository.findOpenStack(client, input.friend_id);
-      if (open) return { stack: await this.loadSession(client, open), created: false };
+      if (open && !input.reset) {
+        return { stack: await this.loadSession(client, open), created: false };
+      }
+      // A reset gives the old stack's unfinished records back to the queue. If
+      // nothing can be pulled the transaction rolls back and the stack stays.
+      if (open) await recordCareSessionRepository.markDiscarded(client, open.id);
 
       const items =
         explicit ??
         (await defaultStackCandidates(
           input.friend_id,
           input.size ?? RECORD_CARE_STACK_DEFAULT_SIZE,
+          open ? [] : undefined,
         ));
       if (items.length === 0) throw new Error(NOTHING_TO_PULL);
 
@@ -176,7 +185,72 @@ export class RecordCareSessionService {
 
   async getStack(sessionId: number, friendId: number): Promise<RecordCareSession | null> {
     const row = await recordCareSessionRepository.findSession(null, sessionId, friendId);
-    return row ? this.loadSession(null, row) : null;
+    return row ? this.loadSession(null, await this.repairOpenStack(row)) : null;
+  }
+
+  /**
+   * Take records cleaned since an open stack was pulled out of it (#1686),
+   * wherever the care was logged, and refill their slots. A cheap read says
+   * whether there is anything to do; the write then runs under the friend's
+   * stack lock and looks again, so two processes repairing at once (both
+   * colours during a deploy) do it once between them.
+   */
+  private async repairOpenStack(row: RecordCareSessionRow): Promise<RecordCareSessionRow> {
+    if (row.status !== "open" || row.stack_no === null) return row;
+    if ((await recordCareSessionRepository.staleItems(null, row.id)).length === 0) return row;
+    return withDbTransaction(async (client) => {
+      await recordCareSessionRepository.lockFriendStacks(client, row.friend_id);
+      const current = await recordCareSessionRepository.findSession(client, row.id, row.friend_id, {
+        forUpdate: true,
+      });
+      if (!current || current.status !== "open") return current ?? row;
+      await this.retireItems(
+        client,
+        current,
+        await recordCareSessionRepository.staleItems(client, current.id),
+      );
+      return (await recordCareSessionRepository.findSession(client, row.id, row.friend_id))!;
+    });
+  }
+
+  /**
+   * Mark stack items done by the sessions that logged their care (`null` for
+   * care logged on its own) and refill the freed slots from the queue,
+   * skipping everything the stack has held and `alsoExcluded` (copies logged
+   * in this transaction, which the queue's own connection cannot see yet). A
+   * stack left with nothing to do is cleared.
+   */
+  private async retireItems(
+    client: Queryable,
+    stack: RecordCareSessionRow,
+    items: Array<{ id: number; session_id: number | null }>,
+    alsoExcluded: Array<{ copy_id: number | null; release_id: string }> = [],
+  ): Promise<void> {
+    if (items.length === 0) return;
+    const bySession = new Map<number | null, number[]>();
+    for (const item of items) {
+      bySession.set(item.session_id, [...(bySession.get(item.session_id) ?? []), item.id]);
+    }
+    for (const [loggedSessionId, ids] of bySession) {
+      await recordCareSessionRepository.markItemsRemoved(client, ids, "done", loggedSessionId);
+    }
+    const candidates = (
+      await flattenedRecordCareQueue(stack.friend_id, new Date(), [
+        ...(await recordCareSessionRepository.allItemCopies(client, stack.id)),
+        ...alsoExcluded,
+      ])
+    ).slice(0, items.length);
+    for (const [index, candidate] of candidates.entries()) {
+      await recordCareSessionRepository.insertReplacementItem(
+        client,
+        stack.id,
+        { release_id: candidate.release_id, copy_id: candidate.copy_id },
+        items[index].id,
+      );
+    }
+    if ((await recordCareSessionRepository.countLiveItems(client, stack.id)) === 0) {
+      await recordCareSessionRepository.markDiscarded(client, stack.id);
+    }
   }
 
   async listStacks(filters: {
@@ -185,7 +259,8 @@ export class RecordCareSessionService {
     limit: number;
     offset: number;
   }): Promise<RecordCareSession[]> {
-    const rows = await recordCareSessionRepository.listStacks(filters);
+    const listed = await recordCareSessionRepository.listStacks(filters);
+    const rows = await Promise.all(listed.map((row) => this.repairOpenStack(row)));
     const items = await recordCareSessionRepository.listItems(
       null,
       filters.friend_id,
@@ -224,6 +299,9 @@ export class RecordCareSessionService {
     const result = await withDbTransaction(async (client) => {
       let session: RecordCareSessionRow;
       let items: RecordCareSessionItemInput[];
+      // Taken before any copy lock, as replaceItems does, so the two never
+      // wait on each other in opposite orders.
+      if (adHocItems) await recordCareSessionRepository.lockFriendStacks(client, input.friend_id);
       if (adHocItems) {
         session = await recordCareSessionRepository.insertSession(client, {
           friend_id: input.friend_id,
@@ -247,7 +325,9 @@ export class RecordCareSessionService {
         await this.assertAlbumsExist(input.friend_id, items);
       }
 
-      return this.writeBatch(client, input, session, items, adHocItems !== null);
+      const written = await this.writeBatch(client, input, session, items, adHocItems !== null);
+      if (adHocItems) await this.takeOutOfOpenStack(client, input.friend_id, written);
+      return written;
     });
 
     return {
@@ -255,6 +335,30 @@ export class RecordCareSessionService {
       actions: result.actions.map(normalizeAction),
       copies: result.copies.map(normalizeCopy),
     };
+  }
+
+  /**
+   * Care logged under an ad-hoc session for a copy in the friend's open stack
+   * ticks it off there (#1686), so it is not cleaned twice.
+   */
+  private async takeOutOfOpenStack(
+    client: Queryable,
+    friendId: number,
+    written: { session: RecordCareSession; copies: RecordCopyRow[] },
+  ): Promise<void> {
+    const stack = await recordCareSessionRepository.findOpenStack(client, friendId);
+    if (!stack) return;
+    const items = await recordCareSessionRepository.liveItemsForCopies(
+      client,
+      stack.id,
+      written.copies.map((copy) => copy.id),
+    );
+    await this.retireItems(
+      client,
+      stack,
+      items.map((item) => ({ id: item.id, session_id: written.session.id })),
+      written.copies.map((copy) => ({ copy_id: copy.id, release_id: copy.release_id })),
+    );
   }
 
   /**
@@ -291,6 +395,11 @@ export class RecordCareSessionService {
         const voided = await recordCareService.voidActionInTransaction(client, action);
         actions.push(voided.action);
         copies.set(action.copy_id, voided.copy);
+      }
+
+      // Records this log ticked off an open stack come back to it.
+      if (row.stack_no === null) {
+        await recordCareSessionRepository.restoreItemsRemovedBy(client, row.id);
       }
 
       const voidedSession = await recordCareSessionRepository.markVoided(client, row.id);

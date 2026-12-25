@@ -25,6 +25,9 @@ const mocks = vi.hoisted(() => ({
   insertReplacementItem: vi.fn(),
   countLiveItems: vi.fn(),
   listItemsByIds: vi.fn(),
+  staleItems: vi.fn(),
+  liveItemsForCopies: vi.fn(),
+  restoreItemsRemovedBy: vi.fn(),
   flattenedQueue: vi.fn(),
   logActionInTransaction: vi.fn(),
   voidActionInTransaction: vi.fn(),
@@ -67,6 +70,9 @@ vi.mock("@/server/repositories/recordCareSessionRepository", () => ({
     insertReplacementItem: mocks.insertReplacementItem,
     countLiveItems: mocks.countLiveItems,
     listItemsByIds: mocks.listItemsByIds,
+    staleItems: mocks.staleItems,
+    liveItemsForCopies: mocks.liveItemsForCopies,
+    restoreItemsRemovedBy: mocks.restoreItemsRemovedBy,
   },
 }));
 vi.mock("@/server/services/recordCareService", async (importOriginal) => ({
@@ -168,6 +174,9 @@ describe("RecordCareSessionService", () => {
     );
     mocks.getAlbumByReleaseAndFriend.mockResolvedValue({ release_id: "rel", friend_id: 7 });
     mocks.listItems.mockResolvedValue([itemRow()]);
+    mocks.staleItems.mockResolvedValue([]);
+    mocks.liveItemsForCopies.mockResolvedValue([]);
+    mocks.findOpenStack.mockResolvedValue(null);
     mocks.findCopyForUpdate.mockImplementation(async (_c: unknown, id: number) => copyRow(id));
     mocks.findCopy.mockImplementation(async (id: number) => copyRow(id));
   });
@@ -183,7 +192,7 @@ describe("RecordCareSessionService", () => {
         { release_id: "rel-a", copy_id: null },
         { release_id: "rel-b", copy_id: 9 },
       ]);
-      expect(mocks.flattenedQueue).toHaveBeenCalledWith(7);
+      expect(mocks.flattenedQueue).toHaveBeenCalledWith(7, expect.any(Date), undefined);
     });
   });
 
@@ -197,7 +206,7 @@ describe("RecordCareSessionService", () => {
       const result = await service.pullStack({ friend_id: 7, source: "cli" });
 
       expect(mocks.lockFriendStacks).toHaveBeenCalledWith(client, 7);
-      expect(mocks.flattenedQueue).toHaveBeenCalledWith(7);
+      expect(mocks.flattenedQueue).toHaveBeenCalledWith(7, expect.any(Date), undefined);
       expect(mocks.insertSession).toHaveBeenCalledWith(client, {
         friend_id: 7,
         stack_no: 3,
@@ -231,6 +240,39 @@ describe("RecordCareSessionService", () => {
       expect(result).toMatchObject({ created: false, stack: { id: 5, stack_no: 2 } });
       expect(mocks.insertSession).not.toHaveBeenCalled();
       expect(mocks.flattenedQueue).not.toHaveBeenCalled();
+    });
+
+    it("resets: discards the open stack and pulls a fresh one with the same number", async () => {
+      mocks.findOpenStack.mockResolvedValue(sessionRow({ id: 5, stack_no: 2 }));
+      mocks.flattenedQueue.mockResolvedValue([
+        { release_id: "rel-a", copy_id: null },
+        { release_id: "rel-b", copy_id: 9 },
+        { release_id: "rel-c", copy_id: 10 },
+      ]);
+      mocks.nextStackNo.mockResolvedValue(2);
+      mocks.insertSession.mockResolvedValue(sessionRow({ id: 6, stack_no: 2 }));
+
+      const result = await service.pullStack({ friend_id: 7, size: 2, reset: true });
+
+      expect(mocks.markDiscarded).toHaveBeenCalledWith(client, 5);
+      // Nothing is excluded: the old stack's unfinished records go back in the queue.
+      expect(mocks.flattenedQueue).toHaveBeenCalledWith(7, expect.any(Date), []);
+      expect(mocks.insertItems).toHaveBeenCalledWith(client, 6, [
+        { release_id: "rel-a", copy_id: null },
+        { release_id: "rel-b", copy_id: 9 },
+      ]);
+      expect(result).toMatchObject({ created: true, stack: { id: 6, stack_no: 2 } });
+    });
+
+    it("resets with nothing open as an ordinary pull", async () => {
+      mocks.flattenedQueue.mockResolvedValue([{ release_id: "rel-a", copy_id: null }]);
+      mocks.nextStackNo.mockResolvedValue(1);
+      mocks.insertSession.mockResolvedValue(sessionRow({ stack_no: 1 }));
+
+      await service.pullStack({ friend_id: 7, reset: true });
+
+      expect(mocks.markDiscarded).not.toHaveBeenCalled();
+      expect(mocks.flattenedQueue).toHaveBeenCalledWith(7, expect.any(Date), undefined);
     });
 
     it("takes an explicit stack in order, validated and deduplicated, defaulting to api", async () => {
@@ -311,6 +353,90 @@ describe("RecordCareSessionService", () => {
       expect(mocks.listItems).toHaveBeenCalledWith(null, 7, [5, 6]);
       expect(stacks.map((s) => s.items.map((i) => i.position))).toEqual([[1], [0]]);
       expect(stacks[1].items[0].last_cleaned_at).toBe(ISO);
+    });
+
+    describe("repairing an open stack on read (#1686)", () => {
+      beforeEach(() => {
+        mocks.flattenedQueue.mockResolvedValue([{ release_id: "rel-n", copy_id: 40 }]);
+        mocks.allItemCopies.mockResolvedValue([{ copy_id: 3, release_id: "rel-a" }]);
+        mocks.insertReplacementItem.mockResolvedValue(31);
+        mocks.countLiveItems.mockResolvedValue(3);
+      });
+
+      it("ticks off records cleaned since the pull, crediting their sessions, and refills", async () => {
+        const row = sessionRow();
+        mocks.findSession.mockResolvedValue(row);
+        mocks.staleItems.mockResolvedValue([
+          { id: 21, session_id: 10 },
+          { id: 22, session_id: 10 },
+          { id: 23, session_id: null },
+        ]);
+
+        await service.getStack(5, 7);
+
+        expect(mocks.lockFriendStacks).toHaveBeenCalledWith(client, 7);
+        expect(mocks.findSession).toHaveBeenCalledWith(client, 5, 7, { forUpdate: true });
+        expect(mocks.markItemsRemoved).toHaveBeenCalledWith(client, [21, 22], "done", 10);
+        expect(mocks.markItemsRemoved).toHaveBeenCalledWith(client, [23], "done", null);
+        // One candidate in the queue: one slot refilled, none for the others.
+        expect(mocks.insertReplacementItem).toHaveBeenCalledTimes(1);
+        expect(mocks.insertReplacementItem).toHaveBeenCalledWith(
+          client,
+          5,
+          { release_id: "rel-n", copy_id: 40 },
+          21,
+        );
+        expect(mocks.markDiscarded).not.toHaveBeenCalled();
+      });
+
+      it("does nothing, and takes no lock, when nothing is stale", async () => {
+        mocks.findSession.mockResolvedValue(sessionRow());
+        await service.getStack(5, 7);
+        expect(mocks.withDbTransaction).not.toHaveBeenCalled();
+        expect(mocks.markItemsRemoved).not.toHaveBeenCalled();
+      });
+
+      it("leaves a stack that is not open, or an ad-hoc session, alone", async () => {
+        mocks.findSession.mockResolvedValue(sessionRow({ status: "logged" }));
+        await service.getStack(5, 7);
+        mocks.findSession.mockResolvedValue(sessionRow({ stack_no: null }));
+        await service.getStack(5, 7);
+        expect(mocks.staleItems).not.toHaveBeenCalled();
+      });
+
+      it("looks again under the lock: a concurrent repair that got there first wins", async () => {
+        mocks.findSession
+          .mockResolvedValueOnce(sessionRow())
+          .mockResolvedValueOnce(sessionRow({ status: "discarded" }));
+        mocks.staleItems.mockResolvedValue([{ id: 21, session_id: 10 }]);
+
+        await expect(service.getStack(5, 7)).resolves.toMatchObject({ status: "discarded" });
+        expect(mocks.markItemsRemoved).not.toHaveBeenCalled();
+
+        // The row vanished between the read and the lock: the first read stands.
+        mocks.findSession.mockResolvedValueOnce(sessionRow()).mockResolvedValueOnce(null);
+        await expect(service.getStack(5, 7)).resolves.toMatchObject({ id: 5 });
+
+        // Nothing stale once the lock is held: nothing is written.
+        mocks.findSession.mockResolvedValue(sessionRow());
+        mocks.staleItems.mockResolvedValueOnce([{ id: 21, session_id: 10 }]);
+        mocks.staleItems.mockResolvedValueOnce([]);
+        await service.getStack(5, 7);
+        expect(mocks.markItemsRemoved).not.toHaveBeenCalled();
+      });
+
+      it("clears a stack left with nothing to do, and repairs through listStacks too", async () => {
+        mocks.listStacks.mockResolvedValue([sessionRow()]);
+        mocks.findSession.mockResolvedValue(sessionRow());
+        mocks.staleItems.mockResolvedValue([{ id: 21, session_id: 10 }]);
+        mocks.flattenedQueue.mockResolvedValue([]);
+        mocks.countLiveItems.mockResolvedValue(0);
+
+        await service.listStacks({ friend_id: 7, status: "open", limit: 1, offset: 0 });
+
+        expect(mocks.insertReplacementItem).not.toHaveBeenCalled();
+        expect(mocks.markDiscarded).toHaveBeenCalledWith(client, 5);
+      });
     });
 
     it("orders a feed entry's types canonically", async () => {
@@ -442,6 +568,56 @@ describe("RecordCareSessionService", () => {
       expect(result.copies).toHaveLength(1);
     });
 
+    it("ticks an ad-hoc log's copies off the open stack and refills the slots (#1686)", async () => {
+      mocks.insertSession.mockResolvedValue(sessionRow({ id: 8, stack_no: null }));
+      mocks.markLogged.mockResolvedValue(sessionRow({ id: 8, stack_no: null, status: "logged" }));
+      mocks.ensureDefaultCopy.mockResolvedValue(copyRow(9));
+      mocks.findOpenStack.mockResolvedValue(sessionRow({ id: 5 }));
+      mocks.liveItemsForCopies.mockResolvedValue([{ id: 21 }, { id: 22 }]);
+      mocks.allItemCopies.mockResolvedValue([{ copy_id: 3, release_id: "rel-a" }]);
+      mocks.flattenedQueue.mockResolvedValue([
+        { release_id: "rel-n", copy_id: 40 },
+        { release_id: "rel-m", copy_id: 41 },
+      ]);
+      mocks.insertReplacementItem.mockResolvedValue(31);
+      mocks.countLiveItems.mockResolvedValue(2);
+
+      await service.logSession({
+        friend_id: 7,
+        copies: [{ copy_id: 9 }],
+        action_types: ["cleaned"],
+      });
+
+      // The friend lock comes first, as replaceItems takes it.
+      expect(mocks.lockFriendStacks.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.findCopyForUpdate.mock.invocationCallOrder[0],
+      );
+      expect(mocks.liveItemsForCopies).toHaveBeenCalledWith(client, 5, [9]);
+      expect(mocks.markItemsRemoved).toHaveBeenCalledWith(client, [21, 22], "done", 8);
+      // The copies just logged cannot be offered back, whatever the queue says.
+      expect(mocks.flattenedQueue).toHaveBeenCalledWith(7, expect.any(Date), [
+        { copy_id: 3, release_id: "rel-a" },
+        { copy_id: 9, release_id: "rel-9" },
+      ]);
+      expect(mocks.insertReplacementItem).toHaveBeenCalledTimes(2);
+    });
+
+    it("leaves a stack alone when the log names none of its records, or none is open", async () => {
+      mocks.insertSession.mockResolvedValue(sessionRow({ id: 8, stack_no: null }));
+      mocks.markLogged.mockResolvedValue(sessionRow({ id: 8, stack_no: null, status: "logged" }));
+      mocks.ensureDefaultCopy.mockResolvedValue(copyRow(9));
+      const log = () =>
+        service.logSession({ friend_id: 7, copies: [{ copy_id: 9 }], action_types: ["cleaned"] });
+
+      await log();
+      expect(mocks.liveItemsForCopies).not.toHaveBeenCalled();
+
+      mocks.findOpenStack.mockResolvedValue(sessionRow({ id: 5 }));
+      await log();
+      expect(mocks.liveItemsForCopies).toHaveBeenCalledTimes(1);
+      expect(mocks.markItemsRemoved).not.toHaveBeenCalled();
+    });
+
     it("lets a failure part-way escape the one transaction, so nothing is kept", async () => {
       mocks.findSession.mockResolvedValue(sessionRow());
       mocks.listItems.mockResolvedValue([itemRow({ copy_id: 3 }), itemRow({ copy_id: 4 })]);
@@ -527,6 +703,18 @@ describe("RecordCareSessionService", () => {
         session: { status: "logged" },
       });
       expect(mocks.lockFriendStacks).not.toHaveBeenCalled();
+      // Whatever it ticked off an open stack comes back.
+      expect(mocks.restoreItemsRemovedBy).toHaveBeenCalledWith(client, 5);
+    });
+
+    it("does not look for stack items when a stack log is undone", async () => {
+      mocks.findSession.mockResolvedValue(sessionRow({ status: "logged", logged_at: NOW }));
+      mocks.listLiveSessionActions.mockResolvedValue([actionRow(1, 3)]);
+      mocks.markVoided.mockResolvedValue(sessionRow({ status: "open", voided_at: NOW }));
+
+      await service.voidSession(5, 7);
+
+      expect(mocks.restoreItemsRemovedBy).not.toHaveBeenCalled();
     });
 
     it("refuses what has nothing logged, and a reopen beside another open stack", async () => {

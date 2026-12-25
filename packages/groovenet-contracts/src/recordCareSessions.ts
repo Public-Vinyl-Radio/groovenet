@@ -185,6 +185,10 @@ export const recordCareStackPullObjectSchema = z.object({
   copies: copiesField
     .optional()
     .meta({ description: "An explicit stack, in order, instead of the queue" }),
+  reset: z.boolean().optional().meta({
+    description:
+      "Discard the open stack's remaining records and pull a fresh one of `size` in the same transaction, keeping its stack number. Logged care is untouched. With no stack open it is an ordinary pull",
+  }),
   source: recordCareSourceSchema.optional().meta({ description: "Defaults to api" }),
 });
 export const recordCareStackPullSchema = recordCareStackPullObjectSchema;

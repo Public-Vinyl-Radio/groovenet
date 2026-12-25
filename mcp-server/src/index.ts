@@ -815,6 +815,11 @@ const tools = [
       type: "object",
       properties: {
         size: { type: "integer", minimum: 1, maximum: 100, description: "Default 10" },
+        reset: {
+          type: "boolean",
+          description:
+            "Discard the open stack's unfinished records and pull a fresh stack of `size`, keeping the stack number. Logged care is untouched",
+        },
         friend_id: {
           type: "integer",
           description: "Collection owner (default from server configuration)",
@@ -946,6 +951,7 @@ interface ToolArgs {
   copies?: RecordCareCopyRef[];
   action_types?: RecordActionInput["action_type"][];
   size?: number;
+  reset?: boolean;
   session_id?: number;
 }
 
@@ -1257,6 +1263,7 @@ async function handleToolCall(name: string, args: ToolArgs) {
         await client.pullRecordCareStack({
           friend_id: args.friend_id ?? DEFAULT_FRIEND_ID,
           ...(args.size ? { size: args.size } : {}),
+          ...(args.reset ? { reset: true } : {}),
           source: "mcp",
         }),
       );

@@ -140,6 +140,12 @@ describe("POST /api/record-care/stacks", () => {
       properties: { session_id: 5, stack_no: 2, record_count: 1, created: true },
     });
 
+    service.pullStack.mockResolvedValueOnce({ stack, created: true });
+    await pullStack(
+      json("POST", "/api/record-care/stacks", { friend_id: 7, size: 20, reset: true }),
+    );
+    expect(service.pullStack).toHaveBeenLastCalledWith({ friend_id: 7, size: 20, reset: true });
+
     service.pullStack.mockResolvedValueOnce({ stack, created: false });
     const existing = await pullStack(json("POST", "/api/record-care/stacks", { friend_id: 7 }));
     expect(existing.status).toBe(200);
