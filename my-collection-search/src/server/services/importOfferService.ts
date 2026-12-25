@@ -159,11 +159,11 @@ export const importOfferService = {
 
     const base = path.resolve(incomingRoot(providerId), dir);
     const absolute = path.resolve(base, file.path);
-    const stat = absolute.startsWith(base + path.sep)
-      ? await fs.lstat(absolute).catch(() => null)
-      : null;
-    if (!stat?.isFile())
-      return finish("failed", `${file.path} is not a file in the output directory`);
+    const notAFile = `${file.path} is not a file in the output directory`;
+    // The path is the provider's word: it must stay inside this offer's output directory.
+    if (!absolute.startsWith(base + path.sep)) return finish("failed", notAFile);
+    const stat = await fs.lstat(absolute).catch(() => null);
+    if (!stat?.isFile()) return finish("failed", notAFile);
 
     const attach = await audioAttachService.attach({
       friend_id: offer.friend_id,
