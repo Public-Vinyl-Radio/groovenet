@@ -28,6 +28,7 @@ function deployment({
   built = "",
   hash = "",
   handoffStatus = 0,
+  overlayFiles = [],
 } = {}) {
   const root = mkdtempSync(join(tmpdir(), "groovenet-prod-"));
   try {
@@ -45,7 +46,16 @@ function deployment({
     );
     const extra = profilesLine === undefined ? "" : `${profilesLine}\n`;
     if (base) writeFileSync(join(root, ".env"), `POSTGRES_PASSWORD=collection-secret\n${extra}`);
-    if (hostEnv !== undefined) writeFileSync(join(root, ".env.host"), hostEnv);
+    mkdirSync(join(root, "scripts/lib"), { recursive: true });
+    copyFileSync(
+      new URL("../../scripts/lib/compose-overlays.sh", import.meta.url),
+      join(root, "scripts/lib/compose-overlays.sh"),
+    );
+    mkdirSync(join(root, "overlays"));
+    for (const name of overlayFiles) writeFileSync(join(root, "overlays", name), "services: {}\n");
+    // hostEnv may be a function of the temp root, for absolute overlay paths.
+    const hostEnvText = typeof hostEnv === "function" ? hostEnv(root) : hostEnv;
+    if (hostEnvText !== undefined) writeFileSync(join(root, ".env.host"), hostEnvText);
     if (players)
       writeFileSync(join(root, ".env.players"), "PLAYER_API_KEY=player-secret\n", { mode: 0o600 });
     if (template) writeFileSync(join(root, ".env.tpl"), `POSTGRES_PASSWORD=op://example\n${extra}`);
@@ -94,11 +104,11 @@ esac
     const liveColour = existsSync(join(root, ".live-colour"))
       ? readFileSync(join(root, ".live-colour"), "utf8")
       : null;
-    const dockerCalls = readFileSync(log, "utf8").trim().split("\n");
+    const dockerCalls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
     // Assertions about env files and profiles are about compose calls; plain
     // docker calls (the #1481 set-worker cleanup) carry neither.
     const calls = dockerCalls.filter((call) => call.startsWith("compose "));
-    return { ...result, calls, dockerCalls, root, liveColour };
+    return { ...result, calls, dockerCalls, root, liveColour, overlayDir: join(root, "overlays") };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -509,6 +519,115 @@ test("adds the local backup mount only when .env.host sets LOCAL_BACKUP_PATH", (
     const without = deployment({ hostEnv });
     assert.equal(without.status, 0, without.stderr);
     assert.ok(!without.calls.some((call) => call.includes("docker-compose.local-backup.yml")));
+  }
+});
+
+// The core files, then overlays (#1680): every compose call carries the same -f list.
+function composeFileLists(result) {
+  return result.calls.filter((c) => c.includes("-f docker-compose.yml"));
+}
+
+test("without overlays no extra compose file is passed (#1680)", () => {
+  const result = deployment();
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(
+    !composeFileLists(result).some(
+      (c) => c.includes("overlays/") || c.includes("provider-disabled"),
+    ),
+  );
+  assert.match(result.stdout, /Compose overlays: <none>/);
+  assert.match(result.stdout, /Providers disabled: <none>/);
+});
+
+test("one overlay is layered after the core files on every compose call (#1680)", () => {
+  const result = deployment({
+    overlayFiles: ["one.yml"],
+    hostEnv: (root) => `COMPOSE_OVERLAYS=${root}/overlays/one.yml\n`,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const lists = composeFileLists(result);
+  assert.ok(lists.length > 5);
+  for (const call of lists) {
+    assert.match(call, /-f docker-compose\.prod\.yml -f \S+\/overlays\/one\.yml /, call);
+  }
+  assert.match(result.stdout, /Compose overlays: .*one\.yml/);
+});
+
+test("several overlays keep their order, after players and the backup disk (#1680)", () => {
+  const result = deployment({
+    players: true,
+    overlayFiles: ["a.yml", "b.yml"],
+    hostEnv: (root) =>
+      `LOCAL_BACKUP_PATH=/mnt/x\nCOMPOSE_OVERLAYS= ${root}/overlays/b.yml , overlays/a.yml\n`,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  for (const call of composeFileLists(result)) {
+    assert.match(
+      call,
+      /docker-compose\.players\.yml -f docker-compose\.local-backup\.yml -f \S+\/overlays\/b\.yml -f \S+\/overlays\/a\.yml /,
+      call,
+    );
+  }
+});
+
+test("a shell COMPOSE_OVERLAYS wins over .env.host, and an empty one clears it (#1680)", () => {
+  const withShell = deployment({
+    overlayFiles: ["s.yml", "h.yml"],
+    hostEnv: (root) => `COMPOSE_OVERLAYS=${root}/overlays/h.yml\n`,
+    shellEnv: { COMPOSE_OVERLAYS: "overlays/s.yml" },
+  });
+  assert.equal(withShell.status, 0, withShell.stderr);
+  assert.ok(
+    composeFileLists(withShell).every((c) => c.includes("/overlays/s.yml") && !c.includes("h.yml")),
+  );
+  const cleared = deployment({
+    overlayFiles: ["h.yml"],
+    hostEnv: (root) => `COMPOSE_OVERLAYS=${root}/overlays/h.yml\n`,
+    shellEnv: { COMPOSE_OVERLAYS: "" },
+  });
+  assert.equal(cleared.status, 0, cleared.stderr);
+  assert.ok(!cleared.calls.some((c) => c.includes("overlays/")));
+});
+
+test("a missing overlay fails before anything runs, naming the file (#1680)", () => {
+  const result = deployment({
+    overlayFiles: ["here.yml"],
+    hostEnv: (root) => `COMPOSE_OVERLAYS=${root}/overlays/here.yml,${root}/overlays/gone.yml\n`,
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /gone\.yml/);
+  assert.match(result.stderr, /never skipped/);
+  assert.deepEqual(result.dockerCalls, []);
+});
+
+test("DOWNLOAD_PROVIDERS_DISABLED adds the scale-to-zero file and is read from .env.host (#1680)", () => {
+  const result = deployment({
+    hostEnv: "DOWNLOAD_PROVIDERS_DISABLED=apple-music, ytdlp\n",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  for (const call of composeFileLists(result)) {
+    assert.match(
+      call,
+      /-f \S+\/compose\/provider-disabled\/apple-music\.yml -f \S+\/compose\/provider-disabled\/ytdlp\.yml /,
+      call,
+    );
+  }
+  assert.match(result.stdout, /Providers disabled: apple-music, ytdlp/);
+});
+
+test("an unknown provider id in DOWNLOAD_PROVIDERS_DISABLED fails the deploy (#1680)", () => {
+  const result = deployment({ hostEnv: "DOWNLOAD_PROVIDERS_DISABLED=spotify\n" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /unknown provider 'spotify'/);
+});
+
+test("the disable file for each known provider exists and scales its service to zero (#1680)", () => {
+  for (const id of ["apple-music", "ytdlp", "watch-folder"]) {
+    const text = readFileSync(
+      new URL(`../../compose/provider-disabled/${id}.yml`, import.meta.url),
+      "utf8",
+    );
+    assert.match(text, new RegExp(`provider-${id}:\\n\\s+deploy:\\n\\s+replicas: 0`));
   }
 });
 

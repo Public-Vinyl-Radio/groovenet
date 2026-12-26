@@ -64,6 +64,10 @@ done
 require_command git docker caddy
 
 ensure_worktree_env
+# A missing overlay fails here, before Caddy or any container is touched (#1680).
+_overlay_check=()
+compose_overlay_args _overlay_check "$COMPOSE_DIR" "${COMPOSE_OVERLAYS:-}" "${DOWNLOAD_PROVIDERS_DISABLED:-}" ||
+  usage_error "compose overlays are not usable (see above)"
 # Decide once, here in the top-level shell, so every compose call below reuses it.
 op_injection_resolve
 if [[ -n "$REQUESTED_PROFILES" ]]; then

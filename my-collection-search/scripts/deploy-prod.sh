@@ -97,6 +97,28 @@ fi
 if [[ -f "${HOST_ENV_FILE}" && -n "$(env_file_value "$HOST_ENV_FILE" LOCAL_BACKUP_PATH || true)" ]]; then
   COMPOSE_FILES+=(-f docker-compose.local-backup.yml)
 fi
+# Overlay compose files and provider switches (#1680, design §6.2), resolved like
+# COMPOSE_PROFILES: shell > .env.host > .env/.env.tpl. They go on the end of
+# COMPOSE_FILES, so every compose call below carries them; a call without an
+# overlay would remove its services as orphans. A missing file fails here,
+# before anything is pulled or recreated.
+# shellcheck source=../../scripts/lib/compose-overlays.sh
+source "${PROJECT_DIR}/scripts/lib/compose-overlays.sh"
+resolve_setting() {
+  local key="$1"
+  if [[ -n "${!key+x}" ]]; then
+    printf '%s' "${!key}"
+  elif env_file_has "$HOST_ENV_FILE" "$key"; then
+    env_file_value "$HOST_ENV_FILE" "$key"
+  elif env_file_has "$profile_file" "$key"; then
+    env_file_value "$profile_file" "$key"
+  fi
+}
+OVERLAYS="$(resolve_setting COMPOSE_OVERLAYS)"
+PROVIDERS_DISABLED="$(resolve_setting DOWNLOAD_PROVIDERS_DISABLED)"
+OVERLAY_ARGS=()
+compose_overlay_args OVERLAY_ARGS "${PROJECT_DIR}" "${OVERLAYS}" "${PROVIDERS_DISABLED}" || exit 1
+COMPOSE_FILES+=(${OVERLAY_ARGS[@]+"${OVERLAY_ARGS[@]}"})
 SERVICES=(app-blue app-green proxy migrate essentia ga-service download-worker fingerprint-service fingerprint-set-worker)
 # Which app colour is live, so the next deploy starts the other (#1477).
 LIVE_COLOUR_FILE="${PROJECT_DIR}/.live-colour"
@@ -207,6 +229,8 @@ else
 fi
 
 echo "==> Compose profiles: ${PROFILES:-<none>} (from ${PROFILES_SOURCE})"
+echo "==> Compose overlays: ${OVERLAYS:-<none>}"
+echo "==> Providers disabled: ${PROVIDERS_DISABLED:-<none>}"
 
 # The lossless wrapper is built locally and never pulled; a missing image would
 # otherwise fail only after the pull has already replaced running services.

@@ -1,0 +1,7 @@
+# Scale the in-repo provider-apple-music service to zero (DOWNLOAD_PROVIDERS_DISABLED=apple-music).
+# Layered by scripts/lib/compose-overlays.sh on a host that runs another consumer
+# for this provider's queue. Removing the id from the variable removes this file.
+services:
+  provider-apple-music:
+    deploy:
+      replicas: 0

@@ -18,6 +18,20 @@ COMPOSE_CMD=(docker compose)
 [[ -f "${PROJECT_DIR}/.env" ]] && COMPOSE_CMD+=(--env-file "${PROJECT_DIR}/.env")
 [[ -f "${PROJECT_DIR}/.env.host" ]] && COMPOSE_CMD+=(--env-file "${PROJECT_DIR}/.env.host")
 
+# The same overlays the deploy uses, or this call would see a different stack (#1680).
+# shellcheck source=../../scripts/lib/compose-overlays.sh
+source "${PROJECT_DIR}/scripts/lib/compose-overlays.sh"
+host_value() {
+  [[ -f "${PROJECT_DIR}/.env.host" ]] || return 0
+  grep -E "^[[:space:]]*(export[[:space:]]+)?$1=" "${PROJECT_DIR}/.env.host" | tail -n 1 |
+    sed -E "s/^[[:space:]]*(export[[:space:]]+)?$1=//; s/\r\$//; s/^[[:space:]]*[\"']//; s/[\"'][[:space:]]*\$//" || true
+}
+OVERLAYS="${COMPOSE_OVERLAYS-$(host_value COMPOSE_OVERLAYS)}"
+DISABLED="${DOWNLOAD_PROVIDERS_DISABLED-$(host_value DOWNLOAD_PROVIDERS_DISABLED)}"
+OVERLAY_ARGS=()
+compose_overlay_args OVERLAY_ARGS "${PROJECT_DIR}" "${OVERLAYS}" "${DISABLED}" || exit 1
+COMPOSE_FILES+=(${OVERLAY_ARGS[@]+"${OVERLAY_ARGS[@]}"})
+
 # The tag the stack is running, so the worker matches the live fingerprint index.
 if [[ -z "${IMAGE_TAG:-}" ]]; then
   image="$(docker inspect --format '{{.Config.Image}}' groovenet_fingerprint_service)"
