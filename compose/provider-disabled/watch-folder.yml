@@ -1,0 +1,7 @@
+# Scale the in-repo provider-watch-folder service to zero (DOWNLOAD_PROVIDERS_DISABLED=watch-folder).
+# Layered by scripts/lib/compose-overlays.sh on a host that runs another consumer
+# for this provider's queue. Removing the id from the variable removes this file.
+services:
+  provider-watch-folder:
+    deploy:
+      replicas: 0

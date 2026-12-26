@@ -357,6 +357,9 @@ ensure_worktree_audio_mount_env() {
   fi
 }
 
+# shellcheck source=../lib/compose-overlays.sh
+source "$REPO_ROOT/scripts/lib/compose-overlays.sh"
+
 compose_files=(
   "$COMPOSE_DIR/docker-compose.yml"
   "$COMPOSE_DIR/docker-compose.dev.yml"
@@ -474,16 +477,20 @@ run_compose() {
 }
 
 compose_exec() {
-  local compose_args=()
+  local compose_args=() overlay_args=()
   compose_args_array compose_args
   ensure_worktree_env
+  # COMPOSE_OVERLAYS / DOWNLOAD_PROVIDERS_DISABLED come from the shell or the
+  # worktree env file, which ensure_worktree_env has just sourced (#1680).
+  compose_overlay_args overlay_args "$COMPOSE_DIR" "${COMPOSE_OVERLAYS:-}" "${DOWNLOAD_PROVIDERS_DISABLED:-}" ||
+    usage_error "compose overlays are not usable (see above)"
   (
     set -a
     # shellcheck disable=SC1090
     source "$(worktree_env_file)"
     set +a
     cd "$REPO_ROOT"
-    run_compose "${compose_args[@]}" "$@"
+    run_compose "${compose_args[@]}" ${overlay_args[@]+"${overlay_args[@]}"} "$@"
   )
 }
 

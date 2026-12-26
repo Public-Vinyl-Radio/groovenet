@@ -449,6 +449,36 @@ Production deploys default to `COMPOSE_PROFILES=all`, starting all optional serv
 
 `just deploy` renders `.env` on the deploying machine and copies it over the host's `.env` every time, so a host-specific setting such as `COMPOSE_PROFILES=all,lossless` cannot live there. Put it in `.env.host` in the stack directory on the production host (start from `.env.host.example`). It is untracked, is created and edited on the host only, and `deploy-prod-remote` never writes or overwrites it. `deploy-prod.sh` reads `COMPOSE_PROFILES` (and `GAMDL_WRAPPER_IMAGE`) from it line by line, never sourcing it, passes it to every compose call as an extra `--env-file` after `.env`, and prints the effective profile list and where it came from. When `lossless` is enabled it checks that the wrapper image exists locally and aborts before pulling or recreating anything if not.
 
+### Compose overlays and running a provider from a private image (#1680)
+
+A provider that does not ship with the core (for example an Apple Music provider kept in a
+private repo) arrives as a compose overlay file stored outside this repo. List it in `.env.host`:
+
+```bash
+COMPOSE_OVERLAYS=/srv/docker/groovenet-private/docker-compose.apple-music.yml
+DOWNLOAD_PROVIDERS_DISABLED=apple-music
+```
+
+- `COMPOSE_OVERLAYS` is a comma-separated list of compose files. `deploy-prod.sh` and
+  `run-set-worker.sh` append each as `-f` after the repo's own files, in order, on **every**
+  compose call (a call without the overlay would remove its services as orphans). Relative paths
+  are resolved against the stack directory. The deploy prints the overlays it uses, and fails
+  before checking out, pulling or recreating anything if a listed file does not exist: an overlay
+  is never skipped. Shell value > `.env.host` > `.env`/`.env.tpl`.
+- `DOWNLOAD_PROVIDERS_DISABLED` is a comma-separated list of in-repo providers (`apple-music`,
+  `ytdlp`, `watch-folder`) to scale to zero (`compose/provider-disabled/<id>.yml`), so only the
+  overlay's consumer claims `download_queue:<id>`. An unknown id fails. Unset, nothing changes.
+- Name the overlay's service differently from the in-repo one (for example
+  `provider-apple-music-private`). A service with the same name would merge into the in-repo
+  definition and be scaled to zero with it.
+- The prod project name is untouched: never pass `PROJECT_NAME` for the beelink.
+- Worktrees: put the same two lines in `.worktree/<slug>.env` (or export them) and run
+  `just worktree-up`; `just worktree-services` and `just sets-worker` use them too.
+
+**Roll back:** remove the `COMPOSE_OVERLAYS` and `DOWNLOAD_PROVIDERS_DISABLED` lines from
+`.env.host` and deploy again. The overlay's services leave as orphans and the in-repo provider
+starts claiming its queue.
+
 ## Picking what to deploy
 
 `just deploy-pick` lists the last 5 release tags and the last 5 commits on

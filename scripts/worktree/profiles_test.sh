@@ -50,6 +50,30 @@ grep -q -- '--profile \* stop gamdl-wrapper' "$TEST_DIR/calls"
 if grep -q '^session-volume=$' "$TEST_DIR/calls"; then exit 1; fi
 grep -q '^session-volume=gamdl_wrapper_session_fresh$' "$TEST_DIR/calls"
 [[ "$(normalize_profiles all)" == all ]]
+# Compose overlays (#1680): none by default, then one, several in order, a disable switch.
+: >"$TEST_DIR/calls"
+compose_exec config --services >/dev/null
+if grep -q -e 'provider-disabled' -e 'one.yml' "$TEST_DIR/calls"; then exit 1; fi
+printf 'one: {}\n' >"$TEST_DIR/one.yml"
+printf 'two: {}\n' >"$TEST_DIR/two.yml"
+printf 'COMPOSE_OVERLAYS="%s/one.yml, %s/two.yml"\nDOWNLOAD_PROVIDERS_DISABLED=apple-music\n' "$TEST_DIR" "$TEST_DIR" >>"$(worktree_env_file)"
+: >"$TEST_DIR/calls"
+compose_exec config --services >/dev/null
+grep -q -- "-f $REPO_ROOT/compose/provider-disabled/apple-music.yml -f $TEST_DIR/one.yml -f $TEST_DIR/two.yml" "$TEST_DIR/calls"
+# Overlays come after the repo's own compose files.
+grep -q -- "docker-compose.dev.yml -f $REPO_ROOT/compose/provider-disabled/apple-music.yml" "$TEST_DIR/calls"
+# A missing overlay is an error, never skipped, and no compose call is made.
+sed -i.bak "s#/two.yml#/gone.yml#" "$(worktree_env_file)" && rm -f "$(worktree_env_file).bak"
+: >"$TEST_DIR/calls"
+if err="$(compose_exec config --services 2>&1)"; then exit 1; fi
+[[ "$err" == *gone.yml* ]]
+if grep -q '^compose ' "$TEST_DIR/calls"; then exit 1; fi
+# An unknown provider id is an error too.
+sed -i.bak "s#^DOWNLOAD_PROVIDERS_DISABLED=.*#DOWNLOAD_PROVIDERS_DISABLED=nope#; s#/gone.yml#/two.yml#" "$(worktree_env_file)" && rm -f "$(worktree_env_file).bak"
+if err="$(compose_exec config --services 2>&1)"; then exit 1; fi
+[[ "$err" == *"unknown provider 'nope'"* ]]
+# Remove the lines again so teardown below is unaffected.
+sed -i.bak '/^COMPOSE_OVERLAYS=/d; /^DOWNLOAD_PROVIDERS_DISABLED=/d' "$(worktree_env_file)" && rm -f "$(worktree_env_file).bak"
 "$SCRIPT_DIR/teardown.sh"
 grep -q -- '--profile \* down --remove-orphans' "$TEST_DIR/calls"
 echo 'profile and cleanup tests passed'
