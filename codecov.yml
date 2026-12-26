@@ -38,6 +38,9 @@ flags:
   download-worker:
     paths:
       - download-worker/
+  provider-ytdlp:
+    paths:
+      - providers/yt-dlp/
   ga-service:
     paths:
       - ga-service/

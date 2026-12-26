@@ -1,0 +1,35 @@
+[project]
+name = "provider-ytdlp"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "yt-dlp==2026.12.6",
+    "requests==2.34.2",
+    "groovenet-python-client",
+    "sentry-sdk>=3.1.0,<4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=6.0",
+    "pytest-mock>=3.17.0",
+]
+
+[tool.uv.sources]
+groovenet-python-client = { path = "../../packages/groovenet-python", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+omit = ["tests/*"]
+
+[tool.coverage.report]
+# `exclude_also` adds to coverage's defaults; `exclude_lines` would replace
+# them and silently stop excluding `if TYPE_CHECKING:` blocks.
+exclude_also = [
+    # Entrypoint guards run under `python -m`, never under pytest.
+    'if __name__ == "__main__":',
+    "if __name__ == '__main__':",
+]

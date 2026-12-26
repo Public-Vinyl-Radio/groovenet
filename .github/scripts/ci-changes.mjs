@@ -13,6 +13,7 @@ const testKeys = [
   "cli",
   "python",
   "download",
+  "ytdlp",
   "ga",
   "fingerprint",
   "migrate",
@@ -24,6 +25,7 @@ const buildKeys = [
   "essentia",
   "ga_service",
   "download_worker",
+  "provider_ytdlp",
   "fingerprint_service",
   "force_all",
 ];
@@ -134,8 +136,17 @@ export function classify(files, { full = false, mainPush = false } = {}) {
     if (file.startsWith("scripts/") && /npm.*toolchain|check-npm-toolchain|deploy-pick/.test(file))
       enable("client", "lint");
     if (file.startsWith("packages/groovenet-python/"))
-      enable("python", "download", "fingerprint", "download_worker", "fingerprint_service");
+      enable(
+        "python",
+        "download",
+        "ytdlp",
+        "fingerprint",
+        "download_worker",
+        "provider_ytdlp",
+        "fingerprint_service",
+      );
     if (file.startsWith("download-worker/")) enable("download", "download_worker");
+    if (file.startsWith("providers/yt-dlp/")) enable("ytdlp", "provider_ytdlp");
     if (file.startsWith("fingerprint-service/")) enable("fingerprint", "fingerprint_service");
     if (file.startsWith("ga-service/")) enable("ga", "ga_service");
     if (file.startsWith("essentia-api/")) enable("essentia");

@@ -299,7 +299,7 @@ services:
       start_period: 10s
 
   # The core media worker (#1678): analysis, cover art and duration jobs on `download_queue`.
-  # Downloading moved into the two provider services below, which share this image.
+  # Downloading moved into the provider services below (apple-music shares this image).
   download-worker:
     <<: *hardening
     mem_limit: ${DOWNLOAD_WORKER_MEM_LIMIT:-1536m}
@@ -332,7 +332,8 @@ services:
       - essentia_data:/app/essentia-data
     restart: unless-stopped
 
-  # Download providers (#1678, epic #1665): the same image, one process each. A provider
+  # Download providers (#1678, epic #1665): provider-apple-music runs the download-worker image;
+  # provider-ytdlp below is its own image (#1681). A provider
   # needs the app URL, a token and its own incoming directory: no Redis, no Postgres, no
   # library. It claims jobs from the app over REST, writes files into /app/incoming (the
   # library's `.incoming/<provider>/`, mounted by subpath) and reports them; the app
@@ -378,17 +379,18 @@ services:
       - cookie_data:/app/cookies # Shared cookie storage with app service
     restart: unless-stopped
 
+  # The yt-dlp provider (#1681) is its own image: no gamdl, no wrapper, no Apple credentials.
+  # It claims only `download_queue:yt-dlp`.
   provider-ytdlp:
     <<: *hardening
-    mem_limit: ${DOWNLOAD_WORKER_MEM_LIMIT:-1536m}
+    mem_limit: ${PROVIDER_YTDLP_MEM_LIMIT:-${DOWNLOAD_WORKER_MEM_LIMIT:-1536m}}
     stop_grace_period: 30s
     tmpfs:
       - /home/groovenet:size=64m,uid=1001,gid=1001,mode=0700
     profiles: [downloads, all]
     build:
       context: .
-      dockerfile: download-worker/Dockerfile
-    command: ["python", "-m", "providers.ytdlp"]
+      dockerfile: providers/yt-dlp/Dockerfile
     healthcheck:
       test: ["CMD", "python", "-m", "groovenet_client.provider.healthcheck"]
       interval: 30s

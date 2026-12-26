@@ -62,7 +62,7 @@ COPY download-worker/ /app/download-worker/
 # Not root (#1074). uid/gid 1001 is shared by every Groovenet image, so the
 # volumes the worker shares with the app (audio, covers, cookies, essentia-data)
 # are writable without group tricks. Existing volumes are re-owned on upgrade by
-# the `volume-perms` service. HOME holds the gamdl and yt-dlp caches.
+# the `volume-perms` service. HOME holds the gamdl caches.
 RUN groupadd --gid 1001 groovenet && \
     useradd --uid 1001 --gid 1001 --create-home --shell /usr/sbin/nologin groovenet && \
     mkdir -p /app/audio /app/incoming /app/downloads /app/cookies /app/essentia-data /app/public/uploads/album-covers && \

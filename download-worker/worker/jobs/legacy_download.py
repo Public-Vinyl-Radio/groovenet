@@ -1,7 +1,7 @@
 """Downloads this worker no longer runs (#1678, epic #1665).
 
-Downloading moved into the provider containers (``providers.apple_music``,
-``providers.ytdlp``), which claim their jobs from the app over REST. A ``download`` or
+Downloading moved into the provider containers (``providers.apple_music`` here, and the
+yt-dlp provider image, ``providers/yt-dlp``), which claim their jobs from the app over REST. A ``download`` or
 ``apple-upgrade`` job can still reach ``download_queue`` from the release before the split,
 or from an app that found no provider claiming. Nothing here can serve it, so it ends as a
 failed job that says why, rather than waiting for a worker that will never take it.

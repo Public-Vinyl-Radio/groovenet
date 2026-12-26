@@ -26,7 +26,7 @@ compose_cmd := `if docker compose version >/dev/null 2>&1; then echo "docker com
 # pointing at its arm64 image (docker-compose.yml defaults to amd64).
 gamdl_wrapper_env := if os() == "macos" { "GAMDL_WRAPPER_IMAGE=${GAMDL_WRAPPER_IMAGE:-wrapper-v2:1.0.0-local-arm64} GAMDL_WRAPPER_PLATFORM=${GAMDL_WRAPPER_PLATFORM:-linux/arm64}" } else { "" }
 mise_exec := "mise exec --"
-python_dirs := "download-worker ga-service essentia-api fingerprint-service packages/groovenet-python"
+python_dirs := "download-worker providers/yt-dlp ga-service essentia-api fingerprint-service packages/groovenet-python"
 ruff_version := "0.14.2"
 tracked_files := "git ls-files -s -z | perl -0ne 'print \"$1\\0\" if /^(?!120000)\\d+ \\S+ \\d\\t(.*)\\0/s'"
 
@@ -58,6 +58,7 @@ bootstrap-site:
 bootstrap-python:
   cd ga-service && {{mise_exec}} uv sync --frozen
   cd download-worker && {{mise_exec}} uv sync --frozen
+  cd providers/yt-dlp && {{mise_exec}} uv sync --frozen
   cd essentia-api && {{mise_exec}} uv sync --frozen
   cd fingerprint-service && {{mise_exec}} uv sync --frozen
   cd packages/groovenet-python && {{mise_exec}} uv sync --frozen
@@ -269,16 +270,19 @@ build-ga-service:
 build-download-worker:
   {{buildkit_env}} docker buildx build -t {{registry}}/download-worker:{{tag}} -f download-worker/Dockerfile .
 
+build-provider-ytdlp:
+  {{buildkit_env}} docker buildx build -t {{registry}}/provider-ytdlp:{{tag}} -f providers/yt-dlp/Dockerfile .
+
 build-fingerprint-service:
   {{buildkit_env}} docker buildx build -t {{registry}}/fingerprint-service:{{tag}} -f fingerprint-service/Dockerfile .
 
 rebuild-download-worker: check-compose
   {{op_env}} {{compose_cmd}} -f docker-compose.yml build --no-cache download-worker
-  {{op_env}} {{compose_cmd}} -f docker-compose.yml up -d --force-recreate download-worker provider-apple-music provider-ytdlp
+  {{op_env}} {{compose_cmd}} -f docker-compose.yml up -d --force-recreate download-worker provider-apple-music
 
 rebuild-download-worker-worktree:
   bash --noprofile --norc -c 'source ./scripts/worktree/lib.sh && compose_exec build --no-cache download-worker'
-  bash --noprofile --norc -c 'source ./scripts/worktree/lib.sh && compose_exec up -d --force-recreate download-worker provider-apple-music provider-ytdlp'
+  bash --noprofile --norc -c 'source ./scripts/worktree/lib.sh && compose_exec up -d --force-recreate download-worker provider-apple-music'
 
 rebuild-containers services="app essentia ga-service download-worker fingerprint-service fingerprint-set-worker":
   {{buildkit_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml build {{services}}
@@ -290,7 +294,7 @@ rebuild-up-containers services="app essentia ga-service download-worker fingerpr
   {{buildkit_env}} {{op_env}} {{compose_cmd}} -f docker-compose.yml build {{services}}
   {{op_env}} {{compose_cmd}} -f docker-compose.yml up -d {{services}}
 
-build-all: build-app build-essentia build-ga-service build-download-worker build-fingerprint-service
+build-all: build-app build-essentia build-ga-service build-download-worker build-provider-ytdlp build-fingerprint-service
 
 site-dev:
   {{mise_exec}} npm run dev --prefix site
@@ -443,7 +447,7 @@ deps-check-python cooldown_days="14":
   cooldown_days_value="{{cooldown_days}}"
   cooldown_days_value="${cooldown_days_value#cooldown_days=}"
   cutoff="$(python3 -c 'from datetime import datetime, timedelta, timezone; print((datetime.now(timezone.utc) - timedelta(days=int("'"$cooldown_days_value"'" ))).date().isoformat())')"
-  for service in ga-service essentia-api download-worker fingerprint-service; do
+  for service in ga-service essentia-api download-worker providers/yt-dlp fingerprint-service; do
     echo "==> $service (excluding releases newer than $cutoff)"
     (
       cd "$service"
@@ -457,7 +461,7 @@ deps-update-python cooldown_days="14":
   cooldown_days_value="{{cooldown_days}}"
   cooldown_days_value="${cooldown_days_value#cooldown_days=}"
   cutoff="$(python3 -c 'from datetime import datetime, timedelta, timezone; print((datetime.now(timezone.utc) - timedelta(days=int("'"$cooldown_days_value"'" ))).date().isoformat())')"
-  for service in ga-service essentia-api download-worker fingerprint-service; do
+  for service in ga-service essentia-api download-worker providers/yt-dlp fingerprint-service; do
     echo "==> $service (excluding releases newer than $cutoff)"
     (
       cd "$service"
@@ -477,6 +481,7 @@ push-images:
   {{buildkit_env}} docker buildx build --platform {{platform}} --push -t {{registry}}/essentia-api:{{tag}} -f essentia-api/Dockerfile essentia-api
   {{buildkit_env}} docker buildx build --platform {{platform}} --push -t {{registry}}/ga-service:{{tag}} -f ga-service/Dockerfile ga-service
   {{buildkit_env}} docker buildx build --platform {{platform}} --push -t {{registry}}/download-worker:{{tag}} -f download-worker/Dockerfile .
+  {{buildkit_env}} docker buildx build --platform {{platform}} --push -t {{registry}}/provider-ytdlp:{{tag}} -f providers/yt-dlp/Dockerfile .
   {{buildkit_env}} docker buildx build --platform {{platform}} --push -t {{registry}}/fingerprint-service:{{tag}} -f fingerprint-service/Dockerfile .
 
 # Render private browser player settings from 1Password without deploying.
@@ -614,7 +619,7 @@ check-images image_tag:
   #!/usr/bin/env bash
   set -euo pipefail
   missing=()
-  for svc in webapp webapp-migrate essentia-api ga-service download-worker fingerprint-service; do
+  for svc in webapp webapp-migrate essentia-api ga-service download-worker provider-ytdlp fingerprint-service; do
     if docker manifest inspect "{{registry}}/${svc}:{{image_tag}}" >/dev/null 2>&1; then
       echo "  ✓ ${svc}:{{image_tag}}"
     else

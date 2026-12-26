@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Smoke-test a locally loaded image before docker-publish pushes it (#1668 runs
 # this on each architecture's native runner).
-#   smoke-image.sh webapp|download-worker IMAGE
+#   smoke-image.sh webapp|download-worker|provider-ytdlp IMAGE
 set -euo pipefail
 
-kind="${1:?usage: smoke-image.sh webapp|download-worker IMAGE}"
-img="${2:?usage: smoke-image.sh webapp|download-worker IMAGE}"
+kind="${1:?usage: smoke-image.sh webapp|download-worker|provider-ytdlp IMAGE}"
+img="${2:?usage: smoke-image.sh webapp|download-worker|provider-ytdlp IMAGE}"
 
 case "$kind" in
   # Catches a built-but-unbootable image (e.g. a Dockerfile CMD/WORKDIR
@@ -48,8 +48,22 @@ case "$kind" in
   download-worker)
     docker run --rm --entrypoint gamdl "$img" --help >/dev/null
     docker run --rm --entrypoint python "$img" -c \
-      "import providers.apple_music.download, providers.ytdlp.download, providers.watch_folder.scanner, worker.main; from groovenet_client.provider import run; from pywidevine import PSSH, Cdm"
-    echo "download-worker image runs gamdl"
+      "import providers.apple_music.download, providers.watch_folder.scanner, worker.main; from groovenet_client.provider import run; from pywidevine import PSSH, Cdm"
+    # yt-dlp lives in its own image (#1681); the worker must not carry it any more.
+    if docker run --rm --entrypoint python "$img" -c "import yt_dlp" 2>/dev/null; then
+      echo "::error::the download-worker image still contains yt-dlp"
+      exit 1
+    fi
+    echo "download-worker image runs gamdl and has no yt-dlp"
+    ;;
+
+  # The provider imports, ffmpeg is there for audio extraction, and yt-dlp runs.
+  provider-ytdlp)
+    docker run --rm --entrypoint python "$img" -c \
+      "import provider_ytdlp.__main__, provider_ytdlp.download; from groovenet_client.provider import run"
+    docker run --rm --entrypoint yt-dlp "$img" --version
+    docker run --rm --entrypoint ffmpeg "$img" -version >/dev/null
+    echo "provider-ytdlp image runs yt-dlp"
     ;;
 
   *)

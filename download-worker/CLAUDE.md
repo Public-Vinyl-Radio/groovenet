@@ -2,10 +2,10 @@
 
 One image, three processes (#1678, epic #1665): the **core media worker**, which pops
 analysis, cover-art and duration jobs off Redis, runs them through essentia-api and writes
-the results back through the app's REST API; and two **download providers**,
-`python -m providers.apple_music` (gamdl) and `python -m providers.ytdlp`, which claim
-download jobs from the app over REST and write files into their own incoming directory. None
-of them has an HTTP server. The media worker's liveness is a Redis heartbeat key that the
+the results back through the app's REST API; and two providers, `python -m providers.apple_music`
+(gamdl) and `python -m providers.watch_folder`. A download provider claims jobs from the app
+over REST and writes files into its own incoming directory. yt-dlp is not in this image: it is
+its own provider image, `providers/yt-dlp` (#1681). None of them has an HTTP server. The media worker's liveness is a Redis heartbeat key that the
 container HEALTHCHECK reads; a provider's is an "alive" file its heartbeat thread touches
 (`groovenet_client.provider.healthcheck`).
 
@@ -35,7 +35,6 @@ providers/           download providers; nothing here imports `worker`
   files.py           audio file discovery, 0644, scratch cleanup
   apple_music/       __main__ (the process), manifest (health, settings schema),
                      download (gamdl), lossless, wrapper, wrapper_cli
-  ytdlp/             __main__, manifest, download (the four-strategy ladder)
 ```
 
 The provider loop itself (heartbeat thread, long-poll claim, lease renewal, result report,
@@ -76,13 +75,14 @@ queues them on `download_queue:<provider>` and the providers claim them over RES
 
 ```bash
 docker compose exec redis redis-cli LLEN download_queue
-docker compose logs -f download-worker provider-apple-music provider-ytdlp
+docker compose logs -f download-worker provider-apple-music provider-ytdlp  # the last is its own image
 ```
 
 ## Downloading (providers)
 
-Each provider is a compose service in the `downloads` profile (`provider-apple-music`,
-`provider-ytdlp`) running this image with its own `command`. It needs `APP_URL`, a token and
+`provider-apple-music` is a compose service in the `downloads` profile running this image with its
+own `command`; `provider-ytdlp` sits beside it in the same profile but runs the `provider-ytdlp`
+image (`providers/yt-dlp/CLAUDE.md`). It needs `APP_URL`, a token and
 **one mounted directory**, `/app/incoming`: the audio volume's `.incoming/<provider>/`,
 mounted by subpath, so a provider can neither read nor write the library. No Redis, no
 Postgres. A bind-mounted audio directory needs the `/app/incoming` entry overridden with
@@ -101,9 +101,8 @@ it; the app attaches the copy. Originals are never moved, renamed or deleted. It
 kit's `tick` (the kit's claim loop finds no jobs for it), so the kit is unchanged. Seen files
 live in memory: after a restart it rehashes and the app answers `known`.
 
-`download.py` in each provider holds the downloader. gamdl is for Apple Music; yt-dlp runs a
-four-strategy ladder — android, iOS, web, then default extraction — and a strategy that exits
-0 without producing a file is treated as a failure so the ladder continues.
+`download.py` in a provider holds the downloader; here that is gamdl, for Apple Music. yt-dlp's
+four-strategy ladder moved to `providers/yt-dlp/` with the rest of that provider (#1681).
 
 gamdl (4.x) runs **in-process through its Python API** (`run_gamdl`:
 `AppleMusicApi` → `MediaResolver.from_url` → `Downloader.download`), not as a
@@ -233,8 +232,7 @@ Two things worth knowing when adding tests:
 
 ## Usage counters (#1520)
 
-`usage.record_call` runs once per outside call: each yt-dlp invocation
-(`provider=youtube|soundcloud`), each gamdl run (`apple_music`) and the Essentia
+`usage.record_call` runs once per outside call: each gamdl run (`apple_music`) and the Essentia
 request (`essentia`, tagged `internal`), all `op` `download` or `analyze`. It
 prints one `evt: "outbound"` JSON line (same labels as the app's `outboundFetch`,
 plus `bytes` for downloads) and bumps an in-memory counter per

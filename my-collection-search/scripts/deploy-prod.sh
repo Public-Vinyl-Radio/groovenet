@@ -119,7 +119,7 @@ PROVIDERS_DISABLED="$(resolve_setting DOWNLOAD_PROVIDERS_DISABLED)"
 OVERLAY_ARGS=()
 compose_overlay_args OVERLAY_ARGS "${PROJECT_DIR}" "${OVERLAYS}" "${PROVIDERS_DISABLED}" || exit 1
 COMPOSE_FILES+=(${OVERLAY_ARGS[@]+"${OVERLAY_ARGS[@]}"})
-SERVICES=(app-blue app-green proxy migrate essentia ga-service download-worker fingerprint-service fingerprint-set-worker)
+SERVICES=(app-blue app-green proxy migrate essentia ga-service download-worker provider-ytdlp fingerprint-service fingerprint-set-worker)
 # Which app colour is live, so the next deploy starts the other (#1477).
 LIVE_COLOUR_FILE="${PROJECT_DIR}/.live-colour"
 MIN_FREE_GB="${MIN_FREE_GB:-5}"

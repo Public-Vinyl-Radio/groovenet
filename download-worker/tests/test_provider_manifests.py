@@ -1,8 +1,7 @@
-"""The two provider manifests (#1676, #1678): what each puts in its heartbeat."""
+"""The apple-music provider manifest (#1676, #1678): what it puts in its heartbeat."""
 
 import pytest
 from providers.apple_music import manifest as apple
-from providers.ytdlp import manifest as ytdlp
 
 
 @pytest.fixture(autouse=True)
@@ -10,13 +9,11 @@ def no_session(monkeypatch):
     monkeypatch.setattr(apple, "_wrapper_session", None)
 
 
-def test_the_manifests_name_the_links_each_provider_accepts():
-    a, y = apple.manifest(), ytdlp.manifest()
-    assert (a["id"], y["id"]) == ("apple-music", "yt-dlp")
+def test_the_manifest_names_the_links_the_provider_accepts():
+    a = apple.manifest()
+    assert a["id"] == "apple-music"
     assert a["accepts"] == [{"link_kind": "apple_music"}]
-    assert y["accepts"] == [{"link_kind": "youtube"}, {"link_kind": "soundcloud"}]
-    assert y["capabilities"]["needs_credentials"] is False
-    assert a["contract"] == y["contract"] == 1 and a["kind"] == y["kind"] == "fetch"
+    assert a["contract"] == 1 and a["kind"] == "fetch"
 
 
 def test_without_a_wrapper_apple_music_is_ok_with_no_session_check():
@@ -44,7 +41,6 @@ def test_a_lost_session_degrades_apple_music_only(state, hint):
     assert health["state"] == "degraded"
     assert hint in health["detail"]
     assert health["checks"][0]["state"] == state
-    assert ytdlp.health() == {"state": "ok"}
 
 
 def test_apple_music_publishes_the_gamdl_settings_as_its_schema():
@@ -64,4 +60,3 @@ def test_apple_music_publishes_the_gamdl_settings_as_its_schema():
         "max_retries",
     ]
     assert all(field["type"] in {"enum", "boolean", "integer"} for field in schema["fields"])
-    assert "settings_schema" not in ytdlp.manifest()
