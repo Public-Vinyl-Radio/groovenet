@@ -37,10 +37,10 @@ repos:
     hooks:
       - id: ruff-check
         args: [--fix]
-        files: ^(download-worker|ga-service|essentia-api|fingerprint-service|packages/groovenet-python)/
+        files: ^(download-worker|providers/yt-dlp|ga-service|essentia-api|fingerprint-service|packages/groovenet-python)/
       # After ruff-check, so the formatter has the last word on its --fix output.
       - id: ruff-format
-        files: ^(download-worker|ga-service|essentia-api|fingerprint-service|packages/groovenet-python)/
+        files: ^(download-worker|providers/yt-dlp|ga-service|essentia-api|fingerprint-service|packages/groovenet-python)/
 
   # The installer is piped to `sh` on strangers' machines, so it is held to
   # ShellCheck. Only the install scripts so far; older scripts are not enforced.

@@ -29,6 +29,10 @@ test("service edits select their own suite and image", () => {
     "fingerprint_service",
   ]);
   assert.deepEqual(enabled(["download-worker/uv.lock"]), ["download", "download_worker"]);
+  assert.deepEqual(enabled(["providers/yt-dlp/provider_ytdlp/download.py"]), [
+    "provider_ytdlp",
+    "ytdlp",
+  ]);
   assert.deepEqual(enabled(["ga-service/main.py"]), ["ga", "ga_service"]);
   assert.deepEqual(enabled(["essentia-api/Dockerfile"]), ["essentia"]);
 });
@@ -37,8 +41,10 @@ test("shared clients and contracts select downstream consumers", () => {
   for (const key of [
     "python",
     "download",
+    "ytdlp",
     "fingerprint",
     "download_worker",
+    "provider_ytdlp",
     "fingerprint_service",
   ]) {
     assert.equal(classify(["packages/groovenet-python/src/client.py"])[key], true, key);
@@ -139,6 +145,7 @@ test("workflow and toolchain edits rerun tests; main always has every release im
       "web",
       "fingerprint",
       "download",
+      "ytdlp",
       "ga",
       "client",
       "cli",

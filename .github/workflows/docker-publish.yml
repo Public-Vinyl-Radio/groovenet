@@ -42,6 +42,7 @@ jobs:
       essentia: ${{ needs.affected.outputs.essentia }}
       ga_service: ${{ needs.affected.outputs.ga_service }}
       download_worker: ${{ needs.affected.outputs.download_worker }}
+      provider_ytdlp: ${{ needs.affected.outputs.provider_ytdlp }}
       fingerprint_service: ${{ needs.affected.outputs.fingerprint_service }}
       force_all: ${{ needs.affected.outputs.force_all }}
       image_tag: ${{ steps.meta.outputs.image_tag }}
@@ -165,6 +166,25 @@ jobs:
       image-tag: ${{ needs.changes.outputs.image_tag }}
       should-push: ${{ needs.changes.outputs.should_push }}
 
+  # The yt-dlp download provider (#1681): its own image, no gamdl and no wrapper.
+  build-provider-ytdlp:
+    needs: [changes, test]
+    if: >-
+      !cancelled() && needs.changes.result == 'success' &&
+      (github.event_name == 'pull_request' || needs.test.result == 'success') &&
+      github.ref_type != 'tag' && (needs.changes.outputs.force_all == 'true' || needs.changes.outputs.provider_ytdlp == 'true')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-image.yml
+    with:
+      name: provider-ytdlp
+      context: .
+      file: ./providers/yt-dlp/Dockerfile
+      smoke: provider-ytdlp
+      image-tag: ${{ needs.changes.outputs.image_tag }}
+      should-push: ${{ needs.changes.outputs.should_push }}
+
   build-fingerprint-service:
     needs: [changes, test]
     if: >-
@@ -237,7 +257,7 @@ jobs:
           set -euo pipefail
           owner="${{ github.repository_owner }}"
           owner="${owner,,}"
-          services=(webapp webapp-migrate essentia-api ga-service download-worker fingerprint-service)
+          services=(webapp webapp-migrate essentia-api ga-service download-worker provider-ytdlp fingerprint-service)
           for svc in "${services[@]}"; do
             src="ghcr.io/${owner}/${svc}:${SHA_TAG}"
             # The tag event can race the main-branch build of this commit, so

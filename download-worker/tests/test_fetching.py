@@ -132,7 +132,7 @@ class TestMakeFetch:
             fallback["fallback"] = "aac"
             return writes(ext=".opus")(url, output_dir, track_id, settings, log, fallback)
 
-        result = run(make_fetch(download), make_job("yt-dlp"), out)
+        result = run(make_fetch(download), make_job("apple-music"), out)
         assert "quality_fallback" not in result
 
     def test_a_fallback_without_a_reason_is_a_download_error(self, dirs):
@@ -182,7 +182,7 @@ class TestMakeFetch:
     def test_no_file_is_an_internal_failure(self, dirs):
         _, out = dirs
         with pytest.raises(FetchFailed, match="no file") as caught:
-            run(make_fetch(lambda *a: None), make_job("yt-dlp"), out)
+            run(make_fetch(lambda *a: None), make_job("apple-music"), out)
         assert caught.value.code == "internal"
 
     def test_refuses_jobs_with_no_source_or_no_tracks(self, dirs):

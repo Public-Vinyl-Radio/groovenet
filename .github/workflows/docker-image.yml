@@ -36,7 +36,7 @@ on:
         type: boolean
         default: false
       smoke:
-        description: "Smoke test run on the loaded image before it is pushed: none, webapp or download-worker"
+        description: "Smoke test run on the loaded image before it is pushed: none, webapp, download-worker or provider-ytdlp"
         required: false
         type: string
         default: none

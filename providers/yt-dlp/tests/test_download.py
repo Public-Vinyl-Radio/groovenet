@@ -5,7 +5,7 @@ import subprocess
 from unittest.mock import patch
 
 import pytest
-from providers.ytdlp.download import _extract_ytdlp_error, download_with_ytdlp
+from provider_ytdlp.download import _extract_ytdlp_error, download_with_ytdlp
 
 
 def make_proc(returncode=0, stdout="", stderr=""):
@@ -26,7 +26,7 @@ def write_audio(path, size=1024):
 
 
 class TestDownloadWithYtdlp:
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_returns_on_the_first_successful_strategy(self, mock_run, tmp_path):
         write_audio(str(tmp_path / "t1.m4a"))
         mock_run.return_value = make_proc(returncode=0)
@@ -36,7 +36,7 @@ class TestDownloadWithYtdlp:
         assert result.endswith("t1.m4a")
         assert mock_run.call_count == 1
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_uses_the_android_client_first(self, mock_run, tmp_path):
         write_audio(str(tmp_path / "t1.m4a"))
         mock_run.return_value = make_proc(returncode=0)
@@ -45,7 +45,7 @@ class TestDownloadWithYtdlp:
 
         assert "youtube:player_client=android" in mock_run.call_args[0][0]
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_advances_to_the_next_strategy_on_failure(self, mock_run, tmp_path):
         calls = []
 
@@ -63,7 +63,7 @@ class TestDownloadWithYtdlp:
         assert result.endswith("t1.m4a")
         assert len(calls) == 3
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_reports_the_last_error_when_every_strategy_fails(self, mock_run, tmp_path):
         mock_run.return_value = make_proc(returncode=1, stderr="ERROR: video unavailable")
 
@@ -72,7 +72,7 @@ class TestDownloadWithYtdlp:
 
         assert mock_run.call_count == 4
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_a_timeout_does_not_abort_the_ladder(self, mock_run, tmp_path):
         mock_run.side_effect = subprocess.TimeoutExpired(cmd="yt-dlp", timeout=300)
 
@@ -81,7 +81,7 @@ class TestDownloadWithYtdlp:
 
         assert mock_run.call_count == 4
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_an_unexpected_error_does_not_abort_the_ladder(self, mock_run, tmp_path):
         mock_run.side_effect = RuntimeError("boom")
 
@@ -90,7 +90,7 @@ class TestDownloadWithYtdlp:
 
         assert mock_run.call_count == 4
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_keeps_trying_when_a_strategy_exits_0_without_a_file(self, mock_run, tmp_path):
         mock_run.return_value = make_proc(returncode=0)
 
@@ -99,7 +99,7 @@ class TestDownloadWithYtdlp:
 
         assert mock_run.call_count == 4
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_ignores_files_belonging_to_another_track(self, mock_run, tmp_path):
         write_audio(str(tmp_path / "other.m4a"))
         mock_run.return_value = make_proc(returncode=0)
@@ -107,14 +107,14 @@ class TestDownloadWithYtdlp:
         with pytest.raises(Exception, match="All download strategies failed"):
             download_with_ytdlp("https://youtu.be/x", str(tmp_path), "t1")
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_accepts_an_mp3_result(self, mock_run, tmp_path):
         write_audio(str(tmp_path / "t1.mp3"))
         mock_run.return_value = make_proc(returncode=0)
 
         assert download_with_ytdlp("https://youtu.be/x", str(tmp_path), "t1").endswith(".mp3")
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_wraps_the_failure_as_a_ytdlp_error(self, mock_run, tmp_path):
         mock_run.return_value = make_proc(returncode=1, stderr="ERROR: nope")
 
@@ -151,7 +151,7 @@ class TestYtdlpUsage:
     def records(fresh_usage):
         return {(b["provider"], b["outcome"]): b["count"] for b in fresh_usage._drain()}
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_counts_every_attempt_by_outcome(self, mock_run, tmp_path, fresh_usage, capsys):
         calls = []
 
@@ -178,7 +178,7 @@ class TestYtdlpUsage:
         }
         assert '"bytes": 777' in capsys.readouterr().out
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_soundcloud_is_its_own_provider(self, mock_run, tmp_path, fresh_usage):
         write_audio(str(tmp_path / "t1.mp3"))
         mock_run.return_value = make_proc(returncode=0)
@@ -187,7 +187,7 @@ class TestYtdlpUsage:
 
         assert self.records(fresh_usage) == {("soundcloud", "ok"): 1}
 
-    @patch("providers.ytdlp.download.run_subprocess")
+    @patch("provider_ytdlp.download.run_subprocess")
     def test_an_unexpected_failure_to_run_is_counted_as_an_error(self, mock_run, tmp_path, fresh_usage):
         mock_run.side_effect = FileNotFoundError("yt-dlp")
 

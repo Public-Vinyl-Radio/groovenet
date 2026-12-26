@@ -97,7 +97,7 @@ fi
 if [[ -f "${HOST_ENV_FILE}" && -n "$(env_file_value "$HOST_ENV_FILE" LOCAL_BACKUP_PATH || true)" ]]; then
   COMPOSE_FILES+=(-f docker-compose.local-backup.yml)
 fi
-SERVICES=(app-blue app-green proxy migrate essentia ga-service download-worker fingerprint-service fingerprint-set-worker)
+SERVICES=(app-blue app-green proxy migrate essentia ga-service download-worker provider-ytdlp fingerprint-service fingerprint-set-worker)
 # Which app colour is live, so the next deploy starts the other (#1477).
 LIVE_COLOUR_FILE="${PROJECT_DIR}/.live-colour"
 MIN_FREE_GB="${MIN_FREE_GB:-5}"
