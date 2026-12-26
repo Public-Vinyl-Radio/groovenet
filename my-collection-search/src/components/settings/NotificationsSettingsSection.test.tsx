@@ -44,6 +44,23 @@ describe("NotificationsSettingsSection", () => {
     expect(screen.getAllByText("On")).toHaveLength(2);
   });
 
+  it("shows why album of the day can't deliver without a library (#1695)", async () => {
+    const withNotice = list(true);
+    withNotice.preferences.push({
+      category: "album_of_the_day",
+      label: "Album of the day",
+      description: "Three records to play.",
+      enabled: true,
+      default: false,
+      notice: "Album of the day needs a library: connect Discogs.",
+    } as (typeof withNotice.preferences)[number]);
+    mocks.fetchPrefs.mockResolvedValue(withNotice);
+    renderWithProviders(<NotificationsSettingsSection />);
+    expect(
+      await screen.findByText(/Three records to play\. Album of the day needs a library/),
+    ).toBeTruthy();
+  });
+
   it("saves a category switched off", async () => {
     mocks.updatePref.mockResolvedValue(list(false));
     renderWithProviders(<NotificationsSettingsSection />);

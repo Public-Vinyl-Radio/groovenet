@@ -6,6 +6,7 @@ import {
   type NotificationPreferencesResponse,
 } from "@groovenet/contracts";
 import { getCurrentUser } from "@/server/auth/currentUser";
+import { albumOfTheDayNotice, CATEGORY } from "@/server/albumOfTheDay/albumOfTheDayService";
 import { notificationsEnabled } from "@/server/notifications/notificationService";
 import { notificationRepository } from "@/server/repositories/notificationRepository";
 
@@ -14,8 +15,17 @@ export const runtime = "nodejs";
 const noStore = { "Cache-Control": "no-store" };
 
 async function listFor(userId: string) {
+  const preferences = notificationPreferenceList(
+    await notificationRepository.getPreferences(userId),
+  );
   const response: NotificationPreferencesResponse = {
-    preferences: notificationPreferenceList(await notificationRepository.getPreferences(userId)),
+    preferences: await Promise.all(
+      preferences.map(async (p) =>
+        p.category === CATEGORY
+          ? { ...p, notice: await albumOfTheDayNotice(userId, p.enabled) }
+          : p,
+      ),
+    ),
     push: { available: notificationsEnabled() },
   };
   return NextResponse.json(response, { headers: noStore });

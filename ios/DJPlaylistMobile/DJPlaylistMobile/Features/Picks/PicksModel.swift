@@ -59,6 +59,8 @@ struct PicksDay: Equatable, Identifiable {
 enum PicksNotice: Equatable {
     /// The profile's `album_of_the_day` category is off, so no picks are made.
     case categoryOff
+    /// The profile has no library of its own and the owner has none either (#1695).
+    case noLibrary
     /// Before the push time; the cards shown are the latest earlier day's.
     case arrives(pushTime: String)
     /// The day was picked but nothing was left to pick.
@@ -69,6 +71,8 @@ enum PicksNotice: Equatable {
     var text: String {
         switch self {
         case .categoryOff: "Album of the day is off for this profile."
+        case .noLibrary:
+            "Album of the day needs a library: connect Discogs for this profile, or ask the owner to connect theirs."
         case let .arrives(time): "Today’s picks arrive at \(PicksScreen.clock(time))."
         case .noCandidates: "No records to pick from today. Everything is resting or has no tracks."
         case let .nothingForDate(date): "No picks for \(date)."
@@ -104,6 +108,8 @@ struct PicksScreen: Equatable {
             if exact.picks.isEmpty { notice = .noCandidates } else { focus = cards(exact) }
         } else if !response.enabled {
             notice = .categoryOff
+        } else if !response.hasLibrary {
+            notice = .noLibrary
         } else if date == response.today {
             notice = .arrives(pushTime: response.pushTime)
             focus = withPicks.first { $0.date < date }.map(cards)

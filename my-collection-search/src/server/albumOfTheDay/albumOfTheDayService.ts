@@ -2,6 +2,7 @@ import {
   notificationCategoryEnabled,
   type AlbumOfTheDayResponse,
   type AlbumOfTheDayStatsResponse,
+  ALBUM_OF_THE_DAY_NO_LIBRARY_NOTICE,
 } from "@groovenet/contracts";
 import { getDisplayTimeZone } from "@/server/config/timeZone";
 import { enqueueNotification } from "@/server/notifications/notificationService";
@@ -24,7 +25,7 @@ import { computePicks } from "./picker";
 /**
  * Album of the day (#1627, epic #1630). A timer, in every app process and so
  * in both blue/green colours (#1477), does three idempotent things per
- * profile with a library and the `album_of_the_day` category on:
+ * profile that resolves to a library (its own, else the owner's, #1695) and the `album_of_the_day` category on:
  *
  * 1. From the push time, stores today's picks once (`insertDay`).
  * 2. Queues one banner for them: the day's push is claimed with a
@@ -249,7 +250,7 @@ export async function readAlbumOfTheDay(
   userId: string,
   query: { date?: string; days?: number },
   deps: Pick<AlbumOfTheDayDeps, "now" | "config" | "getPreferences"> & {
-    repo?: Pick<typeof albumOfTheDayRepository, "listDays">;
+    repo?: Pick<typeof albumOfTheDayRepository, "listDays" | "resolveLibraryFriendId">;
     timeZone?: string;
   } = {},
 ): Promise<AlbumOfTheDayResponse> {
@@ -262,13 +263,17 @@ export async function readAlbumOfTheDay(
   const today = localNow((deps.now ?? (() => new Date()))(), timeZone).date;
   const to = query.date ?? today;
   const from = addDays(to, -((query.days ?? DEFAULT_READ_DAYS) - 1));
-  const days = await repo.listDays(userId, from, to);
+  const [days, libraryId] = await Promise.all([
+    repo.listDays(userId, from, to),
+    repo.resolveLibraryFriendId(userId),
+  ]);
   return {
     time_zone: timeZone,
     push_time: formatClock(config.pushMinutes),
     today,
     enabled: notificationCategoryEnabled(CATEGORY, prefs),
     show_engine: config.showEngine,
+    has_library: libraryId != null,
     days: days.map((day) => {
       return {
         date: day.pick_date,
@@ -301,6 +306,23 @@ export async function readAlbumOfTheDay(
       };
     }),
   };
+}
+
+/**
+ * Why album of the day can't deliver for a profile, or null (#1695): the
+ * category is on but the profile resolves to no library, its own or the
+ * owner's. Settings shows it beside the switch.
+ */
+export async function albumOfTheDayNotice(
+  userId: string,
+  enabled: boolean,
+  deps: { repo?: Pick<typeof albumOfTheDayRepository, "resolveLibraryFriendId"> } = {},
+): Promise<string | null> {
+  if (!enabled) return null;
+  const repo = deps.repo ?? albumOfTheDayRepository;
+  return (await repo.resolveLibraryFriendId(userId)) == null
+    ? ALBUM_OF_THE_DAY_NO_LIBRARY_NOTICE
+    : null;
 }
 
 export const DEFAULT_STATS_DAYS = 90;

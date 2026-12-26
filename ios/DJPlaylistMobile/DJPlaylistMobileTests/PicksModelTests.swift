@@ -18,9 +18,10 @@ final class PicksScreenTests: XCTestCase {
     }
 
     private func response(
-        today: String = "2026-12-23", enabled: Bool = true, showEngine: Bool = false, days: [AlbumOfTheDayDay]
+        today: String = "2026-12-23", enabled: Bool = true, showEngine: Bool = false, hasLibrary: Bool = true,
+        days: [AlbumOfTheDayDay]
     ) -> AlbumOfTheDayResponse {
-        AlbumOfTheDayResponse(pushTime: "07:00", today: today, enabled: enabled, showEngine: showEngine, days: days)
+        AlbumOfTheDayResponse(pushTime: "07:00", today: today, enabled: enabled, showEngine: showEngine, hasLibrary: hasLibrary, days: days)
     }
 
     // MARK: Cards
@@ -57,6 +58,13 @@ final class PicksScreenTests: XCTestCase {
         XCTAssertEqual(cards[0].coverURLString, "/api/covers/1.jpg")
         XCTAssertEqual(cards[0].releaseID, "r1")
         XCTAssertEqual(cards[0].friendID, 6)
+    }
+
+    func testProfileWithNoLibraryGetsAReasonNotAnEmptyScreen() throws {
+        let screen = PicksScreen.make(from: response(hasLibrary: false, days: []), requestedDate: nil)
+        XCTAssertEqual(screen.notice, .noLibrary)
+        XCTAssertNil(screen.focus)
+        XCTAssertTrue(PicksNotice.noLibrary.text.contains("needs a library"))
     }
 
     func testPlayedComesFromPlayTrackingOnly() throws {

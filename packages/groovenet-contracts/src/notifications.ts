@@ -160,6 +160,10 @@ export const notificationPreferenceSchema = z.object({
   description: z.string(),
   enabled: z.boolean(),
   default: z.boolean(),
+  notice: z.string().nullable().optional().meta({
+    description:
+      "Why the category can't deliver for this profile right now (album of the day without a library, #1695); absent or null when nothing is wrong",
+  }),
 });
 
 /**
