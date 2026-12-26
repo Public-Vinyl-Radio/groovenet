@@ -52,7 +52,7 @@ psql_db() { compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 check_migrations() {
   step "Migrations applied"
   local latest repo_latest applied
-  latest="$(docker run --rm --platform linux/amd64 --entrypoint sh "$registry/webapp-migrate:$tag" -c 'ls /repo/my-collection-search/migrations' | grep '\.js$' | sort | tail -n 1)"
+  latest="$(docker run --rm --entrypoint sh "$registry/webapp-migrate:$tag" -c 'ls /repo/my-collection-search/migrations' | grep '\.js$' | sort | tail -n 1)"
   [[ -n "$latest" ]] || die "could not list migrations in $registry/webapp-migrate:$tag"
   latest="${latest%.js}"
   repo_latest="$(find "$repo_root/my-collection-search/migrations" -name '*.js' -exec basename {} .js \; | sort | tail -n 1)"
