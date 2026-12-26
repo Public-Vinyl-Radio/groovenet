@@ -1,16 +1,16 @@
-"""``python -m providers.ytdlp``: the yt-dlp (YouTube, SoundCloud) download provider."""
+"""``python -m provider_ytdlp``: the yt-dlp (YouTube, SoundCloud) download provider."""
 
-from common.config import logger
-from common.observability import capture_exception, init_sentry
-from common.usage import flush, maybe_flush
 from groovenet_client.provider import run
 
-from ..fetching import make_fetch
+from .config import logger
 from .download import download_with_ytdlp
+from .fetching import make_fetch
 from .manifest import health, manifest
+from .observability import capture_exception, init_sentry
+from .usage import flush, maybe_flush
 
 
-def download(url, output_dir, track_id, _settings, log_sink, _fallback_info):
+def download(url, output_dir, track_id, log_sink):
     return download_with_ytdlp(url, output_dir, track_id, log_sink=log_sink)
 
 

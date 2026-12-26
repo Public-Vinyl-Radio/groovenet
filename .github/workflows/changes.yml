@@ -23,6 +23,8 @@ on:
         value: ${{ jobs.changes.outputs.python }}
       download:
         value: ${{ jobs.changes.outputs.download }}
+      ytdlp:
+        value: ${{ jobs.changes.outputs.ytdlp }}
       ga:
         value: ${{ jobs.changes.outputs.ga }}
       fingerprint:
@@ -41,6 +43,8 @@ on:
         value: ${{ jobs.changes.outputs.ga_service }}
       download_worker:
         value: ${{ jobs.changes.outputs.download_worker }}
+      provider_ytdlp:
+        value: ${{ jobs.changes.outputs.provider_ytdlp }}
       fingerprint_service:
         value: ${{ jobs.changes.outputs.fingerprint_service }}
       force_all:
@@ -66,6 +70,7 @@ jobs:
       cli: ${{ steps.filter.outputs.cli }}
       python: ${{ steps.filter.outputs.python }}
       download: ${{ steps.filter.outputs.download }}
+      ytdlp: ${{ steps.filter.outputs.ytdlp }}
       ga: ${{ steps.filter.outputs.ga }}
       fingerprint: ${{ steps.filter.outputs.fingerprint }}
       migrate: ${{ steps.filter.outputs.migrate }}
@@ -75,6 +80,7 @@ jobs:
       essentia: ${{ steps.filter.outputs.essentia }}
       ga_service: ${{ steps.filter.outputs.ga_service }}
       download_worker: ${{ steps.filter.outputs.download_worker }}
+      provider_ytdlp: ${{ steps.filter.outputs.provider_ytdlp }}
       fingerprint_service: ${{ steps.filter.outputs.fingerprint_service }}
       force_all: ${{ steps.filter.outputs.force_all }}
       ci_image: ${{ steps.filter.outputs.ci_image }}

@@ -14,6 +14,7 @@ there rather than expanding this file.
 | ------------------- | ---------------------------- | ------------------------------------------------ |
 | Next.js app + API   | `my-collection-search/`      | [CLAUDE.md](my-collection-search/CLAUDE.md)      |
 | Download worker     | `download-worker/`           | [CLAUDE.md](download-worker/CLAUDE.md)           |
+| yt-dlp provider     | `providers/yt-dlp/`          | [CLAUDE.md](providers/yt-dlp/CLAUDE.md)          |
 | Audio analysis      | `essentia-api/`              | [CLAUDE.md](essentia-api/CLAUDE.md)              |
 | Playlist optimiser  | `ga-service/`                | [CLAUDE.md](ga-service/CLAUDE.md)                |
 | Fingerprint matcher | `fingerprint-service/`       | [CLAUDE.md](fingerprint-service/CLAUDE.md)       |
@@ -80,8 +81,8 @@ deploys" in `RELEASING.md`.
 **Download and analyse** — the app queues a download on the list of a provider
 that is claiming and accepts one of the track's links, `download_queue:<provider>`
 (`apple-music`, `yt-dlp`), and otherwise on the shared `download_queue`.
-`provider-apple-music` and `provider-ytdlp` (the `download-worker` image, one process
-each, #1678) claim provider jobs over REST with a lease (a provider killed
+`provider-apple-music` (the `download-worker` image, #1678) and `provider-ytdlp` (its own
+image, `providers/yt-dlp`, #1681) claim provider jobs over REST with a lease (a provider killed
 mid-download loses it, and the app's reaper requeues the job), download with
 gamdl or yt-dlp into their own `.incoming/<provider>/` mount, and report the files; the
 app validates and attaches them and queues the `analyze-local` job, which the

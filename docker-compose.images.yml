@@ -29,10 +29,11 @@ services:
     image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/fingerprint-service:${IMAGE_TAG:-latest}
   download-worker:
     image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/download-worker:${IMAGE_TAG:-latest}
-  # The download providers are the same image with another command (#1678).
+  # The Apple Music and watch-folder providers are the same image with another command (#1678);
+  # the yt-dlp provider is its own image (#1681).
   provider-apple-music:
     image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/download-worker:${IMAGE_TAG:-latest}
   provider-ytdlp:
-    image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/download-worker:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/provider-ytdlp:${IMAGE_TAG:-latest}
   provider-watch-folder:
     image: ${REGISTRY:-ghcr.io/public-vinyl-radio}/download-worker:${IMAGE_TAG:-latest}

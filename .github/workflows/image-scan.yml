@@ -40,7 +40,15 @@ jobs:
       matrix:
         arch: [amd64, arm64]
         image:
-          [webapp, webapp-migrate, essentia-api, ga-service, download-worker, fingerprint-service]
+          [
+            webapp,
+            webapp-migrate,
+            essentia-api,
+            ga-service,
+            download-worker,
+            provider-ytdlp,
+            fingerprint-service,
+          ]
         include:
           # Same builds as docker-publish.yml, and the same cache scopes (read only).
           - {
@@ -77,6 +85,13 @@ jobs:
               file: download-worker/Dockerfile,
               target: "",
               scope: download-worker,
+            }
+          - {
+              image: provider-ytdlp,
+              context: .,
+              file: providers/yt-dlp/Dockerfile,
+              target: "",
+              scope: provider-ytdlp,
             }
           - {
               image: fingerprint-service,

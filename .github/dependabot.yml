@@ -19,7 +19,7 @@ updates:
       - docker
 
   # The Python services, as one entry so a bump they share opens one PR across
-  # all four Dockerfiles instead of one each. ga-service, download-worker and
+  # all five Dockerfiles instead of one each. ga-service, download-worker, provider-ytdlp and
   # fingerprint-service share a python base; essentia-api has its own (Essentia
   # ships its native libraries) but shares the uv stage. A Python minor (3.16)
   # or an Essentia base bump is left ungrouped, so it opens on its own.
@@ -28,6 +28,7 @@ updates:
       - /essentia-api
       - /ga-service
       - /download-worker
+      - /providers/yt-dlp
       - /fingerprint-service
     schedule:
       interval: weekly

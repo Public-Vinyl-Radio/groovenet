@@ -37,7 +37,7 @@ def test_stderr_outcome(returncode, stderr, expected):
     ("error", "expected"),
     [
         (TimeoutError(), "timeout"),
-        (subprocess.TimeoutExpired("yt-dlp", 300), "timeout"),
+        (subprocess.TimeoutExpired("gamdl", 300), "timeout"),
         (requests.ReadTimeout(), "timeout"),
         (Exception("Rate limited by Apple Music - please try again later"), "rate_limited"),
         (Exception("Track not found on Apple Music"), "error"),
