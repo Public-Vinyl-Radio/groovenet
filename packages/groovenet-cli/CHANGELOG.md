@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.11.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-cli-v4.10.0...groovenet-cli-v4.11.0) (2026-12-26)
+
+
+### Features
+
+* **chores:** choose stack size, reset or clear the pulled stack, and take logged records out of it ([#1688](https://github.com/Public-Vinyl-Radio/groovenet/issues/1688)) ([27ae48a](https://github.com/Public-Vinyl-Radio/groovenet/commit/27ae48a83547f5e701cb2604289f6ae782b0a169))
+* **ios:** App Store readiness: offline wording, typed pairing, ATS and local network keys, push gating ([#1672](https://github.com/Public-Vinyl-Radio/groovenet/issues/1672)) ([c9916e7](https://github.com/Public-Vinyl-Radio/groovenet/commit/c9916e7bbcb95dfd5a1d5bc7279b9cf98841578f))
+* **providers:** provider registry, health on /api/status and System, provider token scope ([#1683](https://github.com/Public-Vinyl-Radio/groovenet/issues/1683)) ([d10ffc6](https://github.com/Public-Vinyl-Radio/groovenet/commit/d10ffc66ca1035f67672d0e67210790815549a80))
+
+
+### Bug Fixes
+
+* **push:** validate APNs settings at startup, back off on refused provider tokens, and surface Apple's reason ([#1670](https://github.com/Public-Vinyl-Radio/groovenet/issues/1670)) ([8dba7b7](https://github.com/Public-Vinyl-Radio/groovenet/commit/8dba7b7611e1ab5f14604f4f54e239587c28e52d))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/client bumped from ^4.11.0 to ^4.12.0
+    * @groovenet/contracts bumped from 1.22.0 to 1.23.0
+    * @groovenet/player bumped from 0.2.11 to 0.2.12
+
 ## [4.10.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-cli-v4.9.0...groovenet-cli-v4.10.0) (2026-12-23)
 
 
