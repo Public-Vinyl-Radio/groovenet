@@ -163,6 +163,11 @@ final class BannerNotifications: ObservableObject {
         preferences = []
     }
 
+    /// The `deep_link` a push payload carries, if any.
+    nonisolated static func deepLink(in userInfo: [AnyHashable: Any]) -> String? {
+        userInfo["deep_link"] as? String
+    }
+
     /// A banner was tapped: hold its link for the router.
     func opened(deepLink: String?) {
         guard let deepLink, let url = URL(string: deepLink) else { return }
@@ -189,16 +194,23 @@ extension OfflineDownloadAppDelegate: UNUserNotificationCenterDelegate {
         BannerNotifications.shared.didFailToRegister(error)
     }
 
+    // The completion-handler forms, not the async ones: the async forms resume off the
+    // main thread, and UserNotifications' reply trips a main-thread assertion on a tap (#1696).
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        BannerNotifications.foregroundPresentation
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler(BannerNotifications.foregroundPresentation)
     }
 
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-    ) async {
-        let link = response.notification.request.content.userInfo["deep_link"] as? String
-        await BannerNotifications.shared.opened(deepLink: link)
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let link = BannerNotifications.deepLink(in: response.notification.request.content.userInfo)
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { BannerNotifications.shared.opened(deepLink: link) }
+            completionHandler()
+        }
     }
 }
