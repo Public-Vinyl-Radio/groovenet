@@ -91,6 +91,20 @@ const PICK_COLUMNS = `to_char(p.pick_date, 'YYYY-MM-DD') AS pick_date, p.slot, p
   NULLIF(btrim(a.library_identifier), '') AS library_identifier,
   ${coverUrlSql("a", true)} AS cover_url`;
 
+/**
+ * The one rule for which library a profile picks from (#1695): the friend row
+ * its Discogs username names, else the `is_owner` profile's. Shared by the
+ * timer and the read routes.
+ */
+const LIBRARY_JOINS_SQL = `
+  LEFT JOIN friends own ON lower(own.username) = lower(u.discogs_username)
+  LEFT JOIN LATERAL (
+    SELECT ofr.id FROM users ou
+      JOIN friends ofr ON lower(ofr.username) = lower(ou.discogs_username)
+     WHERE ou.is_owner LIMIT 1
+  ) owner_lib ON true`;
+const LIBRARY_FRIEND_SQL = `COALESCE(own.id, owner_lib.id)`;
+
 type Query = typeof dbQuery;
 
 async function picksFor(query: Query, userId: string, dates: string[]) {
@@ -121,15 +135,29 @@ async function attachPicks(query: Query, userId: string, days: StoredDay[]) {
 }
 
 export const albumOfTheDayRepository = {
-  /** Profiles that own a library: their Discogs username names one. */
+  /**
+   * Every profile that resolves to a library (#1695): its own, by Discogs
+   * username, else the owner's. A profile with neither is left out.
+   */
   async listPickProfiles(): Promise<PickProfile[]> {
     const { rows } = await dbQuery<{ user_id: string; friend_id: number }>(
-      `SELECT u.id AS user_id, f.id AS friend_id
-         FROM users u
-         JOIN friends f ON lower(f.username) = lower(u.discogs_username)
+      `SELECT u.id AS user_id, ${LIBRARY_FRIEND_SQL} AS friend_id
+         FROM users u ${LIBRARY_JOINS_SQL}
+        WHERE ${LIBRARY_FRIEND_SQL} IS NOT NULL
         ORDER BY u.is_owner DESC, u.created_at, u.id`,
     );
     return rows.map((r) => ({ userId: r.user_id, friendId: r.friend_id }));
+  },
+
+  /** The library one profile picks from (same rule as `listPickProfiles`), or null. */
+  async resolveLibraryFriendId(userId: string): Promise<number | null> {
+    const { rows } = await dbQuery<{ friend_id: number | null }>(
+      `SELECT ${LIBRARY_FRIEND_SQL} AS friend_id
+         FROM users u ${LIBRARY_JOINS_SQL}
+        WHERE u.id = $1`,
+      [userId],
+    );
+    return rows[0]?.friend_id ?? null;
   },
 
   /** Owned albums of the formats asked for, with at least `minTracks` tracks. */

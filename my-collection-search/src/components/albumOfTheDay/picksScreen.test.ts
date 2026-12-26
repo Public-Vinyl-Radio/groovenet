@@ -102,6 +102,16 @@ describe("buildPicksScreen", () => {
     expect(screen).toMatchObject({ focus: null, history: [], notice: { kind: "arrives" } });
   });
 
+  it("explains a profile that resolves to no library (#1695)", () => {
+    const screen = buildPicksScreen(response([], { has_library: false }));
+    expect(screen.notice).toEqual({ kind: "no_library" });
+    expect(noticeText(screen.notice!)).toMatch(/needs a library: connect Discogs/);
+    expect(buildPicksScreen(response([], { has_library: true })).notice).toEqual({
+      kind: "arrives",
+      pushTime: "07:00",
+    });
+  });
+
   it("points a profile with the category off to the notification settings", () => {
     const screen = buildPicksScreen(response([day("2026-12-20", [pick(1)])], { enabled: false }));
     expect(screen.notice).toEqual({ kind: "category_off" });

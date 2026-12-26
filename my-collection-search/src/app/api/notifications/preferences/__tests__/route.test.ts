@@ -5,6 +5,10 @@ const getCurrentUser = vi.hoisted(() => vi.fn());
 const getPreferences = vi.hoisted(() => vi.fn());
 const setPreferences = vi.hoisted(() => vi.fn());
 const notificationsEnabled = vi.hoisted(() => vi.fn());
+const resolveLibraryFriendId = vi.hoisted(() => vi.fn());
+vi.mock("@/server/repositories/albumOfTheDayRepository", () => ({
+  albumOfTheDayRepository: { resolveLibraryFriendId },
+}));
 vi.mock("@/server/notifications/notificationService", () => ({ notificationsEnabled }));
 vi.mock("@/server/auth/currentUser", () => ({ getCurrentUser }));
 vi.mock("@/server/repositories/notificationRepository", () => ({
@@ -24,6 +28,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   getCurrentUser.mockResolvedValue({ id: "user-1", name: "Adam", is_owner: false });
   getPreferences.mockResolvedValue({});
+  resolveLibraryFriendId.mockResolvedValue(6);
   notificationsEnabled.mockReturnValue(true);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -41,6 +46,20 @@ describe("GET /api/notifications/preferences", () => {
     ]);
     expect(preferences.map((p: { enabled: boolean }) => p.enabled)).toEqual([true, true, false]);
     expect(getPreferences).toHaveBeenCalledWith("user-1");
+  });
+
+  it("warns when album of the day is on but the profile has no library (#1695)", async () => {
+    getPreferences.mockResolvedValue({ album_of_the_day: true });
+    resolveLibraryFriendId.mockResolvedValue(null);
+    const { preferences } = await (await GET(new Request(url))).json();
+    const byCategory = Object.fromEntries(
+      preferences.map((p: { category: string; notice?: string | null }) => [p.category, p.notice]),
+    );
+    expect(byCategory.album_of_the_day).toMatch(/needs a library/);
+    expect(byCategory.wantlist_price).toBeUndefined();
+    resolveLibraryFriendId.mockResolvedValue(6);
+    const ok = await (await GET(new Request(url))).json();
+    expect(ok.preferences[2].notice).toBeNull();
   });
 
   it("says whether this server can push at all (#1656)", async () => {

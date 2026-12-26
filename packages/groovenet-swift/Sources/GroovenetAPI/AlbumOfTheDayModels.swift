@@ -138,6 +138,8 @@ public struct AlbumOfTheDayResponse: Decodable, Equatable, Sendable {
     /// Whether the profile has the `album_of_the_day` banner category on. Off: no picks are made.
     public let enabled: Bool
     public let showEngine: Bool
+    /// Whether the profile resolves to a library: its own, else the owner's. Older servers omit it (true).
+    public let hasLibrary: Bool
     /// Newest first.
     public let days: [AlbumOfTheDayDay]
 
@@ -146,18 +148,33 @@ public struct AlbumOfTheDayResponse: Decodable, Equatable, Sendable {
         case timeZone = "time_zone"
         case pushTime = "push_time"
         case showEngine = "show_engine"
+        case hasLibrary = "has_library"
     }
 
     public init(
         timeZone: String = "UTC", pushTime: String = "07:00", today: String, enabled: Bool = true,
-        showEngine: Bool = false, days: [AlbumOfTheDayDay]
+        showEngine: Bool = false, hasLibrary: Bool = true, days: [AlbumOfTheDayDay]
     ) {
         self.timeZone = timeZone
         self.pushTime = pushTime
         self.today = today
         self.enabled = enabled
         self.showEngine = showEngine
+        self.hasLibrary = hasLibrary
         self.days = days
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            timeZone: try c.decode(String.self, forKey: .timeZone),
+            pushTime: try c.decode(String.self, forKey: .pushTime),
+            today: try c.decode(String.self, forKey: .today),
+            enabled: try c.decode(Bool.self, forKey: .enabled),
+            showEngine: try c.decode(Bool.self, forKey: .showEngine),
+            hasLibrary: try c.decodeIfPresent(Bool.self, forKey: .hasLibrary) ?? true,
+            days: try c.decode([AlbumOfTheDayDay].self, forKey: .days)
+        )
     }
 }
 

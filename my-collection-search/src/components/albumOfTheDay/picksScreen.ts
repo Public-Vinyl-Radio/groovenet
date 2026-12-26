@@ -1,4 +1,8 @@
-import type { AlbumOfTheDayDay, AlbumOfTheDayResponse } from "@groovenet/contracts";
+import {
+  ALBUM_OF_THE_DAY_NO_LIBRARY_NOTICE,
+  type AlbumOfTheDayDay,
+  type AlbumOfTheDayResponse,
+} from "@groovenet/contracts";
 
 // What the Today's picks screen and the Home card say, decided from the API
 // response alone (#1644). The same rules as the iOS screen (PicksScreen).
@@ -34,6 +38,7 @@ export type PicksDayData = {
 
 export type PicksNotice =
   | { kind: "category_off" }
+  | { kind: "no_library" }
   | { kind: "arrives"; pushTime: string }
   | { kind: "no_candidates" }
   | { kind: "nothing_for_date"; date: string };
@@ -79,6 +84,8 @@ export function noticeText(notice: PicksNotice): string {
   switch (notice.kind) {
     case "category_off":
       return "Album of the day is off for this profile.";
+    case "no_library":
+      return ALBUM_OF_THE_DAY_NO_LIBRARY_NOTICE;
     case "arrives":
       return `Today’s picks arrive at ${clock(notice.pushTime)}.`;
     case "no_candidates":
@@ -139,6 +146,8 @@ export function buildPicksScreen(
     else focus = toDay(exact, response.show_engine);
   } else if (!response.enabled) {
     notice = { kind: "category_off" };
+  } else if (response.has_library === false) {
+    notice = { kind: "no_library" };
   } else if (date === response.today) {
     notice = { kind: "arrives", pushTime: response.push_time };
     const earlier = withPicks.find((d) => d.date < date);

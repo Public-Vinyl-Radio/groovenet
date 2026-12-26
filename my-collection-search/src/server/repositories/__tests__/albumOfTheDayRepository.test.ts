@@ -48,10 +48,24 @@ const insertInput = {
 beforeEach(() => vi.resetAllMocks());
 
 describe("albumOfTheDayRepository (#1627)", () => {
-  it("lists profiles that own a library", async () => {
+  it("lists profiles with a library: their own, else the owner's (#1695)", async () => {
     dbQuery.mockResolvedValueOnce({ rows: [{ user_id: "u1", friend_id: 6 }] });
     expect(await repo.listPickProfiles()).toEqual([{ userId: "u1", friendId: 6 }]);
-    expect(dbQuery.mock.calls[0][0]).toContain("lower(f.username) = lower(u.discogs_username)");
+    const sql = dbQuery.mock.calls[0][0];
+    expect(sql).toContain("lower(own.username) = lower(u.discogs_username)");
+    expect(sql).toContain("COALESCE(own.id, owner_lib.id)");
+    expect(sql).toContain("ou.is_owner");
+  });
+
+  it("resolves one profile's library with the same rule", async () => {
+    dbQuery.mockResolvedValueOnce({ rows: [{ friend_id: 9 }] });
+    expect(await repo.resolveLibraryFriendId("u2")).toBe(9);
+    expect(dbQuery.mock.calls[0][0]).toContain("COALESCE(own.id, owner_lib.id)");
+    expect(dbQuery.mock.calls[0][1]).toEqual(["u2"]);
+    dbQuery.mockResolvedValueOnce({ rows: [{ friend_id: null }] });
+    expect(await repo.resolveLibraryFriendId("u2")).toBeNull();
+    dbQuery.mockResolvedValueOnce({ rows: [] });
+    expect(await repo.resolveLibraryFriendId("gone")).toBeNull();
   });
 
   it("passes the pool filters through", async () => {

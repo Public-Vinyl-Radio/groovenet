@@ -38,7 +38,11 @@ export default function NotificationsSettingsSection(): React.JSX.Element {
         <SettingsRow
           key={preference.category}
           label={preference.label}
-          help={preference.description}
+          help={
+            preference.notice
+              ? `${preference.description} ${preference.notice}`
+              : preference.description
+          }
           divider={index > 0}
         >
           <Switch.Root

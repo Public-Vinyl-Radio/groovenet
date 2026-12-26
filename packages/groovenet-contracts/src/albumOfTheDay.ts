@@ -10,6 +10,10 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, {
 
 export const ALBUM_OF_THE_DAY_MAX_DAYS = 60;
 
+/** What every client says when a profile resolves to no library (#1695). */
+export const ALBUM_OF_THE_DAY_NO_LIBRARY_NOTICE =
+  "Album of the day needs a library: connect Discogs for this profile, or ask the owner to connect theirs.";
+
 export const albumOfTheDayQuerySchema = z.object({
   date: dateSchema.optional().meta({
     description: "The last local date to return. Omitted: today, in the install's time zone",
@@ -84,6 +88,10 @@ export const albumOfTheDayResponseSchema = z.object({
   }),
   show_engine: z.boolean().meta({
     description: "Whether to show each pick's engine label (ALBUM_OF_THE_DAY_SHOW_ENGINE)",
+  }),
+  has_library: z.boolean().optional().meta({
+    description:
+      "Whether the profile resolves to a library to pick from: its own Discogs library, else the owner's (#1695). False: no picks are made until one is connected. Absent from older servers, which means true",
   }),
   days: z.array(albumOfTheDayDaySchema),
 });

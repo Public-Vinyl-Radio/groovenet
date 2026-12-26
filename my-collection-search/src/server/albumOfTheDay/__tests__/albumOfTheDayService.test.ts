@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoredDayWithPicks, StoredPick } from "@/server/repositories/albumOfTheDayRepository";
 import {
+  albumOfTheDayNotice,
   CATEGORY,
   formatBanner,
   openAlbumOfTheDayPick,
@@ -17,6 +18,7 @@ import type { OutcomeSpin } from "../outcomes";
 import type { DayPick } from "../picker";
 import type { StatsPickRow } from "@/server/repositories/albumOfTheDayRepository";
 import { albumRow } from "./fixtures";
+import { albumOfTheDayRepository } from "@/server/repositories/albumOfTheDayRepository";
 
 vi.mock("@/server/services/drainState", () => ({ isDraining: () => false }));
 
@@ -183,6 +185,13 @@ describe("runAlbumOfTheDay (#1627)", () => {
       deepLink: "groovenet://albums/of-the-day?date=2026-12-22",
     });
     expect(day.notification_id).toBe("n1");
+  });
+
+  it("picks for a profile without a library from the owner's pool, with its own ratings (#1695)", async () => {
+    repo.listPickProfiles.mockResolvedValueOnce([{ userId: "household", friendId: FRIEND }]);
+    expect(await runAlbumOfTheDay(deps())).toMatchObject({ computed: 1, pushed: 1 });
+    expect(repo.listPoolAlbums).toHaveBeenCalledWith(FRIEND, "household", expect.anything());
+    expect(repo.listRecentPickArtists.mock.calls[0][0]).toBe("household");
   });
 
   it("recomputes to the same rows and never pushes twice", async () => {
@@ -395,7 +404,12 @@ describe("readAlbumOfTheDay", () => {
     const result = await readAlbumOfTheDay(
       USER,
       {},
-      { repo: { listDays }, timeZone: "UTC", now: () => now, getPreferences: async () => ({}) },
+      {
+        repo: { listDays, resolveLibraryFriendId: async () => 6 },
+        timeZone: "UTC",
+        now: () => now,
+        getPreferences: async () => ({}),
+      },
     );
     expect(listDays).toHaveBeenCalledWith(USER, "2026-12-16", "2026-12-22");
     expect(result).toMatchObject({
@@ -429,6 +443,9 @@ describe("readAlbumOfTheDay", () => {
       await import("@/server/repositories/albumOfTheDayRepository");
     const listDays = vi.spyOn(real, "listDays").mockResolvedValue([]);
     const { notificationRepository } = await import("@/server/repositories/notificationRepository");
+    const library = vi
+      .spyOn(albumOfTheDayRepository, "resolveLibraryFriendId")
+      .mockResolvedValue(6);
     const prefs = vi.spyOn(notificationRepository, "getPreferences").mockResolvedValue({
       [CATEGORY]: true,
     });
@@ -438,8 +455,24 @@ describe("readAlbumOfTheDay", () => {
     });
     expect((await readAlbumOfTheDay(USER, {})).days).toEqual([]);
     prefs.mockRestore();
+    library.mockRestore();
     expect(listDays).toHaveBeenCalledWith(USER, "2026-12-16", "2026-12-22");
     listDays.mockRestore();
+  });
+
+  it("says whether the profile resolves to a library (#1695)", async () => {
+    const listDays = vi.fn(async () => []);
+    const read = (library: number | null) =>
+      readAlbumOfTheDay(
+        USER,
+        {},
+        {
+          repo: { listDays, resolveLibraryFriendId: async () => library },
+          getPreferences: async () => ({}),
+        },
+      );
+    expect((await read(6)).has_library).toBe(true);
+    expect((await read(null)).has_library).toBe(false);
   });
 
   it("takes a date and a day count", async () => {
@@ -447,10 +480,33 @@ describe("readAlbumOfTheDay", () => {
     const result = await readAlbumOfTheDay(
       USER,
       { date: "2026-12-10", days: 1 },
-      { repo: { listDays }, getPreferences: async () => ({}) },
+      {
+        repo: { listDays, resolveLibraryFriendId: async () => 6 },
+        getPreferences: async () => ({}),
+      },
     );
     expect(listDays).toHaveBeenCalledWith(USER, "2026-12-10", "2026-12-10");
     expect(result.days[0].vinyl_day).toBe(false);
+  });
+});
+
+describe("albumOfTheDayNotice (#1695)", () => {
+  const repo = (id: number | null) => ({ resolveLibraryFriendId: vi.fn(async () => id) });
+  it("explains a profile with the category on and no library", async () => {
+    expect(await albumOfTheDayNotice(USER, true, { repo: repo(null) })).toMatch(
+      /needs a library: connect Discogs/,
+    );
+  });
+  it("is silent with a library, or with the category off", async () => {
+    expect(await albumOfTheDayNotice(USER, true, { repo: repo(6) })).toBeNull();
+    const off = repo(null);
+    expect(await albumOfTheDayNotice(USER, false, { repo: off })).toBeNull();
+    expect(off.resolveLibraryFriendId).not.toHaveBeenCalled();
+  });
+  it("reads the real repository by default", async () => {
+    const spy = vi.spyOn(albumOfTheDayRepository, "resolveLibraryFriendId").mockResolvedValue(6);
+    expect(await albumOfTheDayNotice(USER, true)).toBeNull();
+    spy.mockRestore();
   });
 });
 

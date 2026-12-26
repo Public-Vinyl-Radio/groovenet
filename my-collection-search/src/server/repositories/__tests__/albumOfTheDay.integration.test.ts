@@ -279,6 +279,73 @@ describe("album of the day timer (#1627)", () => {
   });
 });
 
+describe("album of the day, household profiles (#1695)", () => {
+  const HOUSEHOLD = "aotd1695-household";
+  const DATE = "2026-12-25";
+  let householdId = "";
+
+  const insert = (user: string, date: string, releaseId: string, artist: string) =>
+    repo.insertDay({
+      userId: user,
+      friendId,
+      date,
+      listenUntilMinutes: 180,
+      timeZone: "UTC",
+      picks: [pick(1, releaseId, artist)],
+    });
+
+  afterAll(async () => {
+    if (!enabled) return;
+    await dbQuery("DELETE FROM users WHERE name = $1", [HOUSEHOLD]);
+    await dbQuery("UPDATE users SET is_owner = false WHERE name = $1", [USERNAME]);
+  });
+
+  dbTest("a profile with no library of its own gets the owner's", async () => {
+    await dbQuery("UPDATE users SET is_owner = false WHERE is_owner");
+    await dbQuery("UPDATE users SET is_owner = true WHERE id = $1", [userId]);
+    householdId = (
+      await dbQuery<{ id: string }>(
+        "INSERT INTO users (name, discogs_username) VALUES ($1, NULL) RETURNING id",
+        [HOUSEHOLD],
+      )
+    ).rows[0].id;
+    expect(await repo.resolveLibraryFriendId(userId)).toBe(friendId);
+    expect(await repo.resolveLibraryFriendId(householdId)).toBe(friendId);
+    expect(await repo.resolveLibraryFriendId("00000000-0000-0000-0000-000000000000")).toBeNull();
+    const profiles = await repo.listPickProfiles();
+    expect(profiles).toContainEqual({ userId, friendId });
+    expect(profiles).toContainEqual({ userId: householdId, friendId });
+  });
+
+  dbTest("each profile gets its own day for the same date from one library", async () => {
+    const [mine, hers] = await Promise.all([
+      insert(userId, DATE, "aotd-2lp", "Bark Psychosis"),
+      insert(householdId, DATE, "aotd-lp", "Sade"),
+    ]);
+    expect([mine.created, hers.created]).toEqual([true, true]);
+    expect((await insert(householdId, DATE, "aotd-other", "Other")).created).toBe(false);
+    expect((await repo.findDay(userId, DATE))!.picks[0].release_id).toBe("aotd-2lp");
+    expect((await repo.findDay(householdId, DATE))!.picks[0].release_id).toBe("aotd-lp");
+    // Artist cooldown and ratings stay per profile.
+    expect(await repo.listRecentPickArtists(householdId, DATE, "2026-12-26")).toEqual(["sade"]);
+    const pool = await repo.listPoolAlbums(friendId, householdId, {
+      formats: ["vinyl"],
+      minTracks: 5,
+    });
+    expect(pool.find((a) => a.release_id === "aotd-2lp")!.avg_track_rating).toBeNull();
+  });
+
+  dbTest("with no owner library, a profile without its own is left out", async () => {
+    await dbQuery("UPDATE users SET is_owner = false WHERE id = $1", [userId]);
+    await dbQuery("UPDATE users SET discogs_username = NULL WHERE id = $1", [userId]);
+    await dbQuery("UPDATE users SET is_owner = true WHERE id = $1", [householdId]);
+    const profiles = await repo.listPickProfiles();
+    expect(profiles.some((p) => p.userId === householdId)).toBe(false);
+    expect(await repo.resolveLibraryFriendId(householdId)).toBeNull();
+    await dbQuery("UPDATE users SET discogs_username = $2 WHERE id = $1", [userId, USERNAME]);
+  });
+});
+
 describe("album of the day, phase 2 (#1628)", () => {
   dbTest("stores why the Ollama engine fell back, and nothing for any other pick", async () => {
     const input = {
