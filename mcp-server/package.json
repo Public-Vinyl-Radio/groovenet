@@ -24,11 +24,11 @@
     "@groovenet/client": "*",
     "@groovenet/player": "*",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@sentry/node": "^11.24.0",
+    "@sentry/node": "^11.27.0",
     "dotenv": "^18.0.10"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }
