@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.4.12](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.11...v0.4.12) (2026-12-26)
+
+
+### Features
+
+* **chores:** choose stack size, reset or clear the pulled stack, and take logged records out of it ([#1688](https://github.com/Public-Vinyl-Radio/groovenet/issues/1688)) ([27ae48a](https://github.com/Public-Vinyl-Radio/groovenet/commit/27ae48a83547f5e701cb2604289f6ae782b0a169))
+* **deploy:** COMPOSE_OVERLAYS and DOWNLOAD_PROVIDERS_DISABLED ([#1680](https://github.com/Public-Vinyl-Radio/groovenet/issues/1680)) ([#1693](https://github.com/Public-Vinyl-Radio/groovenet/issues/1693)) ([1bd0d28](https://github.com/Public-Vinyl-Radio/groovenet/commit/1bd0d284cfc83cd1df7253b771a0717ec1dcafec))
+* **ios:** App Store readiness: offline wording, typed pairing, ATS and local network keys, push gating ([#1672](https://github.com/Public-Vinyl-Radio/groovenet/issues/1672)) ([c9916e7](https://github.com/Public-Vinyl-Radio/groovenet/commit/c9916e7bbcb95dfd5a1d5bc7279b9cf98841578f))
+* **ios:** Cover Flow view of the Albums list in landscape ([#1666](https://github.com/Public-Vinyl-Radio/groovenet/issues/1666)) ([1708a0c](https://github.com/Public-Vinyl-Radio/groovenet/commit/1708a0c16e34bcb1b4284f628a0a5b78d7d6e5b6))
+* **providers:** download provider contract, core attach service and link tables ([#1682](https://github.com/Public-Vinyl-Radio/groovenet/issues/1682)) ([19df94d](https://github.com/Public-Vinyl-Radio/groovenet/commit/19df94d75963c95f9ab7566b5912a9a75fbba8b0))
+* **providers:** per-provider download queues with leased REST claims ([#1687](https://github.com/Public-Vinyl-Radio/groovenet/issues/1687)) ([5a2d736](https://github.com/Public-Vinyl-Radio/groovenet/commit/5a2d7366e4b0eb4d4248698433a4031c19efa4f3))
+* **providers:** provider registry, health on /api/status and System, provider token scope ([#1683](https://github.com/Public-Vinyl-Radio/groovenet/issues/1683)) ([d10ffc6](https://github.com/Public-Vinyl-Radio/groovenet/commit/d10ffc66ca1035f67672d0e67210790815549a80))
+* **providers:** watch folder import provider ([#1692](https://github.com/Public-Vinyl-Radio/groovenet/issues/1692)) ([b1759af](https://github.com/Public-Vinyl-Radio/groovenet/commit/b1759affb12f2965637a32c6c5338c68d97289cd))
+* **providers:** yt-dlp as its own provider image ([#1694](https://github.com/Public-Vinyl-Radio/groovenet/issues/1694)) ([50bf686](https://github.com/Public-Vinyl-Radio/groovenet/commit/50bf686913f8754f77283d63e30fac1aed63d632))
+
+
+### Bug Fixes
+
+* **albums:** album of the day for household profiles without a Discogs library ([#1707](https://github.com/Public-Vinyl-Radio/groovenet/issues/1707)) ([6aadc7a](https://github.com/Public-Vinyl-Radio/groovenet/commit/6aadc7a33f466acb425fcdd31e3fb4c54751c175))
+* **albums:** Bandcamp lookup misses "A meets B" artist credits ([#1674](https://github.com/Public-Vinyl-Radio/groovenet/issues/1674)) ([1c12262](https://github.com/Public-Vinyl-Radio/groovenet/commit/1c12262f1cf92904880625a567413df4cb6115f9))
+* **ios:** banner taps crash the app ([#1706](https://github.com/Public-Vinyl-Radio/groovenet/issues/1706)) ([76155de](https://github.com/Public-Vinyl-Radio/groovenet/commit/76155de9696972c329ab532efc5383a8858cfd29))
+* **push:** send each token to its own APNs environment ([#1646](https://github.com/Public-Vinyl-Radio/groovenet/issues/1646)) ([8cc6ab9](https://github.com/Public-Vinyl-Radio/groovenet/commit/8cc6ab934d035bd38026b35e7d97f0378693700c))
+* **push:** validate APNs settings at startup, back off on refused provider tokens, and surface Apple's reason ([#1670](https://github.com/Public-Vinyl-Radio/groovenet/issues/1670)) ([8dba7b7](https://github.com/Public-Vinyl-Radio/groovenet/commit/8dba7b7611e1ab5f14604f4f54e239587c28e52d))
+
 ## [0.4.11](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.10...v0.4.11) (2026-12-23)
 
 
