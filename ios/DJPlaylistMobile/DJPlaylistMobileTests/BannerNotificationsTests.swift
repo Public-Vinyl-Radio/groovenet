@@ -186,6 +186,13 @@ final class BannerNotificationsTests: XCTestCase {
         XCTAssertEqual(DeepLink.parse(try XCTUnwrap(banners.openedURL)), .settings)
     }
 
+    func testReadsTheDeepLinkFromAPushPayload() {
+        let link = "groovenet://albums/of-the-day?date=2026-12-22"
+        XCTAssertEqual(BannerNotifications.deepLink(in: ["deep_link": link]), link)
+        XCTAssertNil(BannerNotifications.deepLink(in: ["aps": [:]]))
+        XCTAssertNil(BannerNotifications.deepLink(in: ["deep_link": 5]))
+    }
+
     func testTappingTheAlbumOfTheDayBannerOpensThePicksScreen() throws {
         let banners = BannerNotifications(center: FakeCenter(status: .authorized), registerRemote: {}, sink: sink())
         // The server's link (`picksLink`): that day's picks, whatever the day.
