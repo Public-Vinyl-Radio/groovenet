@@ -2,7 +2,7 @@
 
 # OS layers never depend on a package manifest or source file.
 # Base images are pinned by digest (#1074); Dependabot's docker ecosystem bumps the tag and digest together.
-FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS os-base
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS os-base
 # Every image runs as this user, uid/gid 1001 (#1074). 1001 is what entrypoint.sh
 # has always chowned the app's volumes to, so existing volumes already match; the
 # Python images use the same number so a volume they share needs no group tricks.
