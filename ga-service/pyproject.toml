@@ -3,7 +3,7 @@ name = "ga-service"
 version = "1.0.0"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.165.2",
+    "fastapi>=0.168.0",
     "uvicorn[standard]>=0.56.0",
     "numpy>=1.24.0",
     "requests>=2.28.0",
