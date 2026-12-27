@@ -6,11 +6,10 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from common.subprocess_utils import run_subprocess
+from groovenet_client.provider.files import make_library_readable
+from groovenet_client.provider.subprocess_utils import run_subprocess
 from mutagen.flac import FLAC, Picture
 from mutagen.mp4 import MP4, MP4Cover
-
-from ..files import make_library_readable
 
 # ffmpeg maps ordinary MP4 fields to Vorbis comments. Keep an exact, typed
 # archive too: MP4 freeform/binary fields have no universal Vorbis equivalent.

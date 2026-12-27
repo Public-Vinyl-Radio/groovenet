@@ -4,7 +4,7 @@ import os
 import stat
 
 import pytest
-from providers.files import (
+from groovenet_client.provider.files import (
     audio_files_since,
     cleanup_download_directory,
     file_size,
@@ -43,7 +43,7 @@ class TestCleanupDownloadDirectory:
                 raise PermissionError("locked")
             real_unlink(path)
 
-        monkeypatch.setattr("providers.files.os.unlink", flaky)
+        monkeypatch.setattr("groovenet_client.provider.files.os.unlink", flaky)
 
         cleanup_download_directory(str(tmp_path), "t1")
 
@@ -109,3 +109,52 @@ def test_find_audio_files_stops_at_max_depth(tmp_path):
     found: list[str] = []
     find_audio_files(str(tmp_path), found)
     assert found == []
+
+
+def test_audio_files_since_finds_new_files_and_nested_ones(tmp_path):
+    (tmp_path / "old.m4a").write_bytes(b"x")
+    before = set(os.listdir(tmp_path))
+    (tmp_path / "new.flac").write_bytes(b"x")
+    (tmp_path / "empty.mp3").write_bytes(b"")
+    album = tmp_path / "album"
+    album.mkdir()
+    (album / "t1.m4a").write_bytes(b"x")
+
+    found = audio_files_since(str(tmp_path), before)
+
+    assert sorted(os.path.basename(p) for p in found) == ["new.flac", "t1.m4a"]
+
+
+def test_audio_files_since_searches_everything_when_nothing_is_new(tmp_path):
+    (tmp_path / "a.mp3").write_bytes(b"x")
+
+    found = audio_files_since(str(tmp_path), set(os.listdir(tmp_path)))
+
+    assert [os.path.basename(p) for p in found] == ["a.mp3"]
+
+
+def test_audio_files_since_logs_when_there_is_no_audio(tmp_path, caplog):
+    assert audio_files_since(str(tmp_path / "missing"), set()) == []
+    assert "No audio files found" in caplog.text
+
+
+def test_find_audio_files_stops_at_its_depth_and_survives_a_missing_directory(tmp_path):
+    found: list[str] = []
+    find_audio_files(str(tmp_path), found, max_depth=0, current_depth=1)
+    find_audio_files(str(tmp_path / "missing"), found)
+    assert found == []
+
+
+def test_find_audio_files_does_not_descend_past_max_depth(tmp_path):
+    deep = tmp_path / "a"
+    deep.mkdir()
+    (deep / "t.mp3").write_bytes(b"x")
+    found: list[str] = []
+
+    find_audio_files(str(tmp_path), found, max_depth=0)
+
+    assert found == []
+
+
+def test_file_size_of_a_path_that_is_not_there_is_zero(tmp_path):
+    assert file_size(str(tmp_path / "nope")) == 0

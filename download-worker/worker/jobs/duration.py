@@ -1,7 +1,7 @@
 import time
 import traceback
 
-from common.observability import capture_exception
+from groovenet_client.provider.observability import capture_exception
 
 from ..audio_utils import ensure_local_audio_file, get_duration_seconds
 from ..config import logger

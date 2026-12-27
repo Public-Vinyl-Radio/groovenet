@@ -1,6 +1,8 @@
-"""Logging for the yt-dlp provider."""
+"""Logging for the yt-dlp provider.
 
-import logging
+The provider kit's helpers log under the name configured here.
+"""
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-logger = logging.getLogger("provider-ytdlp")
+from groovenet_client.provider.log import configure_logging
+
+logger = configure_logging("provider-ytdlp")

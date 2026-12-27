@@ -426,6 +426,10 @@ A contract test suite (`groovenet_client.provider.testing`) runs a provider agai
 and checks the rules a provider must keep: paths inside `output.dir`, a result for every claimed
 job, renewals within the lease. The private provider runs it in its own CI.
 
+The kit is installable on its own, from git at a release tag, and carries what the in-repo providers
+share (`fetching`, `files`, `usage`, `observability`, `subprocess_utils`, `log`), so a provider in another
+repo copies nothing. See [the provider guide](../../packages/groovenet-python/PROVIDER_GUIDE.md) (#1709).
+
 ## 4. Vinyl masters and the contract
 
 **Recording is a different kind of source.** It doesn't fit `match` or `fetch`, and the design

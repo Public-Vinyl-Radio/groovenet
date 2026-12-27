@@ -1,4 +1,4 @@
-"""Usage counters for the calls the worker makes to outside services (#1520).
+"""Usage counters for the calls a provider or worker makes to outside services (#1520).
 
 Mirrors the app's `outboundFetch` telemetry (#1517): every call is one JSON line
 on stdout (`evt: "outbound"`, for Alloy → Loki) and one increment of an in-memory
@@ -9,14 +9,16 @@ a job; a batch that cannot be delivered is dropped with a warning.
 """
 
 import json
+import os
 import re
 import threading
 import time
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Literal
 
-from .app_api import get_groovenet_client
-from .config import logger
+from ..client import GroovenetClient
+from .log import get_logger
 
 Outcome = Literal["ok", "error", "rate_limited", "timeout"]
 
@@ -26,6 +28,17 @@ MAX_BUCKETS_PER_POST = 500  # usageIngestBodySchema allows at most 500
 POST_TIMEOUT_SECONDS = 10
 
 _RATE_LIMIT = re.compile(r"\b429\b|too many requests|rate[ -]?limit", re.IGNORECASE)
+
+
+@lru_cache(maxsize=1)
+def _client(base_url: str) -> GroovenetClient:
+    return GroovenetClient(base_url, timeout=30, client_name="worker")
+
+
+def get_groovenet_client() -> GroovenetClient:
+    """The app connection usage counters are posted with, from ``APP_URL``."""
+    return _client(os.getenv("APP_URL", "http://app:3000"))
+
 
 _lock = threading.Lock()
 _buckets: dict[tuple[str, str, str, str, str], dict] = {}
@@ -108,7 +121,7 @@ def record_call(
             bucket["total_ms"] += ms
             bucket["max_ms"] = max(bucket["max_ms"], ms)
     except Exception as error:  # telemetry must not fail a job
-        logger.warning("Could not record usage: %s", error)
+        get_logger().warning("Could not record usage: %s", error)
 
 
 def _drain() -> list[dict]:
@@ -145,11 +158,11 @@ def flush() -> int:
             result = get_groovenet_client().post_usage(batch, timeout=POST_TIMEOUT_SECONDS)
             accepted += int(result.get("accepted", 0))
         except Exception as error:
-            logger.warning("Dropped %d usage buckets, the app did not take them: %s", len(batch), error)
+            get_logger().warning("Dropped %d usage buckets, the app did not take them: %s", len(batch), error)
     return accepted
 
 
 def maybe_flush() -> None:
-    """Flush when the interval has passed; called from the worker loop."""
+    """Flush when the interval has passed; called from the provider's loop."""
     if time.monotonic() - _last_flush >= FLUSH_INTERVAL_SECONDS:
         flush()

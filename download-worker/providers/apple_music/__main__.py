@@ -3,11 +3,11 @@
 import time
 
 from common.config import logger
-from common.observability import capture_exception, init_sentry
-from common.usage import flush, maybe_flush
 from groovenet_client.provider import run
+from groovenet_client.provider.fetching import make_fetch
+from groovenet_client.provider.observability import capture_exception, init_sentry
+from groovenet_client.provider.usage import flush, maybe_flush
 
-from ..fetching import make_fetch
 from .download import download_with_gamdl
 from .manifest import apple_music_health, manifest, record_wrapper_session
 from .wrapper import session_state, wrapper_url
@@ -42,7 +42,7 @@ def tick() -> None:
 
 
 def main() -> None:
-    init_sentry()
+    init_sentry("download-worker")
     logger.info("Starting the apple-music provider...")
     probe_wrapper()
     run(

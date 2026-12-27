@@ -3,9 +3,9 @@
 import os
 
 from common.config import logger
-from common.observability import capture_exception, init_sentry
 from groovenet_client.client import GroovenetClient
 from groovenet_client.provider import DEFAULT_INCOMING_DIR, FetchFailed, JobContext, run
+from groovenet_client.provider.observability import capture_exception, init_sentry
 from groovenet_client.providers import FetchResult, ProviderJob
 
 from .manifest import health, manifest
@@ -28,7 +28,7 @@ def scan_seconds() -> float:
 
 
 def main() -> None:
-    init_sentry()
+    init_sentry("download-worker")
     logger.info("Starting the watch-folder provider...")
     scanner = Scanner(
         root=os.getenv("IMPORT_DIR", DEFAULT_IMPORT_DIR),

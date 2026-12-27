@@ -329,7 +329,7 @@ def test_scan_seconds(monkeypatch, value, expected):
 def test_main_runs_the_kit_with_the_scanner_as_its_tick(monkeypatch, tmp_path):
     run = MagicMock()
     monkeypatch.setattr(main_module, "run", run)
-    monkeypatch.setattr(main_module, "init_sentry", lambda: None)
+    monkeypatch.setattr(main_module, "init_sentry", lambda _service: None)
     monkeypatch.setenv("IMPORT_DIR", str(tmp_path))
     main_module.main()
     args, kwargs = run.call_args

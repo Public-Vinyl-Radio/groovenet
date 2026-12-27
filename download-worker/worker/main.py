@@ -4,8 +4,8 @@ import traceback
 from collections.abc import Callable
 
 import redis
-from common.observability import capture_exception, init_sentry
-from common.usage import flush, maybe_flush
+from groovenet_client.provider.observability import capture_exception, init_sentry
+from groovenet_client.provider.usage import flush, maybe_flush
 
 from .config import BRPOP_TIMEOUT, HEARTBEAT_KEY, HEARTBEAT_TTL, logger, redis_conn
 from .jobs.analyze import analyze_local_audio
@@ -122,7 +122,7 @@ def run_once() -> None:
 
 
 def main() -> None:
-    init_sentry()
+    init_sentry("download-worker")
     logger.info("Starting media worker...")
     logger.info(f"Connecting to Redis: {redis_conn.connection_pool.connection_kwargs}")
 

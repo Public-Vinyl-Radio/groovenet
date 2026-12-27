@@ -1,4 +1,5 @@
-"""Exception-only Sentry setup for the download worker."""
+"""Exception-only Sentry setup for a provider. Optional: without ``SENTRY_DSN`` every call is a no-op
+and ``sentry-sdk`` (the ``sentry`` extra) is never imported."""
 
 import os
 from pathlib import PurePath
@@ -20,7 +21,7 @@ def _scrub_event(event: dict, _hint: dict) -> dict:
     return event
 
 
-def init_sentry() -> bool:
+def init_sentry(default_service: str = "provider") -> bool:
     """Initialise Sentry when configured, without collecting request data or spans."""
     dsn = os.getenv("SENTRY_DSN")
     if not dsn:
@@ -39,7 +40,7 @@ def init_sentry() -> bool:
         max_breadcrumbs=0,
         before_send=_scrub_event,
     )
-    sentry_sdk.set_tag("service", os.getenv("SENTRY_SERVICE", "download-worker"))
+    sentry_sdk.set_tag("service", os.getenv("SENTRY_SERVICE", default_service))
     if release:
         sentry_sdk.set_tag("release", release)
     return True

@@ -5,7 +5,11 @@ from unittest.mock import MagicMock
 
 import pytest
 import requests
-from provider_ytdlp import usage
+from groovenet_client.provider import usage
+
+# The fixture stands in for these; the originals are kept to test them.
+real_client = usage._client
+real_getter = usage.get_groovenet_client
 
 AT = datetime(2026, 12, 16, 10, 42, 7, tzinfo=UTC)
 
@@ -37,7 +41,7 @@ def test_stderr_outcome(returncode, stderr, expected):
     ("error", "expected"),
     [
         (TimeoutError(), "timeout"),
-        (subprocess.TimeoutExpired("yt-dlp", 300), "timeout"),
+        (subprocess.TimeoutExpired("gamdl", 300), "timeout"),
         (requests.ReadTimeout(), "timeout"),
         (Exception("Rate limited by Apple Music - please try again later"), "rate_limited"),
         (Exception("Track not found on Apple Music"), "error"),
@@ -106,7 +110,7 @@ def test_record_call_never_raises(monkeypatch, caplog):
 
 
 def test_flush_posts_and_empties_the_buffer(fresh_usage):
-    client = usage.get_groovenet_client.return_value
+    client = usage._client.return_value
     client.post_usage.return_value = {"accepted": 1}
     usage.record_call("apple_music", "download", "ok", 10, now=AT)
 
@@ -120,11 +124,11 @@ def test_flush_posts_and_empties_the_buffer(fresh_usage):
 
 def test_flush_with_nothing_buffered_posts_nothing():
     assert usage.flush() == 0
-    usage.get_groovenet_client.return_value.post_usage.assert_not_called()
+    usage._client.return_value.post_usage.assert_not_called()
 
 
 def test_a_failed_post_drops_the_batch_with_a_warning(caplog):
-    client = usage.get_groovenet_client.return_value
+    client = usage._client.return_value
     client.post_usage.side_effect = requests.ConnectionError("app down")
     usage.record_call("apple_music", "download", "ok", 10, now=AT)
 
@@ -138,7 +142,7 @@ def test_a_failed_post_drops_the_batch_with_a_warning(caplog):
 
 def test_flush_splits_batches_at_the_server_limit(monkeypatch):
     monkeypatch.setattr(usage, "MAX_BUCKETS_PER_POST", 2)
-    client = usage.get_groovenet_client.return_value
+    client = usage._client.return_value
     client.post_usage.side_effect = [{"accepted": 2}, requests.ConnectionError("down"), {"accepted": 1}]
     for op in ("a", "b", "c", "d", "e"):
         usage.record_call("youtube", op, "ok", 1, now=AT)
@@ -148,7 +152,7 @@ def test_flush_splits_batches_at_the_server_limit(monkeypatch):
 
 
 def test_maybe_flush_waits_for_the_interval(monkeypatch):
-    client = usage.get_groovenet_client.return_value
+    client = usage._client.return_value
     client.post_usage.return_value = {"accepted": 1}
     usage.record_call("youtube", "download", "ok", 1, now=AT)
 
@@ -164,3 +168,15 @@ def test_record_call_derives_the_outcome_from_the_status(capsys):
     usage.record_call("essentia", "analyze", None, 5, status=429, internal=True, now=AT)
 
     assert json.loads(capsys.readouterr().out)["outcome"] == "rate_limited"
+
+
+def test_the_app_client_follows_app_url_and_is_shared(monkeypatch):
+    monkeypatch.setattr(usage, "_client", real_client)
+    real_client.cache_clear()
+    monkeypatch.setenv("APP_URL", "http://app.test:3000")
+
+    client = real_getter()
+
+    assert client is real_getter()
+    assert client.base_url.rstrip("/") == "http://app.test:3000"
+    real_client.cache_clear()

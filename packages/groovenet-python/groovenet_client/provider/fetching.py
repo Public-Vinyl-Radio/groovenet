@@ -13,11 +13,10 @@ import shutil
 from collections.abc import Callable
 from typing import Any
 
-from common.config import logger
-from groovenet_client.provider import FetchFailed, FetchFn, JobContext
-from groovenet_client.providers import FetchResult, ProviderErrorCode, ProviderJob
-
+from ..providers import FetchResult, ProviderErrorCode, ProviderJob
+from . import FetchFailed, FetchFn, JobContext
 from .files import cleanup_download_directory, make_library_readable
+from .log import get_logger
 
 #: Scratch space for a download in progress; a volume on disk, since lossless albums are large.
 DOWNLOAD_DIR = os.getenv("PROVIDER_DOWNLOAD_DIR", "/app/downloads")
@@ -88,7 +87,7 @@ def make_fetch(download: Downloader, *, reports_fallback: bool = False) -> Fetch
         try:
             cleanup_download_directory(DOWNLOAD_DIR, track_id)
         except Exception as error:
-            logger.warning("Download directory cleanup failed (non-critical): %s", error)
+            get_logger().warning("Download directory cleanup failed (non-critical): %s", error)
 
         result: FetchResult = {
             "status": "completed",

@@ -3,7 +3,7 @@
 import os
 import shutil
 
-from common.config import logger
+from .log import get_logger
 
 AUDIO_EXTENSIONS = (".m4a", ".mp3", ".aac", ".flac")
 LIBRARY_FILE_MODE = 0o644
@@ -20,7 +20,7 @@ def make_library_readable(path: str) -> None:
     try:
         os.chmod(path, LIBRARY_FILE_MODE)
     except OSError as e:
-        logger.warning(f"Could not make {path} world-readable: {e}")
+        get_logger().warning(f"Could not make {path} world-readable: {e}")
 
 
 def cleanup_download_directory(download_dir: str, track_id: str) -> None:
@@ -30,15 +30,15 @@ def cleanup_download_directory(download_dir: str, track_id: str) -> None:
             try:
                 if os.path.isdir(item_path):
                     shutil.rmtree(item_path)
-                    logger.info(f"Cleaned up directory: {item}")
+                    get_logger().info(f"Cleaned up directory: {item}")
                 elif os.path.isfile(item_path):
                     os.unlink(item_path)
-                    logger.info(f"Cleaned up file: {item}")
+                    get_logger().info(f"Cleaned up file: {item}")
             except Exception as e:
-                logger.warning(f"Could not clean up {item}: {e}")
-        logger.info(f"Download directory cleanup completed for track {track_id}")
+                get_logger().warning(f"Could not clean up {item}: {e}")
+        get_logger().info(f"Download directory cleanup completed for track {track_id}")
     except Exception as e:
-        logger.error(f"Download directory cleanup failed: {e}")
+        get_logger().error(f"Download directory cleanup failed: {e}")
         raise
 
 
@@ -58,7 +58,7 @@ def find_audio_files(search_path: str, found: list[str], max_depth: int = 3, cur
             elif os.path.isdir(item_path) and current_depth < max_depth:
                 find_audio_files(item_path, found, max_depth, current_depth + 1)
     except Exception as e:
-        logger.warning(f"Error searching {search_path}: {e}")
+        get_logger().warning(f"Error searching {search_path}: {e}")
 
 
 def audio_files_since(output_dir: str, before_files: set) -> list[str]:
@@ -72,7 +72,7 @@ def audio_files_since(output_dir: str, before_files: set) -> list[str]:
     new_items = after_files - before_files
     downloaded_files: list[str] = []
     if not new_items:
-        logger.info("No new items detected, searching entire directory for audio files")
+        get_logger().info("No new items detected, searching entire directory for audio files")
         find_audio_files(output_dir, downloaded_files)
     for item in new_items:
         item_path = os.path.join(output_dir, item)
@@ -82,7 +82,7 @@ def audio_files_since(output_dir: str, before_files: set) -> list[str]:
             downloaded_files.append(item_path)
 
     if not downloaded_files:
-        logger.error(f"No audio files found. New items: {new_items}")
+        get_logger().error(f"No audio files found. New items: {new_items}")
     return downloaded_files
 
 
