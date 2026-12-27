@@ -14,8 +14,8 @@ Python 3.12+, managed with `uv`.
 ## Layout
 
 ```
-common/              shared by both sides, imports neither: logger, Sentry, outbound-call
-                     usage counters (#1520), subprocess wrapper, the GroovenetClient
+common/              shared by both sides, imports neither: logger (names the kit's), the
+                     GroovenetClient (usage, Sentry, subprocess live in the provider kit)
 worker/              the core media worker
   main.py            loop, dispatch, heartbeat, startup probe
   config.py          redis_conn, HEARTBEAT_KEY/TTL (re-exports the logger)
@@ -31,15 +31,16 @@ worker/              the core media worker
     duration.py      fix a wrong duration
     legacy_download.py  fails a `download`/`apple-upgrade` job it can no longer run
 providers/           download providers; nothing here imports `worker`
-  fetching.py        make_fetch(downloader): scratch file -> incoming dir -> FetchResult
-  files.py           audio file discovery, 0644, scratch cleanup
   apple_music/       __main__ (the process), manifest (health, settings schema),
                      download (gamdl), lossless, wrapper, wrapper_cli
 ```
 
 The provider loop itself (heartbeat thread, long-poll claim, lease renewal, result report,
 SIGTERM drain) is the kit in `packages/groovenet-python` (`groovenet_client.provider`); a
-provider is a manifest plus a downloader.
+provider is a manifest plus a downloader. The helpers a provider shares (`make_fetch`, file
+discovery and publishing, usage counters, optional Sentry, `run_subprocess`) are the kit's too
+(#1709), so a provider outside this repo copies nothing; the media worker imports usage,
+Sentry and `run_subprocess` from there as well.
 
 ## The media loop
 

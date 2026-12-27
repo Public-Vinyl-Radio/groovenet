@@ -18,18 +18,14 @@ provider_ytdlp/
   __main__.py     `python -m provider_ytdlp`: Sentry, then kit.run(...)
   manifest.py     id `yt-dlp`, accepts youtube + soundcloud links, health
   download.py     the four-strategy ladder (android, iOS, web, default extraction)
-  fetching.py     make_fetch: scratch file -> /app/incoming/<job dir> -> FetchResult
-  files.py        0644, scratch cleanup
-  usage.py        outbound-call counters (#1520), posted to /api/telemetry/usage
-  app_api.py, config.py, observability.py, subprocess_utils.py
+  config.py       names the logger (`provider-ytdlp`) the kit's helpers log under
 tests/
 ```
 
-`fetching.py`, `files.py`, `usage.py`, `observability.py` and `subprocess_utils.py` started as
-copies of `download-worker/common` and `download-worker/providers/{fetching,files}.py`, trimmed
-to what yt-dlp uses. They are copied on purpose: the apple-music provider may go private, and
-neither image may need the other's source. A fix to shared behaviour (error classification, the
-usage payload) needs making in both.
+`make_fetch` (scratch file -> `/app/incoming/<job dir>` -> `FetchResult`), file publishing,
+outbound-call counters (#1520), optional Sentry and `run_subprocess` come from the provider kit
+(`groovenet_client.provider.*`, #1709), shared with the other providers: a fix to shared behaviour
+(error classification, the usage payload) is made once, in `packages/groovenet-python`.
 
 ## Downloading
 

@@ -1,10 +1,14 @@
 [project]
 name = "groovenet-python-client"
-version = "1.0.0"
+version = "1.1.0"
 description = "Small synchronous Groovenet API client for Python workers"
 requires-python = ">=3.12"
 dependencies = ["requests>=2.32,<3"]
 readme = "README.md"
+
+[project.optional-dependencies]
+# Exception reporting for a provider (provider.observability); without it the kit never imports sentry_sdk.
+sentry = ["sentry-sdk>=3.1.0,<4"]
 
 [build-system]
 requires = ["hatchling>=1.26,<2"]
@@ -14,7 +18,7 @@ build-backend = "hatchling.build"
 packages = ["groovenet_client"]
 
 [dependency-groups]
-dev = ["pytest>=8.0", "pytest-cov>=6.0"]
+dev = ["pytest>=8.0", "pytest-cov>=6.0", "sentry-sdk>=3.1.0,<4"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

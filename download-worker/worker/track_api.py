@@ -6,8 +6,8 @@ from urllib.parse import urlparse
 
 import requests
 from common.app_api import get_groovenet_client
-from common.subprocess_utils import run_subprocess
-from common.usage import error_outcome, record_call
+from groovenet_client.provider.subprocess_utils import run_subprocess
+from groovenet_client.provider.usage import error_outcome, record_call
 from groovenet_client.types import TrackUpdate
 
 from .audio_utils import get_audio_metadata_year

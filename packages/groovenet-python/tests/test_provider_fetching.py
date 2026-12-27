@@ -5,10 +5,9 @@ import stat
 from unittest.mock import MagicMock
 
 import pytest
-from groovenet_client.provider import FetchFailed, JobContext
+from groovenet_client.provider import FetchFailed, JobContext, fetching
+from groovenet_client.provider.fetching import classify_error, make_fetch, safe_name
 from groovenet_client.provider.testing import check_fetch
-from providers import fetching
-from providers.fetching import classify_error, make_fetch, safe_name
 
 
 def make_job(provider="apple-music", **over):

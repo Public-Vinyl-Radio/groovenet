@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from common.config import logger
-from common.usage import error_outcome, record_call
 from gamdl.api import (
     AppleMusicApi,
     GamdlApiResponseError,
@@ -23,8 +22,9 @@ from gamdl.exceptions import GamdlError
 from gamdl.media import MediaResolver, SongCodec
 from gamdl.media.exceptions import MediaNotFoundError, MediaNotStreamableError, UnsupportedMediaError
 from gamdl.media.url import AppleMusicUrlInfo
+from groovenet_client.provider.files import audio_files_since, file_size, non_empty_audio_file
+from groovenet_client.provider.usage import error_outcome, record_call
 
-from ..files import audio_files_since, file_size, non_empty_audio_file
 from .lossless import convert_alac_to_flac
 from .manifest import record_wrapper_session
 from .wrapper import WrapperNotReady, check_wrapper_ready, wrapper_url

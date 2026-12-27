@@ -580,6 +580,9 @@ jobs:
         working-directory: packages/groovenet-python
         run: uv build
 
+      - name: Install the kit outside the repository layout and run its contract tests
+        run: packages/groovenet-python/scripts/check-outside-install.sh
+
       - name: Upload Python client coverage to Codecov
         uses: codecov/codecov-action@v7
         env:

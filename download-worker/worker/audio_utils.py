@@ -3,7 +3,7 @@ import os
 from typing import TYPE_CHECKING
 
 from common.app_api import get_groovenet_client
-from common.subprocess_utils import run_subprocess
+from groovenet_client.provider.subprocess_utils import run_subprocess
 
 from .config import logger
 

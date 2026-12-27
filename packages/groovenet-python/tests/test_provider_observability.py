@@ -2,13 +2,24 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from common import observability
+from groovenet_client.provider import observability
+
+
+def test_init_sentry_defaults_its_service_tag(monkeypatch):
+    sdk = Mock()
+    monkeypatch.setitem(sys.modules, "sentry_sdk", SimpleNamespace(init=sdk.init, set_tag=sdk.set_tag))
+    monkeypatch.setenv("SENTRY_DSN", "https://public@example.invalid/1")
+    monkeypatch.delenv("SENTRY_SERVICE", raising=False)
+    monkeypatch.delenv("SENTRY_RELEASE", raising=False)
+
+    assert observability.init_sentry() is True
+    assert sdk.set_tag.call_args_list == [(("service", "provider"),)]
 
 
 def test_init_sentry_is_noop_without_dsn(monkeypatch):
     monkeypatch.delenv("SENTRY_DSN", raising=False)
 
-    assert observability.init_sentry() is False
+    assert observability.init_sentry("download-worker") is False
 
 
 def test_init_sentry_disables_automatic_data_collection(monkeypatch):
@@ -17,7 +28,7 @@ def test_init_sentry_disables_automatic_data_collection(monkeypatch):
     monkeypatch.setenv("SENTRY_DSN", "https://public@example.invalid/1")
     monkeypatch.setenv("SENTRY_RELEASE", "0.3.2")
 
-    assert observability.init_sentry() is True
+    assert observability.init_sentry("download-worker") is True
     options = sdk.init.call_args.kwargs
     assert options["release"] == "0.3.2"
     assert options["default_integrations"] is False
@@ -71,7 +82,7 @@ def test_optional_release_and_empty_exception_context(monkeypatch):
     monkeypatch.setitem(sys.modules, "sentry_sdk", SimpleNamespace(init=sdk.init, set_tag=sdk.set_tag))
     monkeypatch.setenv("SENTRY_DSN", "https://public@example.invalid/1")
     monkeypatch.delenv("SENTRY_RELEASE", raising=False)
-    assert observability.init_sentry() is True
+    assert observability.init_sentry("download-worker") is True
     assert sdk.init.call_args.kwargs["release"] is None
     assert sdk.set_tag.call_args_list == [(("service", "download-worker"),)]
     event = {"exception": {"values": [{"value": "secret", "stacktrace": None}]}}
@@ -91,7 +102,7 @@ def test_init_sentry_with_the_real_sdk_sends_no_locals(monkeypatch):
     monkeypatch.delenv("SENTRY_RELEASE", raising=False)
     sent = []
     try:
-        assert observability.init_sentry() is True
+        assert observability.init_sentry("download-worker") is True
         sentry_sdk.get_client().transport.capture_envelope = sent.append
 
         def fail():

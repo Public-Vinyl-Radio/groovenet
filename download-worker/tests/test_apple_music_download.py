@@ -15,7 +15,7 @@ from gamdl.drm import DrmConfigurationError, DrmLicenseError
 from gamdl.exceptions import GamdlError
 from gamdl.media import SongCodec
 from gamdl.media.exceptions import MediaNotFoundError, MediaNotStreamableError, UnsupportedMediaError
-from providers import files
+from groovenet_client.provider import files
 from providers.apple_music import download, manifest
 from providers.apple_music.download import (
     DEFAULT_CODEC_PRIORITY,

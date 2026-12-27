@@ -1,7 +1,7 @@
 import shlex
 import subprocess
 
-from .config import logger
+from .log import get_logger
 
 
 def run_subprocess(
@@ -11,7 +11,7 @@ def run_subprocess(
     log_sink: list[str] | None = None,
 ) -> subprocess.CompletedProcess:
     cmd_str = " ".join(shlex.quote(part) for part in cmd)
-    logger.info(f"Executing command: {cmd_str}")
+    get_logger().info(f"Executing command: {cmd_str}")
 
     try:
         result = subprocess.run(
@@ -25,21 +25,21 @@ def run_subprocess(
             stdin=subprocess.DEVNULL,  # prevent interactive prompts from blocking
         )
     except subprocess.TimeoutExpired:
-        logger.error(f"Command timed out after {timeout}s: {cmd_str}")
+        get_logger().error(f"Command timed out after {timeout}s: {cmd_str}")
         raise
 
-    logger.info(f"Command exit code: {result.returncode}")
+    get_logger().info(f"Command exit code: {result.returncode}")
 
     stdout_preview = ""
     stderr_preview = ""
 
     if result.stdout:
         stdout_preview = result.stdout if len(result.stdout) < 4000 else result.stdout[:4000] + "\n...[truncated]"
-        logger.info("Command stdout:\n%s", stdout_preview.strip())
+        get_logger().info("Command stdout:\n%s", stdout_preview.strip())
 
     if result.stderr:
         stderr_preview = result.stderr if len(result.stderr) < 4000 else result.stderr[:4000] + "\n...[truncated]"
-        logger.info("Command stderr:\n%s", stderr_preview.strip())
+        get_logger().info("Command stderr:\n%s", stderr_preview.strip())
 
     if log_sink is not None:
         log_sink.append(f"$ {cmd_str}")

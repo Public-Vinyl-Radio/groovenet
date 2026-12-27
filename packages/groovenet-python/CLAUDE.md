@@ -48,6 +48,16 @@ place to write, result paths stay inside it, a job of another contract is refuse
 `PROVIDER_ALIVE_FILE`). `PROVIDER_INCOMING_DIR` (default `/app/incoming`) is the provider's one mount.
 It adds no endpoints: it uses the four provider methods of `GroovenetClient`.
 
+Everything a provider shares lives in the kit, so a provider in another repo copies nothing
+(#1709): `provider.fetching`, `.files`, `.usage` (outbound usage events, #1516), `.observability`
+(optional Sentry, extra `sentry`), `.subprocess_utils` and `.log`. The in-repo providers
+(`download-worker/providers/*`, `providers/yt-dlp`) import them from here; media-worker-only code
+stays in download-worker. Keep the API small, with no third-party service names in it. Provider
+log lines use the name each provider gives `configure_logging`. **[PROVIDER_GUIDE.md](PROVIDER_GUIDE.md)**
+is the "write a provider" guide (install from a git release tag, contract tests, example in
+`examples/minimal_provider.py`, which the tests run). `scripts/check-outside-install.sh` builds the
+wheel and runs the kit outside the repo layout; CI runs it.
+
 ## Household API tokens (#1282)
 
 `GROOVENET_TOKEN` optionally supplies `Authorization: Bearer` for app requests.

@@ -4,8 +4,8 @@ import traceback
 from urllib.parse import quote
 
 from common.app_api import get_groovenet_client
-from common.observability import capture_exception
-from common.subprocess_utils import run_subprocess
+from groovenet_client.provider.observability import capture_exception
+from groovenet_client.provider.subprocess_utils import run_subprocess
 
 from ..audio_utils import ensure_local_audio_file, get_embedded_art_stream_index
 from ..config import logger

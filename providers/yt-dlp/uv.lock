@@ -264,19 +264,24 @@ wheels = [
 
 [[package]]
 name = "groovenet-python-client"
-version = "1.0.0"
+version = "1.1.0"
 source = { editable = "../../packages/groovenet-python" }
 dependencies = [
     { name = "requests" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "requests", specifier = ">=2.32,<3" }]
+requires-dist = [
+    { name = "requests", specifier = ">=2.32,<3" },
+    { name = "sentry-sdk", marker = "extra == 'sentry'", specifier = ">=3.1.0,<4" },
+]
+provides-extras = ["sentry"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-cov", specifier = ">=6.0" },
+    { name = "sentry-sdk", specifier = ">=3.1.0,<4" },
 ]
 
 [[package]]
