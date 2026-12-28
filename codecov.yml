@@ -35,6 +35,9 @@ flags:
   deploy-pick:
     paths:
       - scripts/deploy-pick.mjs
+  pr-screenshots:
+    paths:
+      - scripts/pr-screenshots.mjs
   download-worker:
     paths:
       - download-worker/
