@@ -319,8 +319,10 @@ public final class ServerPlayerSession {
     }
 
     /// Replays the confirmed command with `allow_unknown` or `takeover`, unless the player moved on.
-    public func acknowledge() async {
-        guard let acknowledgement = view.acknowledgement else { return }
+    /// Pass the value the person was shown when the confirming UI may clear it first (a
+    /// SwiftUI dialog closes through the same binding as Cancel).
+    public func acknowledge(_ confirmed: ServerPlayerAcknowledgement? = nil) async {
+        guard let acknowledgement = confirmed ?? view.acknowledgement else { return }
         guard view.player?.revision == acknowledgement.revision else {
             update {
                 $0.acknowledgement = nil
@@ -402,7 +404,12 @@ public final class ServerPlayerSession {
             return result.player
         } catch {
             if !isCurrent(sending.generation) { return nil }
-            if let code = (error as? ServerPlayerAPIError)?.code,
+            let message = playerProblemMessage(error)
+            update { $0.problem = message }
+            await refresh()
+            // Offered only after the refresh, so there is no await between here and the
+            // busy lock's release: a confirm is never refused as still busy.
+            if isCurrent(sending.generation), let code = (error as? ServerPlayerAPIError)?.code,
                code == ServerPlayerErrorCode.availabilityUnknown || code == ServerPlayerErrorCode.speakerOccupied,
                command.connects {
                 let expected = sending.expectedRevision == nil && command.type != .sessionJoin
@@ -417,9 +424,6 @@ public final class ServerPlayerSession {
                     )
                 }
             }
-            let message = playerProblemMessage(error)
-            update { $0.problem = message }
-            await refresh()
             return nil
         }
     }

@@ -278,6 +278,60 @@ final class PlaybackTargetModelTests: XCTestCase {
         XCTAssertEqual(local.log, ["pause"])
     }
 
+    /// SwiftUI closes the dialog on a confirm tap too, through the same setter as Cancel
+    /// (#1712). Its order against the button's action is not documented.
+    func testConfirmThenCloseStillReplaysOnce() async throws {
+        let model = await refusedPlay()
+        model.perform(.acknowledge)
+        model.dismiss(.cancelAcknowledgement)
+        await settle()
+        XCTAssertEqual(players.commands.count, 2, "the refused command, replayed once")
+        XCTAssertEqual(players.commands.last?.request.command, .resume(connect: ConnectOptions(allowUnknown: true)))
+        XCTAssertNil(model.notice)
+    }
+
+    func testCloseThenConfirmStillReplaysOnce() async throws {
+        let model = await refusedPlay()
+        let shown = try XCTUnwrap(model.confirmation)
+        model.dismiss(.cancelAcknowledgement)
+        model.confirm(shown)
+        await settle()
+        XCTAssertEqual(players.commands.count, 2)
+        XCTAssertEqual(players.commands.last?.request.command, .resume(connect: ConnectOptions(allowUnknown: true)))
+        XCTAssertNil(model.notice)
+    }
+
+    func testCancelSendsNothingAndClearsTheConfirmation() async {
+        let model = await refusedPlay()
+        // Cancel's action and the dialog's setter both dismiss.
+        model.dismiss(.cancelAcknowledgement)
+        model.dismiss(.cancelAcknowledgement)
+        await settle()
+        XCTAssertNil(model.confirmation)
+        XCTAssertNil(model.notice)
+        XCTAssertEqual(players.commands.count, 1)
+    }
+
+    func testAShownConfirmationNeverReplaysAgainstAMovedOnPlayer() async throws {
+        let model = await refusedPlay()
+        let shown = try XCTUnwrap(model.confirmation)
+        await snapshot(makePlayer("lounge", status: .paused, revision: 4), sequence: 2)
+        model.confirm(shown)
+        await settle()
+        XCTAssertEqual(players.commands.count, 1)
+        XCTAssertNotNil(model.session?.view.problem)
+    }
+
+    private func refusedPlay() async -> PlaybackTargetModel {
+        let model = make()
+        model.join("lounge")
+        await snapshot(makePlayer("lounge", status: .paused))
+        players.failures = [ServerPlayerAPIError(status: 409, code: ServerPlayerErrorCode.availabilityUnknown, message: "AVAILABILITY_UNKNOWN")]
+        model.togglePlayPause()
+        await settle()
+        return model
+    }
+
     func testJoinWithNothingQueuedSendsNoJoin() async {
         let model = make()
         model.join("lounge")
