@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.13](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.12...v0.4.13) (2026-12-30)
+
+
+### Bug Fixes
+
+* **ios:** make "Play anyway" on the speaker confirmation work ([#1713](https://github.com/Public-Vinyl-Radio/groovenet/issues/1713)) ([6ded328](https://github.com/Public-Vinyl-Radio/groovenet/commit/6ded3282f6ea9e516bf39fd4113cf783312d9a6f))
+
 ## [0.4.12](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.11...v0.4.12) (2026-12-26)
 
 

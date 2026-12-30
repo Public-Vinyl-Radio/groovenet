@@ -1,5 +1,5 @@
 {
-  ".": "0.4.12",
+  ".": "0.4.13",
   "packages/groovenet-client": "4.12.0",
   "packages/groovenet-player": "0.2.12",
   "packages/groovenet-cli": "4.11.0",
