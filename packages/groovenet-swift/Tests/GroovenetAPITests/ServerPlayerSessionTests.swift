@@ -361,6 +361,50 @@ final class ServerPlayerSessionTests: XCTestCase {
         XCTAssertNil(h.view.acknowledgement)
     }
 
+    func testReplaysTheShownConfirmEvenAfterTheDialogClearedIt() async throws {
+        let h = Harness()
+        h.snapshot()
+        h.api.commandReplies.once(.failure(failure(ServerPlayerErrorCode.availabilityUnknown)))
+        await h.session.command(.play())
+        let shown = try XCTUnwrap(h.view.acknowledgement)
+        h.session.dismissAcknowledgement()
+        await h.session.acknowledge(shown)
+        XCTAssertEqual(h.api.commands.count, 2)
+        XCTAssertEqual(h.api.commandBodies.last, json(["type": "play", "allow_unknown": true]))
+    }
+
+    func testOffersTheConfirmOnlyOnceItCanBeActedOn() async {
+        let h = Harness()
+        h.snapshot()
+        let refresh = Deferred<ServerPlayer>()
+        h.api.gets.once(.deferred(refresh))
+        h.api.commandReplies.once(.failure(failure(ServerPlayerErrorCode.speakerOccupied)))
+        let sending = Task { await h.session.command(.play()) }
+        await until { h.api.gets.calls == 1 }
+        XCTAssertTrue(h.view.busy)
+        XCTAssertNil(h.view.acknowledgement, "a confirm now would be refused as busy")
+        refresh.resolve(player())
+        _ = await sending.value
+        XCTAssertFalse(h.view.busy)
+        XCTAssertEqual(h.view.acknowledgement?.code, ServerPlayerErrorCode.speakerOccupied)
+        await h.session.acknowledge()
+        XCTAssertEqual(h.api.commands.count, 2)
+    }
+
+    func testOffersNoConfirmWhenTheStreamDropsDuringTheRefresh() async {
+        let h = Harness()
+        h.snapshot()
+        let refresh = Deferred<ServerPlayer>()
+        h.api.gets.once(.deferred(refresh))
+        h.api.commandReplies.once(.failure(failure(ServerPlayerErrorCode.availabilityUnknown)))
+        let sending = Task { await h.session.command(.play()) }
+        await until { h.api.gets.calls == 1 }
+        h.api.disconnect?(nil)
+        refresh.resolve(player())
+        _ = await sending.value
+        XCTAssertNil(h.view.acknowledgement)
+    }
+
     func testFencesAnAcknowledgementWhenAnotherSessionChangesThePlayer() async {
         let h = Harness()
         await h.session.acknowledge()

@@ -340,13 +340,16 @@ private struct ServerConfirmations: ViewModifier {
 
     func body(content: Content) -> some View {
         let notice = target.notice
+        // Captured now: SwiftUI may close the dialog, clearing the session's copy, before
+        // the button's action runs.
+        let confirmation = target.confirmation
         let presented = Binding(
             get: { enabled && notice?.tone == .confirm },
             set: { if !$0, target.notice?.tone == .confirm { target.dismiss(.cancelAcknowledgement) } }
         )
         content.confirmationDialog(notice?.text ?? "", isPresented: presented, titleVisibility: .visible) {
             if let notice, let label = notice.actionLabel {
-                Button(label) { target.perform(.acknowledge) }
+                Button(label) { if let confirmation { target.confirm(confirmation) } }
                     .disabled(notice.actionDisabled)
             }
             Button("Cancel", role: .cancel) { target.dismiss(.cancelAcknowledgement) }

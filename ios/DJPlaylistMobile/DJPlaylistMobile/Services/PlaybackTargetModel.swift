@@ -482,7 +482,7 @@ final class PlaybackTargetModel {
     func perform(_ action: ServerNotice.Action) {
         switch action {
         case .acknowledge:
-            if let session { Task { await session.acknowledge() } }
+            if let confirmation { confirm(confirmation) }
         case .chooseSpeaker:
             openPicker()
         case .play:
@@ -492,6 +492,18 @@ final class PlaybackTargetModel {
         case .pair:
             break
         }
+    }
+
+    /// What a confirm would replay right now, held by the dialog that offers it.
+    var confirmation: ServerConfirmation? {
+        guard let session, let acknowledgement = session.view.acknowledgement else { return nil }
+        return ServerConfirmation(session: session, acknowledgement: acknowledgement)
+    }
+
+    /// The person confirmed. Works even if the dialog's dismissal cleared the session's copy
+    /// first (#1712); the session still refuses a player that has moved on.
+    func confirm(_ confirmation: ServerConfirmation) {
+        Task { await confirmation.session.acknowledge(confirmation.acknowledgement) }
     }
 
     func dismiss(_ dismiss: ServerNotice.Dismiss) {
@@ -518,6 +530,12 @@ final class PlaybackTargetModel {
         if let url, started == generation { artworkCache[key] = url }
         return url
     }
+}
+
+/// A refused command awaiting "Play anyway" / "Take over", with the session that was refused.
+struct ServerConfirmation {
+    let session: ServerPlayerSession
+    let acknowledgement: ServerPlayerAcknowledgement
 }
 
 // MARK: - Picker text
