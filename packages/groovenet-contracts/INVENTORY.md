@@ -266,6 +266,9 @@ is closed; #606 owns them (its album half is migrated).
 | GET | `/api/system/storage` | system | contracts | Stored `audio_size_bytes` aggregate plus `statfs` of the audio volume (#1051). |
 | GET | `/api/system/storage/orphans` | system | contracts | `storage.ts`; latest orphan scan, paged (#1052). |
 | POST | `/api/system/storage/orphans/scan` | system | contracts | `storage.ts`; starts a background scan (#1052). |
+| POST | `/api/system/storage/orphans/trash` | system | contracts | `storage.ts`; moves orphan files or passed albums' audio to the trash folder (#1719). |
+| GET | `/api/system/storage/trash` | system | contracts | `storage.ts`; what waits in the audio trash (#1719). |
+| POST | `/api/system/storage/trash` | system | contracts | `storage.ts`; restore trashed audio or empty the trash (#1719). |
 | GET | `/api/system/storage/apple-upgrade` | system | contracts | `storage.ts`; YouTube/SoundCloud files with an Apple Music link (#1053). |
 | POST | `/api/system/storage/apple-upgrade` | system | contracts | `storage.ts`; queues at most `limit` Apple upgrades (#1053). |
 | GET | `/api/telemetry/usage` | system | contracts | `usage.ts`; Postgres rollup totals by provider, op or source, hourly or daily (#1519). |

@@ -5,40 +5,28 @@ import type {
   OrphanFile,
   OrphanScanStartResponse,
   OrphansResponse,
+  PassedAlbum,
 } from "@groovenet/contracts";
 import { storageOrphanRepository } from "@/server/repositories/storageOrphanRepository";
 import { TrackAudioMetadataService } from "@/server/services/trackAudioMetadataService";
-import { ingestDir } from "@/server/services/ingestSweeperService";
+import { audioDir, excludedDirs, walk, type DiskFile } from "@/server/services/audioVolume";
 
 /**
- * Orphan scan of the audio volume (#1052). It only lists: nothing is deleted
- * or re-linked.
+ * Orphan scan of the audio volume (#1052). It only lists; moving files to the
+ * trash is `audioTrashService` (#1719).
  *
  * - **Files with no track**: audio files under `AUDIO_DIR` that no track's
  *   `local_audio_url` resolves to.
  * - **Tracks pointing at missing files**: tracks whose `local_audio_url` does
  *   not resolve to a file.
  *
+ * - **Audio for passed albums** (#1719): files that tracks of `passed` albums
+ *   (taken off the wantlist) still point at, grouped per album.
+ *
  * Both sides use `TrackAudioMetadataService.resolveAudioFilePath`, so "points
  * at" means exactly what playback and metadata reads mean.
  */
 
-const AUDIO_EXTENSIONS = new Set([
-  ".mp3",
-  ".m4a",
-  ".aac",
-  ".flac",
-  ".wav",
-  ".aif",
-  ".aiff",
-  ".ogg",
-  ".opus",
-  ".wma",
-  ".alac",
-]);
-
-/** A file written this recently may still be a download in flight. */
-const RECENT_MS = 2 * 60 * 1000;
 const YIELD_EVERY = 200;
 
 const GLOBAL_RUNNING_KEY = "__groovenetStorageOrphanScanRunning";
@@ -46,71 +34,126 @@ type GlobalWithScan = typeof globalThis & { [GLOBAL_RUNNING_KEY]?: boolean };
 
 const audioService = new TrackAudioMetadataService();
 
-function audioDir(): string {
-  return path.resolve(/* turbopackIgnore: true */ process.env.AUDIO_DIR || "/app/audio");
-}
-
-/** Directories other services own, which a scan of the audio volume never enters. */
-function excludedDirs(): string[] {
-  return [
-    ingestDir(),
-    process.env.SET_RECORDINGS_DIR || "/app/set-recordings",
-    "/app/downloads", // temp and in-progress downloads
-  ].map((dir) => path.resolve(/* turbopackIgnore: true */ dir));
-}
-
 const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-async function walk(
-  root: string,
-  excluded: string[],
-  now: number,
-  out: Array<{ full: string; size: number; mtimeMs: number }>,
-): Promise<void> {
-  let entries;
-  try {
-    entries = await fsp.readdir(root, { withFileTypes: true });
-  } catch {
-    return; // the volume may not be mounted
-  }
-  for (const entry of entries) {
-    const full = path.join(root, entry.name);
-    if (entry.isDirectory()) {
-      if (excluded.includes(full)) continue;
-      await walk(full, excluded, now, out);
-      continue;
-    }
-    if (!entry.isFile()) continue;
-    if (!AUDIO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) continue;
-    const stat = await fsp.stat(full);
-    if (now - stat.mtimeMs < RECENT_MS) continue;
-    out.push({ full, size: stat.size, mtimeMs: stat.mtimeMs });
-  }
-}
-
-export type OrphanScanResult = { files: OrphanFile[]; tracks: MissingFileTrack[] };
-
-/** Runs one scan and returns the lists. Does not persist. */
-export async function scanOrphans(now = Date.now()): Promise<OrphanScanResult> {
-  const root = audioDir();
-  const onDisk: Array<{ full: string; size: number; mtimeMs: number }> = [];
-  await walk(root, excludedDirs(), now, onDisk);
-
+/**
+ * Every file some track points at, as its primary or as a linked alternate
+ * (the AAC beside a FLAC, #1310), plus the tracks whose primary is missing.
+ */
+export async function listReferences(): Promise<{
+  referenced: Set<string>;
+  missing: MissingFileTrack[];
+}> {
   const referenced = new Set<string>();
-  const tracks: MissingFileTrack[] = [];
+  const missing: MissingFileTrack[] = [];
   const rows = await storageOrphanRepository.listTracksWithAudio();
   for (const [i, row] of rows.entries()) {
     if (i % YIELD_EVERY === 0) await yieldToEventLoop();
     const resolved = audioService.resolveAudioFilePath(row.local_audio_url);
     if (resolved) referenced.add(resolved);
-    else tracks.push(row);
+    else missing.push(row);
   }
-  // A linked alternate (the AAC beside a FLAC, #1310) is referenced too.
   for (const filename of await storageOrphanRepository.listAlternateFilenames()) {
     const resolved = audioService.resolveAudioFilePath(filename);
     if (resolved) referenced.add(resolved);
   }
+  return { referenced, missing };
+}
 
+/** Passed albums' audio, one entry per album, sizes from stat (#1719). */
+export async function scanPassedAlbums(): Promise<PassedAlbum[]> {
+  const rows = await storageOrphanRepository.listPassedAlbumTracks();
+  if (rows.length === 0) return [];
+  const alternates = await storageOrphanRepository.listPassedAlternates();
+  const stillUsed = new Set<string>();
+  for (const filename of await storageOrphanRepository.listNonPassedFilenames()) {
+    const resolved = audioService.resolveAudioFilePath(filename);
+    if (resolved) stillUsed.add(resolved);
+  }
+  const playlists = await storageOrphanRepository.listTrackPlaylists(rows);
+  const altByTrack = new Map<string, string[]>();
+  for (const alt of alternates) {
+    const key = `${alt.track_id}:${alt.friend_id}`;
+    altByTrack.set(key, [...(altByTrack.get(key) ?? []), alt.filename]);
+  }
+  const playlistsByTrack = new Map<string, Set<string>>();
+  for (const entry of playlists) {
+    const key = `${entry.track_id}:${entry.friend_id}`;
+    playlistsByTrack.set(key, (playlistsByTrack.get(key) ?? new Set()).add(entry.name));
+  }
+
+  const albums = new Map<string, PassedAlbum & { names: Set<string>; seen: Set<string> }>();
+  for (const [i, row] of rows.entries()) {
+    if (i % YIELD_EVERY === 0) await yieldToEventLoop();
+    const trackKey = `${row.track_id}:${row.friend_id}`;
+    const filenames = [row.local_audio_url, ...(altByTrack.get(trackKey) ?? [])];
+    let hasFile = false;
+    let album = albums.get(`${row.release_id}:${row.friend_id}`);
+    for (const filename of filenames) {
+      const resolved = audioService.resolveAudioFilePath(filename);
+      // A file a track outside the passed albums also uses is not this album's to free.
+      if (!resolved || stillUsed.has(resolved)) continue;
+      album ??= {
+        release_id: row.release_id,
+        friend_id: row.friend_id,
+        title: row.album_title,
+        artist: row.album_artist,
+        cover_url: row.album_thumbnail || null,
+        passed_at: row.passed_at ? new Date(row.passed_at).toISOString() : null,
+        track_count: 0,
+        file_count: 0,
+        size_bytes: 0,
+        playlist_track_count: 0,
+        playlists: [],
+        names: new Set(),
+        seen: new Set(),
+      };
+      albums.set(`${row.release_id}:${row.friend_id}`, album);
+      if (album.seen.has(resolved)) {
+        hasFile = true; // another track of the album shares it: counted once, still a track with audio
+        continue;
+      }
+      album.seen.add(resolved);
+      try {
+        album.size_bytes += (await fsp.stat(resolved)).size;
+      } catch {
+        continue; // vanished since it resolved
+      }
+      album.file_count += 1;
+      hasFile = true;
+    }
+    if (album && hasFile) {
+      album.track_count += 1;
+      const names = playlistsByTrack.get(trackKey);
+      if (names) {
+        album.playlist_track_count += 1;
+        for (const name of names) album.names.add(name);
+      }
+    }
+  }
+  return [...albums.values()]
+    .filter((album) => album.file_count > 0)
+    .map(({ names, seen: _seen, ...album }) => ({ ...album, playlists: [...names].slice(0, 5) }))
+    .sort(
+      (a, b) =>
+        b.size_bytes - a.size_bytes ||
+        `${a.artist}${a.title}`.localeCompare(`${b.artist}${b.title}`),
+    );
+}
+
+export type OrphanScanResult = {
+  files: OrphanFile[];
+  tracks: MissingFileTrack[];
+  passedAlbums: PassedAlbum[];
+};
+
+/** Runs one scan and returns the lists. Does not persist. */
+export async function scanOrphans(now = Date.now()): Promise<OrphanScanResult> {
+  const root = audioDir();
+  const onDisk: DiskFile[] = [];
+  await walk(root, excludedDirs(), now, onDisk);
+
+  const { referenced, missing } = await listReferences();
   const files: OrphanFile[] = onDisk
     .filter((file) => !referenced.has(file.full))
     .map((file) => ({
@@ -119,7 +162,7 @@ export async function scanOrphans(now = Date.now()): Promise<OrphanScanResult> {
       modified_at: new Date(file.mtimeMs).toISOString(),
     }))
     .sort((a, b) => b.size_bytes - a.size_bytes || a.path.localeCompare(b.path));
-  return { files, tracks };
+  return { files, tracks: missing, passedAlbums: await scanPassedAlbums() };
 }
 
 function isRunning(): boolean {
@@ -157,12 +200,14 @@ export async function getOrphans(query: {
   limit: number;
   files_offset: number;
   tracks_offset: number;
+  passed_offset?: number;
 }): Promise<OrphansResponse> {
   const { limit } = query;
   const stored = await storageOrphanRepository.getPage(
     limit,
     query.files_offset,
     query.tracks_offset,
+    query.passed_offset ?? 0,
   );
   const empty = (offset: number) => ({ items: [], total: 0, limit, offset });
   if (!stored) {
@@ -172,6 +217,7 @@ export async function getOrphans(query: {
       last_error: null,
       files: empty(query.files_offset),
       tracks: empty(query.tracks_offset),
+      passed_albums: empty(query.passed_offset ?? 0),
     };
   }
   return {
@@ -183,6 +229,9 @@ export async function getOrphans(query: {
           orphan_file_count: stored.files_total,
           orphan_file_bytes: await storageOrphanRepository.getFileBytes(),
           missing_track_count: stored.tracks_total,
+          passed_album_count: stored.passed_total,
+          passed_file_count: stored.passed_files,
+          passed_bytes: stored.passed_bytes,
         }
       : null,
     last_error: stored.error,
@@ -197,6 +246,12 @@ export async function getOrphans(query: {
       total: stored.tracks_total,
       limit,
       offset: query.tracks_offset,
+    },
+    passed_albums: {
+      items: stored.passed_albums,
+      total: stored.passed_total,
+      limit,
+      offset: query.passed_offset ?? 0,
     },
   };
 }

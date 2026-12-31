@@ -640,6 +640,14 @@ export type {
   OrphanScanSummary,
   OrphansQuery,
   OrphansResponse,
+  PassedAlbum,
+  TrashActionBody,
+  TrashActionResponse,
+  TrashBatch,
+  TrashListResponse,
+  TrashOrphansBody,
+  TrashResponse,
+  TrashSkipReason,
 } from "@groovenet/contracts";
 
 // Artists (#705, #707, #710).
