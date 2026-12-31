@@ -43,7 +43,7 @@ export function checklistSteps(services: readonly ServiceHealth[] | undefined): 
       id: "apple-music",
       title: "Connect Apple Music",
       detail: "Link records to Apple Music for previews and playback.",
-      href: "/settings/apple-music",
+      href: "/settings/integrations",
       needs: "Apple Music keys (APPLE_MUSIC_TEAM_ID, APPLE_MUSIC_KEY_ID, APPLE_MUSIC_PRIVATE_KEY)",
     },
     {

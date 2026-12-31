@@ -90,6 +90,9 @@ export function toProviderStatus(
           accepts: manifest.data.accepts,
           scopes: manifest.data.scopes,
           capabilities: manifest.data.capabilities,
+          ...(manifest.data.settings_schema
+            ? { settings_schema: manifest.data.settings_schema }
+            : {}),
         }
       : {}),
     first_seen_at: new Date(row.first_seen_at).toISOString(),

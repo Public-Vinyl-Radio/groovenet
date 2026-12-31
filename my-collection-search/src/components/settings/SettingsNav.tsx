@@ -4,7 +4,8 @@ import React from "react";
 import NextLink from "next/link";
 import { Box, Flex, Link, Text } from "@chakra-ui/react";
 import { FiChevronRight } from "react-icons/fi";
-import { SETTINGS_GROUPS, settingsHref, type SettingsSectionId } from "./settingsSections";
+import { settingsHref, type SettingsSectionId } from "./settingsSections";
+import { useVisibleSettingsGroups } from "./useVisibleSettingsGroups";
 import type { SettingsSummaries } from "./settingsSummaries";
 
 const groupLabelCss = {
@@ -18,9 +19,10 @@ const groupLabelCss = {
 
 /** Desktop: the 220px grouped rail beside the open section. */
 export function SettingsRail({ current }: { current: SettingsSectionId }) {
+  const groups = useVisibleSettingsGroups();
   return (
     <Flex as="nav" aria-label="Settings" direction="column" gap={5} w="220px" flexShrink={0}>
-      {SETTINGS_GROUPS.map((group) => {
+      {groups.map((group) => {
         const labelId = `settings-rail-${group.label.toLowerCase()}`;
         return (
           <Flex key={group.label} role="group" aria-labelledby={labelId} direction="column" gap={1}>
@@ -69,9 +71,10 @@ export function SettingsRail({ current }: { current: SettingsSectionId }) {
  * rows (label, current value, chevron); a row opens its section as a screen.
  */
 export function SettingsDrillList({ summaries }: { summaries: SettingsSummaries }) {
+  const groups = useVisibleSettingsGroups();
   return (
     <Flex direction="column" gap={5} data-testid="settings-drill-list">
-      {SETTINGS_GROUPS.map((group) => {
+      {groups.map((group) => {
         const headingId = `settings-list-${group.label.toLowerCase()}`;
         return (
           <Flex

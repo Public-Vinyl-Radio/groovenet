@@ -40,7 +40,7 @@ describe("FirstImportChecklist", () => {
     expect(region.textContent).toContain("Needs the optimize profile");
     expect(region.textContent).not.toContain("OPENAI_API_KEY");
     expect(screen.getByRole("link", { name: "Connect Apple Music" }).getAttribute("href")).toBe(
-      "/settings/apple-music",
+      "/settings/integrations",
     );
   });
 

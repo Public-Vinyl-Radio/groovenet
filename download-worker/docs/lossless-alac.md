@@ -78,7 +78,7 @@ pins the project name, and keep `lossless` in the deployed `.env`:
    `deploy-prod.sh` stops before pulling anything if the wrapper image above is
    missing.
 
-5. Set Settings → Apple Music → Download quality to **Lossless** for the
+5. Set Settings → Downloads → Apple Music → Audio quality to **Lossless** for the
    library, download one track, and confirm its file is FLAC.
 
 To roll back, drop `lossless` from `COMPOSE_PROFILES` and redeploy. Lossless
@@ -235,7 +235,7 @@ login.
 
 ### Quality, cap and fallback
 
-Settings → Apple Music applies to the selected library. Default quality remains
+Settings → Downloads → Apple Music applies to the selected library. Default quality remains
 AAC. Lossless is stored as FLAC; the removed `audio_format` setting never affected
 gamdl downloads. `sample_rate_cap` defaults to **48 kHz** (choices 44.1, 48, 96,
 192). gamdl 4.1.1 can choose the `alac-lossless` (up to 48 kHz) or `alac-hires`

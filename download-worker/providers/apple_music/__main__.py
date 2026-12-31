@@ -8,6 +8,7 @@ from groovenet_client.provider.fetching import make_fetch
 from groovenet_client.provider.observability import capture_exception, init_sentry
 from groovenet_client.provider.usage import flush, maybe_flush
 
+from .cookies import sync_cookies
 from .download import download_with_gamdl
 from .manifest import apple_music_health, manifest, record_wrapper_session
 from .wrapper import session_state, wrapper_url
@@ -38,6 +39,7 @@ def tick() -> None:
     """Once per pass of the claim loop: re-check the session if it is due, and flush usage counters."""
     if time.monotonic() - _last_wrapper_check >= WRAPPER_CHECK_INTERVAL:
         probe_wrapper()
+    sync_cookies()
     maybe_flush()
 
 
@@ -45,6 +47,7 @@ def main() -> None:
     init_sentry("download-worker")
     logger.info("Starting the apple-music provider...")
     probe_wrapper()
+    sync_cookies()
     run(
         manifest(),
         make_fetch(download_with_gamdl, reports_fallback=True),

@@ -10,7 +10,7 @@ export const settingsSectionIds = [
   "shortcuts",
   "libraries",
   "ranking",
-  "apple-music",
+  "downloads",
   "ai-metadata",
   "integrations",
   "open-data",
@@ -45,7 +45,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     label: "Services",
     sections: [
-      { id: "apple-music", label: "Apple Music" },
+      { id: "downloads", label: "Downloads" },
       { id: "ai-metadata", label: "AI metadata" },
       { id: "integrations", label: "Integrations" },
       { id: "open-data", label: "Open data" },
@@ -54,6 +54,23 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   },
   { label: "About", sections: [{ id: "about", label: "About GrooveNet" }] },
 ];
+
+/**
+ * Sections that exist only while something installed provides them. Downloads is built from
+ * the registered providers' settings schemas (#1724), so with none it is not offered, in the
+ * rail, the phone list or `/settings`.
+ */
+export const CONDITIONAL_SECTIONS: readonly SettingsSectionId[] = ["downloads"];
+
+/** The groups with the sections that are not available taken out. */
+export function visibleSettingsGroups(available: ReadonlySet<SettingsSectionId>): SettingsGroup[] {
+  return SETTINGS_GROUPS.map((group) => ({
+    ...group,
+    sections: group.sections.filter(
+      (section) => !CONDITIONAL_SECTIONS.includes(section.id) || available.has(section.id),
+    ),
+  })).filter((group) => group.sections.length > 0);
+}
 
 /** What `/settings` opens on desktop, where there is no list to start from. */
 export const DEFAULT_SETTINGS_SECTION: SettingsSectionId = "appearance";
@@ -81,7 +98,7 @@ export function settingsSectionLabel(id: SettingsSectionId): string {
 const LEGACY_SECTION_TARGETS = new Map<string, SettingsSectionId>([
   ["defaults", "libraries"],
   ["library", "libraries"],
-  ["downloads", "apple-music"],
+  ["apple-music", "downloads"],
   ["ai", "ai-metadata"],
 ]);
 

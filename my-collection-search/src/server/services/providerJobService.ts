@@ -374,7 +374,11 @@ export const providerJobService = {
     return counts;
   },
 
-  /** Remove scratch directories no job owns any more: older than a day, whatever left them. */
+  /**
+   * Remove scratch directories no job owns any more: older than a day, whatever left them.
+   * A name starting with a dot is the provider's own state (a downloaded credential, #1724)
+   * and is never swept.
+   */
   async sweepIncoming(now = Date.now(), maxAgeMs = 24 * 3600 * 1000): Promise<number> {
     const base = path.join(audioLibraryDir(), ".incoming");
     let removed = 0;
@@ -382,6 +386,7 @@ export const providerJobService = {
     for (const providerId of providers) {
       const dir = path.join(base, providerId);
       for (const entry of await fs.readdir(dir).catch(() => [] as string[])) {
+        if (entry.startsWith(".")) continue;
         const target = path.join(dir, entry);
         const stat = await fs.stat(target).catch(() => null);
         if (stat && now - stat.mtimeMs > maxAgeMs) {

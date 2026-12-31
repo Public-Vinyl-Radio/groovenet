@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  CONDITIONAL_SECTIONS,
   SETTINGS_GROUPS,
   isSettingsSectionId,
   resolveSettingsSectionPath,
   settingsHref,
   settingsSectionIds,
   settingsSectionLabel,
+  visibleSettingsGroups,
   type SettingsSectionId,
 } from "./settingsSections";
 
@@ -21,7 +23,7 @@ describe("settings sections", () => {
     ).toEqual([
       ["You", ["Appearance", "Profiles", "API tokens", "Notifications", "Keyboard shortcuts"]],
       ["Library", ["Libraries", "Ranking"]],
-      ["Services", ["Apple Music", "AI metadata", "Integrations", "Open data", "Local model"]],
+      ["Services", ["Downloads", "AI metadata", "Integrations", "Open data", "Local model"]],
       ["About", ["About GrooveNet"]],
     ]);
   });
@@ -39,9 +41,19 @@ describe("settings sections", () => {
     expect(resolveSettingsSectionPath("disaster-recovery")).toBe("/system");
     expect(resolveSettingsSectionPath("about")).toBe("/settings/about");
     expect(resolveSettingsSectionPath("library")).toBe("/settings/libraries");
+    expect(resolveSettingsSectionPath("apple-music")).toBe("/settings/downloads");
     expect(resolveSettingsSectionPath("toString")).toBeNull();
     expect(resolveSettingsSectionPath("")).toBeNull();
     expect(resolveSettingsSectionPath(null)).toBeNull();
     expect(resolveSettingsSectionPath(undefined)).toBeNull();
+  });
+
+  it("offers Downloads only when something provides it (#1724)", () => {
+    const names = (available: SettingsSectionId[]) =>
+      visibleSettingsGroups(new Set(available)).flatMap((g) => g.sections.map((s) => s.id));
+    expect(CONDITIONAL_SECTIONS).toEqual(["downloads"]);
+    expect(names([])).not.toContain("downloads");
+    expect(names(["downloads"])).toContain("downloads");
+    expect(names([]).length).toBe(settingsSectionIds.length - 1);
   });
 });

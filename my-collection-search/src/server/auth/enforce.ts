@@ -5,6 +5,9 @@ import type { TokenScope } from "@/types/user";
 /** POSTs that only read: a body too long for a query string, never a write (#1618). */
 const READ_ONLY_POSTS = new Set(["POST /api/tracks/batch"]);
 
+/** A provider's own secret file (#1724): its content goes to `provider` and `write` tokens only. */
+const SECRET_FILE_PATH = /^\/api\/providers\/[^/]+\/files\/[^/]+$/;
+
 /**
  * What a `provider` token may call (#1676, design Q5): register, claim jobs, report on
  * them and post its own usage. Nothing that reads or changes the library.
@@ -16,7 +19,8 @@ function providerScopeAllows(method: string, path: string): boolean {
     (method === "POST" &&
       /^\/api\/providers\/[^/]+\/offers(?:\/next|\/\d+\/result)?$/.test(path)) ||
     (method === "POST" && /^\/api\/provider-jobs\/[^/]+\/(?:progress|result)$/.test(path)) ||
-    (method === "POST" && path === "/api/telemetry/usage")
+    (method === "POST" && path === "/api/telemetry/usage") ||
+    (method === "GET" && SECRET_FILE_PATH.test(path))
   );
 }
 
@@ -24,7 +28,10 @@ function providerScopeAllows(method: string, path: string): boolean {
 export function scopeAllows(scope: TokenScope, method: string, path: string): boolean {
   if (scope === "write") return true;
   if (scope === "read")
-    return ["GET", "HEAD", "OPTIONS"].includes(method) || READ_ONLY_POSTS.has(`${method} ${path}`);
+    return (
+      (["GET", "HEAD", "OPTIONS"].includes(method) && !SECRET_FILE_PATH.test(path)) ||
+      READ_ONLY_POSTS.has(`${method} ${path}`)
+    );
   if (scope === "provider") return providerScopeAllows(method, path);
   return (
     (method === "POST" && path === "/api/audio/ingest") ||

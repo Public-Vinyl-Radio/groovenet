@@ -178,6 +178,11 @@ is closed; #606 owns them (its album half is migrated).
 | POST | `/api/playlists/genetic` | playlists | contracts | Orders by the active `playlists` ranking profile; `ranking` overrides it (#1193). |
 | GET | `/api/providers` | download providers | contracts | `downloadProviders.ts`; the registry with health and queue depth (#1676). |
 | PUT | `/api/providers/{id}` | download providers | contracts | `downloadProviders.ts`; a provider's heartbeat and manifest; a `provider` token may call it (#1676). |
+| GET | `/api/providers/{id}/settings` | download providers | contracts | `downloadProviders.ts`; the settings form for a library (#1724). |
+| PUT | `/api/providers/{id}/settings` | download providers | contracts | `downloadProviders.ts`; saves a library's values (#1724). |
+| GET | `/api/providers/{id}/files/{key}` | download providers | exception | Raw bytes of a provider's secret file, not JSON (#1724). |
+| PUT | `/api/providers/{id}/files/{key}` | download providers | contracts | `downloadProviders.ts`; the owner uploads a secret file (#1724). |
+| DELETE | `/api/providers/{id}/files/{key}` | download providers | contracts | `downloadProviders.ts`; removes a secret file (#1724). |
 | POST | `/api/providers/{id}/jobs/next` | download providers | contracts | `downloadProviders.ts`; claims a leased job, 204 when none (#1677). |
 | POST | `/api/providers/{id}/offers` | download providers | contracts | `downloadProviders.ts`; an import provider's offer of files; the app matches them (#1679). |
 | POST | `/api/providers/{id}/offers/next` | download providers | contracts | `downloadProviders.ts`; accepted offers to copy, and a scan request (#1679). |

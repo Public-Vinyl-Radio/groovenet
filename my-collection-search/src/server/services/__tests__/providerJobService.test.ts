@@ -526,6 +526,15 @@ describe("scratch directories", () => {
     await expect(stat(path.join(root, "new"))).resolves.toBeTruthy();
   });
 
+  it("never sweeps a provider's own dot-state, however old (#1724)", async () => {
+    const root = path.join(state.dir, ".incoming", "apple-music");
+    await mkdir(path.join(root, ".state"), { recursive: true });
+    const old = new Date(Date.now() - 9 * 24 * 3600 * 1000);
+    await utimes(path.join(root, ".state"), old, old);
+    await expect(providerJobService.sweepIncoming()).resolves.toBe(0);
+    await expect(stat(path.join(root, ".state"))).resolves.toBeTruthy();
+  });
+
   it("sweeps nothing when there is no incoming directory", async () => {
     await expect(providerJobService.sweepIncoming()).resolves.toBe(0);
   });

@@ -374,6 +374,14 @@ core keeps no provider-specific settings:
 friend_id, values jsonb)`, validates them against the latest schema, renders one generic
   form in Settings → Downloads, and passes them as `options` on each job.
 - Credentials are never settings. They belong to the provider's own volume or env (§6.4).
+  The one exception is a **`secret_file`** field (#1724): a credential the owner has to upload from
+  a browser, such as a cookie export. The app keeps it (`provider_secret_files`), never sends it to a
+  browser, and serves it only to the provider's own `provider` or `write` token
+  (`GET /api/providers/{id}/files/{key}`), so the provider still needs only the app URL, a token and
+  its own directory. Whether the file works is the provider's to report, as a health check named for
+  the field. Settings → Downloads is built from the schemas of the registered providers, and
+  `capabilities.upgrade` gates the upgrade prompts: with no provider registered the app shows no
+  download feature at all.
 
 The existing gamdl settings (quality, sample-rate cap, lossless fallback, cover, lyrics…) become
 the Apple Music provider's schema, and a one-off migration copies `gamdl_settings` rows into

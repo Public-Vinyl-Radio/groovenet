@@ -88,14 +88,31 @@ export const providerErrorSchema = z.strictObject({
 });
 export type ProviderError = z.infer<typeof providerErrorSchema>;
 
+/** A secret file's key: lowercase, digits, `-` and `_`, as it appears in a URL. */
+export const SECRET_FILE_KEY_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
+/** The most a provider's secret file may hold. A cookie export is a few KB. */
+export const SECRET_FILE_MAX_BYTES = 262144;
+
 // ─── Settings schema (§3.6) ───────────────────────────────────────────────────
 
-/** A flat list of enum, boolean and integer fields. No free text, no secrets. */
+/** Shown under a field's label in the generic Settings form. */
+const fieldHelp = z.string().optional();
+
+/**
+ * A flat list of enum, boolean and integer fields, plus secret files. No free text.
+ *
+ * A `secret_file` is a credential the owner uploads (a cookie export, say). It is not a
+ * value: it is stored apart from `provider_settings`, never sent back to a browser, and
+ * handed to the provider only over its own token (`GET /api/providers/{id}/files/{key}`).
+ * Whether the file still works is the provider's to say, as a health check whose `id` is the
+ * field's `key`.
+ */
 export const providerSettingsFieldSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("enum"),
     key: z.string().min(1),
     label: z.string(),
+    help: fieldHelp,
     default: z.string(),
     options: z.array(z.strictObject({ value: z.string(), label: z.string() })).min(1),
   }),
@@ -103,18 +120,33 @@ export const providerSettingsFieldSchema = z.discriminatedUnion("type", [
     type: z.literal("boolean"),
     key: z.string().min(1),
     label: z.string(),
+    help: fieldHelp,
     default: z.boolean(),
   }),
   z.strictObject({
     type: z.literal("integer"),
     key: z.string().min(1),
     label: z.string(),
+    help: fieldHelp,
     default: z.number().int(),
     min: z.number().int().optional(),
     max: z.number().int().optional(),
   }),
+  z.strictObject({
+    type: z.literal("secret_file"),
+    /** Also the file's name in the API path, so it follows the same shape as a provider id. */
+    key: z.string().regex(SECRET_FILE_KEY_PATTERN),
+    label: z.string(),
+    help: fieldHelp,
+    /** File extensions the picker offers, such as `.txt`. Advisory: the provider validates. */
+    accept: z.array(z.string().regex(/^\.[a-z0-9]{1,10}$/i)).optional(),
+    /** Largest upload in bytes; the app caps it at `SECRET_FILE_MAX_BYTES` regardless. */
+    max_bytes: z.number().int().min(1).max(SECRET_FILE_MAX_BYTES).optional(),
+  }),
 ]);
 export type ProviderSettingsField = z.infer<typeof providerSettingsFieldSchema>;
+/** The fields that carry a value, as opposed to a secret file. */
+export type ProviderValueField = Exclude<ProviderSettingsField, { type: "secret_file" }>;
 
 export const providerSettingsSchemaSchema = z.strictObject({
   fields: z.array(providerSettingsFieldSchema),
@@ -134,6 +166,12 @@ export const providerCapabilitiesSchema = z.strictObject({
   lossless: z.boolean(),
   formats: z.array(providerFormatSchema),
   needs_credentials: z.boolean(),
+  /**
+   * The provider can replace a file the library already has with a better one from its
+   * source (a job with `replace`). The core offers "upgrade" prompts only while a routable
+   * provider says so; absent means no.
+   */
+  upgrade: z.boolean().optional(),
   /** Jobs the provider claims at once. */
   max_concurrency: z.number().int().min(1),
   /** Advisory, shown on the System page. */
@@ -229,6 +267,8 @@ export const providerStatusSchema = z.object({
   accepts: z.array(providerAcceptsSchema).optional(),
   scopes: z.array(providerScopeSchema).optional(),
   capabilities: providerCapabilitiesSchema.optional(),
+  /** What the owner can set for this provider, from its manifest. */
+  settings_schema: providerSettingsSchemaSchema.optional(),
   first_seen_at: z.string().meta(dateTime),
   last_heartbeat_at: z.string().meta(dateTime),
   heartbeat_age_seconds: z.number().int().nonnegative(),
@@ -545,6 +585,38 @@ export type ImportResolveBody = z.infer<typeof importResolveBodySchema>;
 
 export const importScanResponseSchema = z.object({ requested: z.boolean() });
 
+// ─── Provider settings API (§3.6) ────────────────────────────────────────────
+
+/** One stored secret file, described without its content. */
+export const providerSecretFileInfoSchema = z.object({
+  present: z.boolean(),
+  filename: z.string().nullable(),
+  size_bytes: z.number().int().nonnegative().nullable(),
+  updated_at: z.string().meta(dateTime).nullable(),
+});
+export type ProviderSecretFileInfo = z.infer<typeof providerSecretFileInfoSchema>;
+
+/** `GET /api/providers/{id}/settings?friend_id=`: the schema, this library's values and the files. */
+export const providerSettingsResponseSchema = z.object({
+  provider_id: providerIdSchema,
+  friend_id: z.number().int(),
+  schema: providerSettingsSchemaSchema,
+  values: z.record(z.string(), z.unknown()),
+  files: z.record(z.string(), providerSecretFileInfoSchema),
+});
+export type ProviderSettingsResponse = z.infer<typeof providerSettingsResponseSchema>;
+
+/** `PUT /api/providers/{id}/settings`: the values to keep; anything outside the schema is dropped. */
+export const providerSettingsPutBodySchema = z.object({
+  friend_id: z.number().int().positive(),
+  values: z.record(z.string(), z.unknown()),
+});
+export type ProviderSettingsPutBody = z.infer<typeof providerSettingsPutBodySchema>;
+
+/** `PUT` or `DELETE /api/providers/{id}/files/{key}`: what is stored now. */
+export const providerSecretFileResponseSchema = z.object({ file: providerSecretFileInfoSchema });
+export type ProviderSecretFileResponse = z.infer<typeof providerSecretFileResponseSchema>;
+
 // ─── OpenAPI ──────────────────────────────────────────────────────────────────
 
 export const downloadProviderJsonSchemas = {
@@ -567,4 +639,7 @@ export const downloadProviderJsonSchemas = {
   ImportResolveBody: z.toJSONSchema(importResolveBodySchema),
   ImportOffer: z.toJSONSchema(importOfferSchema),
   ImportScanResponse: z.toJSONSchema(importScanResponseSchema),
+  ProviderSettingsResponse: z.toJSONSchema(providerSettingsResponseSchema),
+  ProviderSettingsPutBody: z.toJSONSchema(providerSettingsPutBodySchema),
+  ProviderSecretFileResponse: z.toJSONSchema(providerSecretFileResponseSchema),
 };

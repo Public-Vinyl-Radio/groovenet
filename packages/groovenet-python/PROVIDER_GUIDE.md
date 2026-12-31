@@ -38,8 +38,20 @@ A `ProviderManifest` (`groovenet_client.providers`) says who the provider is: a 
 `name`, a `version`, `kind` (`fetch` provides audio for a link; `import` offers files it
 already has), the link kinds it `accepts`, the `scopes` it can serve (`track`, `album`), and
 `capabilities` (`lossless`, `formats`, `needs_credentials`, `max_concurrency`). An optional
-`settings_schema` adds per-provider options to the app's settings page. `contract` must be
+`settings_schema` adds per-provider options to the app's **Settings → Downloads** section, which
+the app builds from it: no schema, no section. `contract` must be
 `PROVIDER_CONTRACT_VERSION`; a job of another contract is refused for you.
+
+**Credentials.** A `secret_file` field (a cookie export, say) puts an upload button on that page.
+The app stores the file and hands it out only to your own token:
+`download_secret_file(client, "<id>", "<key>", "<path in your own directory>")` from
+`groovenet_client.provider.files` fetches it (0600, replaced atomically, `False` until the owner
+uploads one). Do it from `tick` every minute or so, and keep the file in a dot-directory of
+`PROVIDER_INCOMING_DIR` (names starting with `.` are never swept). The app does not inspect the file:
+say whether it works as a health check whose `id` is the field's `key`, and Settings shows it beside
+the upload. `capabilities.upgrade: true` tells the app you can replace a file it already has with a
+better one (a job with `replace`); the "get the better version" prompts appear only while a routable
+provider says so.
 
 ### Heartbeat, claim, progress, result
 

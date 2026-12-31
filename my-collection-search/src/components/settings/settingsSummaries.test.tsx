@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   colorModeSetting: "light" as "light" | "dark" | "system",
   fetchAppearanceSettings: vi.fn(),
   fetchAiPromptSettings: vi.fn(),
-  getCookieStatus: vi.fn(),
+  fetchDownloadProviders: vi.fn(),
   fetchVersionInfo: vi.fn(),
   fetchRankingProfiles: vi.fn(),
 }));
@@ -33,7 +33,9 @@ vi.mock("@/services/internalApi/settings", () => ({
 vi.mock("@/services/internalApi/ranking", () => ({
   fetchRankingProfiles: mocks.fetchRankingProfiles,
 }));
-vi.mock("@/services/internalApi/cookies", () => ({ getCookieStatus: mocks.getCookieStatus }));
+vi.mock("@/services/internalApi/providers", () => ({
+  fetchDownloadProviders: mocks.fetchDownloadProviders,
+}));
 vi.mock("@/services/internalApi/system", () => ({
   fetchVersionInfo: mocks.fetchVersionInfo,
   fetchStatusInfo: vi.fn(),
@@ -44,7 +46,7 @@ import {
   aboutSummary,
   aiMetadataSummary,
   appearanceSummary,
-  appleMusicSummary,
+  downloadsSummary,
   librariesSummary,
   rankingSummary,
   useSettingsSummaries,
@@ -71,9 +73,9 @@ describe("settings summaries", () => {
     expect(librariesSummary(1, null)).toBe("1 library");
   });
 
-  it("describes the cookie file, the prompt and the version", () => {
-    expect(appleMusicSummary(false)).toBe("No cookie file");
-    expect(appleMusicSummary(true)).toBe("Cookie file uploaded");
+  it("names the download providers, the prompt and the version", () => {
+    expect(downloadsSummary(["yt-dlp"])).toBe("yt-dlp");
+    expect(downloadsSummary(["One", "Two"])).toBe("One · Two");
     expect(aiMetadataSummary(false)).toBe("Custom prompt");
     expect(aiMetadataSummary(true)).toBe("Default prompt");
     expect(aboutSummary("0.3.15")).toBe("Version 0.3.15");
@@ -100,7 +102,12 @@ describe("useSettingsSummaries", () => {
       defaultPrompt: "y",
       isDefault: false,
     });
-    mocks.getCookieStatus.mockResolvedValue({ exists: false });
+    mocks.fetchDownloadProviders.mockResolvedValue({
+      providers: [
+        { id: "yt-dlp", name: "yt-dlp", settings_schema: { fields: [{ type: "boolean" }] } },
+        { id: "bare", name: "Bare" },
+      ],
+    });
     mocks.fetchVersionInfo.mockResolvedValue({ version: "0.3.15" });
     mocks.fetchRankingProfiles.mockResolvedValue({
       friend_id: 2,
@@ -121,7 +128,7 @@ describe("useSettingsSummaries", () => {
       appearance: "Mono · light on this device",
       libraries: "4 libraries · default collector-2",
       ranking: "Selector · 2 profiles in use",
-      "apple-music": "No cookie file",
+      downloads: "yt-dlp",
       "ai-metadata": "Custom prompt",
       about: "Version 0.3.15",
     });
@@ -132,12 +139,12 @@ describe("useSettingsSummaries", () => {
     mocks.friend = null;
     mocks.friendsLoading = true;
     mocks.fetchAppearanceSettings.mockReturnValue(new Promise(() => {}));
-    mocks.getCookieStatus.mockReturnValue(new Promise(() => {}));
+    mocks.fetchDownloadProviders.mockReturnValue(new Promise(() => {}));
     mocks.fetchVersionInfo.mockReturnValue(new Promise(() => {}));
     const { result } = renderSummaries();
     expect(result.current.appearance).toBeUndefined();
     expect(result.current.libraries).toBeUndefined();
-    expect(result.current["apple-music"]).toBeUndefined();
+    expect(result.current.downloads).toBeUndefined();
     expect(result.current["ai-metadata"]).toBeUndefined();
     expect(result.current.about).toBeUndefined();
     expect(result.current.ranking).toBeUndefined();

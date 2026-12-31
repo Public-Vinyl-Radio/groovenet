@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Track } from "@/types/track";
 import { queryKeys } from "@/lib/queryKeys";
 import { useJobsQuery } from "@/hooks/useJobsQuery";
+import { useUpgradeSupported } from "@/hooks/useDownloadProviders";
 import { queueAppleUpgrade } from "@/services/internalApi/appleUpgrade";
 import { fetchTrackById } from "@/services/internalApi/tracks";
 import { useTrackStore } from "@/stores/trackStore";
@@ -26,7 +27,9 @@ const POLL_MS = 3000;
  */
 export function useAppleUpgrade(track: Track) {
   const queryClient = useQueryClient();
-  const eligible = canUpgradeToApple(track);
+  // Only while a registered provider says it can replace files (#1724).
+  const supported = useUpgradeSupported();
+  const eligible = supported && canUpgradeToApple(track);
   const jobs = useJobsQuery({ enabled: eligible, refetchInterval: POLL_MS, limit: 100 });
   const job = jobs.data?.jobs.find(
     (j) =>

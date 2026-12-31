@@ -258,6 +258,7 @@ describe("provider scope (#1676)", () => {
       ["POST", "/api/providers/watch-folder/offers/next"],
       ["POST", "/api/providers/watch-folder/offers/12/result"],
       ["POST", "/api/telemetry/usage"],
+      ["GET", "/api/providers/apple-music/files/cookies"],
     ])
       expect(scopeAllows("provider", method, path), `${method} ${path}`).toBe(true);
     for (const [method, path] of [
@@ -274,8 +275,19 @@ describe("provider scope (#1676)", () => {
       ["POST", "/api/imports/scan"],
       ["GET", "/api/imports"],
       ["GET", "/api/telemetry/usage"],
+      ["GET", "/api/providers/apple-music/settings"],
+      ["PUT", "/api/providers/apple-music/files/cookies"],
+      ["DELETE", "/api/providers/apple-music/files/cookies"],
     ])
       expect(scopeAllows("provider", method, path), `${method} ${path}`).toBe(false);
+  });
+
+  it("keeps a provider's secret file out of read tokens (#1724)", () => {
+    const path = "/api/providers/apple-music/files/cookies";
+    expect(scopeAllows("read", "GET", path)).toBe(false);
+    expect(scopeAllows("read", "GET", "/api/providers/apple-music/settings")).toBe(true);
+    expect(scopeAllows("write", "GET", path)).toBe(true);
+    expect(scopeAllows("ingest", "GET", path)).toBe(false);
   });
 
   it("keeps write tokens working for providers registered before the scope", () => {

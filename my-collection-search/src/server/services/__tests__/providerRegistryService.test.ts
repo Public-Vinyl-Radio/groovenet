@@ -64,6 +64,24 @@ describe("toProviderStatus", () => {
     expect(status.detail).toBeUndefined();
   });
 
+  it("carries the manifest's settings schema and upgrade capability for the Settings form", () => {
+    const schema = { fields: [{ type: "boolean", key: "cover", label: "Cover", default: false }] };
+    const status = toProviderStatus(
+      row({
+        manifest: {
+          ...manifest,
+          capabilities: { ...manifest.capabilities, upgrade: true },
+          settings_schema: schema,
+        },
+      }),
+      NOW,
+      0,
+    );
+    expect(status.settings_schema).toEqual(schema);
+    expect(status.capabilities?.upgrade).toBe(true);
+    expect(toProviderStatus(row(), NOW, 0).settings_schema).toBeUndefined();
+  });
+
   it("shows a stale heartbeat as down, not routable, past 90 s", () => {
     const edge = toProviderStatus(row({ last_heartbeat_at: new Date(NOW - 90_000) }), NOW, 0);
     expect(edge.state).toBe("ok");

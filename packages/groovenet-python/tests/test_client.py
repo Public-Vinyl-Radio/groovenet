@@ -191,6 +191,13 @@ CASES = [
     RequestCase(
         "fetch_audio", ("song ?#.m4a",), "GET", "/api/audio", {"params": {"filename": "song ?#.m4a"}, "stream": True}
     ),
+    RequestCase(
+        "fetch_provider_file",
+        ("apple-music", "cookies"),
+        "GET",
+        "/api/providers/apple-music/files/cookies",
+        {"stream": True},
+    ),
     RequestCase("claim_ingest", ("i/1",), "POST", "/api/audio/ingest/i%2F1/claim", {}),
     RequestCase("report_ingest_result", ("i/1", INGEST), "POST", "/api/audio/ingest/i%2F1/result", {"json": INGEST}),
     RequestCase("claim_set_derivation", ("d/1",), "POST", "/api/set-derivations/d%2F1/claim", {}),
@@ -350,7 +357,7 @@ def test_exact_requests_and_return_values(session, case):
             allow_redirects=False,
             **case.kwargs,
         )
-        if case.name == "fetch_audio":
+        if case.name in {"fetch_audio", "fetch_provider_file"}:
             assert result is resp
             resp.close.assert_not_called()
             with result:
@@ -498,7 +505,7 @@ def test_requests_exist_in_openapi(session, case):
     session.request.return_value = response(body=b"{}")
     client = GroovenetClient("https://app.test", session=session)
     result = call_case(client, case)
-    if case.name == "fetch_audio":
+    if case.name in {"fetch_audio", "fetch_provider_file"}:
         result.close()
     method, url = session.request.call_args.args
     path = url.removeprefix(client.base_url)

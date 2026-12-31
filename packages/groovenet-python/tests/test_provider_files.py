@@ -4,9 +4,11 @@ import os
 import stat
 
 import pytest
+from groovenet_client.client import GroovenetApiError
 from groovenet_client.provider.files import (
     audio_files_since,
     cleanup_download_directory,
+    download_secret_file,
     file_size,
     find_audio_files,
     make_library_readable,
@@ -158,3 +160,76 @@ def test_find_audio_files_does_not_descend_past_max_depth(tmp_path):
 
 def test_file_size_of_a_path_that_is_not_there_is_zero(tmp_path):
     assert file_size(str(tmp_path / "nope")) == 0
+
+
+class _Response:
+    def __init__(self, chunks, fail_after=None):
+        self.chunks = chunks
+        self.fail_after = fail_after
+        self.closed = False
+
+    def iter_content(self, chunk_size):
+        for index, chunk in enumerate(self.chunks):
+            if self.fail_after is not None and index >= self.fail_after:
+                raise OSError("connection reset")
+            yield chunk
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.closed = True
+
+
+class _Client:
+    def __init__(self, outcome):
+        self.outcome = outcome
+        self.calls = []
+
+    def fetch_provider_file(self, provider_id, key):
+        self.calls.append((provider_id, key))
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
+class TestDownloadSecretFile:
+    def test_writes_the_file_privately_and_replaces_the_old_one(self, tmp_path):
+        destination = tmp_path / "state" / "cookies.txt"
+        destination.parent.mkdir()
+        destination.write_text("old")
+        response = _Response([b"# Netscape\n", b"cookie"])
+        client = _Client(response)
+
+        assert download_secret_file(client, "any-provider", "cookies", str(destination)) is True
+
+        assert client.calls == [("any-provider", "cookies")]
+        assert destination.read_bytes() == b"# Netscape\ncookie"
+        assert stat.S_IMODE(destination.stat().st_mode) == 0o600
+        assert response.closed
+        assert [p.name for p in destination.parent.iterdir()] == ["cookies.txt"]
+
+    def test_creates_the_directory(self, tmp_path):
+        destination = tmp_path / "new" / "dir" / "cookies.txt"
+        assert download_secret_file(_Client(_Response([b"x"])), "p", "cookies", str(destination))
+        assert destination.read_bytes() == b"x"
+
+    def test_returns_false_until_a_file_is_uploaded(self, tmp_path):
+        destination = tmp_path / "cookies.txt"
+        client = _Client(GroovenetApiError(404, "No file uploaded"))
+        assert download_secret_file(client, "p", "cookies", str(destination)) is False
+        assert not destination.exists()
+
+    def test_raises_any_other_failure(self, tmp_path):
+        client = _Client(GroovenetApiError(403, "A provider token is required"))
+        with pytest.raises(GroovenetApiError):
+            download_secret_file(client, "p", "cookies", str(tmp_path / "cookies.txt"))
+
+    def test_keeps_the_old_file_and_leaves_no_partial_one_when_the_download_breaks(self, tmp_path):
+        destination = tmp_path / "cookies.txt"
+        destination.write_text("old")
+        client = _Client(_Response([b"new", b"more"], fail_after=1))
+        with pytest.raises(OSError, match="connection reset"):
+            download_secret_file(client, "p", "cookies", str(destination))
+        assert destination.read_text() == "old"
+        assert [p.name for p in tmp_path.iterdir()] == ["cookies.txt"]

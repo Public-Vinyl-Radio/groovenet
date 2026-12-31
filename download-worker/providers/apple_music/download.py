@@ -25,6 +25,7 @@ from gamdl.media.url import AppleMusicUrlInfo
 from groovenet_client.provider.files import audio_files_since, file_size, non_empty_audio_file
 from groovenet_client.provider.usage import error_outcome, record_call
 
+from .cookies import synced_cookie_path
 from .lossless import convert_alac_to_flac
 from .manifest import record_wrapper_session
 from .wrapper import WrapperNotReady, check_wrapper_ready, wrapper_url
@@ -32,7 +33,9 @@ from .wrapper import WrapperNotReady, check_wrapper_ready, wrapper_url
 
 def resolve_gamdl_cookie_file() -> str | None:
     configured_path = os.getenv("GAMDL_COOKIE_FILE")
-    candidates: list[str] = []
+    # The file the app handed this provider comes first (#1724); the shared-volume paths are the
+    # previous release's way and keep working until it goes.
+    candidates: list[str] = [synced_cookie_path()]
 
     if configured_path:
         candidates.append(configured_path)

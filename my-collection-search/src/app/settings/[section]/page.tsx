@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: SectionPageProps): Promise<Me
     : {};
 }
 
-/** One Settings section. An old tab id (`/settings/downloads`) redirects to its new home. */
+/** One Settings section. An old tab id (`/settings/apple-music`) redirects to its new home. */
 export default async function SettingsSectionPage({ params }: SectionPageProps) {
   const { section } = await params;
   if (isSettingsSectionId(section)) return <SettingsShell section={section} />;
