@@ -76,8 +76,7 @@ export function makeBatchId(now: number, suffix = randomBytes(2).toString("hex")
 export function parseBatchId(id: string): number | null {
   const m = BATCH_ID.exec(id);
   if (!m) return null;
-  const time = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
-  return Number.isNaN(time) ? null : time;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
 }
 
 /** The batches whose retention has run out. Folders that are not batches are never selected. */
@@ -125,12 +124,7 @@ type PlannedTrack = {
 };
 type Plan = { orphans: PlannedFile[]; tracks: PlannedTrack[]; skipped: Skip[] };
 
-async function planOrphans(
-  rels: string[],
-  now: number,
-  skipped: Skip[],
-  claimed: Set<string>,
-): Promise<PlannedFile[]> {
+async function planOrphans(rels: string[], now: number, skipped: Skip[]): Promise<PlannedFile[]> {
   const { referenced } = await listReferences();
   const planned: PlannedFile[] = [];
   for (const rel of new Set(rels)) {
@@ -143,8 +137,6 @@ async function planOrphans(
       skipped.push({ target: rel, reason: "now_referenced" });
       continue;
     }
-    if (claimed.has(check.full)) continue;
-    claimed.add(check.full);
     planned.push({
       full: check.full,
       rel: check.rel,
@@ -159,7 +151,6 @@ async function planPassed(
   selection: TrashOrphansBody,
   now: number,
   skipped: Skip[],
-  claimed: Set<string>,
 ): Promise<PlannedTrack[]> {
   const only = selection.release_ids;
   const rows = await storageOrphanRepository.listPassedAlbumTracks(only);
@@ -251,8 +242,8 @@ async function planPassed(
         },
       });
     }
-    if (failure || files.length === 0 || files[0].entry.role !== "primary") {
-      skipped.push({ target: row.track_id, reason: failure ?? "not_found" });
+    if (failure) {
+      skipped.push({ target: row.track_id, reason: failure });
       continue;
     }
     planned.push({
@@ -262,20 +253,18 @@ async function planPassed(
       files,
       primary: files[0],
     });
-    for (const file of files) claimed.add(file.full);
   }
   return planned;
 }
 
 async function buildPlan(selection: TrashOrphansBody, now: number): Promise<Plan> {
   const skipped: Skip[] = [];
-  const claimed = new Set<string>();
   const wantsPassed = selection.release_ids !== undefined || selection.all_passed;
-  const tracks = wantsPassed ? await planPassed(selection, now, skipped, claimed) : [];
+  const tracks = wantsPassed ? await planPassed(selection, now, skipped) : [];
   let orphans: PlannedFile[] = [];
   if (!wantsPassed) {
     const rels = selection.paths ?? (await scanOrphans(now)).files.map((f) => f.path);
-    orphans = await planOrphans(rels, now, skipped, claimed);
+    orphans = await planOrphans(rels, now, skipped);
   }
   return { orphans, tracks, skipped };
 }
@@ -384,7 +373,7 @@ export async function listTrash(): Promise<TrashListResponse> {
     if (!manifest) continue;
     batches.push({
       id,
-      created_at: new Date(parseBatchId(id) ?? 0).toISOString(),
+      created_at: new Date(parseBatchId(id) as number).toISOString(),
       file_count: manifest.entries.length,
       size_bytes: manifest.entries.reduce((n, e) => n + e.size_bytes, 0),
       orphan_files: manifest.entries.filter((e) => e.kind === "orphan").length,

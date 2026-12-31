@@ -290,7 +290,7 @@ describe("moving passed albums", () => {
     repo.listPassedAlternates.mockResolvedValue([
       { track_id: "alt", friend_id: 1, filename: "stale.m4a" },
     ]);
-    repo.listNonPassedFilenames.mockResolvedValue(["shared.flac"]);
+    repo.listNonPassedFilenames.mockResolvedValue(["shared.flac", "elsewhere-gone.flac"]);
     const result = await moveToTrash({ all_passed: true });
     expect(result.skipped).toEqual(
       expect.arrayContaining([
@@ -311,9 +311,11 @@ describe("moving passed albums", () => {
       row("x", "one.flac"),
       row("y", "both.flac"),
       row("z", "both.flac"),
+      row("stay2", "vanished.flac"),
     ]);
     repo.listTrackPlaylists.mockResolvedValue([
       { track_id: "stay", friend_id: 1, playlist_id: 1, name: "P" },
+      { track_id: "stay2", friend_id: 1, playlist_id: 1, name: "P" },
     ]);
     const result = await moveToTrash({ all_passed: true });
     expect(result.skipped).toEqual(
@@ -455,6 +457,31 @@ describe("the trash folder", () => {
     const second = await restoreTrash(again.batch_id!);
     expect(second).toMatchObject({ files: 2, tracks_relinked: 1 });
     expect(files.linkAlternate).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores a passed entry that has no stored name, and ignores a manifest with no entries", async () => {
+    const id = await trashOne("a.mp3");
+    const manifestPath = path.join(root, ".trash", id, "manifest.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    Object.assign(manifest.entries[0], {
+      kind: "passed",
+      track_id: "t",
+      friend_id: 1,
+      role: "primary",
+    });
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    expect(await restoreTrash(id)).toMatchObject({ files: 1, tracks_relinked: 1 });
+    expect(tracks.updateTrackFields).toHaveBeenCalledWith(
+      expect.objectContaining({ local_audio_url: "a.mp3" }),
+    );
+    // No `entries` at all (null, or a bare object) is not a batch.
+    for (const raw of ["null", "{}"]) {
+      const bad = makeBatchId(Date.now() - 1000, "beef");
+      fs.mkdirSync(path.join(root, ".trash", bad), { recursive: true });
+      fs.writeFileSync(path.join(root, ".trash", bad, "manifest.json"), raw);
+      expect((await listTrash()).batches.map((b) => b.id)).not.toContain(bad);
+      fs.rmSync(path.join(root, ".trash", bad), { recursive: true });
+    }
   });
 
   it("never links a track from a manifest entry without one", async () => {

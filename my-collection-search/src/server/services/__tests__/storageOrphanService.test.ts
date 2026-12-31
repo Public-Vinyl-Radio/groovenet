@@ -230,6 +230,16 @@ describe("scanPassedAlbums (#1719)", () => {
     stat.mockRestore();
   });
 
+  it("orders albums of equal size by artist and title", async () => {
+    put("x.flac", 5);
+    put("y.flac", 5);
+    repo.listPassedAlbumTracks.mockResolvedValue([
+      passedRow("y", "y.flac", { release_id: "R2", album_artist: "Zed" }),
+      passedRow("x", "x.flac", { release_id: "R1", album_artist: "Abe" }),
+    ]);
+    expect((await scanPassedAlbums()).map((a) => a.artist)).toEqual(["Abe", "Zed"]);
+  });
+
   it("is part of a scan", async () => {
     put("a.flac");
     repo.listPassedAlbumTracks.mockResolvedValue([passedRow("a", "a.flac")]);
