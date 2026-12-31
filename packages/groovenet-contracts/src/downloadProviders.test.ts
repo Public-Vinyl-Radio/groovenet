@@ -31,6 +31,10 @@ import {
   providerProgressSchema,
   providerResultSchema,
   providerSettingsSchemaSchema,
+  providerSettingsResponseSchema,
+  providerSettingsPutBodySchema,
+  providerSecretFileResponseSchema,
+  SECRET_FILE_MAX_BYTES,
 } from "./downloadProviders.js";
 
 const manifest = {
@@ -169,6 +173,68 @@ describe("download provider contract", () => {
       }).success,
     ).toBe(false);
     expect(providerManifestSchema.parse({ ...manifest, settings_schema: schema })).toBeDefined();
+  });
+
+  it("declares a secret file, with help, accepted extensions and a size cap", () => {
+    const schema = {
+      fields: [
+        {
+          type: "secret_file",
+          key: "cookies",
+          label: "Cookie file",
+          help: "Exported from your browser.",
+          accept: [".txt"],
+          max_bytes: 4096,
+        },
+        {
+          type: "boolean",
+          key: "lyrics",
+          label: "Lyrics",
+          help: "Saved beside the file",
+          default: false,
+        },
+      ],
+    };
+    expect(providerSettingsSchemaSchema.parse(schema).fields).toHaveLength(2);
+    for (const bad of [
+      { type: "secret_file", key: "Cookies", label: "x" },
+      { type: "secret_file", key: "cookies", label: "x", accept: ["txt"] },
+      { type: "secret_file", key: "cookies", label: "x", max_bytes: SECRET_FILE_MAX_BYTES + 1 },
+      { type: "secret_file", key: "cookies", label: "x", default: "a" },
+    ]) {
+      expect(providerSettingsSchemaSchema.safeParse({ fields: [bad] }).success).toBe(false);
+    }
+  });
+
+  it("reads the optional upgrade capability and the settings API shapes", () => {
+    const withUpgrade = {
+      ...manifest,
+      capabilities: { ...manifest.capabilities, upgrade: true },
+    };
+    expect(providerManifestSchema.parse(withUpgrade).capabilities.upgrade).toBe(true);
+    expect(providerManifestSchema.parse(manifest).capabilities.upgrade).toBeUndefined();
+    const file = {
+      present: true,
+      filename: "c.txt",
+      size_bytes: 3,
+      updated_at: "2026-12-31T00:00:00Z",
+    };
+    expect(
+      providerSettingsResponseSchema.parse({
+        provider_id: "apple-music",
+        friend_id: 1,
+        schema: { fields: [] },
+        values: { quality: "best" },
+        files: { cookies: file },
+      }).files.cookies.present,
+    ).toBe(true);
+    expect(providerSettingsPutBodySchema.safeParse({ friend_id: 0, values: {} }).success).toBe(
+      false,
+    );
+    expect(providerSettingsPutBodySchema.parse({ friend_id: 2, values: { a: 1 } }).friend_id).toBe(
+      2,
+    );
+    expect(providerSecretFileResponseSchema.parse({ file }).file.filename).toBe("c.txt");
   });
 
   it("parses a claimed job and leaves options opaque", () => {

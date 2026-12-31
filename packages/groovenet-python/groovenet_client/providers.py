@@ -51,6 +51,9 @@ class ProviderCapabilities(TypedDict):
     lossless: bool
     formats: list[ProviderFormat]
     needs_credentials: bool
+    #: Can replace a file the library already has with a better one (a job with `replace`).
+    #: The app offers "upgrade" prompts only while a routable provider says so.
+    upgrade: NotRequired[bool]
     max_concurrency: int
     rate_limit: NotRequired[ProviderRateLimit]
 
@@ -61,15 +64,24 @@ class ProviderSettingsOption(TypedDict):
 
 
 class ProviderSettingsField(TypedDict):
-    """One flat field: `enum` (with `options`), `boolean` or `integer` (with `min`/`max`)."""
+    """One flat field: `enum` (with `options`), `boolean`, `integer` (with `min`/`max`) or `secret_file`.
 
-    type: Literal["enum", "boolean", "integer"]
+    A `secret_file` is a credential the owner uploads in Settings (a cookie export, say). It has
+    no `default`: fetch it with `GroovenetClient.fetch_provider_file`, or let
+    `groovenet_client.provider.files.download_secret_file` write it to your own directory. Report
+    whether it works as a health check whose `id` is the field's `key`.
+    """
+
+    type: Literal["enum", "boolean", "integer", "secret_file"]
     key: str
     label: str
-    default: str | bool | int
+    help: NotRequired[str]
+    default: NotRequired[str | bool | int]
     options: NotRequired[list[ProviderSettingsOption]]
     min: NotRequired[int]
     max: NotRequired[int]
+    accept: NotRequired[list[str]]
+    max_bytes: NotRequired[int]
 
 
 class ProviderSettingsSchema(TypedDict):

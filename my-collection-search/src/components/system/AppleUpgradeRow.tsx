@@ -6,12 +6,14 @@ import {
   queueAppleUpgrades,
 } from "@/services/internalApi/appleUpgrade";
 import type { AppleUpgradeCandidatesResponse } from "@/api-contract/appleUpgrade";
+import { useUpgradeSupported } from "@/hooks/useDownloadProviders";
 import SystemRow from "./SystemRow";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** System › Storage: swap YouTube/SoundCloud files for their Apple version, after a confirm (#1053). */
 export default function AppleUpgradeRow() {
+  const supported = useUpgradeSupported();
   const [data, setData] = React.useState<AppleUpgradeCandidatesResponse | null>(null);
   const [confirming, setConfirming] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -19,19 +21,20 @@ export default function AppleUpgradeRow() {
   const [error, setError] = React.useState("");
 
   const load = React.useCallback(async () => {
+    if (!supported) return;
     try {
       setData(await fetchAppleUpgradeCandidates());
     } catch (e) {
       setError(message(e));
     }
-  }, []);
+  }, [supported]);
   React.useEffect(() => {
     void load();
   }, [load]);
 
   const waiting = data ? data.candidates - data.in_progress : 0;
-  // Nothing to offer: stay out of the way on installs with no such files.
-  if (data && data.candidates === 0 && !error && !note) return null;
+  // No provider can upgrade files (#1724), or nothing to offer: stay out of the way on installs with no such files.
+  if (!supported || (data && data.candidates === 0 && !error && !note)) return null;
 
   const queue = async () => {
     setBusy(true);

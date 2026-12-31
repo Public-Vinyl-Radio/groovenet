@@ -8,15 +8,29 @@ const api = vi.hoisted(() => ({
   queueAppleUpgrades: vi.fn(),
 }));
 vi.mock("@/services/internalApi/appleUpgrade", () => api);
+const supported = vi.hoisted(() => ({ on: true }));
+vi.mock("@/hooks/useDownloadProviders", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useDownloadProviders")>()),
+  useUpgradeSupported: () => supported.on,
+}));
 
 import AppleUpgradeRow from "./AppleUpgradeRow";
 
 beforeEach(() => {
   vi.resetAllMocks();
+  supported.on = true;
   api.fetchAppleUpgradeCandidates.mockResolvedValue({ candidates: 5, in_progress: 2 });
 });
 
 describe("AppleUpgradeRow", () => {
+  it("renders nothing and asks for nothing while no provider can upgrade files (#1724)", async () => {
+    supported.on = false;
+    const { container } = renderWithProviders(<AppleUpgradeRow />);
+    await Promise.resolve();
+    expect(container.textContent).toBe("");
+    expect(api.fetchAppleUpgradeCandidates).not.toHaveBeenCalled();
+  });
+
   it("hides itself when there is nothing to upgrade", async () => {
     api.fetchAppleUpgradeCandidates.mockResolvedValue({ candidates: 0, in_progress: 0 });
     const { container } = renderWithProviders(<AppleUpgradeRow />);

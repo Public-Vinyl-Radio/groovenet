@@ -13,7 +13,7 @@ Apple Music metadata uses `APPLE_MUSIC_TEAM_ID`, `APPLE_MUSIC_KEY_ID` and `APPLE
 
 YouTube enrichment requires `YOUTUBE_API_KEY`; there is no local fallback. These providers help you match tracks during [enrichment](/docs/using/enrichment/).
 
-Audio downloads run in `download-worker`. Apple Music downloads use gamdl and its cookies; manage the downloader settings and cookies in **Settings**. A metadata match alone does not supply downloadable audio. The app and worker must share audio storage.
+Audio downloads run in `download-worker`. A download provider's settings, and any credential file it needs, are managed under **Settings → Downloads**; the app keeps an uploaded file and hands it only to that provider's own token. A metadata match alone does not supply downloadable audio. The app and worker must share audio storage.
 
 ## OpenAI
 

@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 
 from groovenet_client.providers import PROVIDER_CONTRACT_VERSION, ProviderHealth, ProviderManifest
 
+from .cookies import COOKIES_KEY, cookie_check_state
+
 PROVIDER_VERSION = "1.2.0"
 APPLE_MUSIC_ID = "apple-music"
 
@@ -28,13 +30,25 @@ def _iso(timestamp: float) -> str:
 
 
 def apple_music_health() -> ProviderHealth:
-    """Ok, or degraded while lossless is unavailable: downloads still arrive, as AAC."""
+    """Ok, or degraded while lossless is unavailable: downloads still arrive, as AAC.
+
+    The `cookies` check is what Settings shows beside the uploaded file: the app does not inspect it.
+    """
+    cookies = {
+        "id": COOKIES_KEY,
+        "label": "Cookies",
+        "state": cookie_check_state(),
+        "checked_at": _iso(time.time()),
+    }
     if _wrapper_session is None:
-        return {"state": "ok"}
+        return {"state": "ok", "checks": [cookies]}  # type: ignore[list-item]
     state, checked_at = _wrapper_session
     health: ProviderHealth = {
         "state": "ok" if state == "signed_in" else "degraded",
-        "checks": [{"id": "session", "label": "Session", "state": state, "checked_at": _iso(checked_at)}],
+        "checks": [
+            {"id": "session", "label": "Session", "state": state, "checked_at": _iso(checked_at)},
+            cookies,  # type: ignore[list-item]
+        ],
     }
     if state == "signed_out":
         health["detail"] = "Lossless downloads are coming down as AAC. Run just wrapper-login, then queue them again."
@@ -90,6 +104,13 @@ APPLE_MUSIC_SETTINGS: dict = {
         {"type": "boolean", "key": "overwrite_existing", "label": "Overwrite existing files", "default": False},
         {"type": "boolean", "key": "skip_music_videos", "label": "Skip music videos", "default": True},
         {"type": "integer", "key": "max_retries", "label": "Retries", "default": 3, "min": 0, "max": 10},
+        {
+            "type": "secret_file",
+            "key": COOKIES_KEY,
+            "label": "Cookie file",
+            "help": "Your signed-in session, exported from the browser as cookies.txt. Cookies expire: upload a fresh file if downloads start failing.",
+            "accept": [".txt"],
+        },
     ]
 }
 
@@ -108,6 +129,7 @@ def manifest() -> ProviderManifest:
             "lossless": _wrapper_session is not None,
             "formats": ["flac", "alac", "m4a"],
             "needs_credentials": True,
+            "upgrade": True,
             "max_concurrency": 1,
         },
         "settings_schema": APPLE_MUSIC_SETTINGS,  # type: ignore[typeddict-item]

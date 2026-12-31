@@ -142,6 +142,19 @@ class GroovenetClient:
         ) as response:
             return cast(ProviderHeartbeatResponse, response.json())
 
+    def fetch_provider_file(self, provider_id: str, key: str, *, timeout: float | None = None) -> requests.Response:
+        """Stream the secret file the owner uploaded for one of this provider's `secret_file` settings.
+
+        Needs a provider token. Raises `GroovenetApiError` with status 404 until a file is uploaded.
+        The caller must close the response (use `with`).
+        """
+        return self._request(
+            "GET",
+            f"/api/providers/{quote(provider_id, safe='')}/files/{quote(key, safe='')}",
+            stream=True,
+            timeout=timeout,
+        )
+
     def next_provider_job(
         self, provider_id: str, wait: int = 15, *, timeout: float | None = None
     ) -> ProviderJob | None:

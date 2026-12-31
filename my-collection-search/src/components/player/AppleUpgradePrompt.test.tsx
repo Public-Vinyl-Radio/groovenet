@@ -10,6 +10,11 @@ const tracksApi = vi.hoisted(() => ({ fetchTrackById: vi.fn() }));
 vi.mock("@/services/internalApi/appleUpgrade", () => api);
 vi.mock("@/services/internalApi/jobs", () => jobsApi);
 vi.mock("@/services/internalApi/tracks", () => tracksApi);
+const supported = vi.hoisted(() => ({ on: true }));
+vi.mock("@/hooks/useDownloadProviders", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useDownloadProviders")>()),
+  useUpgradeSupported: () => supported.on,
+}));
 
 import AppleUpgradePrompt from "./AppleUpgradePrompt";
 import AppleUpgradeNotice from "@/components/track-detail/AppleUpgradeNotice";
@@ -47,6 +52,7 @@ const job = (state: string, extra = {}) => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  supported.on = true;
   jobsApi.fetchJobs.mockResolvedValue({ jobs: [] });
 });
 
@@ -61,6 +67,20 @@ describe("canUpgradeToApple", () => {
     [{ local_audio_url: undefined }, false],
   ])("%j -> %s", (patch, expected) => {
     expect(canUpgradeToApple({ ...track, ...patch } as typeof track)).toBe(expected);
+  });
+});
+
+describe("with no provider that can upgrade files (#1724)", () => {
+  it("shows no prompt, no notice and polls no jobs, even for an eligible track", () => {
+    supported.on = false;
+    const { container } = renderWithProviders(
+      <>
+        <AppleUpgradePrompt track={track} />
+        <AppleUpgradeNotice track={track} />
+      </>,
+    );
+    expect(container.textContent).toBe("");
+    expect(jobsApi.fetchJobs).not.toHaveBeenCalled();
   });
 });
 

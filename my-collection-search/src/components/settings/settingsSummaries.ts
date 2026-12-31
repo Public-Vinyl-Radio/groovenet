@@ -5,7 +5,7 @@ import type { ThemeSetting } from "@/components/ui/color-mode";
 import { useColorMode } from "@/components/ui/color-mode";
 import { resolveAppearance } from "@/app/appearanceOverride";
 import { useAppearanceOverride, useAppearanceSettingsQuery } from "@/hooks/useAppearanceSettings";
-import { useCookieStatus } from "@/hooks/useCookieManagement";
+import { useDownloadProviders, withSettings } from "@/hooks/useDownloadProviders";
 import { useFriendsQuery } from "@/hooks/useFriendsQuery";
 import { useVersionInfo } from "@/hooks/useSystemInfo";
 import { useRankingProfilesQuery } from "@/hooks/useRankingProfiles";
@@ -32,8 +32,8 @@ export function librariesSummary(count: number, defaultName: string | null | und
   return defaultName ? `${libraries} · default ${defaultName}` : libraries;
 }
 
-export function appleMusicSummary(hasCookieFile: boolean): string {
-  return hasCookieFile ? "Cookie file uploaded" : "No cookie file";
+export function downloadsSummary(names: string[]): string {
+  return names.join(" · ");
 }
 
 export function aiMetadataSummary(isDefault: boolean): string {
@@ -57,7 +57,7 @@ export function useSettingsSummaries(): SettingsSummaries {
   const { colorModeSetting } = useColorMode();
   const { friends, friendsLoading } = useFriendsQuery({ showCurrentUser: true });
   const { friend } = useUsername();
-  const cookies = useCookieStatus();
+  const providers = useDownloadProviders();
   const aiPrompt = useQuery({
     queryKey: queryKeys.aiPromptSettings(friend?.id),
     queryFn: () => fetchAiPromptSettings({ friend_id: friend?.id }),
@@ -84,7 +84,9 @@ export function useSettingsSummaries(): SettingsSummaries {
           ].map(nameOf),
         )
       : undefined,
-    "apple-music": cookies.data ? appleMusicSummary(cookies.data.exists) : undefined,
+    downloads: providers.data
+      ? downloadsSummary(withSettings(providers.data).map((p) => p.name))
+      : undefined,
     "ai-metadata": aiPrompt.data ? aiMetadataSummary(aiPrompt.data.isDefault) : undefined,
     about: version.data ? aboutSummary(version.data.version) : undefined,
   };

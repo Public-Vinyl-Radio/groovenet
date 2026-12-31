@@ -50,6 +50,9 @@ import {
   providerResultResponseSchema,
   providerResultSchema,
   providersListResponseSchema,
+  providerSecretFileResponseSchema,
+  providerSettingsPutBodySchema,
+  providerSettingsResponseSchema,
   ingestClaimResponseSchema,
   ingestResultResponseSchema,
   setDerivationClaimResponseSchema,
@@ -2034,6 +2037,14 @@ const providerIdParam = {
   schema: { type: "string", pattern: "^[a-z][a-z0-9-]{1,31}$" },
 };
 
+const providerFileKeyParam = {
+  name: "key",
+  in: "path",
+  required: true,
+  description: "The `key` of a `secret_file` field in the provider's settings schema",
+  schema: { type: "string", pattern: "^[a-z][a-z0-9_-]{0,31}$" },
+};
+
 // ─── Download providers (#1676, epic #1665) ──────────────────────────────────
 
 const downloadProviderContracts: ApiContractRoute[] = [
@@ -2078,6 +2089,142 @@ const downloadProviderContracts: ApiContractRoute[] = [
           content: { "application/json": { schema: componentRef("ProviderHeartbeatResponse") } },
         },
         "400": jsonError("Invalid heartbeat, or the body id does not match the URL"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "getDownloadProviderSettings",
+    method: "get",
+    path: "/api/providers/{id}/settings",
+    summary:
+      "A provider's settings form for one library: the schema from its manifest, the values (defaults filled in) and which secret files are uploaded. Never a file's content",
+    tags: ["Providers"],
+    successSchema: providerSettingsResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [
+        providerIdParam,
+        {
+          name: "friend_id",
+          in: "query",
+          required: true,
+          description: "The library the values belong to",
+          schema: { type: "integer", minimum: 1 },
+        },
+      ],
+      responses: {
+        "200": {
+          description: "The form",
+          content: { "application/json": { schema: componentRef("ProviderSettingsResponse") } },
+        },
+        "400": jsonError("Invalid provider id or friend_id"),
+        "404": jsonError("The provider declares no settings"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "putDownloadProviderSettings",
+    method: "put",
+    path: "/api/providers/{id}/settings",
+    summary:
+      "Save a provider's values for one library. Values merge over what is stored; fields outside the schema are dropped and invalid values reset to the default",
+    tags: ["Providers"],
+    bodySchema: providerSettingsPutBodySchema,
+    successSchema: providerSettingsResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [providerIdParam],
+      requestBody: {
+        required: true,
+        content: { "application/json": { schema: componentRef("ProviderSettingsPutBody") } },
+      },
+      responses: {
+        "200": {
+          description: "The form as saved",
+          content: { "application/json": { schema: componentRef("ProviderSettingsResponse") } },
+        },
+        "400": jsonError("Invalid provider id or body"),
+        "404": jsonError("The provider declares no settings"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "getDownloadProviderFile",
+    method: "get",
+    path: "/api/providers/{id}/files/{key}",
+    summary:
+      "A provider fetches the secret file the owner uploaded under one of its `secret_file` settings. Needs a `provider` or `write` token, even when token enforcement is off",
+    tags: ["Providers"],
+    // Not JSON: the response is the file's bytes, described under `openapi`.
+    successSchema: z.string(),
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [providerIdParam, providerFileKeyParam],
+      responses: {
+        "200": {
+          description: "The file as uploaded; its name is in `X-Filename`, URL-encoded",
+          content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
+        },
+        "400": jsonError("Invalid provider id or file key"),
+        "403": jsonError("Not a provider or write token"),
+        "404": jsonError("The provider declares no such file, or none is uploaded yet"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "uploadDownloadProviderFile",
+    method: "put",
+    path: "/api/providers/{id}/files/{key}",
+    summary: "Upload or replace a provider's secret file (multipart `file`)",
+    tags: ["Providers"],
+    successSchema: providerSecretFileResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [providerIdParam, providerFileKeyParam],
+      requestBody: {
+        required: true,
+        content: {
+          "multipart/form-data": {
+            schema: {
+              type: "object",
+              properties: { file: { type: "string", format: "binary" } },
+              required: ["file"],
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "Stored",
+          content: { "application/json": { schema: componentRef("ProviderSecretFileResponse") } },
+        },
+        "400": jsonError("No file, or the file is empty, too large or the wrong type"),
+        "404": jsonError("The provider declares no such file"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "deleteDownloadProviderFile",
+    method: "delete",
+    path: "/api/providers/{id}/files/{key}",
+    summary: "Remove a provider's secret file",
+    tags: ["Providers"],
+    successSchema: providerSecretFileResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      parameters: [providerIdParam, providerFileKeyParam],
+      responses: {
+        "200": {
+          description: "Removed",
+          content: { "application/json": { schema: componentRef("ProviderSecretFileResponse") } },
+        },
+        "400": jsonError("Invalid provider id or file key"),
+        "404": jsonError("The provider declares no such file"),
         "500": jsonError("Server error"),
       },
     },

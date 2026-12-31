@@ -11,7 +11,9 @@ import HouseholdSettingsSection from "./HouseholdSettingsSection";
 import AboutSection from "./AboutSection";
 import AiPromptSettingsSection, { AI_METADATA_INTRO } from "./AiPromptSettingsSection";
 import AppearanceSettingsSection from "./AppearanceSettingsSection";
-import AppleMusicSettingsSection, { APPLE_MUSIC_INTRO } from "./AppleMusicSettingsSection";
+import DownloadProvidersSettingsSection, {
+  DOWNLOAD_PROVIDERS_INTRO,
+} from "./DownloadProvidersSettingsSection";
 import IntegrationsSettingsSection, { INTEGRATIONS_INTRO } from "./IntegrationsSettingsSection";
 import NotificationsSettingsSection, { NOTIFICATIONS_INTRO } from "./NotificationsSettingsSection";
 import OpenDataSettingsSection, { OPEN_DATA_INTRO } from "./OpenDataSettingsSection";
@@ -43,7 +45,7 @@ const SECTION_CONTENT: Record<SettingsSectionId, () => React.ReactNode> = {
   shortcuts: () => <KeyboardShortcutsSettingsSection />,
   libraries: () => <LibrariesSettingsSection />,
   ranking: () => <RankingSettingsSection />,
-  "apple-music": () => <AppleMusicSettingsSection />,
+  downloads: () => <DownloadProvidersSettingsSection />,
   "ai-metadata": () => <AiPromptSettingsSection />,
   integrations: () => <IntegrationsSettingsSection />,
   "open-data": () => <OpenDataSettingsSection />,
@@ -71,7 +73,7 @@ const SECTION_FRAMES: Partial<Record<SettingsSectionId, SectionFrame>> = {
   notifications: { intro: NOTIFICATIONS_INTRO },
   shortcuts: { intro: KEYBOARD_SHORTCUTS_INTRO },
   ranking: { intro: RANKING_INTRO },
-  "apple-music": { intro: APPLE_MUSIC_INTRO },
+  downloads: { intro: DOWNLOAD_PROVIDERS_INTRO },
   "ai-metadata": { intro: AI_METADATA_INTRO },
   integrations: { intro: INTEGRATIONS_INTRO },
   "open-data": { intro: OPEN_DATA_INTRO },

@@ -34,7 +34,7 @@ describe("/settings", () => {
   it.each([
     ["defaults", "/settings/libraries"],
     ["library", "/settings/libraries"],
-    ["downloads", "/settings/apple-music"],
+    ["apple-music", "/settings/downloads"],
     ["ai", "/settings/ai-metadata"],
     ["appearance", "/settings/appearance"],
     ["about", "/settings/about"],
@@ -54,13 +54,13 @@ describe("/settings/[section]", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("opens a section by its id", async () => {
-    const page = await section("apple-music");
+    const page = await section("downloads");
     expect(page?.type).toBe(SettingsShell);
-    expect(page?.props).toEqual({ section: "apple-music" });
+    expect(page?.props).toEqual({ section: "downloads" });
   });
 
   it("redirects an old tab id to the section that replaced it", async () => {
-    await expect(section("downloads")).rejects.toThrow("redirect:/settings/apple-music");
+    await expect(section("apple-music")).rejects.toThrow("redirect:/settings/downloads");
     await expect(section("defaults")).rejects.toThrow("redirect:/settings/libraries");
   });
 

@@ -31,7 +31,6 @@ export const DrillInList: Story = {
         summaries={{
           appearance: "Mono · light on this device",
           libraries: "4 libraries · default collector-2",
-          "apple-music": "No cookie file",
           "ai-metadata": "Custom prompt",
           about: "Version 0.3.15",
         }}

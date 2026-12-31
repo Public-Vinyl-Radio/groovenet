@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
@@ -18,10 +18,22 @@ vi.mock("./BackupPolicySettingsSection", () => stub("backup policy"));
 vi.mock("./BackupStatusSection", () => stub("backup status"));
 vi.mock("./DatabaseBackups", () => stub("backups"));
 vi.mock("./DatabaseRestore", () => stub("restore"));
-vi.mock("./AppleMusicSettingsSection", () => ({
-  default: () => "apple music section",
-  APPLE_MUSIC_INTRO: "Downloads from Apple Music.",
+vi.mock("./DownloadProvidersSettingsSection", () => ({
+  default: () => "downloads section",
+  DOWNLOAD_PROVIDERS_INTRO: "What each download provider asks for.",
 }));
+const providers = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock("@/hooks/useDownloadProviders", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useDownloadProviders")>()),
+  useDownloadProviders: () => ({ data: providers.data }),
+}));
+const installed = [
+  {
+    id: "any-provider",
+    name: "Any provider",
+    settings_schema: { fields: [{ type: "boolean", key: "k", label: "K", default: false }] },
+  },
+];
 vi.mock("./LibrariesSettingsSection", () => ({
   default: () => "libraries section",
   AddLibraryButton: () => <button type="button">Add library (desktop)</button>,
@@ -53,6 +65,10 @@ vi.mock("./settingsSummaries", () => ({
 
 import SettingsShell from "./SettingsShell";
 
+beforeEach(() => {
+  providers.data = installed;
+});
+
 const rail = () => screen.getByRole("navigation", { name: "Settings", hidden: true });
 
 describe("SettingsShell on desktop", () => {
@@ -70,7 +86,7 @@ describe("SettingsShell on desktop", () => {
     ).toEqual([
       ["You", ["Appearance", "Profiles", "API tokens", "Notifications", "Keyboard shortcuts"]],
       ["Library", ["Libraries", "Ranking"]],
-      ["Services", ["Apple Music", "AI metadata", "Integrations", "Open data", "Local model"]],
+      ["Services", ["Downloads", "AI metadata", "Integrations", "Open data", "Local model"]],
       ["About", ["About GrooveNet"]],
     ]);
   });
@@ -79,20 +95,21 @@ describe("SettingsShell on desktop", () => {
     renderWithProviders(<SettingsShell section="ai-metadata" />);
     const current = within(rail()).getByRole("link", { name: "AI metadata", hidden: true });
     expect(current.getAttribute("aria-current")).toBe("page");
-    const other = within(rail()).getByRole("link", { name: "Apple Music", hidden: true });
+    const other = within(rail()).getByRole("link", { name: "Downloads", hidden: true });
     expect(other.getAttribute("aria-current")).toBeNull();
-    expect(other.getAttribute("href")).toBe("/settings/apple-music");
+    expect(other.getAttribute("href")).toBe("/settings/downloads");
   });
 
   it("titles the page Settings and the section with its name", () => {
-    renderWithProviders(<SettingsShell section="apple-music" />);
+    renderWithProviders(<SettingsShell section="downloads" />);
     // Both titles are desktop-only here, and jsdom names no hidden heading.
     expect(screen.getByText("Settings", { selector: "h1" })).toBeTruthy();
-    const heading = screen.getByText("Apple Music", { selector: "h2" });
+    const heading = screen.getByText("Downloads", { selector: "h2" });
     expect(screen.getByRole("region", { hidden: true }).getAttribute("aria-labelledby")).toBe(
       heading.id,
     );
-    expect(screen.getByText("apple music section")).toBeTruthy();
+    expect(screen.getByText("downloads section")).toBeTruthy();
+    expect(screen.getByText("What each download provider asks for.")).toBeTruthy();
   });
 
   it("frames Keyboard shortcuts with its intro (#1421)", () => {
@@ -128,7 +145,7 @@ describe("SettingsShell on desktop", () => {
   });
 
   it("gives a section without a frame no intro or header action", () => {
-    renderWithProviders(<SettingsShell section="apple-music" />);
+    renderWithProviders(<SettingsShell section="about" />);
     expect(screen.queryByTestId("add-library-provider")).toBeNull();
     expect(screen.queryByRole("button", { name: /Add library/ })).toBeNull();
   });
@@ -166,12 +183,22 @@ describe("SettingsShell on a phone", () => {
       "Mono · light on this device",
     );
     // A value that hasn't loaded leaves the label alone.
-    expect(within(list).getByRole("link", { name: /Apple Music/ }).textContent).toBe("Apple Music");
+    expect(within(list).getByRole("link", { name: /Downloads/ }).textContent).toBe("Downloads");
     expect(
       within(list)
         .getAllByRole("heading", { level: 2 })
         .map((heading) => heading.textContent),
     ).toEqual(["You", "Library", "Services", "About"]);
+  });
+
+  it("offers no Downloads with no provider that declares settings (#1724)", () => {
+    for (const none of [undefined, [], [{ id: "bare", name: "Bare" }]]) {
+      providers.data = none;
+      const { unmount } = renderWithProviders(<SettingsShell section={null} />);
+      expect(screen.queryByRole("link", { name: /Downloads/, hidden: true })).toBeNull();
+      expect(screen.queryByText(/Apple/i)).toBeNull();
+      unmount();
+    }
   });
 
   it("has no System row: System lives under More", () => {

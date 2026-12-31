@@ -11,6 +11,17 @@ from providers.apple_music.download import resolve_gamdl_cookie_file
 
 
 class TestResolveGamdlCookieFile:
+    def test_prefers_the_file_fetched_from_the_app(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("PROVIDER_INCOMING_DIR", str(tmp_path))
+        synced = tmp_path / ".state" / "cookies.txt"
+        synced.parent.mkdir()
+        synced.write_text("apple")
+        legacy = tmp_path / "legacy.txt"
+        legacy.write_text("apple")
+        monkeypatch.setenv("GAMDL_COOKIE_FILE", str(legacy))
+
+        assert resolve_gamdl_cookie_file() == str(synced)
+
     def test_prefers_an_existing_configured_path(self, tmp_path, monkeypatch):
         configured = tmp_path / "cookies.txt"
         configured.write_text("apple")
