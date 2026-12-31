@@ -82,6 +82,20 @@ describe("DownloadProvidersSettingsSection (#1724)", () => {
     expect(mocks.fetchProviderSettings).toHaveBeenCalledWith("any-provider", 2);
   });
 
+  it("falls back to each field's default when a value is missing", async () => {
+    mocks.fetchProviderSettings.mockResolvedValue(form({ values: {} }));
+    renderWithProviders(<DownloadProvidersSettingsSection />);
+    expect(
+      ((await screen.findByRole("combobox", { name: "Quality" })) as HTMLSelectElement).value,
+    ).toBe("best");
+    expect((screen.getByRole("spinbutton", { name: "Retries" }) as HTMLInputElement).value).toBe(
+      "3",
+    );
+    expect((screen.getByRole("checkbox", { name: "Save cover" }) as HTMLInputElement).checked).toBe(
+      false,
+    );
+  });
+
   it("shows only providers that declare settings, with the provider's own detail", async () => {
     mocks.fetchDownloadProviders.mockResolvedValue({
       providers: [
