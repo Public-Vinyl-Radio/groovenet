@@ -50,8 +50,19 @@ type GlobalWithBackup = typeof globalThis & {
   [GLOBAL_BACKUP_RUNNING_KEY]?: boolean;
 };
 
-function getExistingPath(p: string): string | null {
-  return fs.existsSync(p) ? p : null;
+/**
+ * A data directory as restic must see it: its real path, or null when it is missing.
+ * The standalone server runs from `/app/my-collection-search/my-collection-search`,
+ * where `audio`, `dumps` and the rest are symlinks to the volumes under `/app`, and
+ * restic stores a symlink it is given as a link, never what it points to (#1726).
+ */
+function resolveDataDir(relative: string): string | null {
+  const p = path.resolve(process.cwd(), relative);
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return null;
+  }
 }
 
 // Next can execute server code in more than one process. `globalThis` only
@@ -162,12 +173,13 @@ async function collectBackupPlan(policy: BackupPolicy, target: BackupTarget): Pr
   const excludes: string[] = [];
   const add = (relative: string, enabled: boolean) => {
     if (!enabled) return;
-    const found = getExistingPath(path.resolve(process.cwd(), relative));
+    const found = resolveDataDir(relative);
     if (found) paths.push(found);
   };
 
   add("dumps", choices.include_database);
-  const audio = await planAudio(path.resolve(process.cwd(), "audio"), choices);
+  const audioDir = resolveDataDir("audio");
+  const audio = audioDir ? await planAudio(audioDir, choices) : { path: null, excluded: [] };
   if (audio.path) {
     paths.push(audio.path);
     excludes.push(...audio.excluded);
