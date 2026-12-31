@@ -55,7 +55,8 @@ const policy = {
 };
 
 beforeEach(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "backup-runner-test-"));
+  // Real path: the runner resolves symlinks, and macOS's tmpdir is one (/var → /private/var).
+  tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "backup-runner-test-")));
   vi.spyOn(process, "cwd").mockReturnValue(tmpDir);
   vi.stubEnv("BACKUP_STATUS_DIR", path.join(tmpDir, "status"));
   vi.stubEnv("RESTIC_REPOSITORY", "/repo");
@@ -491,6 +492,79 @@ describe("startBackupScheduler()", () => {
     startBackupScheduler();
     await vi.waitFor(() => expect(mockWriteStatus).toHaveBeenCalledTimes(2));
     expect(mockWriteStatus.mock.calls.map(([, target]) => target)).toEqual(["local", "remote"]);
+  });
+});
+
+describe("symlinked data directories (#1726)", () => {
+  // The standalone server's cwd holds links to the volumes, not the volumes themselves.
+  it("hands restic the directories the links point to, with audio excludes under them", async () => {
+    const volumes = path.join(tmpDir, "volumes");
+    const app = path.join(tmpDir, "app");
+    fs.mkdirSync(path.join(app, "public", "uploads"), { recursive: true });
+    for (const dir of ["audio", "dumps", "album-covers"]) {
+      fs.mkdirSync(path.join(volumes, dir), { recursive: true });
+    }
+    fs.writeFileSync(path.join(volumes, "audio", "a.m4a"), "x");
+    fs.writeFileSync(path.join(volumes, "audio", "b.flac"), "x");
+    fs.symlinkSync(path.join(volumes, "audio"), path.join(app, "audio"));
+    fs.symlinkSync(path.join(volumes, "dumps"), path.join(app, "dumps"));
+    fs.symlinkSync(
+      path.join(volumes, "album-covers"),
+      path.join(app, "public", "uploads", "album-covers"),
+    );
+    vi.mocked(process.cwd).mockReturnValue(app);
+    mockCreateBackup.mockImplementation(async () => {
+      const file = path.join(app, "dumps", "pg-backup-restic-x.dump");
+      fs.writeFileSync(file, "dump");
+      return { filename: path.basename(file), path: file };
+    });
+    let excludes = "";
+    mockExecFile.mockImplementation(
+      (
+        _cmd: string,
+        args: string[],
+        _opts: unknown,
+        cb: (e: Error | null, r?: unknown) => void,
+      ) => {
+        const at = args.indexOf("--exclude-file");
+        if (at !== -1) excludes = fs.readFileSync(args[at + 1], "utf8");
+        cb(null, { stdout: "[]", stderr: "" });
+      },
+    );
+    mockGetPolicy.mockReturnValue({
+      ...policy,
+      remote: target({ include_album_covers: true, include_aac_audio: true }),
+    });
+
+    const result = await runBackupNow("manual", "remote");
+
+    expect(result.status).toBe("success");
+    const args: string[] = backupCall()?.[1] ?? [];
+    expect(args).toEqual(
+      expect.arrayContaining([
+        path.join(volumes, "dumps"),
+        path.join(volumes, "audio"),
+        path.join(volumes, "album-covers"),
+      ]),
+    );
+    expect(args.some((a) => a.startsWith(app))).toBe(false);
+    expect(excludes.trim()).toBe(path.join(volumes, "audio", "b.flac"));
+  });
+
+  it("leaves out a link whose target is gone", async () => {
+    const app = path.join(tmpDir, "app");
+    fs.mkdirSync(app, { recursive: true });
+    fs.symlinkSync(path.join(tmpDir, "missing-volume"), path.join(app, "audio"));
+    vi.mocked(process.cwd).mockReturnValue(app);
+    mockGetPolicy.mockReturnValue({
+      ...policy,
+      remote: target({ include_database: false, include_aac_audio: true }),
+    });
+
+    const result = await runBackupNow("manual", "remote");
+
+    expect(result).toMatchObject({ status: "skipped", reason: "no-paths-selected" });
+    expect(backupCall()).toBeUndefined();
   });
 });
 
