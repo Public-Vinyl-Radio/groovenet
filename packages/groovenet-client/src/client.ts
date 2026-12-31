@@ -172,6 +172,11 @@ import type {
   ArtistReconcileResponse,
   OrphansResponse,
   OrphanScanStartResponse,
+  TrashActionBody,
+  TrashActionResponse,
+  TrashListResponse,
+  TrashOrphansBody,
+  TrashResponse,
   DetectionListResponse,
   DetectionQuery,
   IngestListResponse,
@@ -1885,6 +1890,24 @@ export class GroovenetClient {
   /** Starts a background scan; `started` is false when one is already running. */
   async startStorageOrphanScan(): Promise<OrphanScanStartResponse> {
     return this.request<OrphanScanStartResponse>("POST", "/system/storage/orphans/scan");
+  }
+
+  /**
+   * Moves orphan files, or passed albums' audio, to the trash folder (#1719).
+   * The server re-checks every item; `dry_run` counts without moving.
+   */
+  async trashStorageOrphans(body: TrashOrphansBody): Promise<TrashResponse> {
+    return this.request<TrashResponse>("POST", "/system/storage/orphans/trash", body);
+  }
+
+  /** What waits in the audio trash, and how many days it is kept. */
+  async getStorageTrash(): Promise<TrashListResponse> {
+    return this.request<TrashListResponse>("GET", "/system/storage/trash");
+  }
+
+  /** Restores a trash batch (or all of it), or empties the trash for good. */
+  async updateStorageTrash(body: TrashActionBody): Promise<TrashActionResponse> {
+    return this.request<TrashActionResponse>("POST", "/system/storage/trash", body);
   }
 
   // ── Vinyl pipeline debug (#299) ────────────────────────────────────────────

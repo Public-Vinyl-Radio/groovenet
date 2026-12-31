@@ -2986,6 +2986,37 @@ describe("GroovenetClient storage orphans", () => {
   });
 });
 
+describe("GroovenetClient audio trash (#1719)", () => {
+  it("moves orphans or passed albums to the trash", async () => {
+    const client = clientReturning({ files: 2 });
+    await client.trashStorageOrphans({ all_passed: true, dry_run: true });
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "POST",
+      url: "/system/storage/orphans/trash",
+      data: { all_passed: true, dry_run: true },
+      params: undefined,
+    });
+  });
+
+  it("lists the trash, and restores or empties it", async () => {
+    const client = clientReturning({ batches: [] });
+    await client.getStorageTrash();
+    expect(requestMock).toHaveBeenCalledWith({
+      method: "GET",
+      url: "/system/storage/trash",
+      data: undefined,
+      params: undefined,
+    });
+    await client.updateStorageTrash({ action: "restore", batch_id: "b" });
+    expect(requestMock).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/system/storage/trash",
+      data: { action: "restore", batch_id: "b" },
+      params: undefined,
+    });
+  });
+});
+
 describe("GroovenetClient artist reconcile", () => {
   it("posts a dry run with its scope", async () => {
     const client = clientReturning({ dry_run: true });

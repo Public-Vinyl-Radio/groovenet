@@ -7,7 +7,14 @@ import { GET } from "./route";
 import { POST } from "./scan/route";
 
 const page = { items: [], total: 0, limit: 10, offset: 0 };
-const ok = { running: false, last_scan: null, last_error: null, files: page, tracks: page };
+const ok = {
+  running: false,
+  last_scan: null,
+  last_error: null,
+  files: page,
+  tracks: page,
+  passed_albums: page,
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -19,14 +26,24 @@ describe("GET /api/system/storage/orphans", () => {
     svc.getOrphans.mockResolvedValue(ok);
     const res = await GET(new Request("http://x/api/system/storage/orphans"));
     expect(res.status).toBe(200);
-    expect(svc.getOrphans).toHaveBeenCalledWith({ limit: 10, files_offset: 0, tracks_offset: 0 });
+    expect(svc.getOrphans).toHaveBeenCalledWith({
+      limit: 10,
+      files_offset: 0,
+      tracks_offset: 0,
+      passed_offset: 0,
+    });
     expect(await res.json()).toEqual(ok);
   });
 
   it("passes paging through", async () => {
     svc.getOrphans.mockResolvedValue(ok);
     await GET(new Request("http://x/?limit=50&files_offset=100&tracks_offset=7"));
-    expect(svc.getOrphans).toHaveBeenCalledWith({ limit: 50, files_offset: 100, tracks_offset: 7 });
+    expect(svc.getOrphans).toHaveBeenCalledWith({
+      limit: 50,
+      files_offset: 100,
+      tracks_offset: 7,
+      passed_offset: 0,
+    });
   });
 
   it("rejects a bad query", async () => {

@@ -25,6 +25,11 @@ export async function register() {
     const { startIngestSweeper } = await import("@/server/services/ingestSweeperService");
     startIngestSweeper();
 
+    // Removes trashed audio once AUDIO_TRASH_RETENTION_DAYS has passed (#1719).
+    // Removing a batch that is already gone is a no-op, so both colours may run it.
+    const { startAudioTrashPurge } = await import("@/server/services/audioTrashService");
+    startAudioTrashPurge();
+
     // Without this a crashed worker strands its chunk in `processing` forever
     // and the sweeper will not release the file until its age backstop (#276).
     const { startIngestReaper } = await import("@/server/services/ingestLifecycleService");

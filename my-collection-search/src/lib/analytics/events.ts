@@ -53,6 +53,28 @@ export type AnalyticsEvents = {
     track_count: number;
     bulk: boolean;
   };
+  // #1719: counts and sizes only, never paths, titles or playlist names.
+  audio_trash_moved: ServerSource & {
+    orphan_files: number;
+    passed_albums: number;
+    tracks_unlinked: number;
+    files: number;
+    size_bytes: number;
+    skipped: number;
+  };
+  audio_trash_restored: ServerSource & {
+    files: number;
+    size_bytes: number;
+    tracks_relinked: number;
+    skipped: number;
+  };
+  /** `emptied` is the owner's "Empty trash now"; `purged` is retention expiring a batch. */
+  audio_trash_removed: ServerSource & {
+    reason: "emptied" | "purged";
+    batches: number;
+    files: number;
+    size_bytes: number;
+  };
   track_added_to_playlist: {
     track_id: string;
     playlist_id?: number;

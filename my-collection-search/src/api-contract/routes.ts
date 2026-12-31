@@ -88,6 +88,11 @@ import {
   healthResponseSchema,
   playlistDeleteResponseSchema,
   orphanScanStartResponseSchema,
+  trashActionBodySchema,
+  trashActionResponseSchema,
+  trashListResponseSchema,
+  trashOrphansBodySchema,
+  trashResponseSchema,
   orphansQuerySchema,
   orphansResponseSchema,
   statusResponseSchema,
@@ -3466,11 +3471,12 @@ const backupContracts: ApiContractRoute[] = [
         { name: "limit", in: "query", required: false, schema: { type: "integer", maximum: 500 } },
         { name: "files_offset", in: "query", required: false, schema: { type: "integer" } },
         { name: "tracks_offset", in: "query", required: false, schema: { type: "integer" } },
+        { name: "passed_offset", in: "query", required: false, schema: { type: "integer" } },
       ],
       responses: {
         "200": {
           description:
-            "Audio files no track points at, and tracks pointing at missing files, from the last scan",
+            "Audio files no track points at, tracks pointing at missing files, and passed albums' audio, from the last scan",
           content: { "application/json": { schema: componentRef("OrphansResponse") } },
         },
         "400": {
@@ -3585,6 +3591,83 @@ const backupContracts: ApiContractRoute[] = [
           description: "Server error",
           content: { "application/json": { schema: errorResponseSchemaObject } },
         },
+      },
+    },
+  },
+  {
+    operationId: "trashStorageOrphans",
+    method: "post",
+    path: "/api/system/storage/orphans/trash",
+    summary: "Move orphan files or passed albums' audio to the trash folder",
+    tags: ["System"],
+    bodySchema: trashOrphansBodySchema,
+    successSchema: trashResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: componentRef("TrashOrphansBody"),
+            example: { all_passed: true, dry_run: true },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description:
+            "What moved (or would, for `dry_run`); anything that failed the server's re-check is in `skipped`",
+          content: { "application/json": { schema: componentRef("TrashResponse") } },
+        },
+        "400": jsonError("Invalid payload"),
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "getStorageTrash",
+    method: "get",
+    path: "/api/system/storage/trash",
+    summary: "What waits in the audio trash, and how long it is kept",
+    tags: ["System"],
+    successSchema: trashListResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      responses: {
+        "200": {
+          description: "Batches in the trash with counts and sizes",
+          content: { "application/json": { schema: componentRef("TrashListResponse") } },
+        },
+        "500": jsonError("Server error"),
+      },
+    },
+  },
+  {
+    operationId: "updateStorageTrash",
+    method: "post",
+    path: "/api/system/storage/trash",
+    summary: "Restore trashed audio, or empty the trash for good",
+    tags: ["System"],
+    bodySchema: trashActionBodySchema,
+    successSchema: trashActionResponseSchema,
+    errorSchema: apiErrorSchema,
+    openapi: {
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: componentRef("TrashActionBody"),
+            example: { action: "restore" },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "Files restored (and passed-album tracks re-linked), or removed",
+          content: { "application/json": { schema: componentRef("TrashActionResponse") } },
+        },
+        "400": jsonError("Invalid payload"),
+        "500": jsonError("Server error"),
       },
     },
   },

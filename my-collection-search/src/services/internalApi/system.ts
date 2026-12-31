@@ -5,6 +5,11 @@ import type {
   ServiceStatus,
   StatusResponse,
   StorageResponse,
+  TrashActionBody,
+  TrashActionResponse,
+  TrashListResponse,
+  TrashOrphansBody,
+  TrashResponse,
   UpdateCheckResponse,
   VersionResponse,
 } from "@groovenet/contracts";
@@ -14,6 +19,7 @@ export type VersionInfo = VersionResponse;
 export type StatusInfo = StatusResponse;
 export type UpdateInfo = UpdateCheckResponse;
 export type { OrphansResponse, ServiceHealth, ServiceStatus };
+export type TrashListInfo = TrashListResponse;
 
 export function fetchVersionInfo(): Promise<VersionInfo> {
   return http<VersionInfo>("/api/version");
@@ -39,4 +45,25 @@ export function fetchStorageOrphans(limit = 5): Promise<OrphansResponse> {
 
 export function startStorageOrphanScan(): Promise<OrphanScanStartResponse> {
   return http<OrphanScanStartResponse>("/api/system/storage/orphans/scan", { method: "POST" });
+}
+
+/** Moves orphan files or passed albums' audio to the trash folder; `dry_run` only counts (#1719). */
+export function trashStorageOrphans(body: TrashOrphansBody): Promise<TrashResponse> {
+  return http<TrashResponse>("/api/system/storage/orphans/trash", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function fetchStorageTrash(): Promise<TrashListResponse> {
+  return http<TrashListResponse>("/api/system/storage/trash");
+}
+
+export function updateStorageTrash(body: TrashActionBody): Promise<TrashActionResponse> {
+  return http<TrashActionResponse>("/api/system/storage/trash", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
