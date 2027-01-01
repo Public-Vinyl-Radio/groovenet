@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.13.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.12.0...groovenet-client-v4.13.0) (2027-01-01)
+
+
+### Features
+
+* **system:** list passed albums' audio in the orphan scan, and move orphans to trash ([#1720](https://github.com/Public-Vinyl-Radio/groovenet/issues/1720)) ([048caa6](https://github.com/Public-Vinyl-Radio/groovenet/commit/048caa6e959d9e6ed945f5ca55de8bf5c4ca8b44))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @groovenet/contracts bumped from 1.23.0 to 1.24.0
+
 ## [4.12.0](https://github.com/Public-Vinyl-Radio/groovenet/compare/groovenet-client-v4.11.0...groovenet-client-v4.12.0) (2026-12-26)
 
 
