@@ -1,0 +1,296 @@
+{
+  "_about": "Curated source list for the demo library. demo/tools/build-manifest.mjs reads it, checks each licence against the source page, and writes manifest.json. Genres and styles are ours.",
+  "internetArchive": [
+    {
+      "id": "gt422Naugolnik-ExoticPassion",
+      "genres": ["Electronic", "Folk, World, & Country"],
+      "styles": ["Ambient", "Downtempo", "Psychedelic"],
+      "artist": "Наугольник",
+      "title": "Экзотическая страсть"
+    },
+    {
+      "id": "BLUnderwood_Geo_Sync_Deluxe",
+      "genres": ["Electronic"],
+      "styles": ["Ambient Techno", "Techno"]
+    },
+    {
+      "id": "MNF041_Callejas--Paramo",
+      "genres": ["Electronic"],
+      "styles": ["Dub Techno"],
+      "artist": "Callejas",
+      "title": "Páramo"
+    },
+    {
+      "id": "MNF033_AFM--Sometimes_EP",
+      "genres": ["Electronic"],
+      "styles": ["House", "Deep House"],
+      "artist": "AFM",
+      "title": "Sometimes EP"
+    },
+    {
+      "id": "MNF022_DCM--Elevacion",
+      "genres": ["Electronic"],
+      "styles": ["Techno", "Deep House"],
+      "artist": "DCM",
+      "title": "Elevación"
+    },
+    {
+      "id": "gt450FieldExperience",
+      "genres": ["Non-Music", "Electronic"],
+      "styles": ["Field Recording", "Ambient"]
+    },
+    {
+      "id": "Various_Artists_-_Psicotropicodelia_Music_Vol._1",
+      "genres": ["Electronic"],
+      "styles": ["Breakcore", "IDM", "Experimental"]
+    },
+    {
+      "id": "gt577Noisesurfer-RainTearDrops",
+      "genres": ["Electronic"],
+      "styles": ["IDM", "Glitch", "Downtempo"],
+      "artist": "Noisesurfer",
+      "title": "Rain Tear Drops"
+    },
+    {
+      "id": "AxBx_-_Soho",
+      "genres": ["Electronic"],
+      "styles": ["Experimental", "Ambient", "Industrial"],
+      "artist": "AxBx",
+      "title": "Soho"
+    },
+    {
+      "id": "Lingua_Lustra_-_Violet",
+      "genres": ["Electronic"],
+      "styles": ["Ambient", "Dub", "Downtempo"],
+      "artist": "Lingua Lustra",
+      "title": "Violet"
+    },
+    {
+      "id": "FNet018",
+      "genres": ["Electronic", "Jazz"],
+      "styles": ["Broken Beat", "Nu Jazz", "Breakbeat"]
+    },
+    {
+      "id": "onmp071",
+      "genres": ["Electronic", "Jazz"],
+      "styles": ["Downtempo", "Ambient"],
+      "artist": "Zero V",
+      "title": "Travelling (A Collection)"
+    },
+    {
+      "id": "onmp115",
+      "genres": ["Electronic", "Reggae", "Funk / Soul"],
+      "styles": ["Lounge", "Acid Jazz", "Lo-Fi"],
+      "artist": "Humdrm",
+      "title": "Pillow Music"
+    },
+    {
+      "id": "onmp177",
+      "genres": ["Electronic"],
+      "styles": ["Tech House", "Disco", "Latin"],
+      "artist": "Oilboy's aftersun",
+      "title": "Disco im Keller"
+    },
+    {
+      "id": "aquatone-alpha-song",
+      "genres": ["Electronic"],
+      "styles": ["Spacesynth", "Italo-Disco"]
+    },
+    {
+      "id": "aquatone-mental-images",
+      "genres": ["Electronic"],
+      "styles": ["Psy-Ambient", "Futurepop", "Goa Trance"]
+    },
+    {
+      "id": "aquatone-synthetic-clouds",
+      "genres": ["Electronic"],
+      "styles": ["Synth-pop", "Futurepop", "EBM"]
+    },
+    {
+      "id": "toulp1",
+      "genres": ["Electronic"],
+      "styles": ["Drum n Bass", "Breakbeat", "Old School Rave"]
+    },
+    {
+      "id": "onmp225",
+      "genres": ["Electronic"],
+      "styles": ["Dubstep", "UK Garage"],
+      "artist": "Boktor",
+      "title": "Headfuck"
+    },
+    {
+      "id": "gt483Drumsynth-MovingToTheSun",
+      "genres": ["Electronic"],
+      "styles": ["Drum n Bass", "Dub"],
+      "artist": "Drumsynth",
+      "title": "Moving to the Sun"
+    },
+    {
+      "id": "gt356X-zlif-2010",
+      "genres": ["Electronic"],
+      "styles": ["Breakbeat", "Industrial", "IDM"],
+      "artist": "x-zlif",
+      "title": "2010"
+    },
+    {
+      "id": "gt439Fantast-Singularity",
+      "genres": ["Electronic"],
+      "styles": ["Ambient", "Breakbeat", "Industrial"],
+      "artist": "F.A.N.T.A.S.T",
+      "title": "Singularity"
+    },
+    {
+      "id": "SCL174",
+      "genres": ["Electronic", "Hip Hop"],
+      "styles": ["Trip Hop", "Ambient", "Drone"],
+      "artist": "смерть в летнюю полночь",
+      "title": "где же твои крылья, Чайка"
+    },
+    {
+      "id": "HeavyHornAction1",
+      "genres": ["Electronic", "Rock"],
+      "styles": ["Trip Hop", "Psychedelic"],
+      "artist": "Heavy Horn Action",
+      "title": "Hyperbolikaleidoscopsychedelic Freakout!"
+    },
+    {
+      "id": "TDC043",
+      "genres": ["Electronic", "Funk / Soul"],
+      "styles": ["House", "Disco"],
+      "artist": "Disco Romancin'",
+      "title": "DiscoTech D'Amour"
+    },
+    {
+      "id": "acediamusic038",
+      "genres": ["Electronic"],
+      "styles": ["Electroclash", "IDM", "Breakbeat"],
+      "artist": "Florian Filsinger",
+      "title": "King of Verlieren"
+    },
+    {
+      "id": "massivdanskinvasion",
+      "genres": ["Electronic"],
+      "styles": ["Electro", "Bitpop"]
+    },
+    {
+      "id": "mt021",
+      "genres": ["Jazz", "Classical"],
+      "styles": ["Neo-Classical", "Avantgarde", "Blues"]
+    },
+    {
+      "id": "mt006",
+      "genres": ["Electronic", "Funk / Soul", "Reggae"],
+      "styles": ["Experimental", "Disco", "Field Recording"],
+      "artist": "Doc",
+      "title": "Nein Absolut Nicht"
+    },
+    {
+      "id": "chubbymoshhomonimo",
+      "genres": ["Rock"],
+      "styles": ["Punk", "Pop Punk"],
+      "artist": "Chubby Mosh",
+      "title": "Homónimo (Voces)"
+    },
+    {
+      "id": "JimenezylosSantos",
+      "genres": ["Rock"],
+      "styles": ["Punk", "Pop Punk"],
+      "artist": "Chubby Mosh",
+      "title": "Checoslovaquia"
+    },
+    {
+      "id": "DecomposeYourself",
+      "genres": ["Rock"],
+      "styles": ["Punk", "Surf", "Horror Rock"]
+    },
+    {
+      "id": "LordOpensongsforoutoftuneguitars",
+      "genres": ["Folk, World, & Country"],
+      "styles": ["Acoustic", "Lo-Fi"]
+    },
+    {
+      "id": "SacredSongsAndChants",
+      "genres": ["Folk, World, & Country"],
+      "styles": ["Chant", "Native American"]
+    },
+    {
+      "id": "blues_for_peace_cd",
+      "genres": ["Blues", "Rock"],
+      "styles": ["Electric Blues", "Blues Rock"]
+    },
+    {
+      "id": "el_elefante_onirico",
+      "genres": ["Rock", "Classical"],
+      "styles": ["Psychedelic", "Ambient", "Experimental"]
+    },
+    {
+      "id": "doubleinfinity",
+      "genres": ["Rock", "Classical"],
+      "styles": ["Psychedelic", "Ambient", "Experimental"]
+    },
+    {
+      "id": "f_Io_127",
+      "genres": ["Rock"],
+      "styles": ["Psychedelic", "Ambient", "Experimental"]
+    },
+    {
+      "id": "bandas-sonoras",
+      "genres": ["Classical", "Stage & Screen"],
+      "styles": ["Modern Classical", "Soundtrack"]
+    },
+    {
+      "id": "laconia002_coldcolours",
+      "genres": ["Rock"],
+      "styles": ["Post-Punk", "Gothic Rock"],
+      "artist": "Cold Colours",
+      "title": "Have you seen the ghost of John?"
+    },
+    {
+      "id": "USR-020",
+      "genres": ["Rock", "Folk, World, & Country"],
+      "styles": ["Indie Rock", "Folk Rock", "Ragtime"]
+    },
+    {
+      "id": "USR-021",
+      "genres": ["Rock", "Electronic", "Hip Hop"],
+      "styles": ["Indie Rock", "IDM", "Ambient"]
+    },
+    {
+      "id": "your_ad_here",
+      "genres": ["Electronic"],
+      "styles": ["Experimental", "Abstract"]
+    }
+  ],
+  "musopen": [
+    {
+      "id": "chopin-etudes-op10",
+      "title": "Chopin: Études, Op. 10",
+      "artist": "Musopen",
+      "source": "musopen-chopin-complete-works-flac",
+      "pattern": "^Etude Op\\. 10, no\\. \\d+",
+      "genres": ["Classical"],
+      "styles": ["Romantic", "Solo Piano"],
+      "year": "0"
+    },
+    {
+      "id": "chopin-etudes-op25",
+      "title": "Chopin: Études, Op. 25",
+      "artist": "Musopen",
+      "source": "musopen-chopin-complete-works-flac",
+      "pattern": "^Etude Op\\. 25 no\\. \\d+",
+      "genres": ["Classical"],
+      "styles": ["Romantic", "Solo Piano"],
+      "year": "0"
+    },
+    {
+      "id": "chopin-mazurkas-selection",
+      "title": "Chopin: Mazurkas (selection)",
+      "artist": "Musopen",
+      "source": "musopen-chopin-complete-works-flac",
+      "pattern": "^Mazurka in .*Op\\. (24|30|33)[ ,]",
+      "genres": ["Classical"],
+      "styles": ["Romantic", "Solo Piano"],
+      "year": "0"
+    }
+  ]
+}

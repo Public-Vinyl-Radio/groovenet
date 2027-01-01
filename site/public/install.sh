@@ -70,7 +70,8 @@ Private server access
                            tailnet; serve HTTPS privately. Never saved in .env.
   --tailscale-hostname NAME Node hostname on first join. Default: groovenet.
   --tailscale-ssh           Opt in to Tailscale SSH (off by default).
-  --public                 Refused until #569 (auth) and #1074 (hardening).
+  --public                 Not an installer option: the app stays on 127.0.0.1. To
+                           serve it on the internet, see the Public HTTPS guide.
 
 Credentials (all optional; leave out what you do not use)
   --discogs-username NAME   or env DISCOGS_USERNAME
@@ -268,7 +269,7 @@ parse_args() {
       --tailscale-auth-key) IN_TS_AUTHKEY=$_val ;;
       --tailscale-hostname) OPT_TS_HOSTNAME=$_val ;;
       --tailscale-ssh) OPT_TS_SSH=1 ;;
-      --public) die "--public is unavailable until #569 (auth) and #1074 (hardening) land. Use Tailscale or an SSH tunnel." ;;
+      --public) die "--public is not an installer option: the app binds to 127.0.0.1 on purpose. To serve it on the internet, put Caddy (automatic HTTPS) on the host in front of 127.0.0.1:3000 (or your --port), and first set AUTH_REQUIRE_TOKENS=true and AUTH_PROFILE_PICKER=false in .env. See https://groovenet.publicvinylradio.com/docs/configuration/public-https/ . Otherwise use Tailscale or an SSH tunnel." ;;
       --version) OPT_VERSION=$_val ;;
       --dir) OPT_DIR=$_val ;;
       --profile) OPT_PROFILES="$OPT_PROFILES $(printf '%s' "$_val" | tr ',' ' ')" ;;

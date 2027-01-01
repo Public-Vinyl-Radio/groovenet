@@ -1,0 +1,8 @@
+# Build stack only (#1657). POST /api/tracks/upload stages the upload in <cwd>/tmp/uploads, which
+# is on the image's read-only root filesystem, so it answers 500 (EROFS) on a hardened install.
+# The build needs that route (it is what analyses the audio), so give it a scratch tmpfs.
+# The demo server itself never uploads: its features are off and its token cannot write audio.
+services:
+  app-blue:
+    tmpfs:
+      - /app/my-collection-search/my-collection-search/tmp:size=1g,uid=1001,gid=1001,mode=0755

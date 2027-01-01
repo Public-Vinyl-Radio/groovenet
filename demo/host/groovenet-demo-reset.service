@@ -1,0 +1,10 @@
+[Unit]
+Description=Groovenet demo: restore the sample library
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Edit the path if the repo is cloned elsewhere. Add DEMO_DIR / DEMO_SEED here if they differ from the defaults.
+ExecStart=/opt/groovenet/demo/host/reset.sh
+TimeoutStartSec=30min

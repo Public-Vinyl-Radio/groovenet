@@ -1,0 +1,7 @@
+[Unit]
+Description=Groovenet demo: health check
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/groovenet/demo/host/health.sh
