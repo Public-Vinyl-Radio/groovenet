@@ -24,6 +24,9 @@ const config: StorybookConfig = {
         __dirname,
         "../src/__storybook__/mocks/PlaylistPlayerProvider.tsx",
       ),
+      // After the mock above, which must match first. Vite 8.4.4 no longer
+      // resolves tsconfig's "@/*" path for .storybook/preview.tsx on its own.
+      "@": resolve(__dirname, "../src"),
     };
     return config;
   },
