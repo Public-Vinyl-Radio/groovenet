@@ -104,6 +104,13 @@ accepts tokens either way; scope enforcement is enabled only by setting
 
 Next 16's Node proxy (`src/proxy.ts`) matches every `/api/:path*` request and calls
 one `enforceApiAuth` function. No individual existing route needs an auth wrapper.
+With enforcement enabled, the passwordless picker still works without a token, and the
+device cookie it sets opens the whole API. On an install reachable from the internet, also set
+`AUTH_PROFILE_PICKER=false` (#1657; default `true`): `GET /api/profiles` and
+`POST /api/profiles/select` then need a token like every other route, a cookie alone is
+refused (cookies set before the switch stop working), and the web UI shows "This server
+requires an API token". The iOS app and CLI pair with a token and are unaffected.
+
 With enforcement enabled, a valid bearer takes precedence over a device cookie:
 
 - `read`: GET, HEAD and OPTIONS.

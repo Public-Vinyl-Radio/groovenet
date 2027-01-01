@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Box, Heading, Text } from "@chakra-ui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ProfilePicker, shouldShowPicker } from "@/components/ProfilePicker";
 import { profilesApi, type ProfilesResponse } from "@/services/internalApi/profiles";
@@ -15,6 +16,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     queryKey: queryKeys.household(),
     queryFn: profilesApi.list,
     staleTime: 60_000,
+    // A 401 is the answer, not a hiccup: do not make the visitor wait through retries for it.
+    retry: (count, error) => (error as { status?: number }).status !== 401 && count < 3,
   });
   const [switching, setSwitching] = useState(false);
   const selection = useMutation({
@@ -36,6 +39,19 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       selection.mutate(data.current.id);
     }
   }, [data, selection]);
+  // AUTH_PROFILE_PICKER=false (#1657) and no token: every API call is refused, so say why.
+  if ((profiles.error as { status?: number } | null)?.status === 401)
+    return (
+      <Box role="alert" p={8} maxW="md" mx="auto" mt={24} textAlign="center">
+        <Heading size="lg" mb={3}>
+          This server requires an API token
+        </Heading>
+        <Text color="fg.muted">
+          Open the Groovenet app and pair with this server&apos;s address and a token, or use a
+          client that sends one.
+        </Text>
+      </Box>
+    );
   return (
     <Context.Provider value={{ data, switchProfile: () => setSwitching(true) }}>
       {children}

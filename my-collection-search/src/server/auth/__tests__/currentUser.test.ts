@@ -21,7 +21,7 @@ import {
   PROFILE_COOKIE,
   DEVICE_MAX_AGE,
 } from "../currentUser";
-import { enforceApiAuth, scopeAllows } from "../enforce";
+import { enforceApiAuth, profilePickerEnabled, scopeAllows } from "../enforce";
 import { proxy } from "@/proxy";
 import { NextRequest } from "next/server";
 const owner = {
@@ -170,6 +170,55 @@ describe("central API scope enforcement", () => {
     expect(await enforceApiAuth(req({}, "/api/profiles/select", "POST"))).toBeNull();
     expect((await enforceApiAuth(req({}, "/api/profiles", "POST")))?.status).toBe(401);
     expect((await enforceApiAuth(req({}, "/api/profiles/tokens")))?.status).toBe(401);
+  });
+  describe("AUTH_PROFILE_PICKER (#1657)", () => {
+    beforeEach(() => vi.stubEnv("AUTH_REQUIRE_TOKENS", "true"));
+    it("is on by default and for any value but false", async () => {
+      expect(profilePickerEnabled()).toBe(true);
+      vi.stubEnv("AUTH_PROFILE_PICKER", "true");
+      expect(profilePickerEnabled()).toBe(true);
+      expect(await enforceApiAuth(req({}, "/api/profiles"))).toBeNull();
+      expect(await enforceApiAuth(req({}, "/api/profiles/select", "POST"))).toBeNull();
+    });
+    it("when off, refuses the picker routes and every other route without a token", async () => {
+      vi.stubEnv("AUTH_PROFILE_PICKER", "false");
+      expect(profilePickerEnabled()).toBe(false);
+      for (const [path, method] of [
+        ["/api/profiles", "GET"],
+        ["/api/profiles/select", "POST"],
+        ["/api/tracks", "GET"],
+        ["/api/audio", "GET"],
+        ["/api/albums/artwork", "GET"],
+        ["/api/tracks", "PATCH"],
+      ]) {
+        const res = await enforceApiAuth(req({}, path, method));
+        expect(res?.status).toBe(401);
+        expect((await res?.json()).error).toMatch(/requires an API token/);
+      }
+    });
+    it("when off, refuses a profile cookie set before the switch", async () => {
+      vi.stubEnv("AUTH_PROFILE_PICKER", "false");
+      repo.device.mockResolvedValue(owner);
+      const cookie = { cookie: `${PROFILE_COOKIE}=device` };
+      expect((await enforceApiAuth(req(cookie, "/api/tracks")))?.status).toBe(401);
+      expect((await enforceApiAuth(req(cookie, "/api/profiles/select", "POST")))?.status).toBe(401);
+      expect((await proxy(new NextRequest("http://lan/api/tracks"))).status).toBe(401);
+    });
+    it("when off, a token still works and its scope still applies", async () => {
+      vi.stubEnv("AUTH_PROFILE_PICKER", "false");
+      repo.token.mockResolvedValue(tokenRow());
+      const auth = { authorization: "Bearer secret" };
+      expect(await enforceApiAuth(req(auth, "/api/tracks"))).toBeNull();
+      expect(await enforceApiAuth(req(auth, "/api/profiles"))).toBeNull();
+      expect(await enforceApiAuth(req(auth, "/api/audio"))).toBeNull();
+      expect((await enforceApiAuth(req(auth, "/api/tracks", "PATCH")))?.status).toBe(403);
+      expect((await enforceApiAuth(req(auth, "/api/profiles/select", "POST")))?.status).toBe(403);
+    });
+    it("changes nothing while token enforcement is off", async () => {
+      vi.unstubAllEnvs();
+      vi.stubEnv("AUTH_PROFILE_PICKER", "false");
+      expect(await enforceApiAuth(req({}, "/api/tracks"))).toBeNull();
+    });
   });
   it("enforces bearer scope even when an owner cookie accompanies it", async () => {
     vi.stubEnv("AUTH_REQUIRE_TOKENS", "true");

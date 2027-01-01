@@ -40,6 +40,14 @@ export function scopeAllows(scope: TokenScope, method: string, path: string): bo
     (["GET", "POST", "PATCH"].includes(method) && path === "/api/fingerprints")
   );
 }
+/**
+ * `AUTH_PROFILE_PICKER=false` (#1657) removes the tokenless way in: the picker's two routes need a
+ * token like every other, and a profile cookie alone no longer opens anything. Default on.
+ */
+export function profilePickerEnabled(): boolean {
+  return process.env.AUTH_PROFILE_PICKER !== "false";
+}
+
 /** The picker must work on a fresh device even when machine token enforcement is enabled. */
 export async function enforceApiAuth(req: Request): Promise<NextResponse | null> {
   if (process.env.AUTH_REQUIRE_TOKENS !== "true") return null;
@@ -50,6 +58,8 @@ export async function enforceApiAuth(req: Request): Promise<NextResponse | null>
     return scopeAllows(token.scope, req.method, path)
       ? null
       : NextResponse.json({ error: "Token scope does not allow this request" }, { status: 403 });
+  if (!profilePickerEnabled())
+    return NextResponse.json({ error: "This server requires an API token" }, { status: 401 });
   if (
     (path === "/api/profiles" && req.method === "GET") ||
     (path === "/api/profiles/select" && req.method === "POST")
