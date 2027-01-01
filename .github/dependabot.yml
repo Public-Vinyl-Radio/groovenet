@@ -1,3 +1,18 @@
+# Dependabot is grouped to keep the number of weekly PRs, and so of CI reruns,
+# small: every merge to main makes Dependabot rebase its other open PRs, and
+# each rebase reruns the full CI (see #1739). Per ecosystem, one PR carries the
+# minor and patch updates of every directory, one carries that ecosystem's
+# security updates (`applies-to: security-updates`; version-update groups and
+# the schedule do not apply to security updates), and a major opens on its own.
+#
+# Multi-ecosystem groups are not used: they select by `patterns` only, with no
+# way to leave majors out, so a single cross-ecosystem PR would absorb them.
+#
+# The cost of grouping is blast radius: one bad bump blocks the whole PR. To
+# split a package out, either `ignore` it here (with a comment and the issue
+# that tracks it) or give it its own group ABOVE the catch-all group in that
+# entry, since Dependabot gives a dependency to the first group that matches.
+# The storybook group below is the example of the second form.
 version: 2
 updates:
   # GitHub Actions used by the workflows in .github/workflows/
@@ -5,26 +20,34 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions-minor-patch:
+        update-types:
+          - minor
+          - patch
+      github-actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     labels:
       - dependencies
       - github-actions
 
-  # Docker base images — one entry per service Dockerfile.
-  - package-ecosystem: docker
-    directory: /my-collection-search
-    schedule:
-      interval: weekly
-    labels:
-      - dependencies
-      - docker
-
-  # The Python services, as one entry so a bump they share opens one PR across
-  # all five Dockerfiles instead of one each. ga-service, download-worker, provider-ytdlp and
+  # Docker base images — one entry for every service Dockerfile, so a bump they
+  # share opens one PR. ga-service, download-worker, provider-ytdlp and
   # fingerprint-service share a python base; essentia-api has its own (Essentia
-  # ships its native libraries) but shares the uv stage. A Python minor (3.16)
-  # or an Essentia base bump is left ungrouped, so it opens on its own.
+  # ships its native libraries) but shares the uv stage; my-collection-search
+  # builds on node.
+  #
+  # Digest-only bumps (same tag, new digest) carry no semver change, so a group
+  # with `update-types` never catches them (it left one python PR per service on
+  # 2026-12-26). docker-base-images therefore has no `update-types` and is
+  # limited to python and node by name: it takes their digest bumps, and with
+  # them a python or node minor or major, which lands in the weekly PR instead
+  # of alone. An Essentia base bump still opens on its own.
   - package-ecosystem: docker
     directories:
+      - /my-collection-search
       - /essentia-api
       - /ga-service
       - /download-worker
@@ -36,41 +59,78 @@ updates:
       python-services-uv:
         patterns:
           - astral-sh/uv
-      python-services-base-patch:
+      docker-base-images:
         patterns:
           - python
-        update-types:
-          - patch
+          - node
+      docker-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     labels:
       - dependencies
       - docker
 
-  # The stock images in the compose files (Postgres, Redis, alpine), pinned by digest.
+  # The stock images in the compose files (Postgres, Redis, alpine), pinned by
+  # digest. Minor and patch only: a typeless group would also take a Postgres
+  # major (pg15 → pg16), which needs a data migration and must open alone.
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
+    groups:
+      compose-images-minor-patch:
+        update-types:
+          - minor
+          - patch
+      compose-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     labels:
       - dependencies
       - docker
 
-  # npm — root workspaces (packages/*, mcp-server) share the root lockfile;
-  # my-collection-search is installed separately with its own lockfile.
+  # npm — the root workspaces (packages/*, mcp-server) share the root lockfile;
+  # my-collection-search is installed separately with its own lockfile. One
+  # entry covers both, so minor and patch updates open one PR. The ignore rules
+  # below apply to both directories; only the eslint one reaches the root,
+  # which is already on ESLint 10, so it only hides a future ESLint 11 there.
   # These entries do not select Dependabot's npm version. CI validates its
   # lockfile changes using the pinned .github/actions/setup-npm toolchain.
   # cooldown mirrors the 14-day window used by `just deps-*`; minor/patch are
   # grouped into a single PR, majors open individually.
   - package-ecosystem: npm
-    directory: /
+    directories:
+      - /
+      - /my-collection-search
     schedule:
       interval: weekly
     cooldown:
       default-days: 14
     groups:
-      npm-workspaces-minor-patch:
+      # Storybook's packages peer-depend on each other's exact minor
+      # (@storybook/nextjs-vite@X peers storybook@^X), so a single-package bump
+      # fails `npm ci` with ERESOLVE. They must move together, majors included.
+      # Dependabot assigns a dependency to the first matching group, so this one
+      # has to stay above npm-minor-patch.
+      storybook:
+        patterns:
+          - storybook
+          - "@storybook/*"
+          - eslint-plugin-storybook
+        update-types:
+          - major
+          - minor
+          - patch
+      npm-minor-patch:
         update-types:
           - minor
           - patch
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     ignore:
       # packages/groovenet-cli/src/tui/text.ts measures terminal cells with
       # string-width and must agree with Ink's own layout. Ink 8 depends on
@@ -81,36 +141,6 @@ updates:
       - dependency-name: string-width
         update-types:
           - version-update:semver-major
-    labels:
-      - dependencies
-      - javascript
-
-  - package-ecosystem: npm
-    directory: /my-collection-search
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 14
-    groups:
-      # Storybook's packages peer-depend on each other's exact minor
-      # (@storybook/nextjs-vite@X peers storybook@^X), so a single-package bump
-      # fails `npm ci` with ERESOLVE. They must move together, majors included.
-      # Dependabot assigns a dependency to the first matching group, so this one
-      # has to stay above web-npm-minor-patch.
-      storybook:
-        patterns:
-          - storybook
-          - "@storybook/*"
-          - eslint-plugin-storybook
-        update-types:
-          - major
-          - minor
-          - patch
-      web-npm-minor-patch:
-        update-types:
-          - minor
-          - patch
-    ignore:
       # ESLint 10 removed context.getFilename(); the eslint-plugin-react
       # bundled by eslint-config-next still calls it, so lint crashes.
       # Hold the major until eslint-config-next ships an ESLint 10-compatible
@@ -134,48 +164,44 @@ updates:
       - dependencies
       - javascript
 
-  # Python (uv) — one entry per service.
-  - package-ecosystem: uv
-    directory: /ga-service
+  # The marketing site (Astro, own lockfile, not a workspace; see
+  # site/CLAUDE.md). Security updates only: `open-pull-requests-limit: 0` turns
+  # off its version updates, which Netlify deploy previews would be the only
+  # check for, while security PRs still open, as one grouped PR.
+  - package-ecosystem: npm
+    directory: /site
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 14
+    open-pull-requests-limit: 0
     groups:
-      ga-service-python-minor-patch:
-        update-types:
-          - minor
-          - patch
+      site-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     labels:
       - dependencies
-      - python
+      - javascript
 
+  # Python (uv) — ga-service, essentia-api and download-worker as one entry,
+  # so minor and patch updates open one PR.
   - package-ecosystem: uv
-    directory: /essentia-api
+    directories:
+      - /ga-service
+      - /essentia-api
+      - /download-worker
     schedule:
       interval: weekly
     cooldown:
       default-days: 14
     groups:
-      essentia-python-minor-patch:
+      python-minor-patch:
         update-types:
           - minor
           - patch
-    labels:
-      - dependencies
-      - python
-
-  - package-ecosystem: uv
-    directory: /download-worker
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 14
-    groups:
-      download-worker-python-minor-patch:
-        update-types:
-          - minor
-          - patch
+      python-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     ignore:
       # gamdl 5 drops Wrapper and cookie auth for Apple Account sign-in, and
       # removes the APIs worker/jobs/download.py imports (WrapperApi,
