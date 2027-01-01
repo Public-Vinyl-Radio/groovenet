@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.14](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.13...v0.4.14) (2027-01-01)
+
+
+### Features
+
+* **auth:** AUTH_PROFILE_PICKER setting to turn off the tokenless profile picker ([#1745](https://github.com/Public-Vinyl-Radio/groovenet/issues/1745)) ([d228767](https://github.com/Public-Vinyl-Radio/groovenet/commit/d22876787d60dd48373276deef25b8568bde8675))
+* **system:** list passed albums' audio in the orphan scan, and move orphans to trash ([#1720](https://github.com/Public-Vinyl-Radio/groovenet/issues/1720)) ([048caa6](https://github.com/Public-Vinyl-Radio/groovenet/commit/048caa6e959d9e6ed945f5ca55de8bf5c4ca8b44))
+
+
+### Bug Fixes
+
+* **backup:** back up the volumes, not the symlinks to them ([#1727](https://github.com/Public-Vinyl-Radio/groovenet/issues/1727)) ([7d66ff2](https://github.com/Public-Vinyl-Radio/groovenet/commit/7d66ff2a5ca7cc34590a3d909190637a89a9be50))
+
 ## [0.4.13](https://github.com/Public-Vinyl-Radio/groovenet/compare/v0.4.12...v0.4.13) (2026-12-30)
 
 
