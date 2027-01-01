@@ -5,13 +5,18 @@ name: clean-install
 #   clean-install  the README quick start (#1239)
 #   install-script the one-line installer (#1072), then a rerun that must be a no-op
 # Both run on amd64 and arm64 runners, pulling the published multi-arch images.
-# They need the images the main-branch push builds and are slow, so PRs run only
-# the installer job, and only when the installer or its inputs change (against
-# the images of main's tip). Run either by hand against any tag with
-# workflow_dispatch.
+# On main they start when the commit's docker-publish run succeeds, so the
+# sha-<short> images exist and no job sits on a runner polling for them: a
+# queued publish used to outlast the wait and fail them (#1642). They are slow,
+# so PRs run only the installer job, and only when the installer or its inputs
+# change (against the images of the newest main commit that has them). Run
+# either by hand against any tag with workflow_dispatch.
 on:
-  push:
-    branches: [main]
+  # A workflow_run trigger always uses this file as it is on main.
+  workflow_run:
+    workflows: ["Build and Publish Docker Images"]
+    types: [completed]
+    branches: [main] # the main push; PR and release-tag runs have other head branches
   pull_request:
     paths:
       - .github/workflows/clean-install.yml
@@ -37,7 +42,7 @@ on:
 
 permissions:
   contents: read
-  actions: read # the publish run's status, for the image wait
+  actions: read # publish runs, for the PR's candidate tag and image wait
 
 concurrency:
   group: clean-install-${{ github.ref }}
@@ -45,7 +50,11 @@ concurrency:
 
 jobs:
   clean-install:
-    if: github.event_name != 'pull_request'
+    # A failed or superseded publish built no images; its own run shows why.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success')
     name: clean-install (${{ matrix.arch }})
     strategy:
       fail-fast: false
@@ -57,25 +66,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # A workflow_run event's own sha is main's tip, not the published commit.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0 # release tags, for the "latest release" default
 
       - name: Resolve the image tag
         id: tag
         env:
           INPUT_TAG: ${{ inputs.tag }}
+          PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            echo "tag=sha-${GITHUB_SHA:0:7}" >>"$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            echo "tag=sha-${PUBLISHED_SHA:0:7}" >>"$GITHUB_OUTPUT"
           else
             echo "tag=${INPUT_TAG}" >>"$GITHUB_OUTPUT"
           fi
-
-      - name: Wait for the candidate images
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          WAIT_DEADLINE_MINUTES: "20" # under timeout-minutes, so the clear error prints
-        run: .github/scripts/wait-for-images.sh "${{ steps.tag.outputs.tag }}"
 
       - name: Note a missing Discogs token
         env:
@@ -102,6 +107,9 @@ jobs:
           if-no-files-found: ignore
 
   install-script:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     name: install-script (${{ matrix.arch }})
     strategy:
       fail-fast: false
@@ -115,6 +123,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0 # origin/main and release tags
 
       - name: ShellCheck
@@ -133,11 +142,12 @@ jobs:
         id: tag
         env:
           INPUT_TAG: ${{ inputs.tag }}
+          PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha }}
           GH_TOKEN: ${{ github.token }}
           REQUIRED_PLATFORMS: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64 linux/arm64' }}
         run: |
           case "$GITHUB_EVENT_NAME" in
-            push) echo "tag=sha-${GITHUB_SHA:0:7}" >>"$GITHUB_OUTPUT" ;;
+            workflow_run) echo "tag=sha-${PUBLISHED_SHA:0:7}" >>"$GITHUB_OUTPUT" ;;
             # Main's tip often has no images (its publish was cancelled by a newer
             # push, or failed), so take the newest commit that does (#1642).
             pull_request) echo "tag=$(.github/scripts/resolve-candidate-tag.sh)" >>"$GITHUB_OUTPUT" ;;
@@ -161,13 +171,15 @@ jobs:
           fi
           echo "skip=$skip" >>"$GITHUB_OUTPUT"
 
+      # Only when no main commit has images yet and the PR falls back to the tip,
+      # whose publish is still running; otherwise the images already exist.
       - name: Wait for the candidate images
-        if: github.event_name != 'workflow_dispatch' && steps.images.outputs.skip != 'true'
+        if: github.event_name == 'pull_request' && steps.images.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           WAIT_DEADLINE_MINUTES: "20" # under timeout-minutes, so the clear error prints
           # A PR only tests amd64, so it need not wait for arm64 (#1668).
-          REQUIRED_PLATFORMS: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64 linux/arm64' }}
+          REQUIRED_PLATFORMS: linux/amd64
         run: .github/scripts/wait-for-images.sh "${{ steps.tag.outputs.tag }}"
 
       - name: Note a missing Discogs token
