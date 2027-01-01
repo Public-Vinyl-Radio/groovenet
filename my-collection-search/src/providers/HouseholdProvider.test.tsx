@@ -84,4 +84,17 @@ describe("household provider", () => {
     await waitFor(() => expect(api.select).toHaveBeenCalledWith("two", expect.anything()));
     await waitFor(() => expect(useTrackStore.getState().tracks.size).toBe(0));
   });
+  it("explains a refused request instead of showing a broken picker", async () => {
+    api.list.mockRejectedValue(
+      Object.assign(new Error("This server requires an API token"), { status: 401 }),
+    );
+    renderWithProviders(
+      <HouseholdProvider>
+        <Consumer />
+      </HouseholdProvider>,
+    );
+    expect(await screen.findByText("This server requires an API token")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "No selection" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

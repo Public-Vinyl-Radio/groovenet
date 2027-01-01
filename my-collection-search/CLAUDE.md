@@ -1852,7 +1852,8 @@ private playlist is a 404, never a 403. Only the owner changes visibility
 (`PlaylistForbiddenError`, 403); the household still edits the rest.
 `just db-destructive-test` checks the backfill and every such query. API
 scope enforcement is centralized in Next 16's Node proxy, and is off unless
-`AUTH_REQUIRE_TOKENS=true`. See [household profiles](../docs/configuration/household-profiles.md)
+`AUTH_REQUIRE_TOKENS=true`; `AUTH_PROFILE_PICKER=false` (#1657) also removes the tokenless picker and
+refuses a cookie without a token. See [household profiles](../docs/configuration/household-profiles.md)
 for cookie/token storage, the ingest allowlist and client configuration.
 
 ## About this record (#1331)
