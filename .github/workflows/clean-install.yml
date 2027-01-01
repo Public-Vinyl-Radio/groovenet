@@ -53,7 +53,7 @@ jobs:
         arch: [amd64, arm64]
     # Native runners, one per architecture the images are published for (#1668).
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:
@@ -74,7 +74,7 @@ jobs:
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-          WAIT_DEADLINE_MINUTES: "20" # under timeout-minutes, so the clear error prints
+          WAIT_DEADLINE_MINUTES: "60" # image builds have taken up to 50 min; under timeout-minutes, so the clear error prints
         run: .github/scripts/wait-for-images.sh "${{ steps.tag.outputs.tag }}"
 
       - name: Note a missing Discogs token
@@ -111,7 +111,7 @@ jobs:
         arch: ${{ fromJSON(github.event_name == 'pull_request' && '["amd64"]' || '["amd64","arm64"]') }}
     # Both have Docker, sudo and /srv, like a fresh VPS.
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:
@@ -165,7 +165,7 @@ jobs:
         if: github.event_name != 'workflow_dispatch' && steps.images.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          WAIT_DEADLINE_MINUTES: "20" # under timeout-minutes, so the clear error prints
+          WAIT_DEADLINE_MINUTES: "60" # image builds have taken up to 50 min; under timeout-minutes, so the clear error prints
           # A PR only tests amd64, so it need not wait for arm64 (#1668).
           REQUIRED_PLATFORMS: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64 linux/arm64' }}
         run: .github/scripts/wait-for-images.sh "${{ steps.tag.outputs.tag }}"
