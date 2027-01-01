@@ -113,7 +113,8 @@ describe("formatDateWithRelative", () => {
   it("contains both the absolute date year and relative string", () => {
     const d = new Date(Date.now() - 2 * 86400_000);
     const result = formatDateWithRelative(d);
-    const year = new Date().getFullYear().toString();
+    // The date's own year: two days before New Year's Day is last year.
+    const year = d.getFullYear().toString();
     expect(result).toMatch(new RegExp(year));
     expect(result).toMatch(/ago/);
   });
