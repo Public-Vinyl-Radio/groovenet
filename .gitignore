@@ -78,3 +78,8 @@ evaluations/1390/judgments.json
 
 # Which app colour production runs (deploy-prod.sh, #1477). Host state.
 /.live-colour
+
+# Demo library build (#1657): downloads, AAC, state, the throwaway stack env, bundles
+demo/.cache*/
+demo/.build/
+demo/.bundle*/

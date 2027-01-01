@@ -695,6 +695,19 @@ install-test tag:
   ./scripts/install/e2e.sh {{tag}}
 
 # Installer unit tests: helpers under sh and dash, and the bundle builder.
+# The demo server kit (#1657): licence rules, manifest, seed helpers, host-script guard. No network.
+demo-test:
+  node --test demo/test/
+  bash demo/test/host.test.sh
+
+# Rebuild demo/manifest.json and ATTRIBUTION.md from demo/sources.json; checks every licence against its source page.
+demo-manifest:
+  node demo/tools/build-manifest.mjs
+
+# Build the demo seed bundle in a throwaway stack (about an hour; see demo/README.md).
+demo-build *args:
+  demo/seed/build.sh {{args}}
+
 install-unit-test:
   #!/usr/bin/env bash
   set -euo pipefail

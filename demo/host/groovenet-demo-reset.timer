@@ -1,0 +1,10 @@
+[Unit]
+Description=Groovenet demo: nightly reset
+
+[Timer]
+# 04:00 UTC: quiet for App Review in the US and Europe, and it takes a couple of minutes.
+OnCalendar=*-*-* 04:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

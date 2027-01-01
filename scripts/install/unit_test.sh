@@ -165,7 +165,10 @@ assert_eq "missing Tailscale key value refused" yes "$(sh_run '(parse_args --tai
 assert_eq "bad Tailscale hostname refused" bad "$(validate '--tailscale-hostname bad/name')"
 assert_eq "empty Tailscale hostname refused" bad "$(validate '--tailscale-hostname=')"
 public_out=$(sh_run '(parse_args --public)' || true)
-assert_eq "public refusal names both blockers" yes "$(printf '%s' "$public_out" | grep -q '#569.*#1074' && echo yes || echo no)"
+assert_eq "public is refused" yes "$(printf '%s' "$public_out" | grep -q 'not an installer option' && echo yes || echo no)"
+assert_eq "public refusal points at Caddy and the two auth settings" yes "$(printf '%s' "$public_out" | grep -q 'Caddy.*AUTH_REQUIRE_TOKENS=true and AUTH_PROFILE_PICKER=false' && echo yes || echo no)"
+assert_eq "public refusal no longer cites the closed issues" no "$(printf '%s' "$public_out" | grep -q '#569\|#1074' && echo yes || echo no)"
+assert_eq "public refusal names the guide" yes "$(printf '%s' "$public_out" | grep -q 'docs/configuration/public-https' && echo yes || echo no)"
 assert_eq "bundle binds only to loopback" '      - "127.0.0.1:${APP_PORT:-3000}:3000"' "$(grep '3000.*3000' "$x/docker-compose.local.yml")"
 
 fake="$tmp/fake"

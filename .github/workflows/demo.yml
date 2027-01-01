@@ -1,0 +1,32 @@
+name: demo
+
+# Self-tests for the demo server kit (#1657): the licence rules and manifest, the seed helpers,
+# and the host scripts' guard (with a stub docker). Network-free.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/demo.yml
+      - demo/**
+      - justfile
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - name: Manifest, licence and seed helper tests
+        run: node --test demo/test/
+      - name: Host script guard tests
+        run: bash demo/test/host.test.sh
